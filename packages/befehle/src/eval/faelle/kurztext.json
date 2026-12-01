@@ -1,0 +1,61 @@
+{
+  "beschreibung": "Kurztext auf Höchstlänge kürzen. Die Längen sind TESTWERTE, nicht die GAEB-Grenze: die ist eine offene Formatfrage (docs/open-questions-gaeb.md) und die Regel „kurztextMaxLaenge“ ist leer. Richtig = höchstens so lang, keine Zahl verloren oder geändert, Pflichtwörter enthalten. Texte fiktiv.",
+  "faelle": [
+    {
+      "id": "linoleum",
+      "oz": "01.0010",
+      "kurztext": "Bodenbelag Linoleum 2,5 mm einschließlich Untergrundvorbereitung und Verfugung",
+      "max": 40,
+      "pflicht": ["Linoleum", "2,5"]
+    },
+    {
+      "id": "anstrich",
+      "oz": "02.0010",
+      "kurztext": "Dispersionsanstrich auf Gipskartonwänden, zweifach deckend, Nassabriebklasse 2 (matt)",
+      "max": 50,
+      "pflicht": ["Dispersion", "2"]
+    },
+    {
+      "id": "sockel",
+      "oz": "01.0040",
+      "kurztext": "Sockelleiste Holz Eiche, Höhe 60 mm, verdeckt geschraubt (Farbe nach Bemusterung)",
+      "max": 40,
+      "pflicht": ["Sockelleiste", "60"]
+    },
+    {
+      "id": "decke",
+      "oz": "03.0010",
+      "kurztext": "Abgehängte Mineralfaserdecke 625 x 625 mm inklusive Unterkonstruktion und Randwinkel",
+      "max": 45,
+      "pflicht": ["Mineralfaserdecke", "625"]
+    },
+    {
+      "id": "fliesen",
+      "oz": "04.0010",
+      "kurztext": "Fliesenbelag Boden 30 x 60 cm, Rutschhemmung R10, im Dünnbett verlegt, Fugen grau",
+      "max": 45,
+      "pflicht": ["Fliesenbelag", "30", "60", "R10"]
+    },
+    {
+      "id": "estrich",
+      "oz": "05.0010",
+      "kurztext": "Zementestrich CT-C25-F4 als schwimmender Estrich, Dicke 50 mm, beziehungsweise nach Angabe",
+      "max": 45,
+      "pflicht": ["CT-C25-F4", "50"]
+    },
+    {
+      "id": "wandfliesen",
+      "oz": "04.0020",
+      "kurztext": "Wandfliesen 20 x 25 cm, weiß glänzend, Fugenfarbe grau, bis Höhe 2,00 m über Fertigfußboden",
+      "max": 45,
+      "pflicht": ["Wandfliesen", "20", "25", "2,00"]
+    },
+    {
+      "id": "trockenbau",
+      "oz": "06.0010",
+      "kurztext": "Trockenbauwand Metallständer CW 75, beidseitig doppelt beplankt, Schallschutz 47 dB",
+      "max": 50,
+      "pflicht": ["CW 75", "47"]
+    }
+  ]
+}

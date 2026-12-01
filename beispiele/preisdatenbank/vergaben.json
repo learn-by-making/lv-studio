@@ -1,0 +1,215 @@
+{
+ "hinweis": "Erfundene Vergaben für die Preisdatenbank (0051). Alle Namen und Preise sind fiktiv.",
+ "dateien": [
+  {
+   "datei": "2022-04-07_BuerohausLinde_Bodenbelag_BodenwerkAmmer.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Bodenbelag",
+   "bieter": "Bodenwerk Ammerland",
+   "preisstand": "2022-04-07"
+  },
+  {
+   "datei": "2022-04-07_BuerohausLinde_Bodenbelag_BelagsbauKestn.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Bodenbelag",
+   "bieter": "Belagsbau Kestner",
+   "preisstand": "2022-04-07"
+  },
+  {
+   "datei": "2022-04-07_BuerohausLinde_Bodenbelag_BelagsbauKestn_Auftrag.X86",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Bodenbelag",
+   "bieter": "Belagsbau Kestner",
+   "preisstand": "2022-04-07"
+  },
+  {
+   "datei": "2022-04-07_BuerohausLinde_Bodenbelag_FussbodenRiede.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Bodenbelag",
+   "bieter": "Fußboden Riedel KG",
+   "preisstand": "2022-04-07"
+  },
+  {
+   "datei": "2022-06-21_BuerohausLinde_Maler_MalerbetriebFe.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Maler",
+   "bieter": "Malerbetrieb Fennhaus",
+   "preisstand": "2022-06-21"
+  },
+  {
+   "datei": "2022-06-21_BuerohausLinde_Maler_MalerbetriebFe_Auftrag.X86",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Maler",
+   "bieter": "Malerbetrieb Fennhaus",
+   "preisstand": "2022-06-21"
+  },
+  {
+   "datei": "2022-06-21_BuerohausLinde_Maler_FarbeRaumOstka.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Maler",
+   "bieter": "Farbe & Raum Ostkamp",
+   "preisstand": "2022-06-21"
+  },
+  {
+   "datei": "2022-06-21_BuerohausLinde_Maler_Malerwerkstatt.X84",
+   "projekt": "Bürohaus Lindenhof",
+   "gewerk": "Maler",
+   "bieter": "Malerwerkstatt Brill",
+   "preisstand": "2022-06-21"
+  },
+  {
+   "datei": "2023-09-14_Kulturspeicher_Trockenbau_AusbauLindgren.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Trockenbau",
+   "bieter": "Ausbau Lindgren KG",
+   "preisstand": "2023-09-14"
+  },
+  {
+   "datei": "2023-09-14_Kulturspeicher_Trockenbau_TrockenbauHans.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Trockenbau",
+   "bieter": "Trockenbau Hanseklar GmbH",
+   "preisstand": "2023-09-14"
+  },
+  {
+   "datei": "2023-09-14_Kulturspeicher_Trockenbau_TrockenbauHans_Auftrag.X86",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Trockenbau",
+   "bieter": "Trockenbau Hanseklar GmbH",
+   "preisstand": "2023-09-14"
+  },
+  {
+   "datei": "2023-09-14_Kulturspeicher_Trockenbau_InnenausbauBra.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Trockenbau",
+   "bieter": "Innenausbau Brakel",
+   "preisstand": "2023-09-14"
+  },
+  {
+   "datei": "2023-09-14_Kulturspeicher_Trockenbau_WandbauSeefeld.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Trockenbau",
+   "bieter": "Wandbau Seefeld",
+   "preisstand": "2023-09-14"
+  },
+  {
+   "datei": "2023-11-02_Kulturspeicher_Tueren_TuerenbauOstka.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Türen",
+   "bieter": "Türenbau Ostkamp",
+   "preisstand": "2023-11-02"
+  },
+  {
+   "datei": "2023-11-02_Kulturspeicher_Tueren_TuerenbauOstka_Auftrag.X86",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Türen",
+   "bieter": "Türenbau Ostkamp",
+   "preisstand": "2023-11-02"
+  },
+  {
+   "datei": "2023-11-02_Kulturspeicher_Tueren_ObjekttuerenMa.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Türen",
+   "bieter": "Objekttüren Marlow",
+   "preisstand": "2023-11-02"
+  },
+  {
+   "datei": "2023-11-02_Kulturspeicher_Tueren_HolzStahlBrake.X84",
+   "projekt": "Kulturspeicher Kranhafen",
+   "gewerk": "Türen",
+   "bieter": "Holz & Stahl Brakel",
+   "preisstand": "2023-11-02"
+  },
+  {
+   "datei": "2025-03-12_GrundschuleAmW_Tueren_TuerenbauOstka.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Türen",
+   "bieter": "Türenbau Ostkamp",
+   "preisstand": "2025-03-12"
+  },
+  {
+   "datei": "2025-03-12_GrundschuleAmW_Tueren_ObjekttuerenMa.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Türen",
+   "bieter": "Objekttüren Marlow",
+   "preisstand": "2025-03-12"
+  },
+  {
+   "datei": "2025-03-12_GrundschuleAmW_Tueren_TuerwerkNord.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Türen",
+   "bieter": "Türwerk Nord",
+   "preisstand": "2025-03-12"
+  },
+  {
+   "datei": "2025-03-12_GrundschuleAmW_Tueren_TuerwerkNord_Auftrag.X86",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Türen",
+   "bieter": "Türwerk Nord",
+   "preisstand": "2025-03-12"
+  },
+  {
+   "datei": "2025-03-12_GrundschuleAmW_Tueren_HolzStahlBrake.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Türen",
+   "bieter": "Holz & Stahl Brakel",
+   "preisstand": "2025-03-12"
+  },
+  {
+   "datei": "2025-05-28_GrundschuleAmW_Bodenbelag_BodenwerkAmmer.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Bodenbelag",
+   "bieter": "Bodenwerk Ammerland",
+   "preisstand": "2025-05-28"
+  },
+  {
+   "datei": "2025-05-28_GrundschuleAmW_Bodenbelag_BodenwerkAmmer_Auftrag.X86",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Bodenbelag",
+   "bieter": "Bodenwerk Ammerland",
+   "preisstand": "2025-05-28"
+  },
+  {
+   "datei": "2025-05-28_GrundschuleAmW_Bodenbelag_FussbodenRiede.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Bodenbelag",
+   "bieter": "Fußboden Riedel KG",
+   "preisstand": "2025-05-28"
+  },
+  {
+   "datei": "2025-05-28_GrundschuleAmW_Bodenbelag_BelagsbauKestn.X84",
+   "projekt": "Grundschule Am Weidengrund",
+   "gewerk": "Bodenbelag",
+   "bieter": "Belagsbau Kestner",
+   "preisstand": "2025-05-28"
+  },
+  {
+   "datei": "2026-02-19_AtelierhausAlt_Trockenbau_TrockenbauHans.X84",
+   "projekt": "Atelierhaus Alte Glashütte",
+   "gewerk": "Trockenbau",
+   "bieter": "Trockenbau Hanseklar GmbH",
+   "preisstand": "2026-02-19"
+  },
+  {
+   "datei": "2026-02-19_AtelierhausAlt_Trockenbau_TrockenbauHans_Auftrag.X86",
+   "projekt": "Atelierhaus Alte Glashütte",
+   "gewerk": "Trockenbau",
+   "bieter": "Trockenbau Hanseklar GmbH",
+   "preisstand": "2026-02-19"
+  },
+  {
+   "datei": "2026-02-19_AtelierhausAlt_Trockenbau_AusbauLindgren.X84",
+   "projekt": "Atelierhaus Alte Glashütte",
+   "gewerk": "Trockenbau",
+   "bieter": "Ausbau Lindgren KG",
+   "preisstand": "2026-02-19"
+  },
+  {
+   "datei": "2026-02-19_AtelierhausAlt_Trockenbau_InnenausbauBra.X84",
+   "projekt": "Atelierhaus Alte Glashütte",
+   "gewerk": "Trockenbau",
+   "bieter": "Innenausbau Brakel",
+   "preisstand": "2026-02-19"
+  }
+ ]
+}

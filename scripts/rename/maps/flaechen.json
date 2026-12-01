@@ -1,0 +1,11 @@
+{
+  "package": "modules/flaechen",
+  "names": {
+    "tuerlisteTueren": "doorListDoors", "mitTuerweg": "withDoorPath", "formel": "formula", "raeume": "matchedRooms",
+    "liste": "fromDoorList", "ohneMass": "withoutDimension", "teile": "parts", "tueren": "listDoors", "flaeche": "doorArea",
+    "raum": "testRoom", "tuer": "makeDoor", "zuRaum": "toRoom", "fenster": "windowArea", "anstrich": "paintProposal",
+    "tabelle": "table"
+  },
+  "members": { "weg": "path", "ohneMass": "withoutDimension" },
+  "files": { "wandabzug.test.ts": "wall-deduction.test.ts" }
+}

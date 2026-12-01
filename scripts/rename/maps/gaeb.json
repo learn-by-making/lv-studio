@@ -1,0 +1,10 @@
+{
+  "package": "packages/gaeb",
+  "names": {
+    "absaetze": "paragraphs", "bezeichnung": "designation", "feld": "field", "heute": "today", "kuerzen": "shorten",
+    "kurz": "short", "laenge": "partLength", "lang": "long", "langeEinheit": "longUnit", "laufend": "running",
+    "mitMenge": "withQuantity", "ohneMenge": "withoutQuantity", "ohnePreis": "withoutPrice", "praefix": "prefix",
+    "preis": "price", "programm": "program", "teil": "part", "teile": "parts", "ungueltig": "invalid", "zeile": "row"
+  },
+  "members": { "datum": "date" }
+}

@@ -1,0 +1,19 @@
+# Spaltenkonvention — Flächengewerke
+
+Lege diese eigenen Spalten in deinem Messwerkzeug an (Bluebeam: eigene
+Spalten; QGIS: Attribute). Namen genau so schreiben, dann passt der Export
+ohne Nacharbeit.
+
+Raumnummer
+Raumname
+Geschoss
+Bodenfläche [m²]
+Umfang [m]
+Lichte Höhe [m]
+Belag Boden
+Belag Wand
+Belag Decke
+Sockel
+Öffnungen
+
+# # lv-studio-Vorlage gbn-vorlage/1 · flaechen · Regelstand 18nidaf · Regeln UNBESTÄTIGT · 2026-10-06 · Bürohaus Lindenhof

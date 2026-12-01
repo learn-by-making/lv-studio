@@ -1,0 +1,87 @@
+LV-Studio
+© 2026 die Mitwirkenden von learnbymaking.com
+(© 2026 the learnbymaking.com contributors)
+
+LV-Studio is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version (AGPL-3.0-or-later). It is distributed WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See LICENSE for the full text.
+
+This covers the whole repository: the app (apps/studio and the frame,
+apps/frame), the Wandler (apps/wandler-werkzeug), the PDF tool
+(apps/pdf-werkzeug) and every package and module.
+
+
+Zusätzliche Bedingungen nach § 7 AGPL-3.0
+=========================================
+
+Für LV-Studio gelten nach Abschnitt 7 der GNU Affero General Public License,
+Version 3, diese zusätzlichen Bedingungen. Sie gelten für jede Kopie und jede
+abgeleitete Fassung, auch für Teile, die in andere Programme übernommen werden.
+
+1. Hinweis auf die Herkunft (Abschnitt 7 Abs. 2 lit. b).
+   Wer LV-Studio oder eine abgeleitete Fassung weitergibt oder über ein Netzwerk
+   zur Nutzung anbietet, muss diesen Hinweis erhalten:
+
+       Beruht auf LV-Studio von learnbymaking (learnbymaking.com)
+
+   Er steht in den „Appropriate Legal Notices“ des Programms – in LV-Studio ist
+   das die Info-Ansicht („Über“) –, gut lesbar und neben dem Copyright-Vermerk
+   und dem Lizenzhinweis. Schrift und Gestaltung dürfen sich der abgeleiteten
+   Fassung anpassen, der Wortlaut nicht. Zeigt eine abgeleitete Fassung keine
+   solche Ansicht, steht der Hinweis in ihrer NOTICE-Datei.
+
+2. Name und Zeichen (Abschnitt 7 Abs. 2 lit. e).
+   Rechte an dem Namen „LV-Studio“ und am Zeichen von learnbymaking werden
+   nicht eingeräumt. Eine abgeleitete Fassung darf den Code nutzen, aber nicht
+   unter diesem Namen oder mit diesem Zeichen auftreten. Der Hinweis nach Nr. 1
+   ist davon ausgenommen und bleibt Pflicht.
+
+
+Additional terms under section 7
+================================
+
+Under section 7 of the GNU Affero General Public License, version 3, these
+additional terms apply to LV-Studio. They apply to every copy and every
+modified version, including parts taken into other programs.
+
+1. Attribution (section 7, paragraph 2, item b).
+   Anyone who conveys LV-Studio or a modified version, or offers it for use
+   over a network, must preserve this notice:
+
+       Beruht auf LV-Studio von learnbymaking (learnbymaking.com)
+       (Based on LV-Studio by learnbymaking (learnbymaking.com))
+
+   It belongs in the program's Appropriate Legal Notices – in LV-Studio that
+   is the info view („Über“) –, clearly legible and next to the copyright
+   notice and the licence notice. Type and design may follow the modified
+   version; the wording may not. Where a modified version shows no such view,
+   the notice goes into its NOTICE file.
+
+2. Name and mark (section 7, paragraph 2, item e).
+   No rights are granted to the name "LV-Studio" or to the learnbymaking mark.
+   A modified version may use the code but not appear under that name or with
+   that mark. The notice under item 1 is exempt from this and remains
+   required.
+
+
+Third-party software
+====================
+
+The application files (lv-studio.html, lv-studio-wandler.html,
+lv-studio-pdf.html) bundle third-party software and fonts under their own
+licences, all compatible with AGPL-3.0. THIRD-PARTY-LICENSES.md lists each
+package with its version and licence; in short:
+
+- React, React DOM, scheduler, zustand, zod, fflate, fast-xml-parser and its
+  helper packages — MIT License.
+- pdf.js (pdfjs-dist, Mozilla) — Apache License 2.0.
+- The typefaces Inter and Inter Tight, via @fontsource/inter and
+  @fontsource/inter-tight — Copyright 2016 The Inter Project Authors
+  (https://github.com/rsms/inter), SIL Open Font License, Version 1.1.
+
+LV-Studio contains no text of DIN standards, VOB or GAEB schema files. All
+project, person and company data in tests, examples and screenshots is
+fictional.

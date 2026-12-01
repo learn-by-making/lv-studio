@@ -1,0 +1,7 @@
+{
+  "package": "packages/stapel",
+  "names": {},
+  "typeMembers": {
+    "WorkflowFacts": { "zustand": "state", "zahl": "count" }
+  }
+}

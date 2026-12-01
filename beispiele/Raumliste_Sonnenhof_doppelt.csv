@@ -1,0 +1,120 @@
+﻿Raum-Nr.;Raumbezeichnung;Geschoss;NRF [m²];Umfang [m];LRH [m];Belag Boden;Belag Wand;Belag Decke;Sockel;Öffnungen;Nutzungsart;Bemerkung
+U.01;Flur UG;UG;32,40;39,60;2,60;Estrich;Anstrich;Sichtbeton;—;"T 1,78 ×9; T 2,16 ×4";Verkehrsfläche;
+U.02;Heizung;UG;20,80;18,40;2,80;Estrich;Anstrich;Sichtbeton;—;T 2,16;Technik;Nutzestrich versiegelt
+U.03;Hausanschlussraum;UG;7,20;10,80;2,60;Estrich;Anstrich;Sichtbeton;—;T 2,16;Technik;
+U.04;Elektro;UG;6,72;10,40;2,60;Estrich;Anstrich;Sichtbeton;—;T 2,16;Technik;
+U.05;Lager 1;UG;12,80;14,40;2,60;Estrich;Anstrich;Sichtbeton;—;T 1,78;Lager;
+U.06;Lager 2;UG;12,80;14,40;2,60;Estrich;Anstrich;Sichtbeton;—;T 1,78;Lager;
+U.07;Lager 3;UG;11,52;13,60;2,60;Estrich;Anstrich;Sichtbeton;—;T 1,78;Lager;
+U.08;Lager 4;UG;11,52;13,60;2,60;Estrich;Anstrich;Sichtbeton;—;T 1,78;Lager;
+U.09;Kinderwagenraum;UG;18,00;17,20;2,60;Fliesen;Anstrich;Putz;Fliesensockel;T 2,42;Lager;
+U.10;Waschküche;UG;11,40;13,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; F 0,48";Sanitär;
+U.11;Putzmittelraum UG;UG;3,20;7,20;2,60;Fliesen;Anstrich;Putz;Fliesensockel;T 1,78;Nebenraum;
+U.12;Umkleide Personal Damen;UG;8,84;12,00;2,60;Fliesen;Anstrich;Putz;Fliesensockel;T 1,78;Sanitär;
+U.13;Umkleide Personal Herren;UG;8,16;11,60;2,60;Fliesen;Anstrich;Putz;Fliesensockel;T 1,78;Sanitär;
+U.14;Dusche Personal;UG;4,80;8,80;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;
+U.15;Werkraum;UG;25,20;20,40;2,60;Linoleum;Anstrich;Putz;Holz;"T 2,16; F 0,96 ×2";Werkraum;
+U.16;Archiv;UG;17,28;16,80;2,60;Linoleum;Anstrich;Putz;Holz;T 1,78;Archiv;
+U.17;Abstellraum Außenspielgeräte;UG;16,20;16,80;2,60;Estrich;Anstrich;Sichtbeton;—;T 4,62;Lager;
+U.18;Technik Sanitär;UG;7,68;11,20;2,60;Estrich;Anstrich;Sichtbeton;—;T 2,16;Technik;
+U.T1;Treppenhaus UG;UG;15,68;16,80;2,60;Fliesen;Anstrich;Putz;Fliesensockel;T 2,16;Verkehrsfläche;
+0.01;Windfang;EG;4,80;8,80;3,00;Fliesen;Anstrich;Putz;Fliesensockel;"T 4,62; T 2,42; F 3,60 ×2";Verkehrsfläche;
+0.02;Eingangshalle;EG;47,04;28,00;3,00;Fliesen;Anstrich;Abhangdecke;Fliesensockel;"T 2,42 ×3; T 1,78 ×6; T 2,16 ×2; T 1,53 ×2; F 3,60 ×2";Verkehrsfläche;
+0.03;Elternwarteraum;EG;13,02;14,60;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Aufenthalt;
+0.04;Büro Leitung;EG;15,96;16,00;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16 ×2";Büro;
+0.05;Büro Stellvertretung;EG;13,68;14,80;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Büro;
+0.06;Personalraum;EG;22,68;19,20;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16 ×2";Aufenthalt;
+0.07;WC Personal Damen;EG;3,78;7,80;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,53; F 0,48";Sanitär;
+0.08;WC Personal Herren;EG;3,78;7,80;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,53; F 0,48";Sanitär;
+0.09;WC barrierefrei;EG;5,28;9,20;2,60;Fliesen;Wandfliesen;Putz;—;T 2,16;Sanitär;
+0.10;Flur Gruppen;EG;57,60;52,80;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;"T 2,42 ×2; T 1,53; T 2,16 ×4; F 3,60";Verkehrsfläche;
+0.11;Küche;EG;29,76;22,00;2,80;Fliesen;Wandfliesen;Putz;Fliesensockel;"T 2,16; T 1,78 ×2; F 2,16 ×2";Küche;
+0.12;Spülküche;EG;8,32;11,60;2,80;Fliesen;Wandfliesen;Putz;Fliesensockel;"T 1,78; F 1,20";Küche;
+0.13;Lager Küche;EG;5,20;9,20;2,80;Fliesen;Anstrich;Putz;Fliesensockel;T 1,78;Lager;
+0.14;Speiseraum;EG;49,60;28,40;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,42; T 2,16; T 2,85; F 4,32 ×3";Aufenthalt;
+0.15;Mehrzweckraum;EG;102,00;41,00;3,50;Kautschuk;Anstrich;Abhangdecke;Holz;"T 2,42; T 2,69; T 2,85; T 1,78; F 4,32 ×4";Bewegung;
+0.16;Geräteraum;EG;12,00;14,00;3,50;Kautschuk;Anstrich;Putz;Holz;T 2,69;Lager;
+0.17;Putzmittelraum;EG;1,33;4,70;2,80;Fliesen;Anstrich;Putz;Fliesensockel;T 1,53;Nebenraum;
+0.18;Hausmeister;EG;8,96;12,00;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 1,20";Büro;
+0.19;Erste Hilfe;EG;8,40;11,60;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 1,20";Nebenraum;
+0.21;Gruppenraum;EG;46,80;27,40;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; T 1,78 ×3; T 2,85; F 4,32 ×2";Gruppe;Gruppe 1
+0.22;Nebenraum;EG;14,00;15,00;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 1
+0.23;Ruheraum;EG;20,00;18,00;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 1
+0.24;Garderobe;EG;10,80;13,80;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 1
+0.24;Garderobe Erweiterung;EG;6,00;10,00;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16;Gruppe;Gruppe 1, Anbau
+0.25;Waschraum Kinder;EG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 1
+0.26;Wickelraum;EG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 1
+0.31;Gruppenraum;EG;46,80;27,40;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; T 1,78 ×3; T 2,85; F 4,32 ×2";Gruppe;Gruppe 2
+0.32;Nebenraum;EG;14,00;15,00;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 2
+0.33;Ruheraum;EG;20,00;18,00;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 2
+0.34;Garderobe;EG;10,80;13,80;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 2
+0.35;Waschraum Kinder;EG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 2
+0.36;Wickelraum;EG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 2
+0.41;Gruppenraum;EG;49,40;28,20;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; T 1,78 ×3; T 2,85; F 4,32 ×2";Gruppe;Gruppe 3
+0.42;Nebenraum;EG;14,00;15,00;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 3
+0.43;Ruheraum;EG;20,00;18,00;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 3
+0.44;Garderobe;EG;10,80;13,80;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 3
+0.45;Waschraum Kinder;EG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 3
+0.46;Wickelraum;EG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 3
+0.51;Gruppenraum;EG;49,40;28,20;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; T 1,78 ×3; T 2,85; F 4,32 ×2";Gruppe;Gruppe 4
+0.52;Nebenraum;EG;14,00;15,00;3,00;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 4
+0.53;Ruheraum;EG;20,00;18,00;3,00;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 4
+0.54;Garderobe;EG;10,80;13,80;3,00;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 4
+0.55;Waschraum Kinder;EG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 4
+0.56;Wickelraum;EG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 4
+0.T1;Treppenhaus;EG;15,68;16,80;;Fliesen;Anstrich;Putz;Fliesensockel;"T 2,16 ×2; F 3,60";Verkehrsfläche;LH über alle Geschosse, siehe Schnitt
+1.01;Flur OG;1. OG;57,60;52,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;"T 2,16 ×14; F 3,60";Verkehrsfläche;
+1.02;Personalraum OG;1. OG;20,16;18,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16 ×2";Aufenthalt;
+1.03;Bibliothek;1. OG;22,88;19,20;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16 ×2";Aufenthalt;
+1.04;Atelier;1. OG;32,00;22,80;2,80;Linoleum;Anstrich;Putz;Holz;"T 2,16; F 4,32 ×2";Werkraum;
+1.05;Musikraum;1. OG;25,76;20,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; F 4,32";Aufenthalt;
+1.06;Therapieraum;1. OG;15,12;15,60;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Aufenthalt;
+1.07;Büro Fachberatung;1. OG;12,24;14,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Büro;
+1.08;WC Personal OG;1. OG;3,78;7,80;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,53; F 0,48";Sanitär;
+1.09;Putzmittelraum OG;1. OG;2,52;6,40;2,80;Fliesen;Anstrich;Putz;Fliesensockel;T 1,53;Nebenraum;
+1.10;Lager OG;1. OG;7,68;11,20;2,80;Linoleum;Anstrich;Putz;Holz;T 1,78;Lager;
+1.10;Lager OG Nord;1. OG;4,80;8,80;2,80;Linoleum;Anstrich;Putz;Holz;T 1,78;Lager;
+1.11;Teeküche;1. OG;7,20;10,80;2,80;Fliesen;Wandfliesen;Putz;Fliesensockel;"T 1,78; F 1,20";Küche;
+1.12;Elternraum;1. OG;15,84;16,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Aufenthalt;
+1.21;Gruppenraum;1. OG;46,80;27,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16 ×2; T 1,78 ×3; F 4,32 ×3";Gruppe;Gruppe 5
+1.22;Nebenraum;1. OG;14,00;15,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 5
+1.23;Ruheraum;1. OG;20,00;18,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 5
+1.24;Garderobe;1. OG;10,80;13,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 5
+1.25;Waschraum Kinder;1. OG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 5
+1.26;Wickelraum;1. OG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 5
+1.31;Gruppenraum;1. OG;46,80;27,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16 ×2; T 1,78 ×3; F 4,32 ×3";Gruppe;Gruppe 6
+1.32;Nebenraum;1. OG;14,00;15,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 6
+1.33;Ruheraum;1. OG;20,00;18,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 6
+1.34;Garderobe;1. OG;10,80;13,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 6
+1.35;Waschraum Kinder;1. OG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 6
+1.36;Wickelraum;1. OG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 6
+1.41;Gruppenraum;1. OG;46,80;27,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16 ×2; T 1,78 ×3; F 4,32 ×3";Gruppe;Gruppe 7
+1.42;Nebenraum;1. OG;14,00;15,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 7
+1.43;Ruheraum;1. OG;20,00;18,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 7
+1.44;Garderobe;1. OG;10,80;13,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 7
+1.45;Waschraum Kinder;1. OG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 7
+1.46;Wickelraum;1. OG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 7
+1.51;Gruppenraum;1. OG;46,80;27,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16 ×2; T 1,78 ×3; F 4,32 ×3";Gruppe;Gruppe 8
+1.52;Nebenraum;1. OG;14,00;15,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 8
+1.53;Ruheraum;1. OG;20,00;18,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 8
+1.54;Garderobe;1. OG;10,80;13,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 8
+1.55;Waschraum Kinder;1. OG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 8
+1.56;Wickelraum;1. OG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 8
+1.61;Gruppenraum;1. OG;46,80;27,40;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16 ×2; T 1,78 ×3; F 4,32 ×3";Gruppe;Gruppe 9
+1.62;Nebenraum;1. OG;14,00;15,00;2,80;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 9
+1.63;Ruheraum;1. OG;20,00;18,00;2,80;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Gruppe;Gruppe 9
+1.64;Garderobe;1. OG;10,80;13,80;2,80;Kautschuk;Anstrich;Abhangdecke;Holz;T 2,16 ×2;Gruppe;Gruppe 9
+1.65;Waschraum Kinder;1. OG;15,12;15,60;2,60;Fliesen;Wandfliesen;Putz;—;"T 1,78; T 1,53; F 1,20";Sanitär;Gruppe 9
+1.66;Wickelraum;1. OG;6,24;10,00;2,60;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;Gruppe 9
+1.T1;Treppenhaus OG;1. OG;15,68;16,80;2,95;Fliesen;Anstrich;Putz;Fliesensockel;"T 2,16 ×2; F 3,60";Verkehrsfläche;
+2.01;Flur DG;2. OG;28,00;32,00;2,50;Linoleum;Anstrich;Putz;Holz;"T 1,78 ×8; T 2,16 ×2";Verkehrsfläche;
+2.02;Fortbildung;2. OG;38,88;25,20;2,50;Linoleum;Anstrich;Abhangdecke;Holz;"T 2,16; F 2,16 ×3";Besprechung;
+2.03;Personalraum DG;2. OG;16,72;16,40;2,50;Linoleum;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Aufenthalt;
+2.04;Büro Verwaltung;2. OG;12,92;14,40;2,50;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Büro;
+2.05;Büro Träger;2. OG;12,92;14,40;2,50;Teppich;Anstrich;Abhangdecke;Holz;"T 1,78; F 2,16";Büro;
+2.06;Technik Lüftung;2. OG;26,40;20,80;2,80;Estrich;Anstrich;Sichtbeton;—;T 2,16;Technik;
+2.07;WC DG;2. OG;3,78;7,80;2,50;Fliesen;Wandfliesen;Putz;—;T 1,53;Sanitär;
+2.08;Lager DG;2. OG;10,08;12,80;2,50;Linoleum;Anstrich;Putz;Holz;T 1,78;Lager;
+2.09;Archiv DG;2. OG;12,80;14,40;2,50;Linoleum;Anstrich;Putz;Holz;T 1,78;Archiv;
+2.10;Abstellraum Dachschräge;2. OG;18,00;18,00;;Estrich;Anstrich;Putz;—;T 1,78;Lager;Dachschräge, Höhe siehe Schnitt
+2.T1;Treppenhaus DG;2. OG;15,68;16,80;2,50;Fliesen;Anstrich;Putz;Fliesensockel;T 2,16;Verkehrsfläche;

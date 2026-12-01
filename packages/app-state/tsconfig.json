@@ -1,0 +1,143 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "noEmit": false
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../abrechnung"
+    },
+    {
+      "path": "../archive"
+    },
+    {
+      "path": "../bauteilvorgaben"
+    },
+    {
+      "path": "../../modules/bim"
+    },
+    {
+      "path": "../check"
+    },
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../../modules/flaechen"
+    },
+    {
+      "path": "../gaeb"
+    },
+    {
+      "path": "../import"
+    },
+    {
+      "path": "../leistungsfaecher"
+    },
+    {
+      "path": "../list-lv"
+    },
+    {
+      "path": "../lv-export"
+    },
+    {
+      "path": "../lv-model"
+    },
+    {
+      "path": "../mengenfaecher"
+    },
+    {
+      "path": "../module-api"
+    },
+    {
+      "path": "../pdf"
+    },
+    {
+      "path": "../projekt"
+    },
+    {
+      "path": "../template"
+    },
+    {
+      "path": "../vorbemerkungen"
+    },
+    {
+      "path": "../workflow"
+    },
+    {
+      "path": "../stapel"
+    },
+    {
+      "path": "../../modules/bim-pruefung"
+    },
+    {
+      "path": "../wandler"
+    },
+    {
+      "path": "../wandler/drehscheibe"
+    },
+    {
+      "path": "../rueckimport"
+    },
+    {
+      "path": "../leselv"
+    },
+    {
+      "path": "../produkte"
+    },
+    {
+      "path": "../lv-vergleich"
+    },
+    {
+      "path": "../kosten"
+    },
+    {
+      "path": "../termine"
+    },
+    {
+      "path": "../befehle"
+    },
+    {
+      "path": "../plaene"
+    },
+    {
+      "path": "../../modules/bim-ansicht"
+    },
+    {
+      "path": "../vorlagen"
+    },
+    {
+      "path": "../uebergeordnet"
+    },
+    {
+      "path": "../qualitaet"
+    },
+    {
+      "path": "../post"
+    },
+    {
+      "path": "../ablage"
+    },
+    {
+      "path": "../datei"
+    },
+    {
+      "path": "../eigene-bausteine"
+    },
+    {
+      "path": "../ava-austausch"
+    },
+    {
+      "path": "../preisdatenbank"
+    },
+    {
+      "path": "../formblaetter"
+    },
+    {
+      "path": "../palette"
+    }
+  ]
+}

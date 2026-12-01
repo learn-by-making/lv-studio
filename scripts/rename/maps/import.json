@@ -1,0 +1,13 @@
+{
+  "package": "packages/import",
+  "names": {
+    "ErwarteteFelder": "ExpectedFields", "KopfzeilenOptionen": "HeaderRowOptions", "KopfzeilenWahl": "HeaderRowChoice",
+    "erwartet": "expected", "erwarteteIn": "expectedIn", "feld": "field", "feldSchluessel": "fieldKey", "felder": "fields",
+    "grund": "reason", "liste": "list", "punkte": "points", "teile": "parts", "ueberZahlen": "overNumbers",
+    "ueberschrift": "heading", "wahl": "choice", "wiederholt": "repeated"
+  },
+  "members": {
+    "erwarteteFelder": "expectedFields", "felder": "fields", "grund": "reason", "punkte": "points",
+    "ueberZahlen": "overNumbers", "wiederholt": "repeated", "zeile": "row"
+  }
+}

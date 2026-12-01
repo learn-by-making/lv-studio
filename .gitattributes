@@ -1,0 +1,5 @@
+# Files are stored and checked out byte for byte. The demo files in beispiele/ and the
+# golden test files are compared byte-exact (and folded into the single-file build),
+# so a checkout with core.autocrlf=true (the Git for Windows default) must not
+# rewrite their line endings.
+* -text

@@ -1,0 +1,59 @@
+name: Demo
+
+# The online demo on GitHub Pages: the free build only, with the note that it
+# is for trying out (apps/studio/src/demo.tsx). It is the same app as lv-studio.html.
+#
+# Runs when a release is published, or by hand (Actions → Demo → Run workflow).
+# Needs, once: Settings → Pages → Source „GitHub Actions"; custom domain
+# demo.lv-studio.de is set there too (a CNAME file is not used with Actions).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    name: Demo bauen
+    # Forks have no Pages of ours to deploy to.
+    if: github.repository == 'learn-by-making/lv-studio'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten
+        run: npm ci
+
+      # Same no-network check as the release files.
+      - name: Demo-Build (frei)
+        run: npm run build:demo --workspace @lv-studio/studio
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/studio/dist-demo
+
+  veroeffentlichen:
+    name: Auf Pages veröffentlichen
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

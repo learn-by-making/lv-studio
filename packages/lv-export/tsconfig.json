@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false, "types": ["node"] },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../lv-model" },
+    { "path": "../core" },
+    { "path": "../stapel" },
+    { "path": "../kosten" },
+    { "path": "../rueckimport" }
+  ]
+}

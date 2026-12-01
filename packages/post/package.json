@@ -1,0 +1,19 @@
+{
+  "name": "@lv-studio/post",
+  "version": "0.7.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "E-mails from a folder: read .eml/.msg, sort into Offene Punkte, Hinweise and Grundlagen as proposals the planner confirms.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@lv-studio/datei": "*",
+    "@lv-studio/wandler": "*",
+    "@lv-studio/archive": "*",
+    "@lv-studio/ablage": "*"
+  }
+}

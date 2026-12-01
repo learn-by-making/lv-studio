@@ -1,0 +1,10 @@
+{
+  "package": "packages/vorbemerkungen",
+  "names": {
+    "abzugsBlock": "deductionBlock", "grundlagenBlock": "foundationsBlock", "mengenBlock": "quantitiesBlock",
+    "offeneBlock": "openItemsBlock"
+  },
+  "files": {
+    "bausteine.ts": "blocks.ts", "erzeugt.ts": "generated.ts", "vorbemerkungen.test.ts": "preliminary-notes.test.ts"
+  }
+}

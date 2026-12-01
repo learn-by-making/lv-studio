@@ -1,0 +1,8 @@
+{
+  "package": "packages/core",
+  "names": {},
+  "typeMembers": {
+    "SourceValuesState": { "datei": "file", "vorher": "before", "offen": "open" },
+    "SourceValueChange": { "kurztext": "shortText", "feld": "field", "vorher": "before", "neu": "next", "differenz": "difference", "art": "kind" }
+  }
+}

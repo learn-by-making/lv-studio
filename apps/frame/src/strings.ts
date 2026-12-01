@@ -1,0 +1,536 @@
+/**
+ * The words of the layout "frame". German, impersonal (0014). The shared parts take
+ * their own words from `TEXTS` in `@lv-studio/gemeinsam`; these are the frame's: the window buttons,
+ * the dock's title line, the tabs, the LV grid, the status line, the top bar's menu and buttons, the
+ * start without a project.
+ */
+import type {
+  DockRepair,
+  DockWords,
+  DockZone,
+  LoadedStandsWords,
+  LvGridWords,
+  NoticesWords,
+  StationGroupWords,
+  StatusLineWords,
+  TabStripWords,
+  TopTabsWords,
+  WorkflowPropertiesWords,
+} from '@lv-studio/gemeinsam';
+
+const ZONE: Record<DockZone, string> = { left: 'links', right: 'rechts', top: 'oben', bottom: 'unten' };
+
+/** A window by its name on screen, else by its id. */
+const windowName = (id: string): string => (T.windows as Record<string, string>)[id] ?? id;
+
+function repaired(list: readonly DockRepair[]): string {
+  const said = new Set<string>();
+  for (const r of list) {
+    if (r.kind === 'unreadable') said.add('sie war nicht lesbar, die Fenster stehen wieder am Anfang');
+    else if (r.kind === 'unknown-window') said.add(`das Fenster „${windowName(r.window)}“ gibt es nicht mehr`);
+    else if (r.kind === 'missing-window') said.add(`das Fenster „${windowName(r.window)}“ fehlte und steht an seinem Anfangsplatz`);
+    else if (r.kind === 'zone-size') said.add(`der Bereich ${ZONE[r.zone]} ist schmaler, damit die Mitte Platz behält`);
+    else if (r.kind === 'float-rect') said.add(`das Fenster „${windowName(r.window)}“ ist wieder ganz auf dem Bildschirm`);
+    else if (r.kind === 'zone-list') said.add(`die Reihenfolge ${ZONE[r.zone]} ist neu gelesen`);
+    else if (r.kind === 'place-not-allowed') said.add(`das Fenster „${windowName(r.window)}“ steht wieder an seinem Anfangsplatz`);
+  }
+  return `Die gemerkte Fensteranordnung passte nicht mehr zu diesem Bildschirm: ${[...said].join('; ')}.`;
+}
+
+export const DOCK_WORDS: DockWords = {
+  windows: 'Fenster',
+  toggle: (title, open) => (open ? `${title} ausblenden` : `${title} einblenden`),
+  to: {
+    top: { label: 'oben andocken', sign: '⬒' },
+    left: { label: 'links andocken', sign: '◧' },
+    bottom: { label: 'unten andocken', sign: '⬓' },
+    right: { label: 'rechts andocken', sign: '◨' },
+    float: { label: 'frei schwebend', sign: '❐' },
+  },
+  large: { label: 'groß: über die ganze Mitte', sign: '⤢' },
+  unlarge: { label: 'wieder klein (Esc)', sign: '⤡' },
+  closePanel: 'ausblenden (Esc)',
+  grip: (zone) => `Rand ${ZONE[zone]} verschieben; Doppelklick setzt die Breite zurück`,
+  split: 'Grenze zwischen zwei Fenstern verschieben; Doppelklick teilt gleich auf',
+  landing: { left: 'links andocken', right: 'rechts andocken', top: 'oben andocken', bottom: 'unten andocken' },
+  fullscreen: {
+    label: 'Vollbild',
+    on: 'Vollbild: Adressleiste und Browserrand ausblenden (zurück mit Esc oder F11)',
+    off: 'Vollbild beenden (Esc)',
+    signOn: 'Vollbild',
+    signOff: 'Vollbild beenden',
+    unavailable: 'Vollbild: dieser Browser erlaubt es hier nicht (F11 geht oft trotzdem)',
+  },
+  repaired,
+};
+
+/**
+ * The window „Stationen“. Words on screen: the track is the Workflow, a Workflow node a
+ * Station, a block inside a Baustein, a Gewerk an LV.
+ */
+export const TAB_WORDS: TabStripWords = {
+  workflows: 'Stationen',
+  stations: 'Bausteine der Station',
+  noWorkflows: 'Kein LV geöffnet',
+  noStations: 'Diese Station hat noch keine Bausteine.',
+  workflowWithoutStations: 'Dieser Workflow hat keine Stationen.',
+  categories: 'Bausteine nach Kategorie',
+  noneInGroup: { sign: '–', name: 'kein Baustein' },
+};
+
+/**
+ * The four station groups in the frame: English, lower case.
+ * Deliberately English, an agreed exception to the German UI; do not translate (confirmed 30 Nov 2026).
+ */
+export const STATION_GROUP_WORDS: StationGroupWords = { eingang: 'input', uebersetzt: 'data', arbeit: 'work', ausgabe: 'output', ohne: 'ohne Gruppe' };
+
+/** The words of the shared LV grid (`LvGridWords`): plain impersonal German, most of them Stapel's. */
+const LV_GRID: LvGridWords = {
+  // „Tabelle | Baum“ as two buttons, the long text a column to switch on.
+  views: {
+    group: 'Ansicht',
+    names: { tabelle: 'Tabelle', baum: 'Baum' },
+    tips: {
+      tabelle: 'Das LV als Tabelle',
+      baum: 'Das LV als Baum: Titel zum Aufklappen, Menge, EP, GP; ein Doppelklick öffnet die Position',
+    },
+    longColumn: { label: 'Langtext', tip: 'Spalte Langtext zeigen oder ausblenden' },
+    allLong: { open: 'Langtexte auf', close: 'Langtexte zu', tip: 'Alle Langtexte aufklappen, oder wieder auf eine Zeile' },
+  },
+  // The Eingabemodus (screen half): value, Enter, next row; a typed 0 is no value.
+  typing: {
+    button: 'Eingabemodus',
+    tip: 'Menge oder EP Zeile für Zeile eintippen: Wert, Enter, nächste Zeile',
+    columns: { menge: 'Menge', ep: 'EP' },
+    scopes: { fehlt: 'nur fehlende', alle: 'alle Positionen' },
+    reason: 'Grund / Quelle',
+    start: 'Beginnen',
+    cancel: 'Abbrechen',
+    running: (column, left, reason) => `Eingabemodus ${column} · noch ${left} · Grund / Quelle: ${reason || 'ohne Angabe'}`,
+    end: 'Beenden',
+    input: (column, oz) => `${column} ${oz}`,
+  },
+  // „Tabula rasa“: one question, then one undo step.
+  gone: {
+    button: (n) => `${n} entfallene entfernen`,
+    question: (n) => `${n === 1 ? '1 entfallene Position' : `${n} entfallene Positionen`} entfernen?`,
+    yes: 'Entfernen',
+    no: 'Abbrechen',
+  },
+  // Baum: a double-click opens the position, where it is edited.
+  window: { title: (oz) => `Position ${oz}`, reason: 'Grund / Quelle', save: 'Übernehmen', close: 'Schließen' },
+  // Titel and Untertitel from the grid, the icon „Gliederung“.
+  outline: {
+    button: 'Gliederung',
+    tip: 'Gliederung: Titel, OZ-Maske und neu nummerieren',
+    panel: 'Gliederung und Nummerierung',
+    close: 'Schließen',
+    group: 'Titel einfügen',
+    menu: 'Titel einfügen',
+    insert: { before: 'Titel davor', after: 'Titel danach', sub: 'Untertitel' },
+    tips: {
+      before: 'Einen Titel vor dem Titel der Cursorzeile einfügen',
+      after: 'Einen Titel nach dem Titel der Cursorzeile einfügen',
+      sub: 'Einen Untertitel einfügen; enthält der Titel Positionen, wandern sie ab der Cursorzeile darunter',
+    },
+    noTitle: 'Keine Zeile gewählt: erst eine Position anklicken.',
+    preview: {
+      head: 'Vorschau',
+      ozNew: 'OZ neu',
+      changed: (oz) => `→ ${oz}`,
+      fresh: 'neu',
+      summary: (titles, positions) =>
+        [
+          titles > 0 ? `${titles === 1 ? '1 Titel bekommt' : `${titles} Titel bekommen`} eine neue OZ` : '',
+          positions > 0 ? `${positions === 1 ? '1 Position bekommt' : `${positions} Positionen bekommen`} eine neue OZ` : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      mask: 'die OZ-Maske bekommt eine Untertitel-Ebene',
+      take: 'übernehmen',
+      drop: 'verwerfen',
+      dropped: 'Verworfen: LV und OZ-Maske bleiben, wie sie waren.',
+    },
+  },
+  // Baum as in AVA programs: the LV row on top, a sign per Positionsart (as in Klassisch).
+  tree: {
+    lvRow: 'LV',
+    net: 'Netto',
+    vat: (rate) => `MwSt ${String(rate).replace('.', ',')} %`,
+    gross: 'Brutto',
+    kindSigns: { normal: 'N', bedarf: 'B', wahl: 'W', zulage: 'Z', ausfuehrungsbeschreibung: 'A', text: 'T', dokument: 'D' },
+    kindNames: {
+      normal: 'Normalposition',
+      bedarf: 'Bedarfsposition',
+      wahl: 'Wahlposition',
+      zulage: 'Zulageposition',
+      ausfuehrungsbeschreibung: 'Ausführungsbeschreibung',
+      text: 'Hinweistext',
+      dokument: 'Dokument',
+    },
+  },
+  table: 'Leistungsverzeichnis',
+  cols: {
+    oz: 'OZ',
+    art: 'Art',
+    short: 'Kurztext',
+    long: 'Langtext',
+    qty: 'Menge',
+    unit: 'Einheit',
+    ep: 'EP',
+    gp: 'GP',
+    kg: 'KG',
+    sync: 'Sync',
+    src: 'Herkunft',
+    status: 'Status',
+  },
+  // A missing value is the en dash, bold and red (frame.css); its name stays „fehlt“.
+  missing: '–',
+  missingName: 'fehlt',
+  checkMarks: { label: 'Prüfmarken', tip: 'Fehlende Werte und Prüfmarken hervorheben' },
+  // Prüfmarken set by hand: „!“ bold in the one red, named „Prüfmarke“ and its note.
+  marks: {
+    sign: '!',
+    name: (notes) => (notes.length === 0 ? 'Prüfmarke' : `Prüfmarke: ${notes.join('; ')}`),
+    head: 'Prüfmarken',
+    none: 'Keine Prüfmarke an dieser Position.',
+    places: { position: 'Position', quantity: 'Menge', unitPrice: 'EP', shortText: 'Kurztext', longText: 'Langtext', unit: 'Einheit' },
+    set: (place) => `Prüfmarke setzen: ${place}`,
+    newNote: 'Notiz zur neuen Prüfmarke (nach Wunsch)',
+    note: 'Notiz',
+    setAt: (when) => `gesetzt ${when}`,
+    doneAt: (when) => `erledigt ${when}`,
+    open: 'offen',
+    done: 'erledigt',
+    reopen: 'wieder offen',
+    remove: 'entfernen',
+    toItem: 'als offenen Punkt aufnehmen',
+    inItems: 'als offener Punkt aufgenommen',
+    itemTopic: (place, note) => note ?? `Prüfmarke: ${place} prüfen`,
+    itemAdded: (oz) => `Offener Punkt aufgenommen: ${oz}`,
+    already: (place) => `${place}: hier steht schon eine offene Prüfmarke. Die Notiz steht in „Eigenschaften“.`,
+  },
+  noQuantity: 'Diese Positionsart hat keine Menge und keinen Preis.',
+  withoutGp: 'ohne GP',
+  notInSum: 'nicht in der Summe',
+  edited: 'von Hand geändert',
+  conflict: 'Konflikt',
+  manual: 'von Hand',
+  newShort: 'Neue Position',
+  preamble: 'Vorbemerkung',
+  fromRooms: (n, one, many) => `aus ${n} ${n === 1 ? one : many}`,
+  subject: { raum: 'Raum', tuer: 'Tür', einbau: 'Einbau', bauteil: 'Bauteil' },
+  subjects: { raum: 'Räumen', tuer: 'Türen', einbau: 'Einbauten', bauteil: 'Bauteilen' },
+  skipped: (n) => `${n} übersprungen`,
+  status: { konflikt: 'Konflikt', manuell: 'von Hand', geaendert: 'geändert', neu: 'neu' },
+  titleCount: (n) => `${n} Position${n === 1 ? '' : 'en'}`,
+  expand: (title) => `${title} aufklappen`,
+  collapse: (title) => `${title} zuklappen`,
+  sum: 'Summe netto',
+  noPrices: 'noch keine Preise',
+  unlockAsk: (n) => `berechnet aus ${n} ${n === 1 ? 'Zeile' : 'Zeilen'}. Enter: von Hand überschreiben, Esc: lassen`,
+  reasonLabel: 'Grund / Quelle',
+  reasonHint: 'Nach Wunsch. Enter übernimmt, Esc bricht ab.',
+  moreColumns: (n) => `+ ${n} ${n === 1 ? 'Spalte' : 'Spalten'}`,
+  hiddenColumns: (names) => `Ausgeblendet: ${names}`,
+  hiddenHead: 'Ausgeblendet, die Breite reicht nicht',
+  hiddenNote: 'Eine gezeigte Spalte macht die Tabelle breiter als das Fenster; sie scrollt dann waagrecht.',
+  showColumn: 'zeigen',
+  hideColumn: (name) => `Spalte ${name} wieder ausblenden`,
+  resize: (name) => `Breite der Spalte ${name}: ziehen, Doppelklick setzt zurück`,
+  grip: 'Zeile verschieben: am Griff ziehen (Alt kopiert), oder Alt + Pfeil nach oben oder unten',
+  noLv: 'Noch kein LV.',
+  noHit: '0 Treffer',
+  partial: 'Offene Bausteine',
+  // The keys are the table's tooltip, not a line under it (no explaining text on the surface).
+  keys: 'Pfeiltasten bewegen · Enter bearbeitet · Esc bricht ab · Tab nächste Zelle · Entf löscht · + neue Position · ! Prüfmarke · Strg+X/C/V/D · am Griff ziehen verschiebt, Alt kopiert',
+  folds: {
+    group: 'Titelansicht',
+    names: { titel: 'Nur die Titel', einzeln: 'Titel einzeln öffnen', offen: 'Ganzes LV offen' },
+    tips: {
+      titel: 'Nur die Titel: alle Titel zu, ein Klick auf einen Titel öffnet ihn',
+      einzeln: 'Titel einzeln: ein Titel ist offen, ein Klick auf einen anderen öffnet ihn und schließt den ersten',
+      offen: 'Ganzes LV: alle Titel offen',
+    },
+  },
+  size: {
+    group: 'Zeilenhöhe und Schriftgröße',
+    rowSmaller: 'Zeilenhöhe kleiner',
+    rowBigger: 'Zeilenhöhe größer',
+    textSmaller: 'Schrift kleiner',
+    textBigger: 'Schrift größer',
+    row: (px) => `${px} px`,
+    text: (px) => `${px} px`,
+  },
+  commands: {
+    noCount: 'Keine Zahl. Unverändert.',
+    justificationMissing: 'Ohne Grund wird kein berechneter Wert überschrieben.',
+    // „Grund / Quelle“ may stay empty: no reason is made up, the log says „ohne Angabe“.
+    quantityReason: '',
+    priceReason: '',
+    textReason: 'Text im Blatt bearbeitet',
+    newTitle: 'Neuer Titel',
+    copied: (n, cut) => `${n} ${n === 1 ? 'Position' : 'Positionen'} ${cut ? 'ausgeschnitten' : 'kopiert'}`,
+  },
+  parts: {
+    values: 'Werte',
+    quantity: 'Menge',
+    unitPrice: 'EP',
+    totalPrice: 'GP',
+    breakdown: 'Rechenweg',
+    noFormula: 'Von Hand angelegt, keine Rechnung dahinter.',
+    lumpSum: 'Pauschal: die Menge ist 1, die Zeilen sagen, was sie abdeckt.',
+    componentId: 'Bauteil-ID',
+    section: 'Bauabschnitt',
+    deduction: 'Abzug',
+    more: (n) => `alle ${n} Zeilen zeigen`,
+    less: 'weniger zeigen',
+    skipped: 'Übersprungen:',
+    // The sentence under „Übersprungen“ goes (no repeated sentence about a missing value).
+    skippedNote: '',
+    manualHead: 'Werte von Hand',
+    fields: { shortText: 'Kurztext', longText: 'Langtext', quantity: 'Menge' },
+    original: 'Original',
+    reason: 'Grund / Quelle',
+    noReason: 'ohne Angabe',
+    when: 'gesetzt',
+    reset: 'auf Quellwert zurücksetzen',
+    historyHead: 'Verlauf',
+    noHistory: 'Noch keine Änderung und kein Eintrag im Protokoll für diese Position.',
+    conflictHead: (field) => `Konflikt: ${field}`,
+    conflictLead: 'Die Quelle hat sich geändert, der Wert war von Hand gesetzt. Hier wird entschieden.',
+    fromSource: 'Quelle',
+    fromManual: 'von Hand',
+    takeSource: 'Quelle übernehmen',
+    keepManual: 'von Hand behalten',
+    kindConflictHead: 'Konflikt: Positionsart',
+    kindConflictText: (source, manual) => `Die Quelle sagt jetzt „${source}“, von Hand steht „${manual}“.`,
+    kindSource: (word) => `„${word}“ aus der Quelle übernehmen`,
+    kindManual: (word) => `„${word}“ behalten`,
+    priceHead: 'Einheitspreis',
+    priceConflict: 'Konflikt beim EP',
+    sourceHead: 'Quelle',
+    newFromSource: 'neu aus der Quelle',
+    noPosition: 'Diese Position gibt es im offenen LV nicht (mehr).',
+    textHead: 'Text',
+  },
+};
+
+/** The status line under the work area. */
+export const STATUS_WORDS: StatusLineWords = {
+  line: 'Statuszeile',
+  path: 'Ort im Projekt',
+  separator: '/',
+  sum: 'Summe netto',
+  noPrices: 'noch keine Preise',
+  open: (quantities, prices, marks = 0) =>
+    `offen: ${[
+      quantities > 0 ? `${quantities} ${quantities === 1 ? 'Menge' : 'Mengen'}` : '',
+      prices > 0 ? `${prices} ${prices === 1 ? 'Preis' : 'Preise'}` : '',
+      marks > 0 ? `${marks} ${marks === 1 ? 'Prüfmarke' : 'Prüfmarken'}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')}`,
+  stand: (file) => `Stand: ${file}`,
+  more: 'mehr',
+  moreTip: 'Ort, Zustand, Offenes und die letzte Meldung zeigen',
+};
+
+/** How many, before a kind's word; nothing where the source does not count. */
+const many = (n: number | undefined, one: string, more: string) => (n === undefined ? more : `${n} ${n === 1 ? one : more}`);
+
+/** „Hinweise“ in the top bar: the button, its list, the word for each kind of notice. */
+export const NOTICES_WORDS: NoticesWords = {
+  button: 'Hinweise',
+  count: (n) => `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}`,
+  sign: '!',
+  // The narrow top bar: the count alone after the sign; without notices the sign alone.
+  short: (n) => (n === 0 ? '!' : String(n)),
+  tip: (n) => (n === 0 ? 'Keine Hinweise zum offenen Workflow' : `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'} zum offenen Workflow zeigen`),
+  none: 'Keine Hinweise.',
+  // Each notice names its task (the words agreed on 22 Nov 2026).
+  kind: {
+    nichtGelaufen: () => 'Fehler beheben',
+    konflikt: (n) => `${many(n, 'Konflikt', 'Konflikte')} entscheiden`,
+    regeln: (n) => `${many(n, 'Regel', 'Regeln')} bestätigen`,
+    pruefen: (n) => `${many(n, 'Meldung', 'Meldungen')} klären`,
+    befunde: (n) => `${many(n, 'Befund', 'Befunde')} prüfen`,
+    checkpoint: () => 'Prüfpunkt bestätigen',
+    pruefmarken: (n) => `${many(n, 'Prüfmarke', 'Prüfmarken')} erledigen`,
+    nichtAktuell: (n) => `↻ ${many(n, 'Baustein', 'Bausteine')} aktualisieren`,
+    ordner: () => 'Projektordner abgleichen',
+  },
+  more: (n) => `(und ${n} weitere)`,
+  open: 'Dorthin wechseln',
+  // Missing values are no notices: one section, not counted at the button.
+  missingHead: 'Fehlende Werte',
+  missing: {
+    mengen: (n) => `${n} ${n === 1 ? 'Menge' : 'Mengen'}`,
+    preise: (n) => `${n} ${n === 1 ? 'Einheitspreis' : 'Einheitspreise'}`,
+    vorlagen: (n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'} ohne Positionsvorlage`,
+    sonstige: (n) => `${n} weitere`,
+  },
+  // Work in the other Workflows, one line each; never mixed into the open Workflow's list.
+  others: {
+    head: 'Andere Workflows',
+    line: (n, w) => `${n} in ${w}`,
+    tip: (n, w) => `${w}: ${n} ${n === 1 ? 'Station braucht' : 'Stationen brauchen'} Arbeit. Dorthin wechseln`,
+  },
+};
+
+/** „Eigenschaften“ while nothing is selected: the open Workflow itself. */
+export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
+  kind: 'Art',
+  lv: 'LV',
+  projectWide: 'ganzes Projekt',
+  stations: 'Stationen',
+  station: 'Station',
+  hint: 'Eine Station, einen Baustein oder eine Zeile im LV anklicken: hier stehen dann ihre Eigenschaften.',
+  none: 'Kein Workflow geöffnet.',
+};
+
+/** „Grundlagen“: what is loaded, per LV. */
+export const LOADED_STANDS_WORDS: LoadedStandsWords = {
+  title: 'Geladen',
+  none: 'Noch nichts geladen.',
+  kind: {
+    raumliste: 'Raumliste',
+    tuerliste: 'Türliste',
+    einbauten: 'Einbauten',
+    liste: 'Liste',
+    mengenfaecher: 'Bauteilliste',
+    ifc: 'IFC-Modell',
+    bausteindatei: 'Datei',
+  },
+  noFileName: 'ohne Dateinamen',
+  inBlock: (block) => `im Baustein „${block}“`,
+  loaded: (iso) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime()) ? `geladen am ${d.toLocaleDateString('de-DE')}` : 'Ladezeit nicht vermerkt';
+  },
+};
+
+/** The Workflow tabs of the top bar: one per Workflow of the open LV and of the project. */
+export const TOP_TABS_WORDS: TopTabsWords = {
+  row: 'Workflows',
+  more: { sign: (n) => `${n} »`, name: (n) => `${n} weitere ${n === 1 ? 'Workflow' : 'Workflows'}` },
+  work: { sign: '•', name: 'braucht Arbeit' },
+};
+
+export const T = {
+  app: 'LV-Studio',
+  /** The occasion a recalculation names in the log. */
+  occasion: 'Rahmen',
+  windows: { stationen: 'Stationen', fahrplan: 'Fahrplan', baukasten: 'Baukasten', eigenschaften: 'Eigenschaften' },
+  /** The window switches in a narrow top bar: the first letter; the full word stays their name and tooltip. */
+  windowsShort: { stationen: 'S', fahrplan: 'F', baukasten: 'B', eigenschaften: 'E' },
+  /** The two views of the window „Stationen“, two buttons in its title line. */
+  stationsView: { group: 'Ansicht', stationen: 'Stationen', kategorie: 'Kategorie' },
+  /** At the right end of the status line: the frame is one example surface; short when the line is narrow. */
+  example: { long: 'Beispiel-Oberfläche', short: 'Beispiel' },
+  /** The menu „LV-Studio ▾“ at the left of the top bar. No examples: a demo project is opened like any other. */
+  menu: {
+    button: 'LV-Studio',
+    name: 'Projekt',
+    newProject: 'Neues Projekt',
+    open: 'Projekt öffnen …',
+    save: 'Speichern',
+    noProject: 'Es ist kein Projekt offen.',
+    /** The LV's undo history (the store's `undoLv`/`redoLv`), one step at a time. */
+    undo: 'Rückgängig',
+    redo: 'Wiederholen',
+    undoKey: 'Strg+Z',
+    redoKey: 'Strg+Y',
+    nothingToUndo: 'Es gibt nichts rückgängig zu machen.',
+    nothingToRedo: 'Es gibt nichts zu wiederholen.',
+    /** While a cell of the LV grid is being edited, its field has Strg+Z; the two entries wait. */
+    cellOpen: 'Erst die Eingabe in der Zelle abschließen (Enter) oder verwerfen (Esc).',
+    /** The page „Unterlagen“ (what is loaded, and the shared `FilingTool`: folder, files, folder plan, backups). */
+    folder: 'Projektordner …',
+    /** The page „Gliederung und Nummerierung“ of the open LV (the shared `StructureEditor`). */
+    structure: 'Gliederung und Nummerierung …',
+    /** The info view (`AboutLvStudio`, fixed wording) in a window. */
+    about: 'Über LV-Studio',
+  },
+  /** The right of the top bar. */
+  top: {
+    hints: 'Hinweise',
+    search: 'Suchen und Befehle',
+    searchKey: 'Strg K',
+    searchTip: 'Suchen und Befehle (Strg+K)',
+    /** The sign button between the window switches and full screen: its name says where it leads. */
+    toDark: 'Dunkel',
+    toLight: 'Hell',
+  },
+  /** The LV after „LV-Studio ▾“: its name with a list of every LV of the project. */
+  lv: {
+    tip: (name: string) => `LV „${name}“: anderes LV wählen`,
+    list: 'LVs des Projekts',
+    search: 'LV suchen',
+    none: 'Kein LV gefunden',
+    /** An LV whose Workflows need work: the count beside its name, and in its name. */
+    work: (n: number) => `${n} ${n === 1 ? 'Workflow braucht' : 'Workflows brauchen'} Arbeit`,
+    newLv: 'Neues LV',
+    newName: 'Name des neuen LV',
+  },
+  /** The plus behind the Workflow tabs: the Workflows this LV does not have yet. */
+  add: {
+    tip: 'Workflow hinzufügen',
+    none: 'Alle Workflows sind angelegt',
+    /** Step 3: the palette's whole Workflows (entries of kind phase), and a palette file. */
+    palette: 'Aus der Palette',
+    file: 'Aus Datei laden …',
+    /** An entry of kind workflow is one Station: the plus does not put it in. */
+    station: (name: string) => `„${name}“ ist eine Station: im Baukasten einsetzen.`,
+    /** A second LV-Erstellung is refused until the engine allows one. */
+    lvExists: (lv: string) => `LV-Erstellung gibt es in ${lv} schon.`,
+    unknown: 'Dieser Eintrag ist nicht in der Palette.',
+  },
+  /** Another LV without the open Workflow: one line in the middle and the button that creates it. */
+  missing: {
+    line: (workflow: string, lv: string) => `${workflow} gibt es in ${lv} noch nicht.`,
+    create: (workflow: string) => `${workflow} anlegen`,
+  },
+  /** The Beta's cut: the mark in the top bar, and what is not in the Beta. */
+  /** „Oberfläche öffnen“ or a jump to the page already shown. */
+  shownAlready: (name: string | null) => (name ? `${name} ist schon offen.` : 'Diese Seite ist schon offen.'),
+  beta: {
+    mark: (version: string) => `Beta ${version}`,
+    markTip: 'Diese Fassung ist eine Beta: was noch nicht dabei ist, steht als „in Vorbereitung“.',
+    pageOut: (page: string) => `${page} ist in der Beta nicht dabei (in Vorbereitung).`,
+    workflowOut: (workflow: string) => `${workflow} ist in der Beta nicht dabei (in Vorbereitung).`,
+    /** The plus when only Vergabe or Abrechnung are missing: „Alle Workflows sind angelegt“ would not be true. */
+    plusNone: 'Eigene Workflows und weitere Workflow-Vorlagen kommen nach der Beta.',
+  },
+  /** The Fahrplan's legend, opened by a button in the window's title line. */
+  legend: { label: 'Legende', open: 'Legende des Fahrplans zeigen', close: 'Legende schließen (Esc)' },
+  /** The LV grid in the middle and its row parts in „Eigenschaften“. */
+  lvGrid: LV_GRID,
+  empty: {
+    title: 'Kein Projekt offen',
+    text: 'Ein Projekt öffnen, ein neues anlegen oder ein Beispiel laden.',
+    newName: 'Neues Projekt',
+    newTrade: 'Gewerk 1',
+    create: 'Neues Projekt',
+    open: 'Projekt öffnen …',
+  },
+  /** Said in the middle where the frame has no screen yet. */
+  notYet: {
+    track: 'Diesen Workflow zeigt LV-Studio in dieser Version noch nicht.',
+    page: (title: string) => `${title}: diese Seite ist in dieser Version von LV-Studio noch in Vorbereitung.`,
+  },
+  back: '← zurück zum Baustein',
+  /** The way back from a page opened from the top bar or the menu. */
+  backToTable: '← zurück zur Tabelle',
+  /**
+   * The tab and the page „Unterlagen“: Grundlagen and Ablage on one page — what is
+   * loaded, then the project folder, its files, the folder plan and the backups.
+   */
+  documents: { tab: 'Unterlagen', title: 'Unterlagen', filing: 'Ablage' },
+  message: {
+    created: 'Neues Projekt angelegt',
+    opened: (name: string) => `${name} geöffnet`,
+    notOpened: (name: string, reason: string) => `${name} nicht geöffnet: ${reason}`,
+    close: 'Meldung schließen',
+  },
+};

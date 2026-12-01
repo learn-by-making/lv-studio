@@ -1,0 +1,8 @@
+{
+  "package": "packages/workflow",
+  "names": {},
+  "typeMembers": {
+    "Workflow": { "positionen": "positions" },
+    "ModuleMemory": { "bruecken": "bridges" }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "package": "packages/tipps",
+  "names": {},
+  "typeMembers": {
+    "TipSwitches": { "aus": "off", "modulAus": "modulesOff" }
+  }
+}

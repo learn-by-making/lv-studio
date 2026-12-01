@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA81/3.2">
+ <GAEBInfo><Version>3.2</Version><Date>2026-09-14</Date><ProgSystem>Büro Muster Architekten, Vorlagenpflege (fiktiv)</ProgSystem></GAEBInfo>
+ <PrjInfo><NamePrj>Büro-Standard Maler (Vorlage)</NamePrj><LblPrj>Büro-Standard Maler (Vorlage) – Malerarbeiten – Bürovorlage</LblPrj></PrjInfo>
+ <Award><DP>81</DP><BoQ><BoQInfo><Name>Malerarbeiten – Bürovorlage</Name></BoQInfo><BoQBody>
+  <BoQCtgy RNoPart="1"><LblTx>Malerarbeiten</LblTx><BoQBody>
+   <BoQCtgy RNoPart="01"><LblTx><p><span>Vorarbeiten</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Untergrund vor Beginn der Arbeiten auf Tragfähigkeit, Feuchte und Verschmutzung prüfen.</span></p><p><span>Bedenken schriftlich vor Arbeitsbeginn mitteilen.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Untergrund prüfen</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0020"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Fertige Bauteile, Fenster, Böden und Einbauten vor Verschmutzung schützen, Schutz nach Abschluss entfernen.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Abdecken und Schützen</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0030"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Lose und nicht tragfähige Altanstriche entfernen, Schutt entsorgen.</span></p><p><span>Umfang nach Bemusterung festlegen.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Altanstrich entfernen</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0040"><QU>m</QU><Description><CompleteText><DetailTxt><Text><p><span>Haarrisse und Fugen im Putz öffnen, füllen und beischleifen.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Risse schließen</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="02"><LblTx><p><span>Wandflächen</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Tiefgrund auf saugende Untergründe auftragen, auf den Folgeanstrich abgestimmt.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Grundierung Wand</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0020"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Zweimaliger Anstrich mit Innendispersion, matt, Farbton nach Wahl der Bauherrschaft.</span></p><p><span>Nassabriebklasse und Deckvermögen nach Angabe der Bauherrschaft.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Dispersionsanstrich Wand</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0030"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Zweimaliger Anstrich mit Dispersionssilikatfarbe auf mineralischem Putz, matt, weiß.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Silikatanstrich Wand</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0040"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Anstrich mit scheuerbeständiger Latexfarbe in Teeküchen und Nebenräumen.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Latexanstrich Wand, Nassbereich</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0050"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Zulage zu 02.0020 für kräftige Farbtöne mit zusätzlichem Anstrich.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Zulage Farbton kräftig</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="03"><LblTx><p><span>Deckenflächen</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Zweimaliger Anstrich auf Gipskarton oder Putz, matt, weiß.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Dispersionsanstrich Decke</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0020"><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Lasierender Anstrich auf Sichtbeton, Probefläche vorab.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Anstrich Sichtbetondecke</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="04"><LblTx><p><span>Stundenlohnarbeiten</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><QU>h</QU><Description><CompleteText><DetailTxt><Text><p><span>Stundenlohnarbeiten nur auf schriftliche Anordnung der Bauleitung.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Stundenlohn Facharbeiter</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+  </BoQBody></BoQCtgy>
+ </BoQBody></BoQ></Award>
+</GAEB>

@@ -1,0 +1,6 @@
+{
+  "package": "modules/bim-ansicht",
+  "names": {},
+  "members": { "exakt": "exact", "nichtExakt": "notExact", "mitHuellquader": "withBoundingBox", "ohneGeometrie": "noGeometry" },
+  "files": { "beispiele.test.ts": "examples.test.ts", "grundriss.ts": "floor-plan.ts" }
+}

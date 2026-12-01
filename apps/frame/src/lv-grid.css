@@ -1,0 +1,1001 @@
+/*
+ * The LV grid of the frame in the look of a spreadsheet (after the Referenz-LV in Excel,
+ * `beispiele/lindenhof/16_Referenz-LV_Bodenbelag_Lindenhof.xlsx`):
+ * compact and plain, narrow rows, square corners, a grey head, a full grid of hairlines, Titel bold
+ * without a ground, one text size in the bar, the table, the tree and the position window, the current
+ * cell in a frame with the small square at its corner. It selects
+ * only by the grid's data-* attributes (the contract at the top of apps/gemeinsam/src/lv-grid.tsx).
+ * Colours come from custom properties the skin sets; the fallbacks are ink, greys and one pastel
+ * highlight. Status is never colour alone: „fehlt“, „Konflikt“, ✎ are words and signs, colour repeats them.
+ * Row height and text size come from the grid itself (--lv-grid-row, --lv-grid-text). No motion but the
+ * small press of a bar button.
+ */
+
+[data-lv-grid] {
+  --lvg-ink: var(--ink, #1f1f29);
+  --lvg-quiet: var(--quiet, #6b6b76);
+  --lvg-paper: var(--paper, #ffffff);
+  --lvg-line: var(--line, #d9d9df);
+  --lvg-line-strong: var(--line-strong, #b9b9c3);
+  --lvg-head: var(--head, #f0f0f2);
+  --lvg-title: var(--title-row, #f6f6f7);
+  --lvg-mark: var(--mark, #dce6f8);
+  --lvg-mark-edge: var(--mark-edge, #8ea5d6);
+  /* keyboard focus: at least 3 : 1 against the sheet (the skin sets --focus) */
+  --lvg-focus: var(--focus, var(--lvg-mark-edge));
+  --lvg-pop-shadow: var(--pop-shadow, 0 4px 14px rgb(0 0 0 / 0.12));
+  --lvg-row: var(--lv-grid-row, 22px);
+  --lvg-text: var(--lv-grid-text, 14px);
+  color: var(--lvg-ink);
+  font-size: var(--lvg-text);
+  min-width: 0;
+}
+
+/* ---------- the bar: Stapel's view buttons, the title views, row height and text size ---------- */
+
+[data-lv-grid-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 2px 0 4px;
+  font-size: var(--lvg-text);
+}
+/* one text size everywhere in the grid: the Design's small and quiet classes do not shrink it */
+[data-lv-grid] * {
+  font-size: inherit;
+}
+[data-lv-grid-bar] [data-pa-leiste] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+[data-lv-grid-bar] [role='group'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+[data-lv-grid-bar] button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: calc(var(--lvg-row) + 2px);
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--lvg-ink);
+  font: inherit;
+  cursor: pointer;
+}
+[data-lv-grid-bar] button {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+[data-lv-grid-bar] button:not(:disabled):active {
+  transform: scale(0.97);
+}
+[data-lv-grid-bar] button[aria-pressed='true'] {
+  border-color: var(--lvg-mark-edge);
+  background: var(--lvg-mark);
+  font-weight: 600;
+}
+[data-lv-grid-bar] button:disabled {
+  color: var(--lvg-quiet);
+  cursor: default;
+  opacity: 0.5;
+}
+[data-lv-grid-bar] button:focus-visible {
+  outline: 2px solid var(--lvg-focus);
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-lv-grid-bar] button:not(:disabled):hover {
+    border-color: var(--lvg-line-strong);
+  }
+}
+[data-lv-grid-size] output {
+  min-width: 3.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--lvg-quiet);
+}
+[data-lv-grid-sign] {
+  flex: none;
+}
+
+/* ---------- the table ---------- */
+
+[data-lv-grid-scroll] {
+  overflow: auto;
+  max-width: 100%;
+}
+[data-lv-grid-table]:focus {
+  outline: none;
+}
+[data-lv-grid-table]:focus-visible {
+  outline: 1px solid var(--lvg-focus);
+  outline-offset: -1px;
+}
+[data-lv-grid-table] {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  line-height: calc(var(--lvg-row) - 5px);
+  font-size: var(--lvg-text);
+}
+[data-lv-grid-table] th,
+[data-lv-grid-table] td {
+  border: 1px solid var(--lvg-line);
+  padding: 1px 4px;
+  height: var(--lvg-row);
+  box-sizing: border-box;
+  vertical-align: top;
+  text-align: left;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+[data-lv-grid-table] [data-n] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the grey head, fixed while the rows scroll */
+[data-lv-grid-table] thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--lvg-head);
+  font-weight: 500;
+  border-bottom-color: var(--lvg-line-strong);
+  white-space: nowrap;
+  overflow: visible;
+}
+[data-lv-grid-resize] {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 3;
+}
+[data-lv-grid-more],
+[data-lv-grid-unshow] {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 3px;
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: calc(var(--lvg-row) - 8px);
+  cursor: pointer;
+}
+[data-lv-grid-more][aria-expanded='true'] {
+  box-shadow: inset 0 -2px 0 var(--lvg-mark-edge);
+}
+[data-lv-grid-hidden] {
+  position: absolute;
+  z-index: 5;
+  margin-top: 4px;
+  min-width: 240px;
+  padding: 6px 8px;
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 4px;
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+  font-weight: 400;
+  white-space: normal;
+}
+[data-lv-grid-hidden] p {
+  margin: 2px 0 6px;
+  color: var(--lvg-quiet);
+  font-size: 0.9em;
+}
+[data-lv-grid-hidden] button {
+  display: block;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--lvg-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-lv-grid-hidden] button:hover {
+    background: var(--lvg-head);
+  }
+}
+
+/* ---------- rows ---------- */
+
+/* a Titel: bold, one row high, no ground (as in the Referenz-LV) */
+[data-lv-grid-row='titel'] td {
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-lv-grid-toggle] {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--lvg-ink);
+  font: inherit;
+  cursor: pointer;
+}
+[data-lv-grid-row='summe'] td {
+  border-top: 3px double var(--lvg-ink);
+  font-weight: 600;
+}
+[data-lv-grid-row='position'][aria-selected='true'] td,
+[data-lv-grid-row='dokument'][aria-selected='true'] td {
+  background: var(--lvg-mark);
+}
+/* the cursor row: a line at its left edge (not colour alone: the current cell carries a frame) */
+[data-lv-grid-row='position'][data-cur] td:first-child {
+  box-shadow: inset 3px 0 0 var(--lvg-mark-edge);
+}
+/* the current cell: a frame and the small square of a spreadsheet at its lower right corner */
+[data-lv-grid-cell][data-cur] {
+  position: relative;
+  background: var(--lvg-paper);
+  box-shadow: inset 0 0 0 2px var(--lvg-ink);
+}
+[data-lv-grid-cell][data-cur]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--lvg-ink);
+  box-shadow: -1px -1px 0 var(--lvg-paper);
+}
+[data-lv-grid-row][data-drop='before'] td {
+  box-shadow: inset 0 2px 0 var(--lvg-ink);
+}
+[data-lv-grid-row][data-drop='after'] td {
+  box-shadow: inset 0 -2px 0 var(--lvg-ink);
+}
+/* a conflict is a word in the row; the left edge repeats it */
+[data-lv-grid-row][data-conflict] td:first-child {
+  border-left: 3px double var(--lvg-ink);
+}
+
+/* ---------- cells ---------- */
+
+[data-lv-grid-cell][data-missing] {
+  font-weight: 600;
+  font-style: italic;
+}
+/*
+ * A missing value is the en dash, bold and red, always; its name stays „fehlt“ (aria-label,
+ * tooltip). The red is the skin's one red (--missing); without it the ink.
+ */
+[data-lv-grid-missing] {
+  color: var(--missing, var(--lvg-ink));
+  font-style: normal;
+  font-weight: 700;
+}
+/* „Prüfmarken“ on: every missing value framed in red on a light red ground, the title notes red as well */
+[data-lv-grid][data-lv-grid-marks='on'] td[data-missing] {
+  background: var(--missing-ground, var(--lvg-title));
+  box-shadow: inset 0 0 0 1.5px var(--missing, var(--lvg-ink));
+}
+[data-lv-grid][data-lv-grid-marks='on'] [data-lv-grid-gaps] {
+  color: var(--missing, var(--lvg-ink));
+  font-weight: 600;
+}
+/*
+ * An open Prüfmarke set by hand: the sign „!“, bold in the same one red, always; its name
+ * says „Prüfmarke“ and the note. Beside a missing value both signs stand („– !“). A done mark shows none.
+ */
+[data-lv-grid] [data-check-mark],
+[data-lv-row-details] [data-check-mark] {
+  color: var(--missing, var(--lvg-ink));
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+[data-lv-grid-cell='long'] > [data-check-mark] {
+  float: right;
+  margin-left: 4px;
+}
+/* „Prüfmarken“ on: a marked cell like a missing value; a row marked as a whole on the light red ground */
+[data-lv-grid][data-lv-grid-marks='on'] td[data-check-marked] {
+  background: var(--missing-ground, var(--lvg-title));
+  box-shadow: inset 0 0 0 1.5px var(--missing, var(--lvg-ink));
+}
+[data-lv-grid][data-lv-grid-marks='on'] tr[data-check-marked] td {
+  background: var(--missing-ground, var(--lvg-title));
+}
+[data-lv-grid-marks-button] {
+  margin-left: 4px;
+  padding: 0 8px !important;
+}
+[data-lv-grid-in-sum='nein'] {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+[data-lv-grid-edited] {
+  color: var(--lvg-quiet);
+}
+[data-lv-grid-unlock] {
+  display: block;
+  font-size: 0.9em;
+  white-space: normal;
+  text-align: left;
+}
+[data-lv-grid-long] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  color: var(--lvg-quiet);
+  cursor: pointer;
+}
+[data-lv-grid-long][data-open] {
+  display: block;
+  -webkit-line-clamp: unset;
+  color: var(--lvg-ink);
+  white-space: pre-wrap;
+}
+[data-lv-grid-details] {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--lvg-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* the grip: six dots at the left of the OZ; only rows that can be moved carry it */
+[data-lv-grid-cell='oz'] {
+  position: relative;
+  padding-left: 20px;
+  white-space: nowrap;
+}
+[data-lv-grid-grip] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  cursor: grab;
+  touch-action: none;
+  color: var(--lvg-quiet);
+}
+[data-lv-grid-grip]::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 8px;
+  height: 12px;
+  margin-top: -6px;
+  opacity: 0.55;
+  background: radial-gradient(circle at 2px 2px, currentColor 1.1px, transparent 1.45px) 0 0 / 4px 4px;
+}
+[data-lv-grid-row][data-cur] [data-lv-grid-grip],
+[data-lv-grid-row][aria-selected='true'] [data-lv-grid-grip] {
+  color: var(--lvg-ink);
+}
+[data-lv-grid-row][data-cur] [data-lv-grid-grip]::before,
+[data-lv-grid-row][aria-selected='true'] [data-lv-grid-grip]::before {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-lv-grid-row='position']:hover [data-lv-grid-grip] {
+    color: var(--lvg-ink);
+  }
+  [data-lv-grid-row='position']:hover [data-lv-grid-grip]::before {
+    opacity: 1;
+  }
+}
+
+/* ---------- the editor and its reason ---------- */
+
+[data-lv-grid-cell][data-editing] {
+  overflow: visible;
+  padding: 0;
+}
+[data-lv-grid-editor] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--lvg-row) - 2px);
+  border: 0;
+  padding: 2px 6px;
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+  text-align: inherit;
+  outline: 2px solid var(--lvg-ink);
+  outline-offset: -2px;
+}
+[data-lv-grid-cell='long'] [data-lv-grid-editor] {
+  min-height: calc(var(--lvg-row) * 4);
+  resize: vertical;
+}
+[data-lv-grid-reason] {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  margin-top: 2px;
+  width: max(260px, 100%);
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 4px;
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+  text-align: left;
+  font-size: 0.92em;
+  white-space: normal;
+}
+[data-lv-grid-reason] label {
+  display: grid;
+  gap: 2px;
+}
+[data-lv-grid-reason] input {
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font: inherit;
+}
+[data-lv-grid-problem] {
+  display: block;
+  padding: 2px 6px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* ---------- around the table ---------- */
+
+[data-lv-grid-partial] {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--lvg-line-strong, var(--lvg-ink));
+  background: var(--lvg-title);
+}
+
+/* ---------- the two views, the long text without its column ---------- */
+
+[data-lv-grid-views] button,
+[data-lv-grid-long-texts] button,
+[data-lv-grid-typing-button],
+[data-lv-grid-gone] {
+  border-color: var(--lvg-line-strong) !important;
+}
+[data-lv-grid-views] button + button {
+  margin-left: -1px;
+}
+/* an open long text without the column Langtext: a row of its own under the position */
+[data-lv-grid-row='langtext'] td {
+  height: auto;
+  color: var(--lvg-ink);
+  white-space: pre-wrap;
+  border-top-color: transparent;
+}
+
+/*
+ * Baum, the classic LV: no lines between the columns, the positions set in under their Titel, the
+ * cursor row on the light ground; a double-click opens the position window.
+ */
+[data-lv-grid-view='baum'] [data-lv-grid-table] th,
+[data-lv-grid-view='baum'] [data-lv-grid-table] td {
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+[data-lv-grid-view='baum'] tr[data-lv-grid-row='position'][data-cur] td {
+  background: var(--lvg-mark);
+}
+
+/* ---------- the Eingabemodus, the question before „entfallene entfernen“ ---------- */
+
+[data-lv-grid-typing] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-head);
+}
+[data-lv-grid-typing] [role='group'] {
+  display: inline-flex;
+}
+[data-lv-grid-typing] button,
+[data-lv-grid-gone-question] button,
+[data-lv-grid-window] button {
+  height: calc(var(--lvg-row) + 2px);
+  padding: 0 8px;
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 0;
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+  cursor: pointer;
+}
+[data-lv-grid-typing] [role='group'] button + button {
+  margin-left: -1px;
+}
+[data-lv-grid-typing] button[aria-pressed='true'] {
+  border-color: var(--lvg-mark-edge);
+  background: var(--lvg-mark);
+  font-weight: 600;
+}
+[data-lv-grid-typing] label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-lv-grid-typing] input,
+[data-lv-grid-window] input,
+[data-lv-grid-window] textarea {
+  box-sizing: border-box;
+  border: 1px solid var(--lvg-line-strong);
+  border-radius: 0;
+  padding: 1px 4px;
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+}
+/* the mode runs: the line framed in ink and bold, so the grid is visibly in another mode */
+[data-lv-grid-typing='running'] {
+  border-color: var(--lvg-ink);
+  font-weight: 600;
+}
+[data-lv-grid-gone-question] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--lvg-ink);
+  font-weight: 600;
+}
+[data-lv-grid-gone-question] button {
+  height: var(--lvg-row);
+  min-width: 0;
+}
+[data-lv-grid-typing] button:focus-visible,
+[data-lv-grid-window] button:focus-visible,
+[data-lv-grid-window] input:focus-visible,
+[data-lv-grid-window] textarea:focus-visible {
+  outline: 2px solid var(--lvg-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- the position window (Baum: double-click or Enter) ---------- */
+
+[data-lv-grid-window] {
+  position: fixed;
+  z-index: 60;
+  top: 12vh;
+  left: 50%;
+  width: min(620px, calc(100vw - 32px));
+  max-height: 76vh;
+  overflow: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+}
+[data-lv-grid-window-head] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 4px 2px 8px;
+  background: var(--lvg-head);
+  border-bottom: 1px solid var(--lvg-line-strong);
+}
+[data-lv-grid-window-head] [data-lv-grid-window-close] {
+  margin-left: auto;
+  border-color: transparent;
+  background: none;
+}
+[data-lv-grid-window-fields] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  border-bottom: 1px solid var(--lvg-line);
+}
+[data-lv-grid-window-field] {
+  display: contents;
+}
+[data-lv-grid-window-field] > * {
+  padding: 2px 6px;
+  border-top: 1px solid var(--lvg-line);
+}
+[data-lv-grid-window-field] > span:first-child {
+  background: var(--lvg-head);
+  border-right: 1px solid var(--lvg-line);
+}
+[data-lv-grid-window-field] > input,
+[data-lv-grid-window-field] > textarea {
+  width: 100%;
+  margin: 0;
+}
+[data-lv-grid-window-value] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+[data-lv-grid-window-value] input,
+[data-lv-grid-window-field='unitPrice'] > input {
+  width: 10em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+[data-lv-grid-window-field='gp'] > span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+[data-lv-grid-window] [data-missing] {
+  color: var(--missing, var(--lvg-ink));
+  font-weight: 700;
+}
+[data-lv-grid-window-actions] {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  padding: 4px 6px;
+}
+[data-lv-grid-window-save] {
+  font-weight: 600;
+  border-color: var(--lvg-ink) !important;
+}
+
+/* ---------- the row parts in the window „Eigenschaften“ ---------- */
+
+[data-lv-row-details] {
+  display: grid;
+  gap: 12px;
+}
+[data-lv-row-details] dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+[data-lv-row-details] dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+[data-lv-row-details] [data-missing] {
+  font-weight: 700;
+  color: var(--missing, var(--lvg-ink));
+}
+[data-lv-part='text'] dd {
+  white-space: pre-wrap;
+}
+[data-lv-part] p {
+  margin: 2px 0;
+}
+/*
+ * the section „Prüfmarken“: the marks one under the other, a done one quiet (its word says it). The
+ * window „Eigenschaften“ is outside the grid, so it reads the skin's properties, not the --lvg-* ones.
+ */
+[data-lv-part='pruefmarken'] ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-lv-part='pruefmarken'] li {
+  padding-top: 6px;
+  border-top: 1px solid var(--line, #d9d9df);
+}
+[data-lv-part='pruefmarken'] li[data-done] {
+  color: var(--quiet, #6b6b76);
+}
+[data-lv-part='pruefmarken'] label {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0;
+}
+[data-lv-part='pruefmarken'] label > span {
+  color: var(--quiet, #6b6b76);
+  font-size: 0.92em;
+}
+[data-lv-part='pruefmarken'] input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong, #b9b9c3);
+  border-radius: 3px;
+  background: var(--paper, #ffffff);
+  color: var(--ink, #1f1f29);
+  font: inherit;
+}
+[data-lv-part='pruefmarken'] input:focus-visible {
+  outline: 2px solid var(--focus, var(--mark-edge, #8ea5d6));
+  outline-offset: 1px;
+}
+[data-lv-part='pruefmarken'] [data-check-mark-new] {
+  margin-top: 8px;
+}
+
+/* ---------- the bar stays, the OZ set, Baum, inserting titles ---------- */
+
+/*
+ * The bar stays where it is: in the middle the grid fills the height and its rows scroll inside
+ * their own box, so the bar and the grey head stand still. Elsewhere the bar is at least sticky.
+ */
+[data-lv-grid-bar] {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--lvg-paper);
+}
+[data-lv-grid]:where([data-dock-middle-body] > *) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+[data-lv-grid]:where([data-dock-middle-body] > *) > * {
+  flex: none;
+}
+[data-lv-grid]:where([data-dock-middle-body] > *) > [data-lv-grid-scroll],
+[data-lv-grid]:where([data-dock-middle-body] > *) > [data-lv-grid-preview] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/*
+ * The OZ: left, figures of one width, one fixed step in per level of the Gliederung (the level comes
+ * from the row's data-lv-grid-depth, never from spaces in the text); Titel bold. Tabelle and Baum alike.
+ */
+[data-lv-grid] {
+  --lvg-indent: 12px;
+}
+[data-lv-grid-depth='2'] {
+  --lvg-level: 1;
+}
+[data-lv-grid-depth='3'] {
+  --lvg-level: 2;
+}
+[data-lv-grid-depth='4'] {
+  --lvg-level: 3;
+}
+[data-lv-grid-table] th[data-lv-grid-col='oz'],
+[data-lv-grid-table] td[data-lv-grid-cell='oz'],
+[data-lv-grid-table] td[data-lv-grid-cell='oz-new'] {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-lv-grid-table] td[data-lv-grid-cell='oz'],
+[data-lv-grid-table] td[data-lv-grid-cell='oz-new'] {
+  padding-left: calc(20px + var(--lvg-indent) * var(--lvg-level, 0));
+}
+/* a title: its arrow stands where a position has its grip, the OZ in the same line as theirs */
+[data-lv-grid-table] tr[data-lv-grid-row='titel'] td[data-lv-grid-cell='oz'] {
+  padding-left: calc(2px + var(--lvg-indent) * var(--lvg-level, 0));
+}
+[data-lv-grid-table] tr[data-lv-grid-row='titel'] td {
+  font-weight: 700;
+}
+[data-lv-grid-grip] {
+  left: calc(var(--lvg-indent) * var(--lvg-level, 0));
+}
+[data-lv-grid-toggle] {
+  display: inline-block;
+  width: 16px;
+  padding: 0;
+  text-align: center;
+}
+/* a Titel with Untertitel: a line under it, so the level reads without colour */
+[data-lv-grid-table] tr[data-lv-grid-row='titel'][data-nested] td {
+  border-bottom-color: var(--lvg-line-strong);
+}
+
+/* ---------- Baum: the LV row on top, the sign of a position's kind ---------- */
+
+[data-lv-grid-kind-sign] {
+  display: inline-block;
+  min-width: 1.3em;
+  margin-right: 5px;
+  border: 1px solid var(--lvg-line-strong);
+  color: var(--lvg-quiet);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+}
+/* in a position row the sign stands where Tabelle has the grip, so the OZ keeps its place */
+[data-lv-grid-table] tr[data-lv-grid-row='position'] td[data-lv-grid-cell='oz'] [data-lv-grid-kind-sign] {
+  position: absolute;
+  top: 3px;
+  left: calc(2px + var(--lvg-indent) * var(--lvg-level, 0));
+  min-width: 14px;
+  margin: 0;
+  font-size: 0.75em;
+}
+[data-lv-grid-row='lv'] td {
+  height: auto;
+  background: var(--lvg-title);
+  border-bottom: 3px double var(--lvg-ink);
+  font-variant-numeric: tabular-nums;
+}
+[data-lv-grid-row='lv'] td[data-lv-grid-cell='oz'] {
+  padding-left: 2px;
+}
+[data-lv-grid-row='lv'] [data-lv-grid-kind-sign] {
+  color: var(--lvg-ink);
+}
+[data-lv-grid-row='lv'] [data-lv-grid-sum-labels] {
+  color: var(--lvg-quiet);
+  text-align: right;
+}
+[data-lv-grid-row='lv'] [data-lv-grid-sums] div:last-child {
+  font-weight: 700;
+}
+
+/* ---------- inserting titles: the buttons, the context menu, the panel „Gliederung“ ---------- */
+
+[data-lv-grid-insert] button,
+[data-lv-grid-outline-button] {
+  border-color: var(--lvg-line-strong) !important;
+}
+[data-lv-grid-insert] button + button {
+  margin-left: -1px;
+}
+[data-lv-grid-outline] {
+  display: inline-flex;
+}
+[data-lv-grid-outline-button][aria-expanded='true'] {
+  border-color: var(--lvg-mark-edge) !important;
+  background: var(--lvg-mark);
+}
+[data-lv-grid-outline-panel] {
+  position: fixed;
+  box-sizing: border-box;
+  z-index: 65;
+  width: min(760px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0 12px 12px;
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+  font-size: 13px;
+}
+[data-lv-grid-outline-head] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  /* the close button beside the page's own heading, which names the panel */
+  height: 0;
+  margin: 0 -4px;
+  overflow: visible;
+}
+[data-lv-grid-outline-head] button {
+  margin-top: 24px;
+  border-color: var(--lvg-line-strong) !important;
+  background: var(--lvg-paper) !important;
+}
+[data-lv-grid-outline-head] button {
+  margin-left: auto;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--lvg-ink);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+[data-lv-grid-menu] {
+  position: fixed;
+  z-index: 70;
+  display: grid;
+  min-width: 180px;
+  padding: 3px 0;
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+}
+[data-lv-grid-menu] button {
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  color: var(--lvg-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+[data-lv-grid-menu] button:focus-visible,
+[data-lv-grid-outline-head] button:focus-visible,
+[data-lv-grid-preview-line] button:focus-visible {
+  outline: 2px solid var(--lvg-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-lv-grid-menu] button:hover {
+    background: var(--lvg-head);
+  }
+}
+
+/* ---------- the preview „OZ neu“: nothing written before „übernehmen“ ---------- */
+
+[data-lv-grid-preview] {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--lvg-ink);
+}
+[data-lv-grid-preview] > [data-lv-grid-scroll] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+[data-lv-grid-preview] col[data-lv-grid-col-width='oz'] {
+  width: 140px;
+}
+[data-lv-grid-preview] col[data-lv-grid-col-width='oz'] + col[data-lv-grid-col-width='oz'] {
+  width: 168px;
+}
+/* a title in the preview has no arrow: its OZ one step left of its positions', in both columns */
+[data-lv-grid-preview] tr[data-lv-grid-row='titel'] td[data-lv-grid-cell='oz'],
+[data-lv-grid-preview] tr[data-lv-grid-row='titel'] td[data-lv-grid-cell='oz-new'] {
+  padding-left: calc(6px + var(--lvg-indent) * var(--lvg-level, 0));
+}
+[data-lv-grid-preview] col[data-lv-grid-col-width='gp'] {
+  width: 118px;
+}
+[data-lv-grid-preview] th[data-lv-grid-col='oz-new'] {
+  background: var(--lvg-mark);
+}
+/* a changed OZ: the arrow and bold (not colour alone), the cell on the light ground */
+[data-lv-grid-preview] tr[data-changed] td[data-lv-grid-cell='oz-new'] {
+  background: var(--lvg-mark);
+}
+[data-lv-grid-preview] tr[data-new] td {
+  font-style: italic;
+}
+[data-lv-grid-preview-line] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--lvg-ink);
+  background: var(--lvg-head);
+}
+[data-lv-grid-preview-line] > span {
+  flex: 1 1 0;
+  min-width: 14em;
+}
+[data-lv-grid-preview-line] button {
+  height: calc(var(--lvg-row) + 2px);
+  padding: 0 10px;
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+  cursor: pointer;
+}
+[data-lv-grid-preview-take] {
+  border-color: var(--lvg-ink) !important;
+  font-weight: 600 !important;
+}
+
+@media print {
+  [data-lv-grid-bar],
+  [data-lv-grid-menu],
+  [data-lv-grid-outline-panel],
+  [data-lv-grid-typing],
+  [data-lv-grid-window],
+  [data-lv-grid-grip],
+  [data-lv-grid-resize] {
+    display: none;
+  }
+}

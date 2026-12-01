@@ -1,0 +1,23 @@
+{
+  "name": "@lv-studio/tests",
+  "version": "0.4.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Cross-package golden tests: room list → LV → GAEB, and the source-update flow.",
+  "dependencies": {
+    "@lv-studio/bim": "*",
+    "@lv-studio/core": "*",
+    "@lv-studio/flaechen": "*",
+    "@lv-studio/gaeb": "*",
+    "@lv-studio/import": "*",
+    "@lv-studio/list-lv": "*",
+    "@lv-studio/lv-model": "*",
+    "@lv-studio/module-api": "*",
+    "@lv-studio/pdf": "*",
+    "@lv-studio/template": "*",
+    "@lv-studio/eigene-bausteine": "*",
+    "@lv-studio/plaene": "*",
+    "@lv-studio/wandler": "*"
+  }
+}

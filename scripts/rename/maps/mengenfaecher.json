@@ -1,0 +1,5 @@
+{
+  "package": "packages/mengenfaecher",
+  "names": { "FaecherSettings": "QuantityFanSettings", "generateFaecher": "generateQuantityFan", "attika": "parapet" },
+  "files": { "mengenfaecher.test.ts": "quantity-fan.test.ts" }
+}

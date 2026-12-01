@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    name: Prüfen (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # mcp-helper runs TypeScript directly (Node ≥ 22.18 strips types).
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Abhängigkeiten
+        run: npm ci
+
+      # THIRD-PARTY-LICENSES.md matches node_modules, and every licence is compatible with AGPL-3.0-or-later.
+      - name: Lizenzen
+        run: node scripts/lizenzen.mjs --pruefen
+
+      - name: Typecheck (Pakete)
+        run: npm run typecheck
+
+      # Every app with its own tsconfig, read from the folder, so the list holds in the internal and the
+      # public repository alike.
+      # apps/gemeinsam has no build of its own; it is checked through the apps that use it.
+      - name: Typecheck (Apps)
+        run: |
+          for d in apps/*/; do
+            d="${d%/}"
+            if [ -f "$d/tsconfig.json" ] && [ "$d" != "apps/gemeinsam" ]; then
+              echo "tsc -p $d"
+              npx tsc -p "$d"
+            fi
+          done
+
+      - name: Tests
+        run: npx vitest run
+
+      - name: Lint
+        run: npx biome lint .
+
+      # Writes lv-studio.html (one build, decision 0065); the build
+      # script refuses a file that contains an external address (no runtime network).
+      - name: Single-File-Build
+        run: npm run build:single --workspace @lv-studio/studio
+
+      # The Wandler and the PDF tool ship as their own single files (lv-studio-wandler.html, lv-studio-pdf.html).
+      - name: Single-File-Build (Wandler, PDF-Werkzeug)
+        run: |
+          npm run build:single --workspace @lv-studio/wandler-werkzeug
+          npm run build:single --workspace @lv-studio/pdf-werkzeug
+
+      # Sizes under their limits, and the two tools opened from file:// as a user does:
+      # Wandler CSV → GAEB, PDF tool opens a PDF and sets a markup. Chrome is on the runner.
+      - name: Einzeldateien prüfen
+        env:
+          PROBE_BROWSER: chrome
+        run: node scripts/einzeldatei-probe.mjs
+
+      - name: Dateien ablegen
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: lv-studio-${{ github.sha }}
+          path: |
+            apps/studio/dist-single/lv-studio.html
+            apps/wandler-werkzeug/dist-single/lv-studio-wandler.html
+            apps/pdf-werkzeug/dist-single/lv-studio-pdf.html
+          if-no-files-found: error

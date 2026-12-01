@@ -1,0 +1,10 @@
+﻿Position;Menge;Einheit;Rechenweg
+Wandfläche;447,60;m²;Wandfläche = Spalte „Wandfläche m²“
+Schalung, SB1;244,60;m²;Schalung = Spalte „Schalung m²“ ÷ 2 (gleichmäßig, vom Planer zu bestätigen)
+Schalung, SB2;532,80;m²;Schalung = Spalte „Schalung m²“ ÷ 2 (gleichmäßig, vom Planer zu bestätigen)
+Schalung, SB3;65,80;m²;Schalung = Spalte „Schalung m²“ ÷ 2 (gleichmäßig, vom Planer zu bestätigen)
+Anschluss oben;210,30;m;Anschluss oben = Spalte „Anschluss oben m“
+Anschluss unten;210,30;m;Anschluss unten = Spalte „Anschluss unten m“
+Beton, STB-Wand 20;16,90;m³;Beton = Spalte „Wandfläche m²“ × Dicke 0,20 m (aus „STB-Wand 20“)
+Beton, STB-Wand 25;52,96;m³;Beton = Spalte „Wandfläche m²“ × Dicke 0,25 m (aus „STB-Wand 25“)
+Beton, STB-Wand 30;37,38;m³;Beton = Spalte „Wandfläche m²“ × Dicke 0,30 m (aus „STB-Wand 30“)

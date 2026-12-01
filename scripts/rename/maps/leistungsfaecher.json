@@ -1,0 +1,5 @@
+{
+  "package": "packages/leistungsfaecher",
+  "names": { "faecherResult": "serviceFanResult" },
+  "files": { "leistungen.ts": "services.ts", "leistungsfaecher.test.ts": "service-fan.test.ts" }
+}

@@ -1,0 +1,47 @@
+name: Fachfrage (GAEB, VOB, DIN, Vergabe)
+description: Eine Frage, die nur mit der Norm, dem Schema oder der Software in der Hand beantwortet werden kann.
+title: "Fachfrage: "
+labels: ["fachfrage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Nicht aus dem Gedächtnis.** GAEB-Elemente, VOB/C-Abzugsregeln, DIN-Werte und Fristen sind
+        leicht knapp daneben — und ein knapp falscher Wert sieht plausibel aus. Eine Antwort braucht
+        deshalb eine **Quelle**: Abschnitt und Ausgabe der Norm, die Stelle im offiziellen GAEB-Schema
+        oder ein nachvollziehbarer Import in eine AVA.
+
+        Bitte **keinen Normwortlaut** hineinkopieren (geschütztes Werk) — Zahl, Fundstelle und Ausgabe
+        genügen. Offene GAEB-Fragen sind in `docs/open-questions-gaeb.md` gesammelt.
+  - type: dropdown
+    id: gebiet
+    attributes:
+      label: Gebiet
+      options:
+        - GAEB DA XML (Struktur, Elemente, Phasen)
+        - VOB/C (ATV, Abrechnung, Abzüge)
+        - VOB/A, Vergaberecht, Fristen
+        - DIN 276 / Kosten
+        - DIN (sonstige)
+        - BIM (IFC, IDS, BCF)
+        - AVA-Programm (Import/Export-Verhalten)
+    validations:
+      required: true
+  - type: textarea
+    id: frage
+    attributes:
+      label: Die Frage
+      description: Was genau ist offen? Wo im Code oder in der App betrifft es etwas?
+    validations:
+      required: true
+  - type: textarea
+    id: quelle
+    attributes:
+      label: Antwort mit Quelle (falls bekannt)
+      description: Zahl, Fundstelle mit Ausgabe, Schema-Stelle oder AVA mit Version — kein Wortlaut.
+  - type: checkboxes
+    id: gedaechtnis
+    attributes:
+      label: Bestätigung
+      options:
+        - label: Die Angaben oben stammen aus der Quelle selbst, nicht aus dem Gedächtnis.

@@ -1,0 +1,10 @@
+{
+  "package": "packages/check",
+  "names": {
+    "checkAbzugsanteil": "checkDeductionShare", "checkAusreisser": "checkOutlier", "checkNullmenge": "checkZeroQuantity",
+    "checkOhneEinheit": "checkWithoutUnit", "checkOhneKurztext": "checkWithoutShortText",
+    "checkOhneQuelle": "checkWithoutSource", "checkOzDoppelt": "checkOzDuplicate", "checkOzLuecke": "checkOzGap",
+    "checkTitelLeer": "checkEmptyTitle", "checkVerhaeltnis": "checkRatio", "beispiele": "examples", "erste": "first",
+    "ohneRechenweg": "withoutCalculationPath"
+  }
+}

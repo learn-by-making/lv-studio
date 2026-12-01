@@ -1,0 +1,38 @@
+{
+  "package": "packages/wandler/drehscheibe",
+  "names": {
+    "Ausgabedatei": "OutputFile", "BREITE": "WIDTH", "DATEIFORMATE": "FILE_FORMATS", "DATUM": "DATE", "DateiFormat": "FileFormat",
+    "Eingabe": "ConversionInput", "FETT": "BOLD", "FORMAT_ENDUNG": "FORMAT_EXTENSION", "Gelesen": "ReadText",
+    "GelesenePdf": "ReadPdf", "IM_FORMULAR": "IN_FORM", "KONVERTIERUNGEN": "CONVERSIONS", "KOPF": "HEADER",
+    "KonvertierErgebnis": "ConversionResult", "KonvertierOptionen": "ConversionOptions", "Konvertierung": "Conversion",
+    "LESEN": "READ", "LESE_SCHRITT": "READ_STEP", "LUECKE_IM_WORT": "GAP_IN_WORD", "LV_PFLICHTSPALTEN": "LV_REQUIRED_COLUMNS",
+    "Lauf": "TextRun", "NICHT_LESBAR": "NOT_READABLE", "NICHT_PAARE": "NOT_PAIRS", "NICHT_SCHREIBBAR": "NOT_WRITABLE",
+    "NUR_LV": "LV_ONLY", "OCR_HINWEIS": "OCR_HINT", "Objekt": "PdfObject", "ProjektLv": "ProjectLv",
+    "ProjektOptionen": "ProjectOptions", "SCHREIBEN": "WRITE", "SCHRIFTEN": "FONTS", "SEITE": "PAGE", "WANDLER": "CONVERTERS",
+    "ZEILE_PT": "ROW_PT",
+    "bytesVon": "bytesOf", "formatVonDateiname": "formatFromFileName", "gaebLesen": "readGaeb", "konvertiere": "convertFile",
+    "konvertierung": "conversion", "konvertierungGrund": "conversionReason", "lvVon": "lvOf", "nachOz": "byOz",
+    "pdfBauen": "buildPdf", "pdfLesen": "readPdf", "pdfZuTabelle": "pdfToTable", "projektLesen": "readProject",
+    "projektText": "projectText", "projektZuTabelle": "projectToTable", "rasterSeiten": "rasterPages", "stueckVon": "pieceOf",
+    "stueckeVerbinden": "joinPieces", "tabelleAlsDocx": "tableAsDocx", "tabelleZuProjekt": "tableToProject",
+    "textVon": "textOf", "zeichne": "draw", "zellText": "cellText", "fremdesLv": "foreignLv", "dateiBasis": "fileBase",
+    "hatPreise": "hasPrices", "mitPreisen": "withPrices", "mitText": "withText", "ohneMenge": "withoutQuantity",
+    "ozTitel": "ozTitle",
+    "alle": "all", "andere": "others", "anzahl": "count", "beispiel": "example", "bepreist": "priced", "bericht": "report",
+    "blanko": "blank", "breite": "width", "datei": "file", "dateien": "files", "daten": "data", "deckblatt": "coverSheet",
+    "dok": "doc", "eigen": "own", "eine": "one", "eintraege": "entries", "eintrag": "entry", "erkannt": "detected",
+    "faelle": "cases", "feld": "field", "fett": "bold", "gedreht": "rotated", "geld": "money", "gelesen": "readResult",
+    "glatt": "smooth", "grund": "reason", "inhalt": "content", "ist": "actual", "kette": "chain", "kommentare": "comments",
+    "leer": "empty", "lesen": "reading", "liste": "list", "lvQuelle": "lvSource", "markiert": "marked", "mwst": "vat",
+    "nach": "to", "objekte": "objects", "ohne": "without", "optionen": "options", "orte": "places", "paar": "pair",
+    "pfad": "path", "positionen": "positions", "preise": "prices", "probleme": "problems", "projekt": "project",
+    "quelle": "source", "schreiben": "writing", "schrift2": "font2", "schritt": "step", "seiten": "pages", "soll": "target",
+    "sortiert": "sorted", "stuecke": "pieces", "tabelle": "table", "titel": "title", "unbekannt": "unknown",
+    "unterschiede": "differences", "verfuegbar": "available", "von": "from", "vor": "before", "waagrecht": "horizontal",
+    "wahl": "choice", "wert": "value", "wieder": "again", "zeile": "line", "zeilen": "lines", "zurueck": "back"
+  },
+  "files": {
+    "konvertiere.ts": "convert.ts", "konvertiere.test.ts": "convert.test.ts", "pdf-fremd.test.ts": "pdf-foreign.test.ts",
+    "pdf-lesen.ts": "pdf-read.ts", "projekt.ts": "project.ts", "rundreise.test.ts": "round-trip.test.ts"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../datei" },
+    { "path": "../import" },
+    { "path": "../gaeb" },
+    { "path": "../lv-model" },
+    { "path": "../pdf" },
+    { "path": "../../modules/bim" }
+  ]
+}

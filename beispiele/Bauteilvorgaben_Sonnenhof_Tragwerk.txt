@@ -1,0 +1,26 @@
+Bauteilvorgaben Tragwerk und Ausbau
+Kita Sonnenhof (fiktiv), Stand 2026-10-12
+
+1 Allgemeines
+Die nachstehenden Angaben gelten zusammen mit der Ausführungsplanung.
+Hinweis: Bei Widersprüchen ist die Bauleitung vor Ausführung zu informieren.
+
+2 STB-Wand 30
+Feuerwiderstand: REI 90
+Betonoberfläche: SB2
+Expositionsklasse XC4
+Schallschutz R'w ≥ 55 dB
+Die Außenwände im Untergeschoss sind wasserundurchlässig herzustellen.
+
+3 STB-Wand 25
+Feuerwiderstand: REI 60
+Betonoberfläche: SB2
+
+4 KS-Wand 17,5
+Rohdichteklasse: 2,0
+Schallschutz R'w ≥ 53 dB
+Die Wände sind vollfugig zu vermauern.
+
+5 Fenstertüren Garten
+U-Wert ≤ 1,1 W/(m²K)
+Einbruchhemmung: RC2

@@ -1,0 +1,28 @@
+{
+  "format": "lvstudio-recherche/1",
+  "erstellt": "2026-10-22",
+  "erstelltVon": { "art": "ki", "name": "Claude über MCP" },
+  "anfrage": "Sauberlaufmatte im Aluminiumrahmen, Brandverhalten Cfl-s1 (Beispiel, alle Namen erfunden)",
+  "kandidaten": [
+    {
+      "hersteller": "Mattenwerk Beispiel",
+      "produkt": "Beispielmatte 22",
+      "url": "https://mattenwerk.example/beispielmatte-22",
+      "abgerufen": "2026-10-22",
+      "werte": [
+        {
+          "merkmal": "Brandverhalten",
+          "wert": "Cfl-s1",
+          "einheit": null,
+          "fundstelle": "Datenblatt S. 1, Tabelle „Technische Daten“"
+        },
+        {
+          "merkmal": "Höhe",
+          "wert": "22",
+          "einheit": "mm",
+          "fundstelle": "Datenblatt S. 1, „Aufbauhöhe 22 mm“"
+        }
+      ]
+    }
+  ]
+}

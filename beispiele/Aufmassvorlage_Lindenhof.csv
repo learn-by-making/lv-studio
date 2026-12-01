@@ -1,0 +1,6 @@
+﻿# lv-studio-Vorlage gbn-vorlage/1 · flaechen · Regelstand 18nidaf · Regeln UNBESTÄTIGT · 2026-10-06 · Bürohaus Lindenhof
+# Zeilen mit # werden beim Einlesen übersprungen. Beispielzeilen bitte ersetzen.
+
+Raumnummer;Raumname;Geschoss;Bodenfläche [m²];Umfang [m];Lichte Höhe [m];Belag Boden;Belag Wand;Belag Decke;Sockel;Öffnungen
+1.02;Büro;1. OG;19,85;18,20;2,75;Teppich;Anstrich;Abhangdecke;Holz;"T 2,15; F 3,41 ×2"
+1.03;Besprechung;1. OG;19,85;18,20;2,75;Teppich;Anstrich;Abhangdecke;Holz;"T 2,15; F 3,41 ×2"

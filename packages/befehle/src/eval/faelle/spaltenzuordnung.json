@@ -1,0 +1,142 @@
+{
+  "beschreibung": "Spaltenzuordnung einer Raumliste. Grundwahrheit aus den fiktiven Demodateien in beispiele/ (DEMO_MAPPING in modules/flaechen/src/demo.ts) und Varianten: Abkürzungen, englisch, Tippfehler, andere Reihenfolge. Leer = als Zusatzinformation behalten.",
+  "felder": {
+    "number": "Raum-Nr.",
+    "name": "Raumbezeichnung",
+    "storey": "Geschoss",
+    "floorArea": "Bodenfläche",
+    "perimeter": "Umfang",
+    "height": "lichte Höhe",
+    "finishFloor": "Bodenbelag",
+    "finishWall": "Wandbelag",
+    "finishCeiling": "Deckenbelag",
+    "finishSkirting": "Sockel",
+    "openings": "Öffnungen"
+  },
+  "faelle": [
+    {
+      "id": "lindenhof",
+      "datei": "beispiele/Raumliste_Lindenhof.csv",
+      "erwartet": {
+        "Raum-Nr.": "number",
+        "Raumbezeichnung": "name",
+        "Geschoss": "storey",
+        "Fläche [m²]": "floorArea",
+        "Umfang [m]": "perimeter",
+        "LH": "height",
+        "Belag Boden": "finishFloor",
+        "Wand": "finishWall",
+        "Decke": "finishCeiling",
+        "Sockel": "finishSkirting",
+        "Öffnungen [m²]": "openings",
+        "Nutzungsart": "",
+        "Bemerkung": ""
+      }
+    },
+    {
+      "id": "sonnenhof",
+      "datei": "beispiele/Raumliste_Sonnenhof.csv",
+      "erwartet": {
+        "Raum-Nr.": "number",
+        "Raumbezeichnung": "name",
+        "Geschoss": "storey",
+        "NRF [m²]": "floorArea",
+        "Umfang [m]": "perimeter",
+        "LRH [m]": "height",
+        "Belag Boden": "finishFloor",
+        "Belag Wand": "finishWall",
+        "Belag Decke": "finishCeiling",
+        "Sockel": "finishSkirting",
+        "Öffnungen": "openings",
+        "Nutzungsart": "",
+        "Bemerkung": ""
+      }
+    },
+    {
+      "id": "sonnenhof-englisch",
+      "datei": "beispiele/Raumliste_Sonnenhof_englisch_punkt.csv",
+      "erwartet": {
+        "Room Number": "number",
+        "Room Name": "name",
+        "Storey": "storey",
+        "Net Area [m2]": "floorArea",
+        "Perimeter [m]": "perimeter",
+        "Clear Height [m]": "height",
+        "Floor Covering": "finishFloor",
+        "Wall Covering": "finishWall",
+        "Ceiling Covering": "finishCeiling",
+        "Skirting": "finishSkirting",
+        "Openings": "openings",
+        "Category": "",
+        "Comment": ""
+      }
+    },
+    {
+      "id": "sonnenhof-kopfblock",
+      "datei": "beispiele/Raumliste_Sonnenhof_kopfblock.csv",
+      "erwartet": {
+        "Nr.": "number",
+        "Bez": "name",
+        "Gesch": "storey",
+        "NRF": "floorArea",
+        "Umf": "perimeter",
+        "LRH": "height",
+        "OB-Boden": "finishFloor",
+        "OB-Wand": "finishWall",
+        "OB-Decke": "finishCeiling",
+        "Fußleiste": "finishSkirting",
+        "T/F": "openings",
+        "Nutzung": "",
+        "Anm.": ""
+      }
+    },
+    {
+      "id": "sonnenhof-umbenannt",
+      "datei": "beispiele/Raumliste_Sonnenhof_spalte_umbenannt.csv",
+      "erwartet": {
+        "Raum-Nr.": "number",
+        "Raumbezeichnung": "name",
+        "Geschoss": "storey",
+        "NGF netto [m²]": "floorArea",
+        "Umfang [m]": "perimeter",
+        "LRH [m]": "height",
+        "Belag Boden": "finishFloor",
+        "Belag Wand": "finishWall",
+        "Belag Decke": "finishCeiling",
+        "Sockel": "finishSkirting",
+        "Öffnungen": "openings",
+        "Nutzungsart": "",
+        "Bemerkung": ""
+      }
+    },
+    {
+      "id": "variante-tippfehler",
+      "datei": "fiktive Variante (§3.9): Tippfehler, andere Reihenfolge",
+      "erwartet": {
+        "Geschoß": "storey",
+        "Raumbezeichung": "name",
+        "Nr": "number",
+        "Fläche (m2)": "floorArea",
+        "Bodenbelag": "finishFloor",
+        "Wandoberfläche": "finishWall",
+        "Höhe lichte": "height",
+        "Bemerkungen": ""
+      }
+    },
+    {
+      "id": "variante-buero",
+      "datei": "fiktive Variante (§3.9): Büro-Kürzel",
+      "erwartet": {
+        "RNr": "number",
+        "Raumname": "name",
+        "Ebene": "storey",
+        "Grundfläche m²": "floorArea",
+        "U [m]": "perimeter",
+        "Raumhöhe": "height",
+        "Boden": "finishFloor",
+        "Decke": "finishCeiling",
+        "Kostenstelle": ""
+      }
+    }
+  ]
+}

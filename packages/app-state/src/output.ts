@@ -1,0 +1,364 @@
+/**
+ * Ausgabe-Bausteine: one block per data kind that writes
+ * a file out of the net, like TouchDesigner's „Movie File Out“ — GAEB (`tabelle-gaeb`), PDF
+ * (`pdf-schreiben`), Tabelle (`weitere-formate`), Austausch (`austausch-schreiben`) and Bericht
+ * (`bericht-schreiben`). The format is chosen in the block's config (`format`).
+ *
+ * **A run writes nothing.** The runner says what would be written and keeps what arrived on its
+ * wire (`AusgabeVorbereitet`); only the button „Schreiben“ (`ausgabeSchreiben` in the store) writes,
+ * with the exporter the rest of the app uses — the Export-Station's for GAEB, PDF and CSV, the
+ * page's for Excel and Word, the command line's for `lvstudio-lv/1`, the Wandler's table writers for
+ * a report. Never a second path, never in the background.
+ */
+import { SEVERITY_LABEL } from '@lv-studio/check';
+import type { GenerationResult } from '@lv-studio/core';
+import type { Position, Title } from '@lv-studio/lv-model';
+import type { ConvertedTable, CellValue } from '@lv-studio/wandler';
+import { type Bundle, valuesOf } from '@lv-studio/workflow';
+
+/** The five Ausgabe-Bausteine, one per data kind. */
+export const OUTPUT_BLOCKS = [
+  'tabelle-gaeb',
+  'pdf-schreiben',
+  'weitere-formate',
+  'austausch-schreiben',
+  'bericht-schreiben',
+] as const;
+export type OutputBlockId = (typeof OUTPUT_BLOCKS)[number];
+
+export function isOutputBlock(id: string): id is OutputBlockId {
+  return (OUTPUT_BLOCKS as readonly string[]).includes(id);
+}
+
+/** One format an Ausgabe-Baustein offers. `geplant`: shown, not written, with the reason. */
+export interface OutputFormat {
+  id: string;
+  label: string;
+  geplant?: string;
+}
+
+export interface OutputFormate {
+  standard: string;
+  formate: readonly OutputFormat[];
+}
+
+/**
+ * The formats per block. Planned formats stand in the list with their reason — a format the
+ * exporter cannot write is said, never quietly left out (planned blocks are never hidden).
+ */
+export const OUTPUT_FORMATE: Readonly<Record<OutputBlockId, OutputFormate>> = {
+  'tabelle-gaeb': {
+    standard: 'x83',
+    formate: [
+      { id: 'x81', label: 'X81 Leistungsbeschreibung' },
+      { id: 'x82', label: 'X82 Kostenanschlag (mit Preisen)' },
+      { id: 'x83', label: 'X83 Angebotsaufforderung' },
+      {
+        id: 'x84',
+        label: 'X84 Angebot',
+        geplant:
+          'X84 schreibt der Bieter; LV-Studio liest sie („Preise lesen“, AVA-Rückimport). Der Exporter kann X84 (XSD 3.3 geprüft), der Baustein noch nicht: Bieter mit Anschrift fehlt.',
+      },
+      {
+        id: 'x86',
+        label: 'X86 Auftrag',
+        geplant:
+          'Der Exporter kann X86 (XSD 3.3 geprüft), der Baustein noch nicht: Auftraggeber, Auftragnehmer und Baustelle mit Anschrift fehlen ihm.',
+      },
+      {
+        id: 'da11',
+        label: 'DA11 Aufmaß',
+        geplant: 'DA11 schreibt LV-Studio noch nicht; das Aufmaß bleibt in der Abrechnung.',
+      },
+    ],
+  },
+  'pdf-schreiben': {
+    standard: 'bieter',
+    formate: [
+      { id: 'bieter', label: 'Bieter-PDF (ohne Preise)' },
+      { id: 'bepreist', label: 'LV-PDF bepreist' },
+    ],
+  },
+  'weitere-formate': {
+    standard: 'excel-lv',
+    formate: [
+      { id: 'excel-lv', label: 'Excel-LV (unbepreist, mit Marker zum Zurücklesen)' },
+      { id: 'excel-lv-preise', label: 'Excel-LV bepreist' },
+      { id: 'csv', label: 'Mengenermittlung (CSV)' },
+      { id: 'word-lv', label: 'Word-LV' },
+    ],
+  },
+  'austausch-schreiben': {
+    standard: 'lvstudio-lv/1',
+    formate: [
+      { id: 'lvstudio-lv/1', label: 'lvstudio-lv/1 (für Bauablauf-Studio und andere Werkzeuge)' },
+    ],
+  },
+  'bericht-schreiben': {
+    standard: 'csv',
+    formate: [
+      { id: 'csv', label: 'Befunde (CSV)' },
+      { id: 'pdf', label: 'Prüfbericht (PDF)' },
+      {
+        id: 'bcf',
+        label: 'BCF (BIM-Befunde)',
+        geplant: 'BCF schreibt heute das Werkzeug BIM-Prüfung, mit dem Status je Befund.',
+      },
+    ],
+  },
+};
+
+/** The chosen format (config `format`, else the block's standard) and why it cannot be written. */
+export function outputFormatChoice(
+  block: OutputBlockId,
+  config: Record<string, unknown>,
+): { format: OutputFormat; sperre: string | null } {
+  const def = OUTPUT_FORMATE[block];
+  const chosen = typeof config.format === 'string' ? config.format : def.standard;
+  const format = def.formate.find((f) => f.id === chosen);
+  if (!format) {
+    const standard = def.formate.find((f) => f.id === def.standard) as OutputFormat;
+    return {
+      format: standard,
+      sperre: `Format „${chosen}“ gibt es hier nicht (${def.formate.map((f) => f.id).join(', ')}).`,
+    };
+  }
+  return { format, sperre: format.geplant ?? null };
+}
+
+/** The LV an Ausgabe writes: what arrived on its wire. */
+export interface OutputLv {
+  name: string;
+  titles: Title[];
+  positions: Position[];
+  /** The file it was read from, when the wire carried a read LV („LV lesen“). */
+  readFrom?: string;
+}
+
+/** What a run prepared; „Schreiben“ writes it. Nothing here is a file on disk yet. */
+export interface OutputPrepared {
+  kind: 'ausgabe';
+  /** The block instance. */
+  block: string;
+  outputBlock: OutputBlockId;
+  format: string;
+  formatLabel: string;
+  lv?: OutputLv;
+  /** A file already built in memory (a GAEB file from a list); written as it is. */
+  file?: { name: string; content: string | Uint8Array; mime: string };
+  /** The findings as a table („Bericht schreiben“). */
+  findings?: ConvertedTable;
+  report: string[];
+  /** Why „Schreiben“ cannot write (a planned format); `null` = ready. */
+  lock: string | null;
+}
+
+/**
+ * The LV on the block's `lv` wire; without one, the open project's LV (as „Weitere Formate“ did).
+ * Several LVs on the wire are merged in order, like the Qualitätsprüfung reads them.
+ */
+export function lvAtInput(
+  inputs: Bundle,
+  fallback: { name: string; titles: readonly Title[]; positions: readonly Position[] },
+): OutputLv {
+  const lv = valuesOf<GenerationResult & { kind?: string; datei?: string }>(inputs, 'lv');
+  if (lv.length === 0)
+    return {
+      name: fallback.name,
+      titles: [...fallback.titles],
+      positions: [...fallback.positions],
+    };
+  const read = lv.find((e) => e.kind === 'gaeb-lv')?.datei;
+  return {
+    name: fallback.name,
+    titles: lv.flatMap((e) => e.titles),
+    positions: lv.flatMap((e) => e.positions),
+    ...(read ? { readFrom: read } : {}),
+  };
+}
+
+/** The payload of an LV Ausgabe; throws (the block's reason) when no position arrived. */
+export function lvOutput(
+  block: OutputBlockId,
+  instance: { id: string; config: Record<string, unknown> },
+  lv: OutputLv,
+): OutputPrepared {
+  const n = lv.positions.filter((p) => !p.flags.isRemoved).length;
+  if (n === 0) throw new Error('Kein LV angekommen.');
+  const { format, sperre: lock } = outputFormatChoice(block, instance.config);
+  return {
+    kind: 'ausgabe',
+    block: instance.id,
+    outputBlock: block,
+    format: format.id,
+    formatLabel: format.label,
+    lv,
+    report: [
+      `${n} Positionen${lv.readFrom ? ` (gelesen aus ${lv.readFrom})` : ''} — ${format.label}.`,
+      lock ?? 'Wird erst mit „Schreiben“ geschrieben.',
+    ],
+    lock,
+  };
+}
+
+/* ---------------------------------------------------------------- Bericht */
+
+const FINDING_COLUMNS = [
+  { key: 'pruefung', label: 'Prüfung' },
+  { key: 'schwere', label: 'Schwere' },
+  { key: 'oz', label: 'OZ' },
+  { key: 'befund', label: 'Befund' },
+  { key: 'hinweis', label: 'Hinweis' },
+  { key: 'belege', label: 'Belege' },
+];
+
+/** The name of a check by the tag of its payload; an untagged result is the Mengencheck's. */
+const CHECK: Readonly<Record<string, string>> = {
+  '': 'Mengencheck',
+  qualitaet: 'Qualitätsprüfung (LV)',
+  normverweise: 'Normverweise',
+  produktcheck: 'Produktcheck',
+  kostenabgleich: 'Kostenabgleich',
+  'bim-pruefung': 'BIM-Prüfung',
+};
+
+interface FindingForm {
+  check?: string;
+  severity: string;
+  text: string;
+  hint?: string;
+  at: { oz: string };
+  evidence?: { label: string; value: string }[];
+}
+
+/** A finding of the shared shape (`Finding` in check, `Befund` in qualitaet): checked, not guessed. */
+function isFinding(x: unknown): x is FindingForm {
+  if (typeof x !== 'object' || x === null) return false;
+  const b = x as Partial<FindingForm>;
+  return (
+    typeof b.text === 'string' &&
+    typeof b.severity === 'string' &&
+    b.severity in SEVERITY_LABEL &&
+    typeof b.at === 'object' &&
+    b.at !== null &&
+    typeof b.at.oz === 'string'
+  );
+}
+
+interface BimForm {
+  kind: 'bim-pruefung';
+  block: string;
+  report: {
+    file: string;
+    results: {
+      ruleTitle: string;
+      schwere: string;
+      text: string;
+      erwartet: string;
+      field: string;
+      value: string | null;
+      element: { globalId: string; name: string };
+    }[];
+  };
+}
+
+/**
+ * Every finding that arrived as one table. A payload whose findings have another shape (a
+ * comparison's pairs, Einarbeiten's targets) is not turned into rows: it is counted and named, so
+ * the report never looks complete when it is not.
+ */
+export function findingTable(
+  values: readonly unknown[],
+  name: string,
+): { tabelle: ConvertedTable; nichtAufgenommen: string[] } {
+  const rows: Record<string, CellValue>[] = [];
+  const not = new Map<string, number>();
+  for (const w of values) {
+    if (typeof w !== 'object' || w === null) continue;
+    const kind =
+      typeof (w as { kind?: unknown }).kind === 'string' ? (w as { kind: string }).kind : '';
+    if (kind === 'bim-pruefung') {
+      const b = w as BimForm;
+      for (const e of b.report.results) {
+        rows.push({
+          pruefung: `${b.block === 'modellvergleich' ? 'Modellvergleich' : 'BIM-Prüfung'} · ${e.ruleTitle}`,
+          schwere: e.schwere,
+          oz: null,
+          befund: e.text,
+          hinweis: e.erwartet || null,
+          belege: `${e.element.globalId}${e.field ? ` · ${e.field}: ${e.value ?? '—'}` : ''}`,
+        });
+      }
+      continue;
+    }
+    const list = (w as { findings?: unknown }).findings;
+    if (!Array.isArray(list)) continue;
+    let without = 0;
+    for (const f of list) {
+      if (!isFinding(f)) {
+        without += 1;
+        continue;
+      }
+      rows.push({
+        pruefung: CHECK[kind] ?? kind,
+        schwere: SEVERITY_LABEL[f.severity as keyof typeof SEVERITY_LABEL],
+        oz: f.at.oz || null,
+        befund: f.text,
+        hinweis: f.hint || null,
+        belege: (f.evidence ?? []).map((x) => `${x.label}: ${x.value}`).join('; ') || null,
+      });
+    }
+    if (without > 0)
+      not.set(CHECK[kind] ?? kind, (not.get(CHECK[kind] ?? kind) ?? 0) + without);
+  }
+  return {
+    tabelle: { name, spalten: [...FINDING_COLUMNS], zeilen: rows, hinweise: [] },
+    nichtAufgenommen: [...not].map(
+      ([k, n]) => `${k}: ${n} Eintrag/Einträge in anderer Form, nicht im Bericht`,
+    ),
+  };
+}
+
+/** The payload of „Bericht schreiben“; throws when nothing arrived. */
+export function reportOutput(
+  instance: { id: string; config: Record<string, unknown> },
+  inputs: Bundle,
+  name: string,
+): OutputPrepared {
+  const values = valuesOf<unknown>(inputs, 'findings');
+  if (values.length === 0)
+    throw new Error('Keine Befunde angekommen — den Ausgang „Befunde“ einer Prüfung anschließen.');
+  const { tabelle: table, nichtAufgenommen: notRecorded } = findingTable(values, name);
+  const { format, sperre: lock } = outputFormatChoice('bericht-schreiben', instance.config);
+  return {
+    kind: 'ausgabe',
+    block: instance.id,
+    outputBlock: 'bericht-schreiben',
+    format: format.id,
+    formatLabel: format.label,
+    findings: table,
+    report: [
+      table.zeilen.length === 0
+        ? 'Keine Befunde — der Bericht sagt „keine Befunde“.'
+        : `${table.zeilen.length} Befund(e) — ${format.label}.`,
+      ...notRecorded,
+      lock ?? 'Wird erst mit „Schreiben“ geschrieben.',
+    ],
+    lock,
+  };
+}
+
+/** The prepared payload of a block instance in a run's outputs, or `null` (did not run). */
+export function outputFromRun(
+  values: readonly unknown[] | undefined,
+  blockId: string,
+): OutputPrepared | null {
+  const p = (values ?? []).filter(
+    (w): w is OutputPrepared =>
+      typeof w === 'object' &&
+      w !== null &&
+      (w as { kind?: unknown }).kind === 'ausgabe' &&
+      (w as OutputPrepared).block === blockId,
+  );
+  return p.at(-1) ?? null;
+}

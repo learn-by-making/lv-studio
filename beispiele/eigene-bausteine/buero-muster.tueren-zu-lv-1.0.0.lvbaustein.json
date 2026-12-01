@@ -1,0 +1,137 @@
+{
+  "format": "lvstudio-baustein/1",
+  "id": "buero-muster.tueren-zu-lv",
+  "name": "Türliste → LV (Büro-Variante)",
+  "beschreibung": "Innen-, Außen- und Brandschutztüren aus einer Türliste als Positionen nach den Texten des Büros. Gleiche Türen (Typ, Material, Maß, Feuerschutz) werden eine Position.",
+  "autor": "A. Muster",
+  "buero": "Architekturbüro Muster (fiktiv)",
+  "version": "1.0.0",
+  "phase": "mengen",
+  "teilen": {
+    "sichtbarkeit": "team"
+  },
+  "eingaenge": ["list"],
+  "ausgaenge": ["positions"],
+  "teile": [
+    {
+      "art": "spalten",
+      "felder": [
+        {
+          "feld": "nr",
+          "ueberschriften": ["Tür-Nr.", "Türnummer", "Nr"],
+          "pflicht": true
+        },
+        {
+          "feld": "geschoss",
+          "ueberschriften": ["Geschoss", "Ebene"]
+        },
+        {
+          "feld": "typ",
+          "ueberschriften": ["Typ", "Türart"],
+          "pflicht": true
+        },
+        {
+          "feld": "material",
+          "ueberschriften": ["Material"]
+        },
+        {
+          "feld": "breite",
+          "ueberschriften": ["Breite", "lichte Breite"],
+          "einheit": "m"
+        },
+        {
+          "feld": "hoehe",
+          "ueberschriften": ["Höhe", "lichte Höhe"],
+          "einheit": "m"
+        },
+        {
+          "feld": "feuerschutz",
+          "ueberschriften": ["Feuerschutz", "Brandschutz"]
+        },
+        {
+          "feld": "fabrikat",
+          "ueberschriften": ["Fabrikat", "Hersteller"]
+        }
+      ]
+    },
+    {
+      "art": "regeln",
+      "regeln": [
+        {
+          "name": "Feuer- und Rauchschutz",
+          "wenn": [
+            {
+              "spalte": "feuerschutz",
+              "op": "gesetzt"
+            }
+          ],
+          "dann": {
+            "titel": {
+              "nummer": "03",
+              "name": "Feuer- und Rauchschutztüren"
+            },
+            "kurztext": "{typ} {feuerschutz}, {material}",
+            "einheit": "Stk",
+            "menge": {
+              "art": "anzahl"
+            }
+          }
+        },
+        {
+          "name": "Außentüren",
+          "wenn": [
+            {
+              "spalte": "typ",
+              "op": "enthaelt",
+              "wert": "Außen"
+            }
+          ],
+          "dann": {
+            "titel": {
+              "nummer": "02",
+              "name": "Außentüren"
+            },
+            "kurztext": "Außentür {material}",
+            "einheit": "Stk",
+            "menge": {
+              "art": "anzahl"
+            }
+          }
+        },
+        {
+          "name": "Innentüren",
+          "wenn": [
+            {
+              "spalte": "typ",
+              "op": "gleich",
+              "wert": "Innentür"
+            }
+          ],
+          "dann": {
+            "titel": {
+              "nummer": "01",
+              "name": "Innentüren"
+            },
+            "kurztext": "Innentür {material}",
+            "einheit": "Stk",
+            "menge": {
+              "art": "anzahl"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "art": "vorlage",
+      "kurztext": "{typ}",
+      "langtext": "Türelement liefern und einbauen.\nMaterial: {material}\nLichtes Durchgangsmaß: {breite} × {hoehe} m\nFeuerschutz: {feuerschutz}\nFabrikat: {fabrikat}",
+      "kennung": "nr",
+      "gegenstand": "tuer"
+    },
+    {
+      "art": "gruppieren",
+      "spalten": ["typ", "material", "breite", "hoehe", "feuerschutz"],
+      "menge": "summe"
+    }
+  ]
+}

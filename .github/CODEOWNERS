@@ -1,0 +1,8 @@
+# Areas that always need the maintainer's review (see CONTRIBUTING.md).
+# The last matching pattern wins; everything not listed is reviewed as usual.
+
+/packages/gaeb/                      @jana-auer
+/packages/lv-model/src/schema.ts     @jana-auer
+/packages/core/src/project.ts        @jana-auer
+/docs/invariants.md                  @jana-auer
+/.github/                            @jana-auer

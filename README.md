@@ -1,0 +1,211 @@
+# LV-Studio
+
+**Ein offener Baukasten für Leistungsverzeichnisse mit nachvollziehbaren Mengen. Im Browser, ohne
+Installation, ohne Cloud.**
+
+**Beta 0.1.0** · herunterladen: [Releases](https://github.com/learn-by-making/lv-studio/releases) ·
+mehr: [lv-studio.de](https://lv-studio.de) · *English summary [below](#english).*
+
+LV-Studio macht aus Raumbuch, Tür- und Fensterlisten, Excel-Tabellen und vorhandenen LVs ein
+Leistungsverzeichnis, dessen Mengen sich bis zum einzelnen Raum zurückverfolgen lassen, und gibt es
+als GAEB, PDF und Excel aus. Die App ist **eine einzige HTML-Datei**: herunterladen, doppelklicken,
+arbeiten. Nichts wird installiert, nichts wird hochgeladen, die App **sendet nichts**: kein Server,
+keine Konten, keine Statistik. LV-Studio ist frei und offen (AGPL-3.0-or-later).
+
+- **Projekt → Gewerk → Workflows.** Die LV-Erstellung eines Gewerks besteht aus Workflows (Planung
+  auswerten, Positionen, Mengen, Texte, LV zusammenstellen, Preise, Ausgabe …). Jeder Workflow hat
+  oben seine Karteikarte; davor stehen „Unterlagen“ (was geladen ist, und der Projektordner) und
+  „Offene Punkte“.
+- **Baukasten.** Die Arbeitsschritte sind Bausteine mit Ein- und Ausgängen, die sich zu einem
+  Ablauf verbinden. Bausteine gehören zu Familien nach dem, was sie ausgeben, und tragen deren
+  Farbe. Jeder Knoten zeigt seinen Zustand (⊗ Fehler, ! zu prüfen, ↻ nicht aktuell) und hat seine
+  Eigenschaften. Der Ablauf wird ausgeführt, nicht nur gezeichnet.
+- **Fahrplan.** Die Workflows eines Gewerks als Liniennetz: woher die Daten kommen, wo das LV
+  entsteht, was hinausgeht.
+- **Nachvollziehbare Mengen.** Jede Menge nennt ihre Räume und eine Formel in Worten. Ein Raum ohne
+  Höhe wird mit Grund übersprungen, ein Preis ohne Angabe bleibt leer, eine Null wird nie erfunden,
+  und eine Prüfung meldet nur, sie ändert nichts.
+- **Laden rechnet nicht von selbst.** Nach dem Laden einer Datei steht „nicht aktuell“ an allem,
+  was davon abhängt, bis man aktualisiert. Eigene Eingaben im LV bleiben bei jedem Neuberechnen
+  erhalten; ändert sich ein Quellwert darunter, wird das als Konflikt gemeldet.
+- **Projektordner.** Geladene Dateien werden in den Projektordner kopiert und mit ihrem Stand
+  verknüpft, Ausgaben landen im Ordner des Gewerks, mit einer `herkunft.json` daneben.
+
+<!-- Bilder folgen mit den finalen Screenshots der Beta. -->
+
+## Stand: Beta 0.1.0
+
+Die erste öffentliche Fassung. Sie ist umfangreich getestet, aber jung. Bitte beachten:
+
+- **GAEB DA XML (X81, X82, X83)** wird gegen das offizielle XSD 3.3 geprüft und wurde mehrfach in
+  eine AVA eingelesen. Auch der Rückweg ist geprüft: ein LV, das in der AVA war, kommt mit denselben
+  Positionen zurück, zugeordnet über die OZ. Geprüft ist das mit einem AVA-Programm; vor dem Versand
+  die Datei in der eigenen AVA öffnen und kontrollieren. Offene Fragen:
+  [`docs/open-questions-gaeb.md`](docs/open-questions-gaeb.md).
+- Alle Regelwerte (Abzugsregeln, Prüfschwellen) sind **vorbelegte Platzhalter**, kein Normtext und
+  keine Norm-Aussage. Sie sind vom Planer zu bestätigen.
+- **In Vorbereitung** und in der Beta nicht angeboten: IFC-Modelle, Vergabe und Abrechnung, der
+  AVA-Datenaustausch, die KI-Bausteine, die Palette und das Erstellen eigener Bausteine in der App. Bausteine, die noch
+  nicht dabei sind, stehen im Baukasten grau mit „in Vorbereitung“. Ein Projekt, das sie schon
+  enthält, rechnet sie weiter.
+- Als Beispiel liegt das **Bürohaus Lindenhof** bei (alle Daten erfunden).
+- Der Projektordner braucht einen Browser mit Dateisystem-Zugriff (Chrome, Edge). In Firefox und
+  Safari sagt die App das und bietet Herunterladen an.
+- Die Oberfläche ist deutsch.
+
+Was als Nächstes kommt: [ROADMAP.md](ROADMAP.md). Was sich geändert hat: [CHANGELOG.md](CHANGELOG.md).
+
+## Starten
+
+**Ohne Entwicklungsumgebung:** die Dateien aus den
+[Releases](https://github.com/learn-by-making/lv-studio/releases) herunterladen und im Browser
+öffnen (Doppelklick genügt, auch offline):
+
+| Datei | was |
+|---|---|
+| `lv-studio.html` | LV-Studio, die ganze App |
+| `lv-studio-wandler.html` | kleiner Helfer: Excel, CSV, PDF, Word, GAEB umwandeln |
+| `lv-studio-pdf.html` | kleiner Helfer: Pläne als PDF ansehen, messen, markieren |
+
+Alle laufen offline und senden nichts. Eine Online-Demo und die Windows-App kommen mit der
+nächsten Beta.
+
+**Aus dem Quellcode** (Node.js ≥ 22.18):
+
+```sh
+git clone https://github.com/learn-by-making/lv-studio.git
+cd lv-studio
+npm install
+npm run dev:studio      # Entwicklungsserver für die App
+npm test                # alle Tests (vitest)
+npm run build:single --workspace @lv-studio/studio
+```
+
+Der letzte Befehl schreibt `apps/studio/dist-single/lv-studio.html`. Die beiden Helfer baut
+`npm run build:single --workspace @lv-studio/wandler-werkzeug` bzw. `--workspace @lv-studio/pdf-werkzeug`.
+Jede Datei läuft aus `file://` und wird beim Bauen darauf geprüft, dass sie keine externe Adresse
+enthält.
+
+## Ordner
+
+```
+apps/studio        die App und ihr Single-File-Build (@lv-studio/studio)
+apps/frame         die Oberfläche der Beta: Kopfleiste mit LVs und Workflows, Fenster für
+                   Stationen, Fahrplan, Baukasten und Eigenschaften, das LV-Raster
+apps/gemeinsam     gemeinsame Teile der Oberfläche (Seiten, LV-Raster, Baukasten-Graph, …)
+apps/wandler-werkzeug, apps/pdf-werkzeug   die beiden Helfer als eigene Dateien
+packages/          die Engine, rein und getestet: lv-model, core, workflow, gaeb, import, pdf,
+                   check, stapel, app-state, … (alle @lv-studio/<name>)
+modules/           Fachmodule: flaechen, bim, bim-pruefung, bim-ansicht
+beispiele/         erfundene Beispieldateien und Demoprojekte, auch als Testdaten
+docs/              Anleitungen, offene Fachfragen, Entscheidungen
+```
+
+## Weiterlesen
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — mitmachen: Einrichtung, Grundregeln, Pull Requests, DCO
+- [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md) — was entschieden wurde und warum, die Hauptentscheidungen zuerst
+- [ROADMAP.md](ROADMAP.md) — was als Nächstes kommt
+- [CHANGELOG.md](CHANGELOG.md) — was sich je Version geändert hat
+- [docs/module-bauen.md](docs/module-bauen.md) — einen Baustein mit Code beitragen
+- [docs/was-geprueft-ist.md](docs/was-geprueft-ist.md) — was an Mengen und GAEB geprüft ist
+- [MITWIRKENDE.md](MITWIRKENDE.md) — wie man mitmacht und wo die Mitwirkenden genannt werden
+
+### Danksagung
+
+LV-Studio steht auf den Schultern freier Software. Danke an alle, die diese Projekte bauen und pflegen:
+
+- **In der App** (gehen in `lv-studio.html` und die Helfer ein): [React](https://react.dev),
+  [zustand](https://github.com/pmndrs/zustand), [zod](https://zod.dev),
+  [pdf.js](https://mozilla.github.io/pdf.js/) von Mozilla,
+  [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser),
+  [fflate](https://github.com/101arrowz/fflate) und die Schriften
+  [Inter und Inter Tight](https://rsms.me/inter/) von Rasmus Andersson über
+  [Fontsource](https://fontsource.org). Jedes Paket mit Version und Lizenz:
+  [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+- **Zum Bauen und Prüfen:** [TypeScript](https://www.typescriptlang.org), [Vite](https://vite.dev),
+  [Vitest](https://vitest.dev), [Biome](https://biomejs.dev),
+  [Testing Library](https://testing-library.com), [jsdom](https://github.com/jsdom/jsdom),
+  [Playwright](https://playwright.dev), [ts-morph](https://ts-morph.com) und
+  [Node.js](https://nodejs.org).
+- **Für die Beispieldaten:** [openpyxl](https://openpyxl.readthedocs.io) und
+  [IfcOpenShell](https://ifcopenshell.org).
+- **Standards:** GAEB DA XML vom Gemeinsamen Ausschuss Elektronik im Bauwesen und IFC von
+  buildingSMART. LV-Studio liefert deren Schemadateien nicht mit.
+
+### Frei und offen
+
+LV-Studio ist **freie Software** unter der GNU Affero General Public License, Version 3 oder
+später (AGPL-3.0-or-later). Es gibt **eine Fassung** für alle, und nichts ist gesperrt. Was in der Beta
+noch „in Vorbereitung“ ist, kommt für alle mit derselben Datei.
+
+Die AGPL in einfachen Worten:
+
+- Jede und jeder darf LV-Studio benutzen, auch beruflich, kopieren, weitergeben und verändern.
+- Wer eine veränderte Fassung weitergibt **oder anderen über ein Netzwerk zur Nutzung anbietet**,
+  muss deren Quellcode unter derselben Lizenz offenlegen.
+- Copyright-Vermerk, Lizenzhinweis und der Hinweis „Beruht auf LV-Studio von learnbymaking
+  (learnbymaking.com)“ bleiben in der Info-Ansicht stehen (zusätzliche Bedingung nach § 7 AGPL,
+  siehe [NOTICE](NOTICE)).
+- LV-Studio kommt ohne Gewährleistung.
+
+**Unterstützen:** Über [Patreon](https://www.patreon.com/learnbymaking) lässt sich die Arbeit
+freiwillig unterstützen. Das Geld bezahlt Handbücher, Bausteinpakete, Vorlagen und die laufende
+Pflege — **nicht den Zugang**: die App ist für alle dieselbe.
+
+**Mitwirken:** Beiträge sind willkommen — Code, Bausteine, Vorlagen, Dokumentation, eine belegte
+Fachantwort, eine Beispieldatei oder ein nachvollziehbarer Fehlerbericht. Wer beiträgt, wird in den
+Release-Notes und auf learnbymaking.com genannt; wie es geht, steht in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Fragen, Fehler, Ideen: als Issue. Antworten in der Regel innerhalb einer Woche.
+
+### Entstehung
+
+LV-Studio ist ein privates Freizeitprojekt – ohne Mittel eines Auftrags- oder Arbeitgebers entstanden.
+
+## Lizenz
+
+AGPL-3.0-or-later, siehe [LICENSE](LICENSE) (der unveränderte Text der GNU AGPL v3) und
+[NOTICE](NOTICE) mit den **zusätzlichen Bedingungen nach § 7 AGPL-3.0**: Der Hinweis „Beruht auf
+LV-Studio von learnbymaking (learnbymaking.com)“ bleibt in der Info-Ansicht jeder abgeleiteten
+Fassung erhalten, und der Name „LV-Studio“ und das Zeichen von learnbymaking sind nicht
+mitlizenziert. Das gilt für das ganze Repository: App, Wandler, PDF-Werkzeug und
+alle Pakete. © 2026 die Mitwirkenden von learnbymaking.com. Normen und deren Wortlaut sind nicht
+enthalten.
+Die Pakete und Schriften, die in die App-Dateien eingehen, stehen mit Version und Lizenz in
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) (MIT, pdf.js unter Apache-2.0, die Schriften
+unter SIL OFL 1.1 — alle mit der AGPL verträglich).
+
+---
+
+## English
+
+**LV-Studio** is an open toolkit for German bills of quantities (*Leistungsverzeichnis*, LV) with
+traceable quantities. It turns room books, door and window lists, Excel tables and existing LVs into
+an LV whose every quantity names its rooms and a formula in words, and exports it as GAEB DA XML,
+PDF and Excel. It is a single HTML file that runs in the browser: no install, no cloud, it sends
+nothing. The work is composed from blocks (*Baukasten*) wired into workflows; loading a file never
+silently recalculates, missing input never becomes 0, and a check never changes anything.
+
+**Status: Beta 0.1.0**, the first public version. GAEB X81/X82/X83 validates against the official
+XSD 3.3 and has been imported into an AVA program several times; the way back (an LV that was in
+the AVA comes back with the same positions, matched by OZ) is tested with one AVA program. IFC models, award and billing, AVA data exchange, the AI blocks, the palette and creating own
+blocks in the app are *in preparation* and not offered in this Beta. The UI is German only. An online demo and the Windows app come with the next Beta.
+
+**Run:** download `lv-studio.html` from the
+[Releases](https://github.com/learn-by-making/lv-studio/releases) and open it, or `npm install`,
+`npm run dev:studio`, `npm test`, `npm run build:single --workspace @lv-studio/studio`. Two small
+helpers ship as their own files: `lv-studio-wandler.html` (converter) and `lv-studio-pdf.html`
+(PDF plans: view, measure, mark up).
+
+**Free and open:** LV-Studio is free software under the GNU Affero General Public License,
+version 3 or later (AGPL-3.0-or-later). There is one version for everyone. Whoever conveys a
+modified version, or offers it over a network, must publish its source under the same licence and
+keep the notice „Beruht auf LV-Studio von learnbymaking (learnbymaking.com)“ in its info view
+(additional terms under section 7, see [NOTICE](NOTICE)). Support on Patreon is voluntary and pays
+for manuals, block packs, templates and upkeep, not for access. Contributors are named in the
+release notes and on learnbymaking.com; see [CONTRIBUTING.md](CONTRIBUTING.md) (German first, with
+an English section). What comes next: [ROADMAP.md](ROADMAP.md); why it is built this way:
+[docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md) (both German). LV-Studio is a private spare-time
+project, made without the resources of a client or employer.

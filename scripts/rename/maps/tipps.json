@@ -1,0 +1,45 @@
+{
+  "package": "packages/tipps",
+  "names": {
+    "ANKER_ARTEN": "ANCHOR_KINDS", "ANREDE": "FORM_OF_ADDRESS", "ANSICHTEN": "VIEWS", "Anker": "Anchor",
+    "AnkerArt": "AnchorKind", "AnsichtName": "ViewName", "BAUSTEIN_TEXTE": "BLOCK_TEXTS", "BEGRIFFE": "TERMS",
+    "Begriff": "Term", "DATEI_TEILE": "FILE_PARTS", "DateiTeil": "FilePart", "ErstbesuchOptionen": "FirstVisitOptions",
+    "FESTE_TIPPS": "FIXED_TIPS", "FesterTipp": "FixedTip", "HILFE_KAPITEL_IDS": "HELP_CHAPTER_IDS",
+    "HilfeEintrag": "HelpEntry", "HilfeKapitel": "HelpChapter", "HilfeKapitelId": "HelpChapterId",
+    "KAPITEL": "CHAPTERS", "KAPITEL_JE_ART": "CHAPTER_BY_KIND", "KI_TEILE": "AI_PARTS", "KiTeil": "AiPart",
+    "LV_TEILE": "LV_PARTS", "LvTeil": "LvPart", "MODUL_LABEL": "MODULE_LABEL", "NACH_ZIEL": "BY_TARGET",
+    "REITER_TEILE": "REITER_PARTS", "ReiterTeil": "ReiterPart", "SCHALTER_TEILE": "SWITCH_PARTS",
+    "SCHRITT_TEXTE": "STEP_TEXTS", "SPUR_TEXTE": "TRACK_TEXTS", "STATUS_WOERTER": "STATUS_WORDS",
+    "SchalterTeil": "SwitchPart", "StatusWort": "StatusWord", "TIPPS": "TIPS", "TIPPS_AN": "TIPS_ON", "Tipp": "Tip",
+    "TippArt": "TipKind", "TippSchalter": "TipSwitches", "TippText": "TipText", "WERKZEUGE": "TOOLS",
+    "Werkzeug": "Tool", "ZUSTAENDE": "STATES", "ankerFuer": "anchorFor", "ankerSlug": "anchorSlug",
+    "ankerTeile": "anchorParts", "bereichVon": "areaOf", "blockTipps": "blockTips",
+    "erstbesuchAnsichten": "firstVisitViews", "erstbesuchTipp": "firstVisitTip", "festeTipps": "fixedTips",
+    "gruppeVon": "groupOf", "hilfeKapitel": "helpChapters", "hilfeZiel": "helpTarget", "istAnker": "isAnchor",
+    "mehrZiel": "moreTarget", "modulFuerBlock": "moduleForBlock", "passtZuLayout": "fitsLayout",
+    "pflichtAnker": "requiredAnchors", "saetze": "sentences", "schalterAus": "switchesFrom",
+    "spurTipps": "trackTips", "tippAbdeckung": "tipCoverage", "tippAria": "tipAria", "tippById": "tipById",
+    "tippDomId": "tipDomId", "tippErlaubt": "tipAllowed", "tippFuer": "tipFor", "tippIdVon": "tipIdOf",
+    "tippModule": "tipModules", "tippZeiten": "tipTimings", "tippsAm": "tipsAt", "verwaisteTipps": "orphanedTips",
+    "andere": "others", "anker": "anchor", "ansicht": "view", "ansichten": "views", "anzahl": "count",
+    "arbeit": "work", "art": "kind", "bausteine": "blocks", "begriff": "term", "eintraege": "entries",
+    "falsch": "wrong", "fehlend": "missing", "gesehen": "seen", "gueltig": "valid", "kapitel": "chapter",
+    "liste": "list", "module": "modules", "nachfolger": "successors", "nurStapel": "stapelOnly",
+    "optionen": "options", "reduzierteBewegung": "reducedMotion", "schalter": "switches", "schritt": "step",
+    "schrittText": "stepText", "stand": "state", "teil": "part", "teile": "parts", "tipp": "tip",
+    "treffer": "hits", "werkzeug": "tool", "wert": "value", "wort": "word", "zaehler": "counter",
+    "ziel": "target", "zuLang": "tooLong", "zustand": "state", "reiter": "tabs"
+  },
+  "members": {
+    "anker": "anchor", "anzahl": "count", "art": "kind", "ausblendenMs": "hideMs", "bereich": "area",
+    "einblendenMs": "showMs", "einleitung": "intro", "eintraege": "entries", "eintrag": "entry", "gruppe": "group",
+    "kapitel": "chapter", "kurz": "short", "laeuft": "running", "lang": "long", "mehr": "more", "modul": "module",
+    "offen": "open", "popupTitelId": "popupTitleId", "schritt": "step", "spur": "track", "titel": "title",
+    "verzoegerungMs": "delayMs", "ziel": "target"
+  },
+  "files": {
+    "abdeckung.ts": "coverage.ts", "anker.ts": "anchors.ts", "hilfe.ts": "help.ts", "katalog.ts": "catalogue.ts",
+    "texte-bausteine.ts": "texts-blocks.ts", "texte-fest.ts": "texts-fixed.ts", "texte-spuren.ts": "texts-tracks.ts",
+    "tipps.test.ts": "tips.test.ts", "typen.ts": "types.ts", "verhalten.ts": "behaviour.ts"
+  }
+}

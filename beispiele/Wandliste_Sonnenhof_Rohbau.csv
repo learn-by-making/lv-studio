@@ -1,0 +1,23 @@
+﻿Bauteil;Bezeichnung;Geschoss;Wandfläche m²;Schalung m²;Anschluss oben m;Schalqualität innen;Schalqualität außen;Bemerkung
+W-U01;STB-Wand 30;UG;46,80;93,60;18,00;SB2;SB1;Außenwand UG, WU
+W-U02;STB-Wand 30;UG;41,60;83,20;16,00;SB2;SB1;Außenwand UG, WU
+W-U03;STB-Wand 30;UG;46,80;93,60;18,00;SB2;SB1;Außenwand UG, WU
+W-U04;STB-Wand 30;UG;41,60;83,20;16,00;SB2;SB1;Außenwand UG, WU
+W-U05;STB-Wand 25;UG;28,60;57,20;11,00;SB2;SB2;
+W-U06;STB-Wand 25;UG;23,40;46,80;9,00;SB2;SB2;
+W-U07;STB-Wand 25;UG;15,60;31,20;6,00;SB2;SB2;
+W-U08;STB-Wand 25;UG;12,48;;4,80;SB2;SB2;Schalung fehlt noch
+W-E01;KS-Wand 17,5;EG;72,00;;24,00;;;Mauerwerk, keine Schalung
+W-E02;KS-Wand 17,5;EG;19,50;;6,50;;;Mauerwerk, keine Schalung
+W-E03;KS-Wand 17,5;EG;19,50;;6,50;;;Mauerwerk, keine Schalung
+W-E04;KS-Wand 17,5;EG;12,60;;4,20;;;Mauerwerk, keine Schalung
+W-E05;KS-Wand 24;EG;25,20;;8,40;;;Mauerwerk, tragend
+W-E06;KS-Wand 24;EG;25,20;;8,40;;;Mauerwerk, tragend
+W-E07;STB-Wand d=20 cm;EG;16,80;33,60;5,60;SB3;SB2;Treppenhaus
+W-E08;STB-Wand d=20 cm;EG;8,40;16,80;2,80;SB3;SB2;Treppenhaus
+W-O01;KS-Wand 17,5;1. OG;67,20;;24,00;;;Mauerwerk, keine Schalung
+W-O02;KS-Wand 17,5;1. OG;18,20;;6,50;;;Mauerwerk, keine Schalung
+W-O03;Leichtbauwand Typ 3;1. OG;10,08;;3,60;;;Trockenbau
+W-O04;Leichtbauwand Typ 3;1. OG;;;3,60;;;Fläche fehlt noch
+W-D01;Attika;Dach;14,40;28,80;24,00;SB2;SB2;Dicke siehe Detail
+W-D02;Attika;Dach;8,40;16,80;14,00;SB2;SB2;

@@ -1,0 +1,21 @@
+{
+  "package": "packages/pdf",
+  "names": {
+    "OBEN": "TOP_MARGIN", "RAND": "MARGIN", "UNTEN": "BOTTOM_MARGIN", "TabellenPdfErgebnis": "TablePdfResult",
+    "TabellenPdfOptionen": "TablePdfOptions", "TabellenPdfSpalte": "TablePdfColumn", "buildTabellePdf": "buildTablePdf",
+    "nichtDarstellbar": "unrepresentable", "spaltenBreiten": "columnWidths",
+    "anteil": "share", "art": "kindWord", "auf": "breakdown", "bedarf": "needed", "breite": "pageWidth",
+    "breiten": "widths", "einheiten": "codeUnits", "faktor": "factor", "fett": "isBold", "groesse": "fontSize",
+    "hinweis": "hint", "hoehe": "pageHeight", "kodiert": "encodedText", "kopf": "drawHeader", "kopfZeilen": "headerLines",
+    "neueSeite": "newPage", "offen": "pending", "optionen": "options", "rechts": "alignRight", "regel": "sumRule",
+    "satz": "sentence", "schmal": "narrow", "seite": "page", "seiten": "pages", "spalte": "column", "spalten": "columns",
+    "summe": "neededSum", "teil": "part", "umbrochen": "wrapped", "unten": "bottom", "verfuegbar": "available",
+    "verweis": "reference", "zaehlt": "counts", "zeile": "row", "zeilen": "rows", "zeilenHoehe": "rowHeight",
+    "zellZeilen": "cellLines", "zellen": "cells", "zls": "cellRows"
+  },
+  "members": {
+    "summenRegel": "sumRule", "ausrichtung": "align", "titel": "title", "quer": "landscape", "hinweise": "hints",
+    "datum": "date", "schrift": "fontSize", "seiten": "pages", "breiten": "widths", "umbrochen": "wrapped"
+  },
+  "files": { "tabelle.ts": "table.ts" }
+}

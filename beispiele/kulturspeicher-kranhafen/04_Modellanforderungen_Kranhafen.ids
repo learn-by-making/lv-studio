@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fiktive Informationsanforderung von Büro Muster Architekten für das Demoprojekt
+     Kulturspeicher Kranhafen. Frei erfunden, keine Vorgabe eines echten Auftraggebers.
+     Format: buildingSMART IDS 1.0 (nicht gegen die XSD geprüft). -->
+<ids:ids xmlns:ids="http://standards.buildingsmart.org/IDS"
+         xmlns:xs="http://www.w3.org/2001/XMLSchema"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <ids:info>
+    <ids:title>Kulturspeicher Kranhafen – Modellanforderungen Ausbau (fiktiv)</ids:title>
+    <ids:copyright>Büro Muster Architekten (fiktiv)</ids:copyright>
+    <ids:version>1.0</ids:version>
+    <ids:description>Raumnummer und Nettofläche je Raum, Feuerwiderstand je Tür aus der Büroliste.</ids:description>
+    <ids:author>planung@buero-muster.example</ids:author>
+    <ids:date>2026-10-05</ids:date>
+    <ids:purpose>Mengenermittlung Ausbau und Türliste</ids:purpose>
+    <ids:milestone>Entwurfsplanung</ids:milestone>
+  </ids:info>
+  <ids:specifications>
+    <ids:specification name="Raum hat Raumnummer" ifcVersion="IFC4" identifier="KH-01"
+        description="Jeder Raum trägt seine Raumnummer in Pset_SpaceCommon.Reference."
+        instructions="Raumnummer wie im Raumbuch, Format Geschoss.Laufnummer.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCIDENTIFIER" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Pset_SpaceCommon</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>Reference</ids:simpleValue></ids:baseName>
+        </ids:property>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Raum hat Nettofläche" ifcVersion="IFC4" identifier="KH-02"
+        description="Jeder Raum trägt NetFloorArea in Qto_SpaceBaseQuantities."
+        instructions="Fläche in m², aus dem Autorensystem, nicht von Hand.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCSPACE</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCAREAMEASURE" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Qto_SpaceBaseQuantities</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>NetFloorArea</ids:simpleValue></ids:baseName>
+        </ids:property>
+      </ids:requirements>
+    </ids:specification>
+    <ids:specification name="Tür hat Feuerwiderstand aus der Büroliste" ifcVersion="IFC4" identifier="KH-03"
+        description="Jede Tür trägt Pset_DoorCommon.FireRating mit einem Wert aus der Liste des Büros."
+        instructions="Türen ohne Anforderung erhalten den Wert ohne, nicht ein leeres Feld.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
+        <ids:entity><ids:name><ids:simpleValue>IFCDOOR</ids:simpleValue></ids:name></ids:entity>
+      </ids:applicability>
+      <ids:requirements>
+        <ids:property dataType="IFCLABEL" cardinality="required">
+          <ids:propertySet><ids:simpleValue>Pset_DoorCommon</ids:simpleValue></ids:propertySet>
+          <ids:baseName><ids:simpleValue>FireRating</ids:simpleValue></ids:baseName>
+          <ids:value>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="ohne"/>
+              <xs:enumeration value="RS"/>
+              <xs:enumeration value="T30"/>
+              <xs:enumeration value="T30-RS"/>
+              <xs:enumeration value="T90"/>
+            </xs:restriction>
+          </ids:value>
+        </ids:property>
+      </ids:requirements>
+    </ids:specification>
+  </ids:specifications>
+</ids:ids>

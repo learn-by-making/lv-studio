@@ -1,0 +1,56 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.3.0/schema.json",
+  "vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.json",
+      "!**/dist",
+      "!**/node_modules",
+      "!design",
+      "!**/__snapshots__",
+      // Demo data written by `npm run beispiele` from beispiele/ (1.6 MB, not committed).
+      "!**/*.gen.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "style": {
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noArrayIndexKey": "off"
+      },
+      "a11y": {
+        // Dialog overlays close on a click on the backdrop. Every action they
+        // contain is a real button; the backdrop is a convenience, and Esc
+        // does the same thing from the keyboard.
+        "noStaticElementInteractions": "off",
+        // Icons are decorative by default (aria-hidden) and take a `title`
+        // when they carry meaning; the rule cannot see the conditional title.
+        "noSvgWithoutTitle": "off",
+        // Deliberate ARIA composites: `role="group"` on a segmented control
+        // and `role="radio"` on its buttons are the documented patterns, and
+        // no HTML element expresses them.
+        "useSemanticElements": "off"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
+  }
+}

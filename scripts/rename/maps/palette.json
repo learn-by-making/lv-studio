@@ -1,0 +1,35 @@
+{
+  "package": "packages/palette",
+  "names": {
+    "Angaben": "InsertDetails", "BELAG": "FLOORING", "BELAG_ID": "FLOORING_ID", "DATUM": "DATE", "Eingepasst": "Fitted",
+    "EintragArt": "EntryKind", "EintragBasis": "EntryBase", "JETZT": "NOW", "KaputterEintrag": "BrokenEntry",
+    "MIGRATIONEN": "MIGRATIONS", "PALETTE_ENDUNG": "PALETTE_EXTENSION", "PHASEN_ARTEN": "PHASE_KINDS",
+    "PaletteGelesen": "PaletteRead", "PalettenEintrag": "PaletteEntry", "PhaseEingesetzt": "PhaseInserted",
+    "PhasenInhalt": "PhaseContent", "PhasenWorkflow": "PhaseWorkflow", "Schnittstelle": "Interface",
+    "WorkflowEingesetzt": "WorkflowInserted", "WorkflowInhalt": "WorkflowContent",
+    "definitionenIn": "definitionsIn", "eigeneBausteineIn": "ownBlocksIn", "eigeneRegistrieren": "registerOwn",
+    "eintragGeordnet": "entrySorted", "eintragLesen": "readEntry", "eintragsId": "entryId", "ersatzName": "substituteName",
+    "gleicherInhalt": "sameContent", "istObj": "isObj", "kaputtSaetze": "brokenSentences", "leerePalette": "emptyPalette",
+    "migrieren": "migrate", "mitAusgang": "withOutput", "neueId": "newId", "paletteAusObjekt": "paletteFromObject",
+    "paletteDateiname": "paletteFileName", "paletteLesen": "readPalette", "paletteSchreiben": "writePalette",
+    "phaseEinsetzen": "insertPhase", "phasenEintrag": "phaseEntry", "schnittstelleSatz": "interfaceSentence",
+    "workflowAus": "workflowFrom", "workflowEinpassen": "fitWorkflow", "workflowEinsetzen": "insertWorkflow",
+    "workflowEintrag": "workflowEntry", "workflowFehler": "workflowError", "workflowGeordnet": "workflowSorted",
+    "workflowVon": "workflowOf", "zusammenfuehren": "merge",
+    "alt": "old", "angaben": "details", "aus": "from", "ausgang": "output", "aussen": "outer", "basis": "base",
+    "bausteine": "blockList", "beispiel": "example", "beispielEintraege": "exampleEntries", "beschreibung": "description",
+    "datei": "file", "dazu": "added", "ein": "on", "eingabe": "input", "eintraege": "entries", "eintrag": "entry",
+    "fassung": "version", "fehlend": "missing", "finde": "find", "fremd": "foreign", "gelesen": "readResult",
+    "gespeichert": "stored", "getragen": "carried", "gewerk": "trade", "gleich": "same", "gut": "good", "hat": "has",
+    "hinweise": "hints", "hinzufuegen": "add", "inhalt": "content", "innen": "inner", "kabel": "wires", "kaputt": "broken",
+    "kette": "chain", "knoten": "nodeEntry", "knotenId": "nodeId", "kopie": "copy", "lief": "ran", "meldungen": "messages",
+    "mit": "withPart", "neu": "fresh", "ort": "place", "positionen": "positions", "quelle": "source", "raum": "room",
+    "roh": "raw", "saetze": "sentences", "schnittstelle": "interfaceOf", "schonDa": "alreadyThere", "schritt": "step",
+    "spur": "track", "spurId": "trackId", "spuren": "tracks", "stapel": "stack", "teile": "parts", "vergeben": "taken",
+    "von": "from", "vorhanden": "existing", "vorher": "before", "wann": "when", "wo": "where", "wo2": "where2",
+    "ziel": "target", "zielId": "targetId", "entfernen": "remove"
+  },
+  "files": {
+    "beispiele.ts": "examples.ts", "einsetzen.ts": "insert.ts"
+  }
+}

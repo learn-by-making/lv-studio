@@ -1,0 +1,20 @@
+{
+  "package": "packages/app-state",
+  "names": {},
+  "typeMembers": {
+    "WorkState": {
+      "liste": "list", "faecher": "fans", "tueren": "doors", "einbauten": "fixtures", "quellwerte": "sourceValues",
+      "lvOptionen": "lvOptions", "bausteinDateien": "blockFiles", "hinweise": "hints", "gleichwertig": "equivalent",
+      "kostenZuordnung": "costAssignment", "preisermittlung": "priceDetermination", "zuordnungen": "assignments",
+      "modulFakten": "moduleFacts", "eigeneBausteine": "ownBlocks", "formblaetter": "formSheets",
+      "abrechnung": "billing", "auftrag": "contract"
+    },
+    "SavedFile": { "rolle": "role" },
+    "LvOptions": { "autoNummer": "autoNumber", "summenRegel": "sumRule" },
+    "ModuleFacts": {
+      "leitfabrikate": "referenceProducts", "produktnamenOffen": "productNamesOpen", "vergleiche": "comparisons",
+      "kostenabgleich": "costCheck", "zustand": "state", "zahl": "count", "uebergeordnetJe": "overarchingPer",
+      "preisspiegelBieter": "bidComparisonBidders"
+    }
+  }
+}

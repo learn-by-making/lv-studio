@@ -1,0 +1,58 @@
+{
+  "format": "lvstudio-baustein/1",
+  "id": "buero-muster.raeume-ohne-belag",
+  "name": "Prüfung: Räume ohne Belag",
+  "beschreibung": "Meldet Räume der Raumliste, bei denen Boden-, Wand- oder Deckenbelag nicht angegeben ist. Ändert nichts; ein Strich („—“) ist eine Angabe und kein fehlender Belag.",
+  "autor": "A. Muster",
+  "buero": "Architekturbüro Muster (fiktiv)",
+  "version": "1.0.0",
+  "phase": "grundlagen",
+  "teilen": {
+    "sichtbarkeit": "team"
+  },
+  "eingaenge": ["rooms"],
+  "ausgaenge": ["findings"],
+  "teile": [
+    {
+      "art": "pruefen",
+      "pruefungen": [
+        {
+          "name": "Bodenbelag fehlt",
+          "wenn": [
+            {
+              "spalte": "Belag Boden",
+              "op": "fehlt"
+            }
+          ],
+          "text": "Raum {Raum-Nr.} {Raumbezeichnung}: kein Bodenbelag angegeben",
+          "hinweis": "Ohne Belag entsteht für diesen Raum keine Bodenposition. In der Raumliste nachtragen oder „—“ eintragen, wenn bewusst keiner vorgesehen ist.",
+          "schwere": "auffaellig"
+        },
+        {
+          "name": "Wandbelag fehlt",
+          "wenn": [
+            {
+              "spalte": "Belag Wand",
+              "op": "fehlt"
+            }
+          ],
+          "text": "Raum {Raum-Nr.} {Raumbezeichnung}: kein Wandbelag angegeben",
+          "hinweis": "Ohne Belag entsteht für diesen Raum keine Wandposition.",
+          "schwere": "auffaellig"
+        },
+        {
+          "name": "Deckenbelag fehlt",
+          "wenn": [
+            {
+              "spalte": "Belag Decke",
+              "op": "fehlt"
+            }
+          ],
+          "text": "Raum {Raum-Nr.} {Raumbezeichnung}: keine Deckenbekleidung angegeben",
+          "hinweis": "Ohne Angabe entsteht für diesen Raum keine Deckenposition.",
+          "schwere": "hinweis"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+name: DCO
+
+# Every commit of a pull request must carry a „Signed-off-by:" line
+# (Developer Certificate of Origin 1.1, https://developercertificate.org).
+#
+# Deliberately no third-party action: a few lines of git log do the job and
+# there is nothing to pin or to trust. The check reads the commits between the
+# pull request's base and head and fails, naming each commit, when one has no
+# sign-off. A sign-off with any name and address is accepted — matching it to
+# the author is the reviewer's eye, not a script (noreply addresses are fine).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  signoff:
+    name: Signed-off-by in jedem Commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Commits prüfen
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fehlend=0
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if git log -1 --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
+              echo "ok      $(git log -1 --format='%h %s' "$sha")"
+            else
+              echo "FEHLT   $(git log -1 --format='%h %s' "$sha")"
+              fehlend=$((fehlend + 1))
+            fi
+          done
+          if [ "$fehlend" -gt 0 ]; then
+            echo ""
+            echo "$fehlend Commit(s) ohne Signed-off-by."
+            echo "Nachholen: git rebase --signoff $BASE && git push --force-with-lease"
+            echo "Siehe CONTRIBUTING.md, Abschnitt DCO."
+            exit 1
+          fi
+          echo "Alle Commits haben ein Signed-off-by."

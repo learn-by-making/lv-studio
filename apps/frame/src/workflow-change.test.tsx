@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+/**
+ * Everything follows the open Workflow. „Eigenschaften“ drops a
+ * selection left over from another Workflow and shows the open Workflow itself; „Hinweise“ lists
+ * the open Workflow's notices and the other Workflows as one line each; „Stationen“ lists the open
+ * Workflow's Stationen for every kind, selectable; „Grundlagen“ shows what is loaded.
+ */
+import { useStack, useStore } from '@lv-studio/app-state';
+import { closeProject, emptyProject, loadExampleFiles, navigate, selectionNow } from '@lv-studio/gemeinsam';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { FRAME_START, useFrame } from './design.js';
+import { FrameLayout } from './layout.js';
+import { BEISPIEL_DATEIEN } from './lib/beispiele-daten.gen.js';
+import { LOADED_STANDS_WORDS, T, TAB_WORDS } from './strings.js';
+
+const T_OUT = { timeout: 30000 };
+
+beforeEach(() => {
+  localStorage.clear();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'stationen' });
+});
+
+afterEach(() => {
+  cleanup();
+  closeProject();
+});
+
+/** Lindenhof, loaded to its end before the test jumps anywhere (a jump made while it loads is undone by its start step). */
+async function demo() {
+  render(<FrameLayout />);
+  await act(async () => void (await loadExampleFiles('lindenhof', BEISPIEL_DATEIEN)));
+  await waitFor(() => expect(useStack.getState().activeTrack).toContain('lv-erstellung'), T_OUT);
+  await waitFor(() => expect(document.querySelector('[data-workflow-tab]')).toBeTruthy(), T_OUT);
+  await waitFor(() => expect(useStack.getState().activeNode).not.toBeNull(), T_OUT);
+}
+
+const openTab = () => document.querySelector('[data-top-tabs-list] [data-top-tab][aria-selected="true"]')?.querySelector('[data-top-tab-label]')?.textContent ?? null;
+const tab = (phase: string) => document.querySelector(`[data-top-tabs-list] [data-top-tab="${phase}"]`) as HTMLElement;
+const properties = () => document.querySelector('[data-properties]') as HTMLElement | null;
+const strip = () => document.querySelector('[data-tab-strip]') as HTMLElement;
+const lvTrack = () => useStack.getState().stack?.tracks.find((t) => t.phase === 'lv-erstellung')?.id;
+
+it('„Eigenschaften“: a Station chosen in the LV-Erstellung is dropped on going to Vergabe; the window shows the open Workflow', async () => {
+  await demo();
+  // A Station of the LV-Erstellung chosen in „Stationen“: „Eigenschaften“ shows it.
+  const station = [...strip().querySelectorAll('[data-workflow-tab]')][1] as HTMLElement;
+  await act(async () => void fireEvent.click(station));
+  await waitFor(() => expect(selectionNow()?.kind).toBe('block'), T_OUT);
+  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('block'), T_OUT);
+  // To Vergabe (created by the jump): nothing of the LV-Erstellung stays selected.
+  await act(async () => void navigate({ kind: 'workflow', phase: 'vergabe', track: null, trade: 'bodenbelag', station: null }));
+  await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
+  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('workflow'), T_OUT);
+  expect(selectionNow()).toBeNull();
+  expect(properties()?.textContent).not.toContain('nicht zu finden');
+  expect(properties()?.querySelector('[data-properties-name]')?.textContent).toBe('Vergabe');
+  expect(properties()?.querySelector('[data-properties-workflow="kind"]')?.textContent).toBe('Vergabe');
+  expect(properties()?.querySelector('[data-properties-workflow="lv"]')?.textContent).toBe('Bodenbelag');
+  // Back on the LV-Erstellung by its tab: what is selected there is the LV-Erstellung's, never Vergabe's.
+  await act(async () => void fireEvent.click(tab('lv-erstellung')));
+  await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack()), T_OUT);
+  const sel = selectionNow();
+  if (sel?.kind === 'block') expect(sel.track).toBe(lvTrack());
+}, 90000);
+
+it('„Hinweise“: the open Workflow’s notices only; the LV-Erstellung’s work stands as one line that opens it', async () => {
+  await demo();
+  const button = () => document.querySelector('[data-notices-button]') as HTMLElement;
+  // On the LV-Erstellung: its tasks, no line for itself.
+  act(() => void fireEvent.click(button()));
+  expect(document.querySelectorAll('[data-notices-list] [data-notice]').length).toBeGreaterThan(0);
+  expect(document.querySelector(`[data-notices-other="${lvTrack()}"]`)).toBeNull();
+  act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
+  // On Grundlagen: none of the LV-Erstellung's tasks; one line for it.
+  await act(async () => void fireEvent.click(tab('grundlagen')));
+  await waitFor(() => expect(openTab()).toBe('Unterlagen'), T_OUT);
+  await waitFor(() => expect(document.querySelector('[data-notices-empty]')).not.toBeNull(), T_OUT);
+  act(() => void fireEvent.click(button()));
+  expect(document.querySelectorAll('[data-notices-list] [data-notice]')).toHaveLength(0);
+  const line = document.querySelector(`[data-notices-other="${lvTrack()}"] button`) as HTMLElement;
+  expect(line).not.toBeNull();
+  expect(line.textContent).toMatch(/^\d+ in LV-Erstellung$/);
+  await act(async () => void fireEvent.click(line));
+  await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack()), T_OUT);
+  expect(document.querySelector('[data-notices-list]')).toBeNull();
+}, 90000);
+
+it('„Stationen“: Vergabe lists its steps as Stationen, a click opens the page through the navigation', async () => {
+  await demo();
+  await act(async () => void navigate({ kind: 'workflow', phase: 'vergabe', track: null, trade: 'bodenbelag', station: null }));
+  await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
+  const vergabe = () => useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack);
+  const steps = () => [...strip().querySelectorAll('[data-workflow-step]')] as HTMLElement[];
+  await waitFor(() => expect(steps().length).toBeGreaterThan(1), T_OUT);
+  await waitFor(() => expect(steps().map((b) => b.getAttribute('data-workflow-tab'))).toEqual(vergabe()?.steps.map((s) => s.id)), T_OUT);
+  expect(steps().length).toBeGreaterThan(1);
+  expect(strip().querySelector('[data-tab-empty]')).toBeNull();
+  expect(strip().textContent).not.toContain(TAB_WORDS.workflowWithoutStations);
+  // The open one is the Workflow's start page.
+  expect(strip().querySelector('[data-workflow-step][aria-current="true"]')?.getAttribute('data-workflow-tab')).toBe(useFrame.getState().station);
+  const second = steps()[1] as HTMLElement;
+  const id = second.getAttribute('data-workflow-tab');
+  await act(async () => void fireEvent.click(second));
+  await waitFor(() => expect(useFrame.getState().station).toBe(id), T_OUT);
+  expect(vergabe()?.phase).toBe('vergabe');
+  expect(strip().querySelector('[data-workflow-step][aria-current="true"]')?.getAttribute('data-workflow-tab')).toBe(id);
+  // The view „Kategorie“ lists the same steps (no Bausteine to sort).
+  await act(async () => void useFrame.setState({ stationsView: 'kategorie' }));
+  await waitFor(() => expect(strip().getAttribute('data-tab-view')).toBe('kategorie'), T_OUT);
+  expect(steps()).toHaveLength(vergabe()?.steps.length ?? -1);
+}, 90000);
+
+it('„Grundlagen“: with Lindenhof it shows what is loaded per LV, never „Noch nichts geladen.“', async () => {
+  await demo();
+  const live = useStore.getState().project?.stands.filter((s) => s.active).length ?? 0;
+  expect(live).toBeGreaterThan(0);
+  await act(async () => void fireEvent.click(tab('grundlagen')));
+  await waitFor(() => expect(openTab()).toBe('Unterlagen'), T_OUT);
+  const loaded = () => document.querySelector('[data-loaded-stands]') as HTMLElement | null;
+  await waitFor(() => expect(loaded()).not.toBeNull(), T_OUT);
+  expect(loaded()?.hasAttribute('data-loaded-none')).toBe(false);
+  expect(loaded()?.querySelector(`[data-loaded-lv="${lvTrack()}"] [data-loaded-lv-name]`)?.textContent).toBe('Bodenbelag');
+  expect(loaded()?.querySelectorAll('[data-loaded-stand]')).toHaveLength(live);
+  // The same page „Unterlagen“ carries the Ablage below what is loaded.
+  expect(loaded()?.closest('[data-frame-documents]')?.querySelector('[data-ablage]')).not.toBeNull();
+  // Nothing in the middle says nothing is loaded, or offers to make an LV.
+  expect(document.body.textContent).not.toContain('Noch nichts geladen');
+  expect(document.querySelector('[data-lv-create]')).toBeNull();
+}, 90000);
+
+it('„Grundlagen“: a new project with nothing loaded says „Noch nichts geladen.“', async () => {
+  render(<FrameLayout />);
+  await act(async () => emptyProject(T.empty.newName, T.empty.newTrade));
+  const grundlagen = useStack.getState().stack?.tracks.find((t) => t.phase === 'grundlagen');
+  expect(grundlagen).toBeDefined();
+  await act(async () => void navigate({ kind: 'workflow', phase: 'grundlagen', track: grundlagen?.id ?? null, trade: null, station: null }));
+  const loaded = () => document.querySelector('[data-loaded-stands]') as HTMLElement | null;
+  await waitFor(() => expect(loaded()).not.toBeNull(), T_OUT);
+  expect(loaded()?.hasAttribute('data-loaded-none')).toBe(true);
+  expect(loaded()?.textContent).toContain(LOADED_STANDS_WORDS.none);
+}, 90000);

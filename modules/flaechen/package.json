@@ -1,0 +1,16 @@
+{
+  "name": "@lv-studio/flaechen",
+  "version": "0.4.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@lv-studio/lv-model": "*",
+    "@lv-studio/module-api": "*"
+  }
+}

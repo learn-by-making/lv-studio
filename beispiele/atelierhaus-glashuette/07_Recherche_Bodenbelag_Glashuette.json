@@ -1,0 +1,117 @@
+{
+  "format": "lvstudio-recherche/1",
+  "erstellt": "2026-10-20",
+  "erstelltVon": { "art": "person", "name": "Büro Muster Architekten (fiktiv)" },
+  "anfrage": "Kautschukbelag Boden Ateliers, Alternativen zu Weberflex Atelier 3.0: Cfl-s1, R9, Eindruck unter 0,10 mm, PVC-frei. Alle Hersteller, Produkte und Adressen frei erfunden.",
+  "kandidaten": [
+    {
+      "hersteller": "Gummiwerk Elbtal",
+      "produkt": "Elbtal Studio 3",
+      "url": "https://gummiwerk-elbtal.example/studio-3/datenblatt",
+      "abgerufen": "2026-10-20",
+      "werte": [
+        {
+          "merkmal": "Dicke",
+          "wert": "3,0",
+          "einheit": "mm",
+          "fundstelle": "Datenblatt S. 1, Tabelle „Technische Daten“, Zeile Gesamtdicke"
+        },
+        {
+          "merkmal": "Brandverhalten",
+          "wert": "Cfl-s1",
+          "einheit": null,
+          "fundstelle": "Datenblatt S. 1, „Brandverhalten nach EN 13501-1: Cfl-s1“"
+        },
+        {
+          "merkmal": "Rutschhemmung",
+          "wert": "R10",
+          "einheit": null,
+          "fundstelle": "Datenblatt S. 1, „Rutschhemmung R10“"
+        },
+        {
+          "merkmal": "Eindruckverhalten",
+          "wert": "0,08",
+          "einheit": "mm",
+          "fundstelle": "Datenblatt S. 2, „Resteindruck 0,08 mm“"
+        },
+        {
+          "merkmal": "PVC-frei",
+          "wert": "ja",
+          "einheit": null,
+          "fundstelle": "Produktseite, Abschnitt Nachhaltigkeit: „frei von PVC und Phthalaten“"
+        }
+      ]
+    },
+    {
+      "hersteller": "Bodenwerk Kranich",
+      "produkt": "Kranich Flex 2,5",
+      "url": "https://bodenwerk-kranich.example/flex",
+      "abgerufen": "2026-10-20",
+      "werte": [
+        {
+          "merkmal": "Dicke",
+          "wert": "2,5",
+          "einheit": "mm",
+          "fundstelle": "Produktseite, Tabelle „Abmessungen“"
+        },
+        {
+          "merkmal": "Brandverhalten",
+          "wert": "Bfl-s1",
+          "einheit": null,
+          "fundstelle": "Produktseite, Tabelle „Normen“"
+        },
+        {
+          "merkmal": "Rutschhemmung",
+          "wert": "R9",
+          "einheit": null,
+          "fundstelle": "Produktseite, Tabelle „Normen“"
+        },
+        {
+          "merkmal": "Eindruckverhalten",
+          "wert": "0,12",
+          "einheit": "mm",
+          "fundstelle": "Produktseite, Tabelle „Leistung“, Resteindruck"
+        }
+      ]
+    },
+    {
+      "hersteller": "Belagwerk Sundhagen",
+      "produkt": "Sundflor Kautschuk 3.2",
+      "url": "https://belagwerk-sundhagen.example/sundflor",
+      "abgerufen": "2026-10-19",
+      "werte": [
+        {
+          "merkmal": "Dicke",
+          "wert": "3,2",
+          "einheit": "mm",
+          "fundstelle": "Datenblatt S. 1, „Gesamtdicke 3,2 mm“"
+        },
+        {
+          "merkmal": "Brandverhalten",
+          "wert": "Cfl-s1",
+          "einheit": null,
+          "fundstelle": "Datenblatt S. 1"
+        },
+        {
+          "merkmal": "Rutschhemmung",
+          "wert": "R9",
+          "einheit": null,
+          "fundstelle": "Datenblatt S. 1"
+        },
+        {
+          "merkmal": "Eindruckverhalten",
+          "wert": "0,05",
+          "einheit": "mm",
+          "fundstelle": "Datenblatt S. 2, „Resteindruck ≈ 0,05 mm“"
+        },
+        {
+          "merkmal": "PVC-frei",
+          "wert": "ja",
+          "einheit": null,
+          "fundstelle": "aus der Werkstoffangabe „Naturkautschuk, synthetischer Kautschuk, mineralische Füllstoffe“ geschlossen, nicht wörtlich angegeben",
+          "herkunft": "ki"
+        }
+      ]
+    }
+  ]
+}

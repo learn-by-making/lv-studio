@@ -1,0 +1,42 @@
+{
+  "name": "@lv-studio/gemeinsam",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pdf-display": "./src/pdf-display.ts",
+    "./plan-viewer": "./src/plan-viewer.tsx",
+    "./design-core": "./src/design-core.tsx",
+    "./design-plain": "./src/design-plain.tsx",
+    "./converter-core": "./src/converter-core.tsx",
+    "./about": "./src/about.tsx",
+    "./error-boundary": "./src/error-boundary.tsx",
+    "./texts": "./src/texts.ts",
+    "./phases-check": "./src/phases-check.ts",
+    "./node-check": "./src/node-check.ts"
+  },
+  "dependencies": {
+    "@lv-studio/ablage": "*",
+    "@lv-studio/abrechnung": "*",
+    "@lv-studio/app-state": "*",
+    "@lv-studio/ava-austausch": "*",
+    "@lv-studio/bim-pruefung": "*",
+    "@lv-studio/core": "*",
+    "@lv-studio/datei": "*",
+    "@lv-studio/formblaetter": "*",
+    "@lv-studio/kosten": "*",
+    "@lv-studio/lv-model": "*",
+    "@lv-studio/lv-vergleich": "*",
+    "@lv-studio/palette": "*",
+    "@lv-studio/plaene": "*",
+    "@lv-studio/post": "*",
+    "@lv-studio/preisdatenbank": "*",
+    "@lv-studio/rueckimport": "*",
+    "@lv-studio/termine": "*",
+    "@lv-studio/wandler": "*",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.1.0"
+  }
+}

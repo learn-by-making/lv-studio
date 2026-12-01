@@ -1,0 +1,40 @@
+{
+  "package": "packages/stapel",
+  "names": {},
+  "typeMembers": {
+    "ProjectStack": {
+      "vorlage": "template", "phasen": "phases", "gewerke": "trades", "spuren": "tracks", "zufluesse": "inflows",
+      "ausgaenge": "outputs", "offenePunkte": "openItems", "zwischenstaende": "snapshots", "werkzeuge": "tools",
+      "termine": "dates", "bimPruefung": "bimCheck", "ablage": "filing", "post": "mailbox", "bauablauf": "constructionPlan",
+      "preisindex": "priceIndex", "hinweise": "hints", "module": "modules", "modulGedaechtnis": "moduleMemory",
+      "angelegt": "created", "geaendert": "changed"
+    },
+    "ProcessPhase": { "reihenfolge": "order" },
+    "Step": { "zustand": "state", "zahl": "count" },
+    "Trade": { "losNr": "lot", "kostengruppe": "costGroup" },
+    "Track": {
+      "gewerk": "trade", "inhalt": "content", "schritte": "steps", "verarbeitet": "processed", "notizen": "notes",
+      "angelegt": "created", "geaendert": "changed"
+    },
+    "Output": { "spur": "track", "pruefsumme": "checksum", "anlass": "occasion", "am": "at" },
+    "Inflow": { "von": "from", "nach": "to", "spur": "track", "ausgang": "output" },
+    "Note": { "von": "by", "am": "at", "herkunft": "origin", "art": "kind" },
+    "HintScope": { "spur": "track" },
+    "TrackHint": { "geltung": "scope", "von": "by", "am": "at", "herkunft": "origin" },
+    "OpenItem": {
+      "art": "kind", "thema": "topic", "spur": "track", "von": "by", "am": "at", "antwort": "answer", "erledigt": "done",
+      "quelle": "source"
+    },
+    "Snapshot": { "am": "at", "punkte": "items" },
+    "LogEntry": { "am": "at", "wer": "who", "was": "what", "spur": "track" },
+    "CatchUp": { "spur": "track", "ausgang": "output", "von": "from", "hat": "has", "aktuell": "current", "anlass": "occasion" },
+    "Task": { "gruppe": "group", "spur": "track", "gewerk": "trade", "wirkung": "effect" },
+    "When": { "jetzt": "now", "wer": "who" },
+    "Result": { "stapel": "stack", "grund": "reason" },
+    "PhaseCreated": { "stapel": "stack", "grund": "reason" },
+    "WithPhases": { "spuren": "tracks" },
+    "ItemInput": { "art": "kind", "thema": "topic", "spur": "track", "von": "by", "quelle": "source" },
+    "NoteInput": { "art": "kind", "von": "by", "herkunft": "origin" },
+    "AnswerRow": { "zeile": "row", "antwort": "answer", "erledigt": "done" }
+  }
+}

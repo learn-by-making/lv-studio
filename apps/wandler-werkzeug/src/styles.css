@@ -1,0 +1,101 @@
+/* Wandler: Farben, Blätter und Kopfleiste wie der Rahmen von LV-Studio (apps/frame/src/frame.css), wie das PDF-Werkzeug. */
+:root {
+  --bg: #e7e5e0;
+  --kopf: #fffefb;
+  --titel: #f6f4ef;
+  --line: #cfcbc1;
+  --linie: #ebe8e1;
+  --fg: #23252b;
+  --muted: #63615a;
+  --accent: #6a79b8;
+  --wahl: #dde3f7;
+  --wahl-linie: #9aa7d6;
+  --rot: #a8392e;
+  --schatten: 0 0 0 1px #23252b10, 0 1px 2px #23252b14, 0 2px 6px #23252b0a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1b19;
+    --kopf: #272624;
+    --titel: #22211f;
+    --line: #4a4743;
+    --linie: #353330;
+    --fg: #e6e2da;
+    --muted: #aca79d;
+    --accent: #8f9dd0;
+    --wahl: #343a50;
+    --wahl-linie: #8f9dd0;
+    --rot: #e3907f;
+    --schatten: 0 0 0 1px #fffaf00d, 0 1px 2px #0c0b0a59, 0 2px 6px #0c0b0a33;
+    color-scheme: dark;
+  }
+}
+html,
+body,
+#root { min-height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 400 13.5px/1.45 'Inter Tight', Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ww { display: flex; flex-direction: column; min-height: 100vh; padding: 8px; box-sizing: border-box; }
+/* Die Kopfleiste wie im Rahmen: ein Blatt mit Abstand zum Rand, bleibt oben stehen. */
+.ww-kopf { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 16px; background: var(--kopf); border-radius: 10px; box-shadow: 0 -8px 0 var(--bg), var(--schatten); white-space: nowrap; }
+.ww-kopf > b { font-weight: 600; letter-spacing: -0.01em; }
+.ww-flaeche { flex: 1; width: 100%; max-width: 1100px; box-sizing: border-box; margin: 0 auto; padding: 18px 8px 24px; }
+.ww-fuss { margin-top: 24px; }
+.ww-leise { color: var(--muted); }
+.ww-klein { font-size: 12px; }
+.ww-stark { font-weight: 600; }
+.ww-zahl { text-align: right; }
+.ww-warnung { color: var(--rot); font-weight: 600; }
+.ww-meldung { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--wahl-linie); border-radius: 0 6px 6px 0; background: var(--kopf); box-shadow: var(--schatten); }
+.ww-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.ww-k,
+.ww-feld select,
+.ww-feld input:not([type='checkbox']) { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--kopf); color: inherit; font: inherit; }
+.ww-k { cursor: pointer; }
+.ww-k:hover { background: var(--titel); }
+.ww-k:disabled { opacity: 0.4; cursor: default; }
+.ww-k[aria-pressed='true'] { border-color: var(--wahl-linie); background: var(--wahl); font-weight: 600; }
+.ww-k.ww-k-haupt { background: var(--fg); border-color: var(--fg); color: var(--kopf); }
+.ww-k.ww-k-link { border-color: transparent; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; }
+.ww-feld { display: inline-flex; align-items: center; gap: 6px; }
+.ww-abschnitt { margin-top: 8px; }
+.ww-abschnitt h2 { font-size: 15px; font-weight: 600; margin: 16px 0 4px; }
+.ww-abschnitt h3 { font-size: 13px; margin: 14px 0 4px; }
+.ww-tabelle,
+[data-wandlergrid-rahmen] table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--kopf); border-radius: 10px; box-shadow: var(--schatten); overflow: hidden; }
+.ww-tabelle th,
+.ww-tabelle td { border-bottom: 1px solid var(--linie); padding: 5px 10px; text-align: left; vertical-align: top; }
+.ww-tabelle th,
+[data-wandlergrid-rahmen] th { color: var(--muted); font-weight: 400; }
+details { margin: 8px 0; }
+summary { cursor: pointer; }
+
+/* Die Drehscheibe (gemeinsamer Teil): Raster von × nach, das gewählte Paar umrandet und hinterlegt. */
+[data-wandlergrid-rahmen] { overflow-x: auto; }
+[data-wandlergrid-rahmen] table { width: auto; margin: 6px 0; }
+[data-wandlergrid-rahmen] th,
+[data-wandlergrid-rahmen] td { border-right: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 0; text-align: center; }
+[data-wandlergrid-rahmen] th { padding: 3px 8px; white-space: nowrap; }
+[data-wandlergrid-rahmen] thead th { background: var(--titel); }
+[data-wandlergrid-rahmen] tbody th { text-align: left; color: var(--fg); }
+[data-wandlergrid-rahmen] td button { width: 100%; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+[data-wandlergrid-rahmen] td button:hover { background: var(--titel); }
+[data-wandlergrid-rahmen] td[data-geht='ja'] button { font-weight: 600; }
+[data-wandlergrid-rahmen] td[data-geht='nein'] button { color: var(--muted); }
+[data-wandlergrid-rahmen] td[data-gewaehlt] { background: var(--wahl); box-shadow: inset 0 0 0 2px var(--wahl-linie); }
+[data-wandlergrid-rahmen] tr[data-aktuell] th[scope='row'] { font-weight: 600; text-decoration: underline; }
+[data-wandler-ablage] { border: 1.5px dashed var(--line); border-radius: 10px; background: var(--titel); padding: 10px 14px; margin: 8px 0; }
+
+/* Die Fehlergrenze (apps/gemeinsam/src/error-boundary.tsx): statt der App nach einem Renderfehler. */
+[data-fehlergrenze] { box-sizing: border-box; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; background: var(--bg); color: var(--fg); }
+[data-fehlergrenze-blatt] { box-sizing: border-box; width: 100%; max-width: 560px; padding: 20px 24px; background: var(--kopf); border-radius: 10px; border-left: 3px solid var(--rot); box-shadow: var(--schatten); }
+[data-fehlergrenze] h1 { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+[data-fehlergrenze] p { margin: 0 0 12px; }
+[data-fehlergrenze-knoepfe] { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+[data-fehlergrenze-knoepfe] button { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--kopf); color: inherit; font: inherit; cursor: pointer; }
+[data-fehlergrenze-knoepfe] button:first-child { background: var(--fg); border-color: var(--fg); color: var(--kopf); font-weight: 600; }
+[data-fehlergrenze-knoepfe] button:hover:not(:first-child) { background: var(--titel); }
+[data-fehlergrenze-meldung] { font-weight: 600; }
+[data-fehlergrenze] summary { cursor: pointer; color: var(--muted); }
+[data-fehlergrenze-text] { max-height: 40vh; overflow: auto; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--titel); font: 12px / 1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }

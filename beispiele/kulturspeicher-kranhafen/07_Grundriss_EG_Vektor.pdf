@@ -1,0 +1,179 @@
+%PDF-1.7
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190.55 841.89] /Resources << /Font << /F1 5 0 R >> /XObject << /BA 6 0 R /RO 7 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<<  /Length 3407 >>
+stream
+% Kulturspeicher Kranhafen (fiktiv) - Grundriss EG, Ausschnitt Ost, 1:100
+q
+28.3464567 0 0 28.3464567 80 120 cm
+0 G 0.05 w
+% Aussenwand als offene Linienzuege
+0 0 m 16.5 0 l 16.5 0 m 16.5 20 l 16.5 20 m 0 20 l 0 20 m 0 0 l S
+0.025 w
+% Wand Saal / Cafe
+4.125 0.25 m 4.125 9.25 l S
+% Raeume (Netto-Umrisse)
+0.02 w 0.4 G
+4.25 0.25 12 9 re S
+0.25 9.5 m 16.25 9.5 l 16.25 12 l 3.75 12 l 3.75 19.75 l 0.25 19.75 l h S
+4 12.25 6 7.5 re S
+10.25 12.25 6 7.5 re S
+0 G 0.015 w
+% Tueren
+5 12.25 m 5 13.25 l 6 12.25 m 6 12.802285 5.552285 13.25 5 13.25 c S
+11 12.25 m 11 13.25 l 12 12.25 m 12 12.802285 11.552285 13.25 11 13.25 c S
+% Stuetze im Cafe
+0.5 g
+10.45 4.75 m
+10.45 4.860457 10.360457 4.95 10.25 4.95 c
+10.139543 4.95 10.05 4.860457 10.05 4.75 c
+10.05 4.639543 10.139543 4.55 10.25 4.55 c
+10.360457 4.55 10.45 4.639543 10.45 4.75 c
+h f
+0 g
+% Bodenablaeufe und Revisionsoeffnungen als Bloecke
+q 1 0 0 1 6 15 cm /BA Do Q
+q 1 0 0 1 8 17 cm /BA Do Q
+q 0.7071068 0.7071068 -0.7071068 0.7071068 13 14 cm /BA Do Q
+q 1 0 0 1 14.5 17 cm /RO Do Q
+q 1 0 0 1 2 15 cm /RO Do Q
+% Massstabsleiste 5 m
+0.03 w 0 -1.2 m 5 -1.2 l S
+0.015 w 0 -1.4 m 0 -1 l 2.5 -1.3 m 2.5 -1.1 l 5 -1.4 m 5 -1 l S
+BT /F1 0.25 Tf 1 0 0 1 5.4 -1.3 Tm (Maßstabsleiste 5 m) Tj ET
+% Bemassung
+0.01 w 4.25 -0.5 m 16.25 -0.5 l S
+BT /F1 0.25 Tf 1 0 0 1 9.8 -0.4 Tm (12,00) Tj ET
+BT /F1 0.25 Tf 0 1 -1 0 17.1 4.3 Tm (9,00) Tj ET
+% Achsen
+4.475 21 m
+4.475 21.1933 4.3183 21.35 4.125 21.35 c
+3.9317 21.35 3.775 21.1933 3.775 21 c
+3.775 20.8067 3.9317 20.65 4.125 20.65 c
+4.3183 20.65 4.475 20.8067 4.475 21 c
+h S
+16.725 21 m
+16.725 21.1933 16.5683 21.35 16.375 21.35 c
+16.1817 21.35 16.025 21.1933 16.025 21 c
+16.025 20.8067 16.1817 20.65 16.375 20.65 c
+16.5683 20.65 16.725 20.8067 16.725 21 c
+h S
+BT /F1 0.3 Tf 1 0 0 1 4.05 20.9 Tm (7) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 16.3 20.9 Tm (8) Tj ET
+% Raumstempel
+BT /F1 0.3 Tf 1 0 0 1 6 6 Tm (0.03 Café) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 6 5.55 Tm (NGF 104,50 m²) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 6 5.1 Tm (LH 4,60) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 6 4.65 Tm (BB: Linoleum) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 5 18.5 Tm (0.10 Küche) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 5 18.05 Tm (NGF 45,00 m²) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 5 17.6 Tm (LH 4,60) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 5 17.15 Tm (BB: Fliesen) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 11 18.5 Tm (0.11 Technik) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 11 18.05 Tm (NGF 45,00 m²) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 11 17.6 Tm (LH 4,60) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 11 17.15 Tm (BB: Estrich) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 0.6 18 Tm (0.13 Flur) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 0.6 17.55 Tm (NGF 67,13 m²) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 0.6 17.1 Tm (LH 3,00) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 0.6 16.65 Tm (BB: Kautschuk) Tj ET
+BT /F1 0.3 Tf 1 0 0 1 0.6 5 Tm (0.02 Veranstaltungssaal) Tj ET
+% Tuer- und Fensterkennzeichen
+BT /F1 0.2 Tf 1 0 0 1 6.3 12.05 Tm (T0.10) Tj ET
+BT /F1 0.2 Tf 1 0 0 1 11.3 12.6 Tm (T0.11 T30) Tj ET
+BT /F1 0.2 Tf 1 0 0 1 10 0.6 Tm (F0.31) Tj ET
+Q
+% Plankopf
+0 G 0.8 w 900 30 260 160 re S
+BT /F1 9 Tf 1 0 0 1 910 170 Tm (Kulturspeicher Kranhafen \(fiktiv\)) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 155 Tm (Grundriss EG, Ausschnitt Ost) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 140 Tm (Plannummer: GR_EG_A_101) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 125 Tm (Index: c) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 110 Tm (Maßstab 1:100) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 95 Tm (Datum: 19.10.2026) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 80 Tm (Planverfasser: Büro Muster Architekten) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /XObject /Subtype /Form /BBox [-0.2 -0.2 0.2 0.2]  /Length 230 >>
+stream
+0.02 w -0.15 -0.15 0.3 0.3 re S
+0.08 0 m
+0.08 0.044183 0.044183 0.08 0 0.08 c
+-0.044183 0.08 -0.08 0.044183 -0.08 0 c
+-0.08 -0.044183 -0.044183 -0.08 0 -0.08 c
+0.044183 -0.08 0.08 -0.044183 0.08 0 c
+h S
+-0.15 -0.15 m 0.15 0.15 l S
+endstream
+endobj
+7 0 obj
+<< /Type /XObject /Subtype /Form /BBox [-0.25 -0.25 0.25 0.25]  /Length 73 >>
+stream
+0.02 w -0.2 -0.2 0.4 0.4 re -0.2 -0.2 m 0.2 0.2 l 0.2 -0.2 m -0.2 0.2 l S
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190.55 841.89] /Resources << /Font << /F1 5 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<<  /Length 1054 >>
+stream
+% Kulturspeicher Kranhafen (fiktiv) - Grundriss 1. OG, Ausschnitt, 1:50
+q
+56.6929134 0 0 56.6929134 120 160 cm
+0 G 0.05 w
+0 0 m 9 0 l 9 0 m 9 6 l 9 6 m 0 6 l 0 6 m 0 0 l S
+0.02 w 0.4 G
+0.25 0.25 8 5 re S
+0 G 0.015 w
+2 0.25 m 2 1.25 l 3 0.25 m 3 0.802285 2.552285 1.25 2 1.25 c S
+% Massstabsleiste 4 m
+0.03 w 0 -1 m 4 -1 l S
+0.015 w 0 -1.15 m 0 -0.85 l 2 -1.1 m 2 -0.9 l 4 -1.15 m 4 -0.85 l S
+BT /F1 0.2 Tf 1 0 0 1 4.3 -1.1 Tm (Maßstabsleiste 4 m) Tj ET
+% Bemassung
+0.01 w 0.25 -0.4 m 8.25 -0.4 l S
+BT /F1 0.2 Tf 1 0 0 1 3.6 -0.3 Tm (8,00) Tj ET
+BT /F1 0.25 Tf 1 0 0 1 3.2 3 Tm (1.01 Büro) Tj ET
+BT /F1 0.25 Tf 1 0 0 1 3.2 2.6 Tm (NGF 40,00 m²) Tj ET
+Q
+% Plankopf
+0 G 0.8 w 900 30 260 160 re S
+BT /F1 9 Tf 1 0 0 1 910 170 Tm (Kulturspeicher Kranhafen \(fiktiv\)) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 155 Tm (Grundriss 1. OG, Ausschnitt) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 140 Tm (Plannummer: GR_OG1_A_102) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 125 Tm (Index: a) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 110 Tm (Maßstab 1:50) Tj ET
+BT /F1 9 Tf 1 0 0 1 910 95 Tm (Datum: 19.10.2026) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000295 00000 n 
+0000003755 00000 n 
+0000003852 00000 n 
+0000004190 00000 n 
+0000004374 00000 n 
+0000004507 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+5614
+%%EOF

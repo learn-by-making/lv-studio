@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA81/3.3">
+ <GAEBInfo><Version>3.3</Version><Date>2026-10-08</Date><ProgSystem>Fiktives Fremdsystem (Demo)</ProgSystem></GAEBInfo>
+ <PrjInfo><NamePrj>Atelierhaus Alte Glashütte (fiktiv)</NamePrj><LblPrj>Atelierhaus Alte Glashütte (fiktiv) – Bodenbelagsarbeiten</LblPrj></PrjInfo>
+ <Award><DP>81</DP><BoQ><BoQInfo><Name>Bodenbelagsarbeiten</Name></BoQInfo><BoQBody>
+   <BoQCtgy RNoPart="01"><LblTx><p><span>Bodenbelagsarbeiten Ateliers</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>412.600</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Untergrund anschleifen, absaugen, grundieren.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Untergrund vorbereiten</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>412.600</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Spachtelmasse bis 3 mm, vollflächig.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Spachtelung</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0030"><Qty>388.400</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Kautschukbelag Fabrikat Belagsmanufaktur Weber &amp; Sohn, Weberflex Atelier 3.0, Farbe Kiesel 214, vollflächig verklebt.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Kautschukbelag 3,0 mm</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0060"><Qty>296.000</Qty><QU>m</QU><Description><CompleteText><DetailTxt><Text><p><span>Sockel aus Kautschuk, Höhe 60 mm, Fabrikat Belagsmanufaktur Weber &amp; Sohn, passend zu 01.0030.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Sockelleiste Kautschuk</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0070"><Qty>24.000</Qty><QU>St</QU><Description><CompleteText><DetailTxt><Text><p><span>Stufenbelag mit Kantenprofil, Weberflex Stufe Kontrast.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Treppenstufe Kautschuk</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0070"><Qty>6.500</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Sauberlaufmatte im Rahmen, Fabrikat Teppichwerk Hallig, Modell Kaltstart 22.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Sauberlaufzone</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="03"><LblTx><p><span>Bodenbelagsarbeiten Werkstatt</span></p></LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>96.000</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Industrieparkett Eiche 22 mm, geschliffen, geölt.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Industrieparkett Eiche</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>96.000</Qty><QU>m²</QU><Description><CompleteText><DetailTxt><Text><p><span>Hartwachsöl, zweimal aufgetragen, Fabrikat Farbwerk Nordlicht, Nordlicht Werkstattöl.</span></p></Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt><p><span>Oberflächenbehandlung</span></p></TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+ </BoQBody></BoQ></Award>
+</GAEB>

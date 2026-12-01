@@ -1,0 +1,72 @@
+{
+  "format": "lvstudio-baustein/1",
+  "id": "buero-muster.bodenablaeufe-aus-planzaehlung",
+  "name": "Bodenabläufe aus Planzählung",
+  "beschreibung": "Liest die Stückliste aus „Mengen aus PDF-Plan“ (Anzahl je Raum) und macht aus den gezählten Bodenabläufen eine Position. Die Räume stehen im Rechenweg; ein Raum im Langtext nur, wenn alle Abläufe im selben Raum liegen.",
+  "autor": "A. Muster",
+  "buero": "Architekturbüro Muster (fiktiv)",
+  "version": "1.0.0",
+  "phase": "mengen",
+  "teilen": {
+    "sichtbarkeit": "team"
+  },
+  "eingaenge": ["list"],
+  "ausgaenge": ["positions"],
+  "teile": [
+    {
+      "art": "spalten",
+      "felder": [
+        {
+          "feld": "bezeichnung",
+          "ueberschriften": ["Bezeichnung", "Symbol"],
+          "pflicht": true
+        },
+        {
+          "feld": "raumnummer",
+          "ueberschriften": ["Raumnummer", "Raum-Nr."]
+        },
+        {
+          "feld": "raumname",
+          "ueberschriften": ["Raumname", "Raumbezeichnung"]
+        },
+        {
+          "feld": "anzahl",
+          "ueberschriften": ["Anzahl", "Stück"],
+          "einheit": "Stk",
+          "pflicht": true
+        }
+      ]
+    },
+    {
+      "art": "filter",
+      "bedingungen": [
+        {
+          "spalte": "bezeichnung",
+          "op": "enthaelt",
+          "wert": "Bodenablauf"
+        }
+      ]
+    },
+    {
+      "art": "vorlage",
+      "titel": {
+        "nummer": "01",
+        "name": "Entwässerung"
+      },
+      "kurztext": "Bodenablauf liefern und einbauen",
+      "langtext": "Bodenablauf mit Geruchverschluss, Aufsatz und Rost, höhenverstellbar.\nEinbauort: Raum {raumnummer} {raumname}",
+      "einheit": "Stk",
+      "menge": {
+        "art": "spalte",
+        "spalte": "anzahl"
+      },
+      "kennung": "raumnummer",
+      "gegenstand": "einbau"
+    },
+    {
+      "art": "gruppieren",
+      "spalten": ["bezeichnung"],
+      "menge": "summe"
+    }
+  ]
+}

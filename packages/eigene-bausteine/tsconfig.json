@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false, "types": ["node"] },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../workflow" },
+    { "path": "../lv-model" },
+    { "path": "../module-api" },
+    { "path": "../wandler" },
+    { "path": "../import" },
+    { "path": "../datei" }
+  ]
+}

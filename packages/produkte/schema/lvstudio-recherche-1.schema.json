@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lvstudio-recherche/1",
+  "title": "LV-Studio Recherche-Datei",
+  "description": "Produktkandidaten aus einer Recherche außerhalb von LV-Studio. Jeder Wert nennt seine Fundstelle. LV-Studio ruft keine der Adressen auf; alle Werte sind unbestätigt, bis der Planer sie je Zelle bestätigt.",
+  "type": "object",
+  "required": ["format", "erstellt", "erstelltVon", "kandidaten"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "lvstudio-recherche/1"
+    },
+    "erstellt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+      "description": "Datum der Recherche (ISO 8601)."
+    },
+    "erstelltVon": {
+      "type": "object",
+      "required": ["art"],
+      "additionalProperties": false,
+      "properties": {
+        "art": {
+          "enum": ["person", "ki"],
+          "description": "„ki\", wenn eine KI (z. B. Claude über MCP) die Datei geschrieben hat."
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "anfrage": {
+      "type": "string",
+      "description": "Wonach gesucht wurde, in Worten."
+    },
+    "kandidaten": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["hersteller", "produkt", "url", "abgerufen", "werte"],
+        "additionalProperties": false,
+        "properties": {
+          "hersteller": {
+            "type": "string",
+            "minLength": 1
+          },
+          "produkt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://",
+            "description": "Wo die Angaben stehen. Wird nur als Text gezeigt."
+          },
+          "abgerufen": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+            "description": "Wann die Seite gelesen wurde (ISO 8601)."
+          },
+          "werte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["merkmal", "wert", "einheit", "fundstelle"],
+              "additionalProperties": false,
+              "properties": {
+                "merkmal": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "wert": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Wie angegeben, ohne Einheit, wenn die Einheit getrennt steht."
+                },
+                "einheit": {
+                  "type": ["string", "null"]
+                },
+                "fundstelle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Wo genau: Abschnitt, Seite, Tabellenzeile, wörtlich zitiert."
+                },
+                "herkunft": {
+                  "enum": ["person", "ki"],
+                  "description": "Abweichend von erstelltVon, wenn nur dieser Wert von einer KI stammt."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

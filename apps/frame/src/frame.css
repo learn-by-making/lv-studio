@@ -1,0 +1,3861 @@
+/*
+ * The layout "frame", skin „Bogen“: bright sheets
+ * on a grey-warm ground, every docked part a sheet, floating windows higher. Very few colours: one
+ * pastel highlight (in two strengths of the same hue: a fill and its line), the ink, greys; only the
+ * Fahrplan's lines and the four groups of Bausteine have colours of their own. A state
+ * is never colour alone: a word, the weight, a line or a dashed border goes with it.
+ *
+ * Motion: Bogen's motion at the slow speed of its switch „Zeitlupe“, fixed. Every duration is
+ * multiplied by --fr-zl; change that one line to change the speed. Motion only where a window docks
+ * or opens (it is mounted anew there); none on selecting, switching a tab or from the keyboard;
+ * reduced motion fades only.
+ *
+ * Scoped to <html data-layout="frame"> by apps/studio/vite.config.ts (`scopeLayouts`).
+ */
+
+:root {
+  /* The one place for the speed: 5 = Bogen's „Zeitlupe“, 1 = Bogen's normal speed. */
+  --fr-zl: 5;
+
+  --fr-grund: #e7e5e0;
+  --fr-blatt: #fffefb;
+  --fr-titel: #f6f4ef;
+  --fr-tinte: #23252b;
+  --fr-leise: #63615a;
+  --fr-linie: #ebe8e1;
+  --fr-kante: #cfcbc1;
+  /* The highlight: pastel, a fill and its line. */
+  --fr-wahl: #dde3f7;
+  --fr-wahl-linie: #9aa7d6;
+  /*
+   * Keyboard focus: a darker step of the highlight's line, same hue. #9aa7d6 measured only
+   * 2.35 : 1 on the sheet; this one is 4.13 : 1 on the sheet, 3.31 on the ground, 3.26 on the highlight.
+   */
+  --fr-fokus: #6a79b8;
+  /*
+   * The one red: only for a missing value („–“) and the Prüfmarken. Muted for Bogen;
+   * 6.3 : 1 on the sheet, 5.5 : 1 on its own light ground.
+   */
+  --fr-fehlt: #a8392e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
+
+  /* What the shared LV grid reads (lv-grid.css): the frame's own colours, nothing new. */
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-kante);
+  --line-strong: var(--fr-leise);
+  --head: var(--fr-grund);
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  --fr-r: 10px;
+  --fr-r-klein: 6px;
+  --fr-spalt: 10px;
+  --fr-blatt-schatten: 0 0 0 1px #23252b10, 0 1px 2px #23252b14, 0 2px 6px #23252b0a;
+  --fr-schwebe-schatten: 0 1px 2px #23252b1f, 0 8px 18px #23252b1c, 0 30px 70px #23252b3d;
+  --fr-pop-schatten: 0 0 0 1px #23252b14, 0 1px 2px #23252b1a, 0 12px 30px #23252b30;
+  /* the light edge on top of a floating window, the veil behind the palette */
+  --fr-schwebe-kante: #fff;
+  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the Baukasten: its wires, a node's border and shadow */
+  --fr-kabel: #8c887d;
+  --fr-knoten-kante: #b8b3a7;
+  --fr-knoten-schatten: 0 1px 2px #23252b14;
+  /*
+   * The exception to the few colours: the Fahrplan's lines and the four groups of
+   * Bausteine, after drafts 14/15. Never alone: a line has its number and name, a group its shape
+   * and word. Text on a plaque or code tab is the sheet's colour (white on each: 4.6 : 1 or more).
+   */
+  --fr-plakette: #fffefb;
+  /* the six lines of the Fahrplan: the draft's skin „Netz“; K a step darker for its plaque */
+  /* what the shared grid's small sheets and the Baukasten's node marks (kit-window.css) read */
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  --fr-aus: cubic-bezier(0.23, 1, 0.32, 1);
+  --fr-schub: cubic-bezier(0.32, 0.72, 0, 1);
+  --fr-t-rein: calc(280ms * var(--fr-zl));
+  --fr-t-auf: calc(200ms * var(--fr-zl));
+  --fr-t-blende: calc(140ms * var(--fr-zl));
+
+  /* No WindowFrame comes above the top bar and the tabs. */
+  --window-top: 0px;
+  color-scheme: light;
+}
+
+/*
+ * Bogen in the evening: the same idea with the light gone down. A dark warm-grey ground,
+ * the docked sheets one step lighter, floating windows and small sheets one step more; the ink a soft
+ * off-white; the same single pastel highlight (the same hue, tuned for dark); the one red softened.
+ * No pure black, no pure white, no new hue. Measured (WCAG): ink on sheet 11.7 : 1, quiet on sheet
+ * 6.3, quiet on the highlight 4.7, quiet on a floating sheet 5.6, red on sheet 6.2, red on its own
+ * ground 5.0, the highlight's line (focus, cursor row) on sheet 5.7, wires 4.7, Fahrplan's soft line 3.2.
+ * Set by the frame's light/dark sign on <html data-frame-theme="dunkel">.
+ */
+:root[data-frame-theme='dunkel'] {
+  --fr-grund: #1c1b19;
+  --fr-blatt: #272624;
+  --fr-titel: #22211f;
+  --fr-tinte: #e6e2da;
+  --fr-leise: #aca79d;
+  --fr-linie: #353330;
+  --fr-kante: #4a4743;
+  --fr-wahl: #343a50;
+  --fr-wahl-linie: #8f9dd0;
+  /* in the evening the highlight's line itself is clear enough for the focus (5.7 : 1) */
+  --fr-fokus: var(--fr-wahl-linie);
+  --fr-fehlt: #e3907f;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 12%, var(--fr-blatt));
+  /* one step above the docked sheets: floating windows, panels, menus and lists */
+  --fr-schwebe-blatt: #302f2c;
+
+  --fr-blatt-schatten: 0 0 0 1px #fffaf00d, 0 1px 2px #0c0b0a59, 0 2px 6px #0c0b0a33;
+  --fr-schwebe-schatten: 0 0 0 1px #fffaf012, 0 1px 2px #0c0b0a66, 0 8px 18px #0c0b0a59, 0 30px 70px #0c0b0a8c;
+  --fr-pop-schatten: 0 0 0 1px #fffaf014, 0 1px 2px #0c0b0a66, 0 12px 30px #0c0b0a73;
+  --fr-schwebe-kante: #fffaf00f;
+  --fr-schleier: #0c0b0a80;
+  --fr-kabel: #8f8a80;
+  --fr-knoten-kante: #76726a;
+  --fr-knoten-schatten: 0 1px 2px #0c0b0a59;
+  --fr-plakette: #1c1b19;
+  /* the six lines in the evening: the draft's skin „Abend“ */
+  color-scheme: dark;
+}
+
+/* Floating sheets read the lighter sheet; the shared grid's paper and the node marks with them. */
+:root[data-frame-theme='dunkel'] [data-window-mode='float'],
+:root[data-frame-theme='dunkel'] [data-window-mode='large'],
+:root[data-frame-theme='dunkel'] [data-window-mode='max'],
+:root[data-frame-theme='dunkel'] [data-window-mode='min'],
+:root[data-frame-theme='dunkel'] [data-dock-panel] > [data-window],
+:root[data-frame-theme='dunkel'] .fr-menu-liste,
+:root[data-frame-theme='dunkel'] .fr-lv-liste,
+:root[data-frame-theme='dunkel'] [data-top-tabs-more-list],
+:root[data-frame-theme='dunkel'] .fr-palette,
+:root[data-frame-theme='dunkel'] .fr-nachricht,
+:root[data-frame-theme='dunkel'] [data-notices-list],
+:root[data-frame-theme='dunkel'] [data-station-group-list],
+:root[data-frame-theme='dunkel'] [data-status-more],
+:root[data-frame-theme='dunkel'] [data-transit-legend],
+:root[data-frame-theme='dunkel'] [data-knoten-parameter],
+:root[data-frame-theme='dunkel'] [data-erstelldialog] {
+  --fr-blatt: var(--fr-schwebe-blatt);
+  --fr-titel: #2b2a27;
+  --paper: var(--fr-schwebe-blatt);
+  --title-row: #2b2a27;
+  --kn-bg: var(--fr-schwebe-blatt);
+}
+
+/* Only a press on the sign fades the colours (layout.tsx sets the attribute for a moment); never with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-frame-theme-fade] body,
+  :root[data-frame-theme-fade] body * {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      fill 160ms ease,
+      stroke 160ms ease,
+      box-shadow 160ms ease;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--fr-grund);
+  color: var(--fr-tinte);
+  font: 400 13.5px/1.45 'Inter Tight', Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.fr button,
+.fr input,
+.fr select,
+.fr textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.fr :focus-visible {
+  outline: 2px solid var(--fr-fokus);
+  outline-offset: 1px;
+}
+
+/* ---------- the frame ---------- */
+
+[data-dock-frame] {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--fr-grund);
+}
+
+[data-dock-frame][data-dock-carrying],
+[data-dock-frame][data-dock-carrying] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+[data-dock-frame][data-dock-resizing='col'],
+[data-dock-frame][data-dock-resizing='col'] * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+[data-dock-frame][data-dock-resizing='row'],
+[data-dock-frame][data-dock-resizing='row'] * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+
+/*
+ * The top bar: „LV-Studio ▾“ at the left; at the right Hinweise, the search, the
+ * three window switches, the full-screen sign — and, as the bar's last piece, the host's layout
+ * switch (it carries only the layout choice here), placed into the bar by --ss-*.
+ */
+[data-dock-top] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  margin-bottom: var(--fr-spalt);
+  padding: 0 calc(var(--studio-schalter-breite, 0px) + 14px) 0 6px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-blatt-schatten);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-dock-space] {
+  flex: 1 1 8px;
+  min-width: 8px;
+}
+
+[data-dock-end],
+[data-dock-toggles] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/*
+ * One row that never overlaps. Only the left place shrinks: the menu stays; after it the
+ * LV's name and the Workflow tabs are the flexible elements. Everything at the right keeps its width
+ * (before, the two signs were squeezed to 18 px and the row ran under the host's layout switch, which
+ * stands fixed over the bar's right padding). When the width shrinks, the pieces give way in a fixed
+ * order, by the media queries further down: 1. the search keeps only its sign, 2. the window switches
+ * show their first letter, 3. „Hinweise“ its short form with the count; then
+ * 4. the tabs shrink like a browser's to their smallest width, and those that still do not fit go into
+ * the list behind the last visible one (`TopTabs` measures), 5. last, the LV's name is cut with „…“
+ * down to its smallest width. Never: the menu, the open tab, the plus, light/dark, full screen.
+ * Media queries, not container queries: a size container would hold the fixed menus of the bar
+ * („LV-Studio ▾“, „Hinweise“) inside the bar and cut them off.
+ */
+/* the menu, the LV and the tabs stand in the bar's own row, so they can shrink, never below their smallest width */
+[data-dock-brand] {
+  display: contents;
+}
+
+.fr-menu,
+[data-dock-end] > *,
+[data-dock-toggles] > button,
+[data-frame-theme-button],
+[data-dock-fullscreen] {
+  flex: none;
+}
+
+/*
+ * The LV's name with „▾“; the last piece to give way, cut with „…“ down to 76 px. A very long name
+ * stops at 260 px (cut there too, the full name on pointing), so it does not push the tabs to their smallest.
+ */
+[data-frame-lv] {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 76px;
+  max-width: 260px;
+}
+
+[data-frame-lv-button] {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-frame-lv-button] > [aria-hidden] {
+  flex: none;
+  color: var(--fr-leise);
+  font-weight: 400;
+}
+
+[data-frame-lv-name] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The Workflow tabs. The row takes the free width of the bar (`flex: 1 1 0`, so its width never
+ * follows its content: `TopTabs` measures it to decide how many tabs stand in it) and never less than
+ * the open tab, the list's button and the plus; the free space at the right of the bar is no longer a
+ * second taker of the width.
+ */
+[data-top-tabs] {
+  --top-tab-min: 72px;
+  --top-tabs-more: 44px;
+  --top-tab-group: 9px;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 2px;
+  min-width: calc(var(--top-tab-min) + var(--top-tabs-more) + 36px);
+  margin-left: 6px;
+  overflow: hidden;
+}
+
+[data-dock-top]:has([data-top-tabs]) [data-dock-space] {
+  flex: 0 0 8px;
+}
+
+[data-top-tabs-list] {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-top-tabs-list] > [data-top-tab],
+[data-top-tabs-more-button] {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: var(--top-tab-min);
+  max-width: 220px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein) var(--fr-r-klein) 0 0;
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+  transition: background-color 140ms var(--fr-aus);
+}
+
+[data-top-tabs-more-button] {
+  flex: none;
+  min-width: var(--top-tabs-more);
+  justify-content: center;
+  border-radius: var(--fr-r-klein);
+}
+
+[data-top-tab-label] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the open tab: weight and a line under it, never colour alone */
+[data-top-tabs-list] > [data-top-tab][aria-selected='true'] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+/* where the phase changes: a small gap with a thin rule */
+[data-top-tabs-list] > [data-top-tab][data-group-start] {
+  margin-left: var(--top-tab-group);
+}
+
+[data-top-tabs-list] > [data-top-tab][data-group-start]:first-child {
+  margin-left: 0;
+}
+
+[data-top-tabs-list] > [data-top-tab][data-group-start]:first-child::before {
+  content: none;
+}
+
+[data-top-tabs-list] > [data-top-tab][data-group-start]::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--fr-linie);
+}
+
+/* a Workflow that needs work: the sign beside the name (and the words in its name) */
+[data-top-tab-work] {
+  flex: none;
+  color: var(--fr-wahl-linie);
+  font-weight: 700;
+}
+
+[data-top-tabs-after] {
+  display: flex;
+  flex: none;
+}
+
+/*
+ * The Workflows as index cards: „Unterlagen“ and „Offene Punkte“ stay flat words;
+ * a Workflow (LV-Erstellung, Vergabe, Abrechnung) stands on the bar's lower edge as a card with a
+ * coloured top edge, and the plus behind it is an empty card drawn dashed. The open card is white and
+ * bold and has a shadow; a closed one is tinted. Never colour alone: the open one has weight and shadow.
+ */
+[data-dock-top]:has([data-top-tabs]) {
+  position: relative;
+}
+
+[data-dock-top]:has([data-top-tabs])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--fr-linie);
+  pointer-events: none;
+}
+
+[data-top-tabs],
+[data-top-tabs-list] {
+  align-self: stretch;
+}
+
+[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen']) {
+  --fr-karte: hsl(218 40% 56%);
+  z-index: 1;
+  align-self: flex-end;
+  height: 32px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--fr-kante);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: color-mix(in srgb, var(--fr-karte) 8%, var(--fr-titel));
+  color: var(--fr-tinte);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--fr-karte) 55%, transparent);
+}
+
+[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen'])[aria-selected='true'] {
+  background: var(--fr-blatt);
+  box-shadow:
+    inset 0 3px 0 var(--fr-karte),
+    0 -2px 6px #23252b12;
+}
+
+[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen'])[data-group-start]::before {
+  top: 9px;
+  bottom: 11px;
+  background: var(--fr-kante);
+}
+
+[data-top-tabs-after] {
+  align-self: flex-end;
+}
+
+[data-top-tabs-after] [data-frame-add-workflow-button].fr-oben-knopf {
+  height: 28px;
+  margin-left: 4px;
+  border: 1px dashed var(--fr-kante);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  color: var(--fr-leise);
+}
+
+/* the page „Unterlagen“: its title, what is loaded, a rule, then the Ablage */
+.fr-seitentitel {
+  margin: 0 0 6px;
+  font-size: 1.35em;
+}
+
+[data-frame-documents] > [data-loaded-stands] {
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--fr-linie);
+}
+
+[data-frame-add-workflow-button] {
+  padding: 0 9px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* the lists of the top bar's left: under their button, over everything */
+.fr-lv-liste,
+[data-top-tabs-more-list] {
+  position: fixed;
+  top: 50px;
+  z-index: 95;
+  display: grid;
+  min-width: 220px;
+  max-width: min(420px, calc(100vw - 28px));
+  max-height: min(70vh, 520px);
+  padding: 4px;
+  overflow: auto;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+}
+
+.fr-lv-liste > input {
+  height: 30px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-titel);
+  box-shadow: inset 0 0 0 1px var(--fr-kante);
+  color: var(--fr-tinte);
+  font: inherit;
+}
+
+.fr-lv-liste [role='option'],
+[data-frame-lv-none],
+[data-top-tabs-more-list] > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-tinte);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-frame-lv-none] {
+  color: var(--fr-leise);
+  cursor: default;
+}
+
+[data-frame-lv-tick] {
+  flex: none;
+  width: 1ch;
+  color: var(--fr-leise);
+}
+
+[data-frame-lv-option-name] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the open LV: the tick and weight; the row the keys stand on: a ground and a line */
+.fr-lv-liste [role='option'][aria-current='true'] {
+  font-weight: 600;
+}
+
+.fr-lv-liste [role='option'][aria-selected='true'] {
+  background: var(--fr-wahl);
+  box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
+}
+
+[data-frame-lv-new] {
+  margin-top: 4px;
+  color: var(--fr-leise);
+}
+
+/* The other LV has no such Workflow: one line and its button */
+.fr-fehlt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.fr-fehlt > p {
+  margin: 0;
+}
+
+/* a word with a short form: the short one only where the bar is narrow (below); the long one stays the name */
+[data-frame-word='kurz'],
+[data-dock-toggle-short],
+[data-notices-short] {
+  display: none;
+}
+
+[data-dock-tail] {
+  display: contents;
+}
+
+/* a thin rule between the groups of the right side: the window switches | light/dark and full screen */
+[data-dock-toggles],
+[data-frame-theme-button] {
+  position: relative;
+  margin-left: 9px;
+}
+
+[data-dock-fullscreen] {
+  margin-left: 2px;
+}
+
+[data-dock-toggles]::before,
+[data-frame-theme-button]::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--fr-linie);
+}
+
+/* the pressables of the top bar: quiet text buttons, 28 px high */
+.fr-menu-knopf,
+.fr-oben-knopf,
+[data-notices-button],
+.fr-suche,
+[data-dock-toggles] > button,
+[data-frame-theme-button],
+[data-dock-fullscreen] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+  transition:
+    transform 140ms var(--fr-aus),
+    background-color 140ms var(--fr-aus);
+}
+
+.fr-menu-knopf:active,
+.fr-oben-knopf:active,
+[data-notices-button]:active,
+.fr-suche:active,
+[data-dock-toggles] > button:active,
+[data-frame-theme-button]:active,
+[data-dock-fullscreen]:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.fr-menu-knopf {
+  color: var(--fr-tinte);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.fr-menu-knopf > span {
+  color: var(--fr-leise);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.fr-menu-knopf[aria-expanded='true'] {
+  background: var(--fr-titel);
+}
+
+/* the menu „LV-Studio ▾“: a small sheet under its button */
+.fr-menu {
+  position: relative;
+}
+
+.fr-menu-liste {
+  position: fixed;
+  top: 50px;
+  left: 14px;
+  z-index: 95;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+  transform-origin: top left;
+}
+
+.fr-menu-liste > button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fr-menu-liste > button:disabled {
+  color: var(--fr-leise);
+  cursor: default;
+}
+
+/* the plus: a line under the Workflows not made yet, then „Aus der Palette“ and the file; the same line between the menu's groups */
+.fr-menu-linie,
+.fr-plus-linie {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--fr-kante);
+}
+
+.fr-plus-gruppe {
+  display: grid;
+}
+
+.fr-plus-gruppe-wort {
+  padding: 4px 10px 2px;
+  color: var(--fr-leise);
+  font-size: 11.5px;
+}
+
+.fr-plus-gruppe > button {
+  height: 30px;
+  padding: 0 10px 0 18px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* a count beside a name (an LV in the LV list): the number in a small pale pill */
+.fr-zahl-marke {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--fr-titel);
+  box-shadow: inset 0 0 0 1px var(--fr-kante);
+  color: var(--fr-tinte);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+/*
+ * „Hinweise“: without notices the quiet word; with notices the sign and the count in ink,
+ * the sign in a small ring — the number and the sign say it, the weight repeats it, no colour of its own.
+ */
+[data-notices] {
+  position: relative;
+}
+
+[data-notices]:not([data-notices-empty]) > [data-notices-button] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-notices-sign] {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+[data-notices-button][aria-expanded='true'] {
+  background: var(--fr-titel);
+}
+
+/* the list: a small sheet under the button, its right edge at the button's */
+[data-notices-list] {
+  position: fixed;
+  top: var(--notices-top, 50px);
+  right: var(--notices-right, 16px);
+  z-index: 95;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  padding: 4px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+  white-space: normal;
+  transform-origin: top right;
+}
+
+[data-notices-list] ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+[data-notices-list] li + li {
+  border-top: 1px solid var(--fr-linie);
+}
+
+[data-notices-none] {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--fr-leise);
+}
+
+/* The other Workflows' work, one quiet line each below the open Workflow's notices */
+[data-notices-others] {
+  margin-top: 4px;
+  border-top: 1px solid var(--fr-linie);
+}
+
+[data-notices-others-head] {
+  margin: 0;
+  padding: 7px 10px 2px;
+  color: var(--fr-leise);
+  font-size: 11.5px;
+}
+
+[data-notices-other] > button {
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--fr-tinte);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-notices-other] > button:hover {
+    background: var(--fr-titel);
+  }
+}
+
+[data-notice] > button,
+[data-notice] > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+[data-notice] > button {
+  cursor: pointer;
+  transition: transform 140ms var(--fr-aus);
+}
+
+[data-notice] > button:active {
+  transform: scale(0.99);
+}
+
+[data-notice-kind] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-notice-text] {
+  color: var(--fr-tinte);
+}
+
+[data-notice-line] {
+  color: var(--fr-leise);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/*
+ * „Fehlende Werte“: one section under the tasks, not counted at the button. Its
+ * one name is its heading; the lines are as quiet as a notice's sentence, a dash before each.
+ */
+[data-notices-missing] {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--fr-linie-stark, var(--fr-linie));
+}
+
+[data-notices-missing-head] {
+  margin: 0;
+  padding: 4px 10px 2px;
+  color: var(--fr-tinte);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+[data-notices-missing] li + li {
+  border-top: 0;
+}
+
+[data-notices-missing] [data-missing] > button,
+[data-notices-missing] [data-missing] > div {
+  display: block;
+  width: 100%;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-tinte);
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+[data-notices-missing] [data-missing] > button {
+  cursor: pointer;
+}
+
+[data-notices-missing] [data-missing] > *::before {
+  content: '– ';
+  color: var(--missing, var(--fr-tinte));
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-notices-missing] [data-missing] > button:hover {
+    background: var(--fr-titel);
+  }
+}
+
+/* what stops a result: a line at its left as well as the word */
+[data-notice][data-kind='nichtGelaufen'] > *,
+[data-notice][data-kind='konflikt'] > * {
+  box-shadow: inset 2px 0 0 var(--fr-tinte);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-notice] > button:hover {
+    background: var(--fr-titel);
+  }
+}
+
+/* opened from the pointer: a short appearance from the button; from the keyboard none */
+@media (prefers-reduced-motion: no-preference) {
+  [data-notices-list][data-opened-by='pointer'] {
+    animation: fr-auf calc(140ms * var(--fr-zl)) var(--fr-aus) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-notices-list][data-opened-by='pointer'] {
+    animation: fr-blende calc(100ms * var(--fr-zl)) ease both;
+  }
+}
+
+/* The Beta mark beside „Hinweise“, a quiet word with its line */
+.fr-beta {
+  align-self: center;
+  margin: 0 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--fr-kante);
+  color: var(--fr-leise);
+  font: 500 11px/18px 'Inter Tight', Inter, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* the search: field-like, its key at the right */
+.fr-suche {
+  min-width: 210px;
+  justify-content: space-between;
+  margin: 0 4px;
+  padding: 0 6px 0 10px;
+  background: var(--fr-titel);
+  box-shadow: inset 0 0 0 1px var(--fr-linie);
+}
+
+[data-frame-search-word] {
+  flex: 1;
+  text-align: left;
+}
+
+
+.fr-suche kbd {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--fr-blatt);
+  box-shadow: inset 0 0 0 1px var(--fr-kante);
+  color: var(--fr-leise);
+  font: 500 11px/18px 'Inter Tight', Inter, system-ui, sans-serif;
+}
+
+/* the three window switches: equal, plain words; an open window's word has weight and a line under it */
+[data-dock-toggles] > button[aria-pressed='true'] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-dock-toggles] > button::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fr-wahl-linie);
+  opacity: 0;
+}
+
+[data-dock-toggles] > button[aria-pressed='true']::after {
+  opacity: 1;
+}
+
+/* light/dark and full screen: signs, always there */
+[data-frame-theme-button],
+[data-dock-fullscreen] {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+[data-dock-fullscreen][aria-pressed='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+}
+
+[data-dock-fullscreen]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-top-tabs-list] > [data-top-tab]:hover,
+  [data-top-tabs-more-button]:hover,
+  [data-top-tabs-more-list] > button:hover,
+  .fr-lv-liste [role='option']:hover,
+  .fr-menu-knopf:hover,
+  .fr-oben-knopf:hover,
+  [data-notices-button]:hover,
+  [data-dock-toggles] > button:hover,
+  [data-frame-theme-button]:hover,
+  [data-dock-fullscreen]:not(:disabled):hover,
+  .fr-menu-liste > button:not(:disabled):hover,
+  .fr-plus-gruppe > button:not(:disabled):hover {
+    background: var(--fr-titel);
+    color: var(--fr-tinte);
+  }
+
+  .fr-suche:hover {
+    box-shadow: inset 0 0 0 1px var(--fr-kante);
+    color: var(--fr-tinte);
+  }
+}
+
+/* the host's switch: only the layout choice, sitting as the last piece of the top bar */
+.studio-schalter {
+  --ss-oben: 14px;
+  --ss-rechts: 16px;
+  --ss-hoehe: 28px;
+  --ss-radius: 6px;
+  --ss-bg: transparent;
+  --ss-rand: 0;
+  --ss-schatten: none;
+  --ss-fg: var(--fr-leise);
+  --ss-muted: var(--fr-leise);
+  --ss-accent: var(--fr-wahl-linie);
+  --ss-menue-bg: var(--fr-blatt);
+  --ss-schrift: 400 12.5px / 1.3 'Inter Tight', Inter, system-ui, sans-serif;
+}
+
+/*
+ * ---------- the window „Stationen“ (before: the tabs on top) ----------
+ * Docked at the top or the bottom it shows two rows (the Stationen as tabs built like a browser's, the
+ * Bausteine of the open one under them), its title line standing at the left end as a narrow column
+ * with the Workflow's name; at a side or floating one vertical list (`data-tab-orientation`).
+ */
+
+/* half width: the buttons of the top bar sit closer */
+[data-dock-narrow] [data-dock-top] :is(.fr-menu-knopf, .fr-oben-knopf, [data-notices-button], .fr-suche, [data-dock-toggles] > button, [data-frame-theme-button], [data-dock-fullscreen]) {
+  padding: 0 6px;
+}
+
+[data-dock-narrow] [data-dock-top] :is([data-frame-theme-button], [data-dock-fullscreen]) {
+  padding: 0;
+}
+
+/*
+ * The top bar gives way, in this order. The widths are the window's: the bar is the window less
+ * its margins and the host's layout switch at its right end.
+ * 1. the search keeps only its sign; its words and „Strg K“ stay in its name and tooltip
+ */
+@media (max-width: 1319px) {
+  .fr-suche {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  [data-frame-search-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-frame-search] kbd {
+    display: none;
+  }
+}
+
+/* 2. the four window switches: their first letter; the word stays their name, `aria-pressed` their state */
+@media (max-width: 1139px) {
+  [data-dock-toggle-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-dock-toggle-short] {
+    display: inline;
+    min-width: 1ch;
+    text-align: center;
+  }
+}
+
+/* 3. „Hinweise“: the short form, the count stays */
+@media (max-width: 839px) {
+  [data-notices-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-notices-short] {
+    display: inline;
+  }
+
+  /* with notices the ringed sign stands before the count; the short form repeats no sign */
+  [data-notices]:not([data-notices-empty]) [data-notices-short] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * The same three steps, chosen by how wide the Workflow tabs are (`useGiveWay` in layout.tsx sets
+ * data-frame-give 1, 2 or 3 on the bar): the right side gives way before a tab is cut, at any width;
+ * step 4 also hides the tab „Ablage“.
+ */
+[data-dock-top][data-frame-give] .fr-suche {
+  min-width: 0;
+  gap: 8px;
+}
+
+[data-dock-top][data-frame-give] [data-frame-search-word],
+[data-dock-top]:is([data-frame-give='2'], [data-frame-give='3'], [data-frame-give='4']) [data-dock-toggle-word],
+[data-dock-top]:is([data-frame-give='3'], [data-frame-give='4']) [data-notices-word] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-dock-top][data-frame-give] [data-frame-search] kbd {
+  display: none;
+}
+
+[data-dock-top]:is([data-frame-give='2'], [data-frame-give='3'], [data-frame-give='4']) [data-dock-toggle-short] {
+  display: inline;
+  min-width: 1ch;
+  text-align: center;
+}
+
+[data-dock-top]:is([data-frame-give='3'], [data-frame-give='4']) [data-notices-short] {
+  display: inline;
+}
+
+/*
+ * 4. and 5. the tabs shrink and overflow, then the LV's name is cut with „…“ (the flex rules above). Below 880 px
+ * (before step 2: 720 px; the open tab, the list's button and the plus need about 150 px more) the bar
+ * scrolls sideways; what scrolls is cut off before the host's layout switch, never under it.
+ */
+@media (max-width: 879px) {
+  [data-dock-top] {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    clip-path: inset(-12px calc(var(--studio-schalter-breite, 0px) + 10px) -12px -12px);
+  }
+}
+
+[data-window='stationen'] [data-window-body] {
+  padding: 6px 6px 10px;
+}
+
+[data-dock-in='top'] > [data-window='stationen'] [data-window-body],
+[data-dock-in='bottom'] > [data-window='stationen'] [data-window-body] {
+  padding: 4px 6px;
+}
+
+/* top or bottom: the title line at the left end, the name above the place buttons */
+[data-dock-in='top'] > [data-window='stationen'],
+[data-dock-in='bottom'] > [data-window='stationen'] {
+  flex-direction: row;
+}
+
+[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar],
+[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  width: 184px;
+  height: auto;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 0;
+  border-right: 1px solid var(--fr-linie);
+}
+
+[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar] [data-window-title],
+[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] [data-window-title] {
+  flex: none;
+  max-width: 100%;
+}
+
+[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar] [data-window-buttons],
+[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] [data-window-buttons] {
+  flex-wrap: wrap;
+}
+
+[data-dock-in='top'] > [data-window='stationen'] [data-window-buttons] > button,
+[data-dock-in='bottom'] > [data-window='stationen'] [data-window-buttons] > button {
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  font-size: 13px;
+}
+
+[data-dock-in='top'] > [data-window='stationen'] [data-window-buttons] > [data-window-popout],
+[data-dock-in='bottom'] > [data-window='stationen'] [data-window-buttons] > [data-window-popout] {
+  margin-left: 4px;
+}
+
+/*
+ * At a side, floating or as a panel: the title line of „Stationen“ keeps the name and the dock's signs
+ * on its first line; „Stationen | Kategorie“ stands on a line of its own under them.
+ */
+:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] > [data-window-bar] {
+  flex-wrap: wrap;
+  column-gap: 1px;
+  row-gap: 2px;
+  height: auto;
+  min-height: 32px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-window-title] {
+  margin-right: 7px;
+}
+
+:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-window-buttons] {
+  display: contents;
+}
+
+:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-dock-window-bar] {
+  order: 9;
+  flex-basis: 100%;
+  margin: 0 0 1px -4px;
+}
+
+/* half width: the narrow column holds the seven signs on one line under the name */
+[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] > [data-window-bar] {
+  padding-left: 4px;
+  padding-right: 2px;
+}
+
+[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] [data-window-title] {
+  padding-left: 6px;
+}
+
+[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] [data-window-buttons] > [data-window-popout] {
+  margin-left: 0;
+}
+
+/* the row of Stationen inside the window: no sheet of its own, a hairline under the tabs */
+[data-tab-orientation='row'] [data-tab-row='workflows'] {
+  padding: 0 4px;
+  min-height: 30px;
+}
+
+[data-tab-orientation='row'] [data-tab-row='workflows'] > button {
+  height: 28px;
+}
+
+[data-tab-orientation='row'] [data-tab-row='stations'] {
+  border: 0;
+  border-radius: 0;
+  padding: 3px 4px 0;
+}
+
+/* half width, top or bottom: the title line takes less room */
+[data-dock-narrow] [data-dock-in='top'] > [data-window='stationen'] > [data-window-bar],
+[data-dock-narrow] [data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] {
+  width: 136px;
+}
+
+/* at a side or floating: one vertical list, the open Station unfolded */
+[data-tab-orientation='column'] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+[data-tab-orientation='column'] [data-workflow-tab] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-tinte);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-tab-orientation='column'] [data-workflow-tab][aria-current='true'] {
+  background: var(--fr-wahl);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
+}
+
+[data-tab-orientation='column'] [data-tab-label] {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-tab-orientation='column'] [data-tab-mark],
+[data-tab-orientation='column'] [data-tab-state] {
+  flex: none;
+}
+
+[data-tab-orientation='column'] [data-tab-row='stations'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 2px 0 6px 12px;
+  padding: 0 0 0 6px;
+  border: 0;
+  border-left: 1px solid var(--fr-linie);
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+[data-tab-orientation='column'] [data-tab-row='stations'] [data-station-group] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+[data-tab-orientation='column'] [data-tab-row='stations'] > [data-station-group] + [data-station-group] {
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-tab-orientation='column'] [data-station-group-name] {
+  margin: 3px 0 1px 8px;
+}
+
+[data-tab-orientation='column'] [data-tab-row='stations'] [data-lv-station] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  text-align: left;
+}
+
+[data-tab-orientation='column'] [data-tab-row='stations'] [data-lv-station][aria-selected='true'] {
+  box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
+}
+
+/* half width: the side zone that keeps „Stationen“ is a narrow column; its title line wraps under the name */
+[data-dock-narrow] [data-dock-in='left'] > [data-window] > [data-window-bar],
+[data-dock-narrow] [data-dock-in='right'] > [data-window] > [data-window-bar] {
+  flex-wrap: wrap;
+  height: auto;
+  padding: 4px 4px 4px 10px;
+  row-gap: 0;
+}
+
+[data-dock-narrow] [data-dock-in='left'] > [data-window] > [data-window-bar] [data-window-title],
+[data-dock-narrow] [data-dock-in='right'] > [data-window] > [data-window-bar] [data-window-title] {
+  flex-basis: 100%;
+}
+
+[data-dock-narrow] [data-dock-in='left'] [data-window-buttons] > button,
+[data-dock-narrow] [data-dock-in='right'] [data-window-buttons] > button {
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  font-size: 13px;
+}
+
+[data-dock-narrow] [data-dock-in='left'] [data-window-buttons] > [data-window-popout],
+[data-dock-narrow] [data-dock-in='right'] [data-window-buttons] > [data-window-popout] {
+  margin-left: 2px;
+}
+
+[data-dock-narrow] [data-tab-orientation='column'] [data-tab-row='stations'] {
+  margin-left: 6px;
+  padding-left: 4px;
+}
+
+/*
+ * ---------- the view „Kategorie“ of „Stationen“ ----------
+ * Every Baustein of the Workflow under input, data, work, output, its Station's name small behind it.
+ * At a side: the four words under each other with their Bausteine; a group without one keeps its word
+ * and a dash. At the top or bottom: the words as the first row, the chosen word's Bausteine as the second.
+ * A long name is cut with „…“ (the full name on pointing); the Station's name goes first.
+ */
+[data-tab-view='kategorie'][data-tab-orientation='column'] {
+  gap: 0;
+}
+
+[data-tab-view='kategorie'][data-tab-orientation='column'] > [data-category-group] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+[data-tab-view='kategorie'][data-tab-orientation='column'] > [data-category-group] + [data-category-group] {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--fr-linie);
+}
+
+[data-tab-view='kategorie'][data-tab-orientation='column'] [data-station-group-name] {
+  margin: 3px 0 2px 8px;
+}
+
+[data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station][aria-current='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
+}
+
+[data-tab-view='kategorie'] [data-lv-station] [data-tab-label] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-tab-view='kategorie'] [data-lv-station] :is([data-tab-mark], [data-tab-state]) {
+  flex: none;
+}
+
+/* the Station's name: small and quiet, and the first to shorten */
+[data-tab-where] {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fr-leise);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+[data-category-empty] {
+  padding: 0 8px;
+  color: var(--fr-leise);
+  line-height: 26px;
+}
+
+[data-tab-row='categories'] {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0 4px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--fr-kante);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+[data-tab-row='categories'] > button {
+  position: relative;
+  flex: 0 1 auto;
+  height: 28px;
+  margin-bottom: -1px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: transparent;
+  color: var(--fr-leise);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-tab-row='categories'] > button[aria-selected='true'] {
+  background: var(--fr-blatt);
+  border-color: var(--fr-kante);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--fr-wahl-linie);
+}
+
+[data-tab-view='kategorie'] [data-tab-row='stations'] [data-lv-station] {
+  display: inline-flex;
+  align-items: center;
+  max-width: 260px;
+}
+
+[data-tab-view='kategorie'] [data-tab-row='stations'] [data-lv-station][aria-current='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+[data-dock-narrow] [data-tab-view='kategorie'] [data-tab-row='stations'] [data-lv-station] {
+  max-width: 180px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station]:not([aria-current='true']):hover,
+  [data-tab-row='categories'] > button:not([aria-selected='true']):hover {
+    background: var(--fr-titel);
+    color: var(--fr-tinte);
+  }
+}
+
+/* ---------- the tabs (the row of the window „Stationen“), built like a browser's ---------- */
+
+[data-dock-tabs] {
+  margin-bottom: var(--fr-spalt);
+  min-width: 0;
+}
+
+[data-tab-row='workflows'] {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0 10px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--fr-kante);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+[data-tab-row='workflows'] > button {
+  position: relative;
+  flex: 0 1 auto;
+  max-width: 260px;
+  height: 32px;
+  margin-bottom: -1px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  background: transparent;
+  color: var(--fr-leise);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* the thin line between two tabs, as in a browser; it goes beside the open tab */
+[data-tab-row='workflows'] > button + button::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: var(--fr-kante);
+}
+
+[data-tab-row='workflows'] > button[aria-selected='true']::before,
+[data-tab-row='workflows'] > button[aria-selected='true'] + button::before {
+  display: none;
+}
+
+[data-tab-row='workflows'] > button[aria-selected='true'] {
+  background: var(--fr-blatt);
+  border-color: var(--fr-kante);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--fr-wahl-linie);
+}
+
+/* the stations: the open workflow's sheet, right under its tab */
+[data-tab-row='stations'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  background: var(--fr-blatt);
+  border: 1px solid var(--fr-kante);
+  border-top: 0;
+  border-radius: 0 0 var(--fr-r) var(--fr-r);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* the four groups, one row: each group's name, small and quiet, before its stations; a hairline between groups */
+[data-tab-row='stations'] [data-station-group] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+[data-tab-row='stations'] > [data-station-group] + [data-station-group] {
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--fr-linie);
+}
+
+[data-station-group-name] {
+  margin-right: 4px;
+  color: var(--fr-leise);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+[data-tab-row='stations'] [data-lv-station] {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-tab-row='stations'] [data-lv-station][aria-selected='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+/* half width: one button per group with its count; the group of the current station names it */
+[data-station-groups-folded] {
+  display: flex;
+  gap: 4px;
+}
+
+[data-station-groups-folded] > [data-station-group] {
+  position: relative;
+}
+
+[data-station-group-button] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+}
+
+[data-station-group][data-current] > [data-station-group-button] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+[data-station-group-button] [data-station-group-name] {
+  margin: 0;
+}
+
+[data-station-group-count] {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--fr-titel);
+  box-shadow: inset 0 0 0 1px var(--fr-kante);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+[data-station-group-current] {
+  font-weight: 600;
+}
+
+[data-station-group-list] {
+  position: fixed;
+  z-index: 95;
+  display: grid;
+  min-width: 200px;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+}
+
+[data-station-group-list] [data-lv-station] {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* the station row's own scroll must not clip the small list at half width */
+[data-tab-row='stations'][data-folded] {
+  overflow: visible;
+}
+
+/* the state word: only where it asks for something; never colour alone */
+[data-tab-state] {
+  display: none;
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+[data-lv-station][data-state='fehler'] [data-tab-state],
+[data-lv-station][data-state='warnung'] [data-tab-state] {
+  display: inline;
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-lv-station][data-state='fehler'] [data-tab-label] {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+[data-lv-station][data-state='wartet'] [data-tab-label],
+[data-lv-station][data-state='geplant'] [data-tab-label] {
+  color: var(--fr-leise);
+}
+
+[data-tab-mark] {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fr-tinte);
+}
+
+[data-tab-mark='stale'] {
+  font-weight: 600;
+}
+
+[data-tab-empty] {
+  padding: 0 8px;
+  color: var(--fr-leise);
+  line-height: 28px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-tab-row='workflows'] > button:not([aria-selected='true']):hover {
+    background: color-mix(in srgb, var(--fr-blatt) 55%, transparent);
+  }
+
+  [data-tab-row='stations'] [data-lv-station]:not([aria-selected='true']):hover,
+  [data-station-group-button]:hover {
+    background: var(--fr-titel);
+  }
+}
+
+/* ---------- the work area: four zones around the middle ---------- */
+
+[data-dock-top],
+[data-dock-tabs],
+[data-dock-status] {
+  flex: none;
+}
+
+[data-dock-work] {
+  position: relative;
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  grid-template-columns: var(--dock-left, 0px) minmax(0, 1fr) var(--dock-right, 0px);
+  grid-template-rows: var(--dock-top, 0px) minmax(0, 1fr) var(--dock-bottom, 0px);
+  grid-template-areas:
+    'top top top'
+    'left middle right'
+    'left bottom right';
+}
+
+[data-dock-middle] {
+  grid-area: middle;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-blatt-schatten);
+  overflow: hidden;
+}
+
+[data-dock-middle-body] {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 14px 20px 28px;
+}
+
+[data-dock-zone] {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+[data-dock-zone='left'] {
+  grid-area: left;
+  flex-direction: column;
+  margin-right: var(--fr-spalt);
+}
+
+[data-dock-zone='right'] {
+  grid-area: right;
+  flex-direction: column;
+  margin-left: var(--fr-spalt);
+}
+
+[data-dock-zone='bottom'] {
+  grid-area: bottom;
+  flex-direction: row;
+  margin-top: var(--fr-spalt);
+}
+
+/* the top zone: across the whole work area, under the top bar */
+[data-dock-zone='top'] {
+  grid-area: top;
+  flex-direction: row;
+  margin-bottom: var(--fr-spalt);
+}
+
+[data-dock-slot] {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+[data-dock-slot] > [data-window],
+[data-dock-large-slot] > [data-window],
+[data-dock-panel] > [data-window] {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* the border between two windows in one zone, and a zone's inner border */
+[data-dock-split] {
+  flex: none;
+  position: relative;
+}
+
+[data-dock-zone='left'] > [data-dock-split],
+[data-dock-zone='right'] > [data-dock-split] {
+  height: var(--fr-spalt);
+  cursor: row-resize;
+}
+
+[data-dock-zone='bottom'] > [data-dock-split],
+[data-dock-zone='top'] > [data-dock-split] {
+  width: var(--fr-spalt);
+  cursor: col-resize;
+}
+
+[data-dock-grip] {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+[data-dock-grip='left'] {
+  top: 0;
+  bottom: 0;
+  right: -10px;
+  width: 10px;
+  cursor: col-resize;
+}
+
+[data-dock-grip='right'] {
+  top: 0;
+  bottom: 0;
+  left: -10px;
+  width: 10px;
+  cursor: col-resize;
+}
+
+[data-dock-grip='bottom'] {
+  left: 0;
+  right: 0;
+  top: -10px;
+  height: 10px;
+  cursor: row-resize;
+}
+
+[data-dock-grip='top'] {
+  left: 0;
+  right: 0;
+  bottom: -10px;
+  height: 10px;
+  cursor: row-resize;
+}
+
+[data-dock-grip]::after,
+[data-dock-split]::after {
+  content: '';
+  position: absolute;
+  border-radius: 1px;
+  background: var(--fr-kante);
+  opacity: 0;
+}
+
+[data-dock-grip='left']::after,
+[data-dock-grip='right']::after,
+[data-dock-zone='bottom'] > [data-dock-split]::after,
+[data-dock-zone='top'] > [data-dock-split]::after {
+  left: 4px;
+  width: 2px;
+  top: 10px;
+  bottom: 10px;
+}
+
+[data-dock-grip='bottom']::after,
+[data-dock-grip='top']::after,
+[data-dock-zone='left'] > [data-dock-split]::after,
+[data-dock-zone='right'] > [data-dock-split]::after {
+  top: 4px;
+  height: 2px;
+  left: 10px;
+  right: 10px;
+}
+
+[data-dock-grip]:focus-visible {
+  outline: none;
+}
+
+[data-dock-grip]:hover::after,
+[data-dock-split]:hover::after {
+  opacity: 1;
+}
+
+[data-dock-grip]:focus-visible::after {
+  opacity: 1;
+  background: var(--fr-fokus);
+}
+
+[data-dock-frame][data-dock-resizing] [data-dock-grip]:active::after,
+[data-dock-frame][data-dock-resizing] [data-dock-split]:active::after {
+  opacity: 1;
+  background: var(--fr-wahl-linie);
+}
+
+/* a window large over the middle; at half width a side window as a panel over the middle */
+[data-dock-large-slot] {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+}
+
+[data-dock-panel] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  width: min(440px, 88%);
+}
+
+[data-dock-panel='left'] {
+  left: 0;
+}
+
+[data-dock-panel='right'],
+[data-dock-panel=''] {
+  right: 0;
+}
+
+[data-dock-panel] > [data-window] {
+  box-shadow: var(--fr-schwebe-schatten);
+}
+
+/* where a carried window would land */
+[data-dock-landing] {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--fr-wahl-linie);
+  border-radius: var(--fr-r);
+  background: color-mix(in srgb, var(--fr-wahl) 55%, transparent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+[data-dock-landing] span {
+  padding: 2px 10px;
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-blatt);
+  box-shadow: var(--fr-pop-schatten);
+}
+
+[data-dock-landing='left'] {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(30%, 380px);
+}
+
+[data-dock-landing='right'] {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(30%, 380px);
+}
+
+[data-dock-landing='bottom'] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(35%, 320px);
+}
+
+[data-dock-landing='top'] {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: min(20%, 120px);
+}
+
+[data-dock-floating] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+[data-dock-floating] > [data-dock-slot] > [data-window] {
+  pointer-events: auto;
+}
+
+/* ---------- a window (the shared WindowFrame) ---------- */
+
+[data-window] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-blatt-schatten);
+  overflow: hidden;
+}
+
+[data-window-mode='float'] {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
+}
+
+[data-window-mode='large'] {
+  box-shadow: var(--fr-schwebe-schatten);
+}
+
+/*
+ * The windows of the menu („Über LV-Studio“, „Projektordner“) are the shared WindowFrame on its own,
+ * not held by the dock: floating as above; □ fills the frame under the top bar and above the status
+ * line; — lays it as a short bar at the foot, side by side by its slot.
+ */
+[data-frame-menu-window] {
+  display: contents;
+}
+
+[data-frame-menu-window] > [data-window-mode='max'] {
+  position: fixed;
+  inset: 50px 8px 44px;
+  border-radius: 12px;
+  box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
+}
+
+/* ⧉: while the content stands in a browser window of its own, the line that says so stands at the foot. */
+[data-frame-menu-window] > [data-window-mode='popup'] {
+  position: fixed;
+  bottom: 52px;
+  left: 16px;
+  z-index: 70;
+  box-shadow: var(--fr-schwebe-schatten);
+}
+
+[data-frame-menu-window] > [data-window-mode='min'] {
+  position: fixed;
+  bottom: 52px;
+  left: calc(16px + var(--window-slot, 0) * 236px);
+  width: 220px;
+  border-radius: 12px;
+  box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
+}
+
+[data-window-bar] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  background: var(--fr-titel);
+  border-bottom: 1px solid var(--fr-linie);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+[data-window-title] {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-window-buttons] {
+  display: flex;
+  gap: 1px;
+}
+
+[data-window-buttons] > button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  font-size: 14px;
+  line-height: 26px;
+  text-align: center;
+  cursor: pointer;
+}
+
+[data-window-buttons] > button[aria-pressed='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+[data-window-buttons] > [data-window-popout] {
+  margin-left: 6px;
+}
+
+/* a window's own controls in its title line (the Fahrplan's „Legende“), before the dock's signs */
+[data-dock-window-bar] {
+  display: inline-flex;
+  margin-right: 6px;
+}
+
+/* „Stationen | Kategorie“ in the title line of „Stationen“: two buttons drawn like „Legende“ */
+[data-frame-stations-view] {
+  display: inline-flex;
+  gap: 1px;
+}
+
+[data-dock-window-bar] > button,
+[data-frame-stations-view] > button {
+  white-space: nowrap;
+}
+
+[data-frame-stations-view] > button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 140ms var(--fr-aus);
+}
+
+[data-frame-stations-view] > button[aria-pressed='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+[data-frame-stations-view] > button:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-frame-stations-view] > button:not([aria-pressed='true']):hover {
+    background: var(--fr-grund);
+    color: var(--fr-tinte);
+  }
+}
+
+[data-dock-window-bar] > button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 140ms var(--fr-aus);
+}
+
+[data-dock-window-bar] > button[aria-pressed='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+[data-window-buttons] > button,
+[data-dock-window-bar] > button {
+  transition: transform 140ms var(--fr-aus);
+}
+
+[data-window-buttons] > button:active,
+[data-dock-window-bar] > button:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-dock-window-bar] > button:not([aria-pressed='true']):hover {
+    background: var(--fr-grund);
+    color: var(--fr-tinte);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-window-buttons] > button:not([aria-pressed='true']):hover {
+    background: var(--fr-grund);
+    color: var(--fr-tinte);
+  }
+}
+
+[data-window-content] {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+[data-window-body] {
+  padding: 10px 12px 16px;
+}
+
+[data-window-mode='popup'] {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--fr-leise);
+}
+
+[data-window-mode='popup'] > button {
+  padding: 2px 10px;
+  border: 1px solid var(--fr-kante);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-blatt);
+  cursor: pointer;
+}
+
+[data-window-edge] {
+  position: absolute;
+  z-index: 3;
+}
+
+[data-window-edge='n'] {
+  top: -3px;
+  left: 8px;
+  right: 8px;
+  height: 7px;
+  cursor: n-resize;
+}
+
+[data-window-edge='s'] {
+  bottom: -3px;
+  left: 8px;
+  right: 8px;
+  height: 7px;
+  cursor: s-resize;
+}
+
+[data-window-edge='e'] {
+  right: -3px;
+  top: 8px;
+  bottom: 8px;
+  width: 7px;
+  cursor: e-resize;
+}
+
+[data-window-edge='w'] {
+  left: -3px;
+  top: 8px;
+  bottom: 8px;
+  width: 7px;
+  cursor: w-resize;
+}
+
+[data-window-edge='ne'],
+[data-window-edge='nw'],
+[data-window-edge='se'],
+[data-window-edge='sw'] {
+  width: 12px;
+  height: 12px;
+}
+
+[data-window-edge='ne'] {
+  top: -3px;
+  right: -3px;
+  cursor: ne-resize;
+}
+
+[data-window-edge='nw'] {
+  top: -3px;
+  left: -3px;
+  cursor: nw-resize;
+}
+
+[data-window-edge='se'] {
+  bottom: -3px;
+  right: -3px;
+  cursor: se-resize;
+}
+
+[data-window-edge='sw'] {
+  bottom: -3px;
+  left: -3px;
+  cursor: sw-resize;
+}
+
+/* ---------- motion: docking and opening only ---------- */
+
+@keyframes fr-von-links {
+  from {
+    clip-path: inset(0 62% 0 0);
+    transform: translateX(-14px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fr-von-rechts {
+  from {
+    clip-path: inset(0 0 0 62%);
+    transform: translateX(14px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fr-von-unten {
+  from {
+    clip-path: inset(62% 0 0 0);
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fr-von-oben {
+  from {
+    clip-path: inset(0 0 62% 0);
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fr-auf {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fr-blende {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Only a window mounted after the first paint, from the pointer, enters (`data-dock-enter`, decided once
+ * at mounting): a later key press or click never replays an entrance.
+ */
+[data-dock-in='left'][data-dock-enter] > [data-window],
+[data-dock-panel='left'][data-dock-enter] > [data-window] {
+  animation: fr-von-links var(--fr-t-rein) var(--fr-schub) both;
+}
+
+[data-dock-in='right'][data-dock-enter] > [data-window],
+[data-dock-panel='right'][data-dock-enter] > [data-window] {
+  animation: fr-von-rechts var(--fr-t-rein) var(--fr-schub) both;
+}
+
+[data-dock-in='bottom'][data-dock-enter] > [data-window] {
+  animation: fr-von-unten var(--fr-t-rein) var(--fr-schub) both;
+}
+
+[data-dock-in='top'][data-dock-enter] > [data-window] {
+  animation: fr-von-oben var(--fr-t-rein) var(--fr-schub) both;
+}
+
+[data-dock-in='float'][data-dock-enter] > [data-window] {
+  animation: fr-auf var(--fr-t-auf) var(--fr-aus) both;
+  transform-origin: top center;
+}
+
+[data-dock-large-slot][data-dock-enter] > [data-window] {
+  animation: fr-auf var(--fr-t-auf) var(--fr-aus) both;
+}
+
+[data-dock-frame][data-dock-ready]:not([data-dock-input='key']) [data-dock-landing] {
+  animation: fr-blende var(--fr-t-blende) ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-dock-in][data-dock-enter] > [data-window],
+  [data-dock-panel][data-dock-enter] > [data-window],
+  [data-dock-large-slot][data-dock-enter] > [data-window] {
+    animation: fr-blende var(--fr-t-blende) ease both;
+  }
+}
+
+/* ---------- the status line: the project at the left, sum and what is open at the right ---------- */
+
+[data-dock-status] {
+  margin-top: var(--fr-spalt);
+}
+
+[data-status-line] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 28px;
+  padding: 0 14px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-blatt-schatten);
+  color: var(--fr-leise);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+[data-status-part='ort'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-status-part='ort'] [aria-hidden] {
+  color: var(--fr-kante);
+}
+
+[data-status-path-step='last'] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-status-part='zustand'],
+[data-status-part='stand'] {
+  padding-left: 12px;
+  border-left: 1px solid var(--fr-linie);
+}
+
+[data-status-space] {
+  flex: 1;
+}
+
+[data-status-part='summe'] b {
+  color: var(--fr-tinte);
+  font-weight: 650;
+}
+
+[data-status-part='offen'] {
+  color: var(--fr-tinte);
+}
+
+[data-status-said] {
+  max-width: 40%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-status-said]:empty {
+  display: none;
+}
+
+[data-status-line]:not([data-narrow]) [data-status-said] {
+  padding-left: 12px;
+  border-left: 1px solid var(--fr-linie);
+}
+
+[data-status-part='mehr'] {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-titel);
+  box-shadow: inset 0 0 0 1px var(--fr-linie);
+  cursor: pointer;
+  transition: transform 140ms var(--fr-aus);
+}
+
+[data-status-part='mehr']:active {
+  transform: scale(0.97);
+}
+
+[data-status-part='mehr'][aria-expanded='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+}
+
+/*
+ * „Beispiel-Oberfläche“ at the right end: small and quiet, after a hairline; it keeps its place —
+ * the path at the left is what shortens — and says „Beispiel“ where the line is narrow.
+ */
+[data-status-part='ende'] {
+  flex: none;
+  padding-left: 12px;
+  border-left: 1px solid var(--fr-linie);
+  color: var(--fr-leise);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+}
+
+[data-status-line] [data-frame-word='kurz'] {
+  display: none;
+}
+
+@media (max-width: 839px) {
+  [data-status-line] [data-frame-word='lang'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-status-line] [data-frame-word='kurz'] {
+    display: inline;
+  }
+}
+
+[data-status-part='summe'],
+[data-status-part='offen'],
+[data-status-part='mehr'] {
+  flex: none;
+}
+
+/* half width: the message is read out, the panel shows it */
+[data-status-line][data-narrow] [data-status-said] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-status-more] {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 95;
+  display: grid;
+  gap: 6px;
+  max-width: min(520px, calc(100vw - 40px));
+  padding: 10px 14px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+  white-space: normal;
+}
+
+[data-status-more] [data-status-part] {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* ---------- the command palette (Strg+K) over the frame ---------- */
+
+.fr-palette-grund {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: var(--fr-schleier);
+}
+
+.fr-palette {
+  width: min(640px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 12px 14px;
+  background: var(--fr-blatt);
+  border-radius: 12px;
+  box-shadow: var(--fr-schwebe-schatten);
+}
+
+.fr-palette [data-befehlspalette] input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fr-palette [data-befehlspalette-liste] {
+  display: grid;
+  max-height: 52vh;
+  overflow: auto;
+  margin-top: 6px;
+}
+
+.fr-palette [data-befehlspalette-liste] > button {
+  display: block;
+  min-height: 0;
+  padding: 7px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--fr-linie);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fr-palette [data-befehlspalette-liste] > button:hover {
+    background: var(--fr-titel);
+  }
+}
+
+.fr-palette [data-befehlspalette-form] {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+/* No entrance: the palette is mostly opened from the keyboard (Strg+K), and the keyboard gets no motion. */
+
+/* ---------- the contents ---------- */
+
+[data-frame-messages] {
+  position: fixed;
+  left: 16px;
+  /* above the status line */
+  bottom: 52px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(560px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.fr-nachricht {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+  pointer-events: auto;
+}
+
+.fr-nachricht button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--fr-leise);
+}
+
+.fr-leer {
+  max-width: 640px;
+}
+
+.fr-leer h2 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.fr-beispiele {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.fr-beispiele li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--fr-linie);
+}
+
+/* the plain controls of the shared parts (plainDesign, prefix fr) */
+.fr-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--fr-kante);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-blatt);
+  cursor: pointer;
+}
+
+.fr-k[aria-pressed='true'] {
+  background: var(--fr-wahl);
+  border-color: var(--fr-wahl-linie);
+  font-weight: 600;
+}
+
+.fr-k:disabled {
+  color: var(--fr-leise);
+  border-style: dashed;
+  cursor: default;
+}
+
+.fr-k-haupt {
+  background: var(--fr-wahl);
+  border-color: var(--fr-wahl-linie);
+  font-weight: 600;
+}
+
+.fr-k-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--fr-kante);
+}
+
+.fr-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.fr-feld {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 12px 4px 0;
+}
+
+.fr-feld > span {
+  color: var(--fr-leise);
+  font-size: 12px;
+}
+
+.fr-feld input,
+.fr-feld select,
+.fr-feld textarea {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--fr-kante);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-blatt);
+}
+
+.fr-feld textarea {
+  padding: 6px 8px;
+}
+
+.fr-breit {
+  min-width: 320px;
+}
+
+.fr-abschnitt {
+  margin: 16px 0;
+}
+
+.fr-abschnitt > h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fr-tabelle {
+  border-collapse: collapse;
+  margin: 6px 0;
+}
+
+.fr-tabelle th,
+.fr-tabelle td {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid var(--fr-linie);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fr-tabelle th {
+  color: var(--fr-leise);
+  font-weight: 600;
+  font-size: 12.5px;
+  border-bottom-color: var(--fr-kante);
+}
+
+.fr-zahl {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-leise {
+  color: var(--fr-leise);
+}
+
+.fr-klein {
+  font-size: 12px;
+}
+
+.fr-stark {
+  font-weight: 600;
+}
+
+.fr-vorher {
+  text-decoration: line-through;
+  color: var(--fr-leise);
+}
+
+.fr-nachher {
+  font-weight: 600;
+}
+
+/* a warning is the ink, bold, with a line at its left — never colour alone */
+/* Inline text (a cell's „fehlt“, a line with ▲): bold; the word or the sign says „warning“, no side line. */
+.fr-warnung {
+  font-weight: 600;
+}
+
+.fr-meldung,
+.fr-hinweis {
+  margin: 8px 0;
+}
+
+.fr-meldung,
+.fr-hinweis {
+  padding: 8px 12px;
+  border: 1px solid var(--fr-kante);
+  background: var(--fr-titel);
+  border-radius: var(--fr-r-klein);
+}
+
+[data-frame-page] > .fr-k-link {
+  margin-bottom: 8px;
+}
+
+/* the general station view and „Eigenschaften“ */
+[data-station-view] [data-station-table] {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+[data-station-view] [data-station-port] {
+  margin-top: 14px;
+}
+
+[data-properties] {
+  font-size: 13px;
+}
+
+[data-properties] section {
+  margin-top: 14px;
+}
+
+[data-properties] dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 4px 0 0;
+}
+
+[data-properties] dt {
+  color: var(--fr-leise);
+}
+
+[data-properties] dd {
+  margin: 0;
+}
+
+[data-properties] ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+/*
+ * ---------- the Fahrplan (shared NetMapView): the reduced node graph of the draft „Netz fein“ ----------
+ *
+ * Drawn as the draft draws it: the track 5 px in the colour of its line (M S P T K L, by the kind of
+ * data), at right angles, dotted where it starts at a stop that is not current; the stops in ink —
+ * ○ a source, ◇ computed, □ work, ■ output — and the LVZ as one long capsule. A line's letter stands
+ * on its plaque, so the colour is never alone; signs (✎ ! ● ⊗) follow a stop's name, its words are in
+ * its label and in the legend. The stop shown now is ringed and bold.
+ */
+
+[data-net-map] {
+  position: relative;
+  min-height: 100%;
+}
+
+[data-net-scroll] {
+  overflow-x: auto;
+  padding: 0 10px 8px 0;
+}
+
+[data-net] {
+  display: block;
+  flex: none;
+  font-size: 13px;
+  overflow: visible;
+}
+
+/* the lines are the 14 families: the colour of the family (`--fr-fam` from `data-fam`), its letters on the plaque */
+[data-net] [data-fam],
+[data-plaque-key][data-fam] {
+  --linie: var(--fr-fam);
+}
+
+[data-segment] {
+  fill: none;
+  stroke: var(--linie);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+[data-segment][data-stale] {
+  stroke-dasharray: 1 9;
+}
+
+[data-stop] {
+  cursor: pointer;
+  outline: none;
+}
+
+/* the area a click finds a stop in: not drawn */
+[data-stop] [data-hit] {
+  fill: transparent;
+  stroke: none;
+}
+
+[data-stop] [data-shape] {
+  fill: var(--fr-blatt);
+  stroke: var(--fr-tinte);
+  stroke-width: 2;
+}
+
+[data-stop-kind='ausgabe'] [data-shape] {
+  fill: var(--fr-tinte);
+}
+
+[data-stop-kind='kapsel'] [data-shape] {
+  stroke-width: 2.5;
+}
+
+[data-stop] [data-stop-name] {
+  fill: var(--fr-tinte);
+}
+
+[data-stop-kind='kapsel'] [data-stop-name],
+[data-stop][data-signs] [data-stop-name],
+[data-stop][data-current] [data-stop-name] {
+  font-weight: 600;
+}
+
+/* the stop shown now: a ring in the highlight's line; the capsule takes that line itself */
+[data-stop] [data-ring] {
+  fill: none;
+  stroke: var(--fr-fokus);
+  stroke-width: 2.5;
+}
+
+[data-stop-kind='kapsel'][data-current] [data-shape] {
+  stroke: var(--fr-fokus);
+  stroke-width: 3;
+}
+
+[data-stop]:focus-visible [data-shape] {
+  stroke: var(--fr-fokus);
+  stroke-width: 3;
+}
+
+[data-stop][data-frozen] {
+  opacity: 0.55;
+}
+
+[data-plaque] rect {
+  fill: var(--linie);
+}
+
+[data-plaque] text {
+  fill: var(--fr-fam-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+[data-file] {
+  fill: var(--fr-blatt);
+  stroke: var(--fr-tinte);
+  stroke-width: 1.2;
+}
+
+[data-file][data-unwritten] {
+  stroke-dasharray: 2 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-stop]:hover [data-stop-name] {
+    text-decoration: underline;
+  }
+}
+
+/* the legend: closed at the start, opened by „Legende“ in the title line, lying over the map at its top right */
+[data-transit-legend] {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 8px);
+  overflow: auto;
+  padding: 6px 12px 4px;
+  background: var(--fr-blatt);
+  border: 1px solid var(--fr-kante);
+  border-radius: var(--fr-r-klein);
+  box-shadow: var(--fr-pop-schatten);
+  color: var(--fr-leise);
+  font-size: 12px;
+  line-height: 22px;
+}
+
+[data-legend-part] {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+[data-legend-part] > b {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-legend-part] > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-plaque-key] {
+  display: inline-block;
+  width: 30px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--linie);
+  color: var(--fr-fam-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+[data-stop-key] {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: 0 3px;
+  border: 2px solid var(--fr-tinte);
+  background: var(--fr-blatt);
+}
+
+[data-stop-key='eingang'] {
+  border-radius: 50%;
+}
+
+[data-stop-key='uebersetzt'] {
+  transform: rotate(45deg) scale(0.86);
+}
+
+[data-stop-key='ausgabe'] {
+  background: var(--fr-tinte);
+}
+
+[data-stop-key='kapsel'] {
+  height: 18px;
+  border-radius: 6px;
+}
+
+[data-sign-key] {
+  display: inline-block;
+  min-width: 18px;
+  color: var(--fr-tinte);
+  font-weight: 700;
+  text-align: center;
+}
+
+[data-dotted-key] {
+  display: inline-block;
+  width: 18px;
+  height: 5px;
+  background: radial-gradient(circle, var(--fr-tinte) 2px, transparent 2.4px) 0 50% / 7px 5px repeat-x;
+}
+
+[data-file-key] {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 13px;
+  margin: 0 4px;
+  border: 1.2px solid var(--fr-tinte);
+  border-radius: 0 4px 0 0;
+  background: var(--fr-blatt);
+}
+
+[data-file-key][data-unwritten] {
+  border-style: dashed;
+}
+
+/* ---------- the Baukasten (shared KitGraph): greys, with the family colours below for ports, wires and the code ---------- */
+
+/* The graph fills its window however tall the window is: every box from the window's scroll area down
+   to the graph is a column that grows. `height: 100%` alone resolved against boxes of automatic
+   height, so the drawing kept its least height (260px) and the rest of the window stayed empty.
+   `flex: 1 0 auto` keeps the content's own height as the floor: a short window scrolls. */
+[data-window='baukasten'] [data-window-content],
+[data-window='baukasten'] [data-window-body],
+[data-window='baukasten'] [data-dock-window-body],
+[data-window='baukasten'] [data-kit-window] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-window='baukasten'] [data-window-body],
+[data-window='baukasten'] [data-dock-window-body],
+[data-window='baukasten'] [data-kit-window] {
+  flex: 1 0 auto;
+}
+
+[data-bk-graph] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-bk-bilanz] {
+  margin: 0;
+  font-weight: 600;
+}
+
+[data-bk-graph-rahmen] {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  border: 1px solid var(--fr-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-titel);
+}
+
+[data-bk-flaeche] {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background-image: radial-gradient(var(--fr-kante) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+[data-bk-ebene] {
+  position: relative;
+}
+
+[data-bk-ebene] > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+[data-bk-ebene] > svg path {
+  fill: none;
+  stroke: var(--fr-kabel);
+  stroke-width: 1.5;
+}
+
+[data-bk-ebene] > svg path[data-gewaehlt] {
+  stroke: var(--fr-wahl-linie);
+  stroke-width: 4;
+}
+
+[data-bk-ebene] > svg path[data-loses-kabel] {
+  stroke-dasharray: 5 4;
+}
+
+[data-bk-ebene] > svg path[data-kabel-treffer] {
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+[data-bk-ebene] [data-node] {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 0 0 6px;
+  background: var(--fr-blatt);
+  border: 1px solid var(--fr-knoten-kante);
+  border-radius: 8px;
+  box-shadow: var(--fr-knoten-schatten);
+  font-size: 12.5px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+[data-bk-ebene] [data-node][data-gewaehlt] {
+  box-shadow: 0 0 0 3px var(--fr-wahl-linie);
+}
+
+[data-bk-ebene] [data-node][data-zustand='fehler'] {
+  outline: 2px solid var(--fr-tinte);
+}
+
+[data-bk-ebene] [data-node][data-zustand='warnung'],
+[data-bk-ebene] [data-node][data-zustand='veraltet'] {
+  outline: 2px dashed var(--fr-tinte);
+}
+
+[data-bk-ebene] [data-node][data-zustand='wartet'],
+[data-bk-ebene] [data-node][data-geplant] {
+  border-style: dashed;
+  color: var(--fr-leise);
+}
+
+[data-bk-ebene] [data-node][data-frozen] {
+  opacity: 0.6;
+}
+
+[data-kn-kopf] {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  /* Room under the marks on the border (↻, ⤓), so the sign „!“ below them stays clear. */
+  padding: 14px 8px 3px;
+}
+
+[data-kn-oeffnen] {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: inherit;
+}
+
+[data-node-code] {
+  position: absolute;
+  top: -9px;
+  left: 8px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--fr-tinte);
+  color: var(--fr-blatt);
+  font: 700 10px/15px ui-monospace, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+[data-bk-ebene] [data-node] > div:not([data-kn-kopf]):not([data-kn-ports]):not([data-kn-anhaengen]):not([data-node-code]):not([data-work-bar]) {
+  padding: 0 8px;
+}
+
+/* An Arbeitsbaustein's bar stands above its head. Its marks (↻, ⤓) stay on the node's top border as on
+   every other node, not on the head below the bar, and the bar starts under the code tab. */
+[data-bk-ebene] [data-node][data-work-block] [data-kn-kopf] {
+  position: static;
+  padding-top: 4px;
+}
+
+[data-bk-ebene] [data-node] > [data-work-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 16px 8px 0;
+}
+
+/* The word stays whole; the button goes to a line of its own when both do not fit. */
+[data-bk-ebene] [data-node] > [data-work-bar] [data-work-title] {
+  flex: 1 0 auto;
+}
+
+[data-kn-stand] {
+  padding: 0 8px 4px;
+  color: var(--fr-leise);
+}
+
+[data-kn-stand='fehler'],
+[data-kn-stand='warnung'] {
+  color: var(--fr-tinte);
+  font-weight: 600;
+}
+
+[data-kn-ports] {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+[data-kn-ein],
+[data-kn-aus] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-kn-aus] {
+  align-items: flex-end;
+}
+
+[data-port-in],
+[data-port-out] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  font-size: 11.5px;
+  cursor: crosshair;
+}
+
+[data-port-in]:hover,
+[data-port-out]:hover,
+[data-bereit] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+
+[data-kn-punkt] {
+  position: absolute;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--fr-blatt);
+}
+
+[data-port-in] [data-kn-punkt] {
+  left: -6px;
+}
+
+[data-port-out] [data-kn-punkt] {
+  right: -6px;
+}
+
+[data-port-in][data-benutzt] [data-kn-punkt],
+[data-port-out][data-benutzt] [data-kn-punkt] {
+  background: currentColor;
+}
+
+[data-kn-anhaengen] {
+  padding: 4px 8px 0;
+}
+
+[data-bk-zeile-graph] {
+  min-height: 1.6em;
+}
+
+[data-bk-graph] [data-erstelldialog],
+[data-knoten-parameter] {
+  background: var(--fr-blatt);
+  border-radius: var(--fr-r);
+  box-shadow: var(--fr-pop-schatten);
+  padding: 12px 14px;
+}
+
+[data-bk-graph] [data-erstelldialog] {
+  position: fixed;
+  left: 50%;
+  top: 10vh;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 32px));
+  max-height: 78vh;
+  overflow: auto;
+  z-index: 95;
+}
+
+[data-bk-graph-rahmen] > [data-knoten-parameter] {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  width: min(380px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+
+/* ---------- family colours ----------
+ * One source: a hue per family (the tones of Stapel), lightness and chroma per theme.
+ * Ports, wires, the node's code, the families of the create dialog and the Übersicht, and the view
+ * „Kategorie“ all take it from `data-fam` or `data-bk-family`. The colour never stands alone: the three
+ * letters, the block's code or the port's name stand beside it. WFL is grey; every other family sets
+ * its full chroma again, so a port inside IN or OUT (WFL) keeps its own colour. POS and LV stand
+ * further apart than in Stapel (218 and 262 instead of 225 and 255), as they meet
+ * most often, on the Fahrplan and at the LVZ. */
+:root {
+  --fr-fam-l: 0.56;
+  --fr-fam-c: 0.12;
+  --fr-fam-ink: #ffffff;
+}
+
+:root[data-frame-theme='dunkel'] {
+  --fr-fam-l: 0.74;
+  --fr-fam-c: 0.1;
+  --fr-fam-ink: #1f1f1d;
+}
+
+[data-fam='LV'], [data-bk-family='LV'] { --fr-fam-h: 262; --fr-fam-s: 1; }
+[data-fam='PRS'], [data-bk-family='PRS'] { --fr-fam-h: 285; --fr-fam-s: 1; }
+[data-fam='HIN'], [data-bk-family='HIN'] { --fr-fam-h: 310; --fr-fam-s: 1; }
+[data-fam='PLN'], [data-bk-family='PLN'] { --fr-fam-h: 335; --fr-fam-s: 1; }
+[data-fam='KOS'], [data-bk-family='KOS'] { --fr-fam-h: 10; --fr-fam-s: 1; }
+[data-fam='MOD'], [data-bk-family='MOD'] { --fr-fam-h: 40; --fr-fam-s: 1; }
+[data-fam='TRM'], [data-bk-family='TRM'] { --fr-fam-h: 62; --fr-fam-s: 1; }
+[data-fam='TXT'], [data-bk-family='TXT'] { --fr-fam-h: 85; --fr-fam-s: 1; }
+[data-fam='REG'], [data-bk-family='REG'] { --fr-fam-h: 115; --fr-fam-s: 1; }
+[data-fam='ELM'], [data-bk-family='ELM'] { --fr-fam-h: 145; --fr-fam-s: 1; }
+[data-fam='PRD'], [data-bk-family='PRD'] { --fr-fam-h: 170; --fr-fam-s: 1; }
+[data-fam='BEF'], [data-bk-family='BEF'] { --fr-fam-h: 195; --fr-fam-s: 1; }
+[data-fam='POS'], [data-bk-family='POS'] { --fr-fam-h: 218; --fr-fam-s: 1; }
+[data-fam='WFL'], [data-bk-family='WFL'] { --fr-fam-h: 250; }
+[data-fam='WFL'], [data-bk-family='WFL'] { --fr-fam-s: 0; }
+
+[data-fam], [data-bk-family] {
+  --fr-fam: oklch(var(--fr-fam-l) calc(var(--fr-fam-c) * var(--fr-fam-s, 1)) var(--fr-fam-h, 250));
+}
+
+/* ports: the ring in the family colour, filled once a wire is on it; a port without a kind stays grey */
+[data-port-in][data-fam] [data-kn-punkt],
+[data-port-out][data-fam] [data-kn-punkt] {
+  border-color: var(--fr-fam);
+}
+
+[data-port-in][data-fam][data-benutzt] [data-kn-punkt],
+[data-port-out][data-fam][data-benutzt] [data-kn-punkt] {
+  background: var(--fr-fam);
+}
+
+/* wires: one colour each (between two families there is always an Umwandler) */
+[data-bk-ebene] > svg path[data-fam] {
+  stroke: var(--fr-fam);
+  stroke-width: 2;
+}
+
+[data-bk-ebene] > svg path[data-fam][data-gewaehlt] {
+  stroke: var(--fr-wahl-linie);
+  stroke-width: 4;
+}
+
+[data-bk-ebene] > svg path[data-fam][data-kabel-treffer] {
+  stroke: transparent;
+  stroke-width: 12;
+}
+
+/* the node: its code tab and its three letters in the family colour */
+[data-bk-ebene] [data-node][data-bk-family] [data-node-code] {
+  background: var(--fr-fam);
+  color: var(--fr-fam-ink);
+}
+
+[data-bk-ebene] [data-node][data-bk-family] [data-kn-familie] {
+  color: var(--fr-fam);
+  font-weight: 700;
+}
+
+/* the create dialog: families as columns with their colour, each block as „KÜRZEL Name" */
+[data-create-columns] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: flex-start;
+}
+
+[data-create-column] {
+  flex: 1 1 200px;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 8px;
+  border-left: 3px solid var(--fr-fam, var(--fr-linie));
+}
+
+[data-create-family] {
+  margin: 0 0 3px;
+  font-size: 12px;
+  color: var(--fr-fam);
+}
+
+[data-kandidat] {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-kandidat]:hover,
+[data-kandidat]:focus-visible {
+  background: var(--fr-wahl);
+}
+
+[data-kandidat] [data-code] {
+  flex: none;
+  min-width: 3.2em;
+  font: 700 10px/15px ui-monospace, Consolas, monospace;
+  color: var(--fr-fam);
+}
+
+/* does not fit here: pale, upright; in Vorbereitung: italic and grey, never choosable */
+[data-kandidat][data-passt='nein'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+[data-kandidat][data-vorbereitung] {
+  opacity: 1;
+  color: var(--fr-leise);
+  font-style: italic;
+}
+
+[data-kandidat][data-vorbereitung] [data-code] {
+  color: var(--fr-leise);
+}
+
+[data-vorbereitung-zeile] {
+  margin: 4px 0 8px;
+  font-style: italic;
+}
+
+[data-create-sentence] {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--fr-linie);
+  font-size: 12.5px;
+}
+
+/* Seven fixed columns along the work; a narrow Baukasten window lays them in three or two
+ * rows, the order stays. The dialog stands in the window (the window is its containing block), so its size
+ * and its columns follow the window, not the screen. The tile „Eigenen Baustein erstellen“ at the foot of
+ * WFL is in Vorbereitung. */
+[data-bk-graph] {
+  container: bk-graph / inline-size;
+}
+
+[data-bk-graph] [data-erstelldialog][data-create-flow] {
+  top: 8px;
+  width: min(1280px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  box-sizing: border-box;
+}
+
+[data-create-head] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+[data-create-head] [data-create-close] {
+  margin-left: auto;
+}
+
+[data-erstelldialog] [data-create-only-fitting] label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-erstelldialog] [data-create-only-fitting] input {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+[data-create-flow] [data-create-columns] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+@container bk-graph (max-width: 1100px) {
+  [data-create-flow] [data-create-columns] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container bk-graph (max-width: 560px) {
+  [data-create-flow] [data-create-columns] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[data-create-slot] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+[data-create-flow] [data-create-column] {
+  flex: none;
+  min-width: 0;
+}
+
+[data-erstelldialog] [data-eigener-baustein] {
+  padding: 4px 8px;
+  border: 1px dashed var(--fr-leise);
+  border-radius: 4px;
+  background: none;
+  color: var(--fr-leise);
+  font-size: 12.5px;
+  font-style: italic;
+  text-align: left;
+  cursor: default;
+}
+
+/* The Baukasten's bar (+ Baustein, the switch of the docked bar) */
+[data-bk-werkzeuge] {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+[data-bk-graph-rahmen][data-leiste-offen] > [data-bk-flaeche] {
+  right: min(360px, 45%);
+}
+
+[data-bk-leiste] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 45%);
+  overflow: auto;
+  padding: 8px 12px;
+  border-left: 1px solid var(--fr-linie);
+  background: var(--fr-blatt);
+  box-sizing: border-box;
+}
+
+/* the Übersicht: a tile in its family colour; in Vorbereitung italic and grey */
+[data-bk-kachel][data-bk-family] {
+  border-left: 3px solid var(--fr-fam);
+}
+
+[data-bk-tab][data-bk-family] {
+  border-bottom: 3px solid var(--fr-fam);
+}
+
+[data-bk-kachel][data-vorbereitung] {
+  color: var(--fr-leise);
+  font-style: italic;
+  border-left-color: var(--fr-linie);
+}
+
+/* the view „Kategorie“: the block's family letters in its colour */
+[data-tab-fam] {
+  flex: none;
+  margin-left: 6px;
+  font: 700 10px/15px ui-monospace, Consolas, monospace;
+  color: var(--fr-fam);
+}
+
+[data-tab-view='kategorie'] [data-lv-station][data-fam] {
+  box-shadow: inset 3px 0 0 var(--fr-fam);
+}
+
+/* „Stationen“: a small shape before the group's name, in the word's own colour: the groups carry no colour of their own, only the family colours do */
+[data-station-group] [data-station-group-name]::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  box-sizing: border-box;
+  vertical-align: -1px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+[data-station-group='uebersetzt'] [data-station-group-name]::before {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.85);
+}
+
+[data-station-group='arbeit'] [data-station-group-name]::before {
+  border-radius: 1px;
+}
+
+[data-station-group='ausgabe'] [data-station-group-name]::before {
+  border-radius: 1px;
+  background: currentColor;
+}
+
+[data-station-group='ohne'] [data-station-group-name]::before {
+  content: none;
+}
+
+/* The file preview: read only, one floating window per file, drawn by the shared FilePreviewWindows */
+[data-preview] { padding: 10px 14px; font-size: 12.5px; color: var(--fr-tinte); }
+[data-preview-note] { margin: 6px 0; }
+[data-preview-table], [data-preview-lv] { overflow-x: auto; }
+[data-preview-lv] td:nth-child(2) { white-space: normal; min-width: 14em; }
+[data-preview-text] pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Consolas, monospace; }
+[data-preview-canvas] { display: block; max-width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--fr-linie); background: #fff; }
+
+/* The page asked for is already shown — the middle flashes once (the status line says it in words) */
+[data-dock-middle][data-shown-again] { animation: fr-shown-again 0.9s ease-out; }
+@keyframes fr-shown-again { from { box-shadow: inset 0 0 0 3px var(--fr-fokus); } to { box-shadow: inset 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { [data-dock-middle][data-shown-again] { animation: none; outline: 3px solid var(--fr-fokus); outline-offset: -3px; } }
+
+/* In a window every field stands under the one before, label above, all on one
+   left edge and as wide as each other; a lock or other tick stays small, on one line with its words. */
+[data-window] .fr-reihe:has(> .fr-feld) { flex-direction: column; align-items: stretch; }
+[data-window] .fr-feld { display: flex; margin: 4px 0; max-width: 360px; }
+[data-window] .fr-feld :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+[data-window] .fr-feld:has(> input[type='checkbox']) { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
+[data-window] .fr-feld > input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; padding: 0; }
+/* The frame's field shows its own label: the shared part's words before it would stand twice */
+[data-result-format]:has(> .fr-feld) > span:first-child { display: none; }

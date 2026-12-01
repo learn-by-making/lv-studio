@@ -1,0 +1,149 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/lv-model"
+    },
+    {
+      "path": "./packages/module-api"
+    },
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/gaeb"
+    },
+    {
+      "path": "./packages/import"
+    },
+    {
+      "path": "./packages/archive"
+    },
+    {
+      "path": "./packages/workflow"
+    },
+    {
+      "path": "./packages/template"
+    },
+    {
+      "path": "./packages/pdf"
+    },
+    {
+      "path": "./packages/projekt"
+    },
+    {
+      "path": "./packages/vorbemerkungen"
+    },
+    {
+      "path": "./packages/check"
+    },
+    {
+      "path": "./packages/bauteilvorgaben"
+    },
+    {
+      "path": "./packages/leistungsfaecher"
+    },
+    {
+      "path": "./packages/mengenfaecher"
+    },
+    {
+      "path": "./packages/list-lv"
+    },
+    {
+      "path": "./modules/flaechen"
+    },
+    {
+      "path": "./modules/bim"
+    },
+    {
+      "path": "./packages/datei"
+    },
+    {
+      "path": "./packages/stapel"
+    },
+    {
+      "path": "./packages/ablage"
+    },
+    {
+      "path": "./packages/wandler"
+    },
+    {
+      "path": "./packages/wandler/drehscheibe"
+    },
+    {
+      "path": "./packages/termine"
+    },
+    {
+      "path": "./modules/bim-pruefung"
+    },
+    {
+      "path": "./packages/rueckimport"
+    },
+    {
+      "path": "./packages/leselv"
+    },
+    {
+      "path": "./packages/produkte"
+    },
+    {
+      "path": "./packages/lv-vergleich"
+    },
+    {
+      "path": "./packages/kosten"
+    },
+    {
+      "path": "./packages/preisdatenbank"
+    },
+    {
+      "path": "./packages/plaene"
+    },
+    {
+      "path": "./modules/bim-ansicht"
+    },
+    {
+      "path": "./packages/vorlagen"
+    },
+    {
+      "path": "./packages/uebergeordnet"
+    },
+    {
+      "path": "./packages/qualitaet"
+    },
+    {
+      "path": "./packages/post"
+    },
+    {
+      "path": "./packages/befehle"
+    },
+    {
+      "path": "./packages/mcp-helper"
+    },
+    {
+      "path": "./packages/ava-austausch"
+    },
+    {
+      "path": "./packages/app-state"
+    },
+    {
+      "path": "./packages/formblaetter"
+    },
+    {
+      "path": "./packages/lv-export"
+    },
+    {
+      "path": "./packages/abrechnung"
+    },
+    {
+      "path": "./packages/palette"
+    },
+    {
+      "path": "./packages/tipps"
+    },
+    {
+      "path": "./packages/eigene-bausteine"
+    },
+    {
+      "path": "./packages/tests"
+    }
+  ]
+}

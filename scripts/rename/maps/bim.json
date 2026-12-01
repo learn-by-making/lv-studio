@@ -1,0 +1,15 @@
+{
+  "package": "modules/bim",
+  "names": {
+    "BauteilFakten": "ComponentFacts", "bauteilFakten": "componentFacts", "IST_AUSSEN": "IS_EXTERNAL",
+    "IST_TRAGEND": "IS_LOAD_BEARING", "jaNein": "yesNo", "werte": "values", "wert": "value", "muster": "pattern",
+    "typ": "predefined", "LVS_BAUTEIL_FELDER": "LVS_COMPONENT_FIELDS", "LVS_RAUM_FELDER": "LVS_ROOM_FIELDS",
+    "LVS_FELD": "LVS_FIELD", "LVS_ZUORDNUNG_OZ": "LVS_ASSIGNMENT_OZ", "LvsZuordnung": "LvsAssignment",
+    "lvsZuordnung": "lvsAssignment", "elemente": "elements", "probleme": "problems", "eigene": "lvsSets",
+    "merkmalSet": "featureSet", "merkmale": "features", "roh": "rawOz", "teil": "part", "jeOz": "byOz",
+    "lager": "storeroom", "technik": "plantRoom", "buero": "office", "kanal": "duct", "raum": "spaceEntry",
+    "felder": "keysFound"
+  },
+  "members": { "elemente": "elements", "jeOz": "byOz", "probleme": "problems", "typ": "type", "merkmale": "features" },
+  "files": { "bauteil-fakten.ts": "component-facts.ts", "bauteil-fakten.test.ts": "component-facts.test.ts" }
+}

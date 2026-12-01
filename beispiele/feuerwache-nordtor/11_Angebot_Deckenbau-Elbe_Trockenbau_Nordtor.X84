@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA84/3.3">
+ <GAEBInfo><Version>3.3</Version><Date>2026-11-03</Date><ProgSystem>Fiktive Bietersoftware (Demo) – Bieter: Deckenbau Elbe e. K. (fiktiv)</ProgSystem></GAEBInfo>
+ <PrjInfo><NamePrj>Feuerwache Nordtor (fiktiv)</NamePrj><LblPrj>Feuerwache Nordtor (fiktiv) – Trockenbauarbeiten</LblPrj></PrjInfo>
+ <Award><DP>84</DP><BoQ><BoQInfo><Name>Trockenbauarbeiten</Name></BoQInfo><BoQBody>
+  <BoQCtgy RNoPart="1"><LblTx>Trockenbauarbeiten</LblTx><BoQBody>
+   <BoQCtgy RNoPart="01"><LblTx>Metallständerwände</LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>286.400</Qty><QU>m²</QU><UP>60.26</UP><IT>17258.46</IT><Description><CompleteText><OutlineText>Metallständerwand 100 mm, einfach beplankt</OutlineText><DetailTxt>Nichttragende Trennwand aus Metallständern CW 75, beidseitig je eine Lage Gipsplatte 12,5 mm.
+Fugen gespachtelt, Oberfläche Q2. Wandhöhe bis 3,50 m.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>198.750</Qty><QU>m²</QU><UP>86.73</UP><IT>17237.59</IT><Description><CompleteText><OutlineText>Metallständerwand 125 mm, doppelt beplankt, Schallschutz</OutlineText><DetailTxt>Trennwand für die Ruheräume der Wachabteilung, Ständer CW 75, beidseitig zwei Lagen Gipsplatte 12,5 mm, Mineralwolle 60 mm.
+Schalldämmmaß nach Angabe des Schallschutzgutachtens.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0030"><Qty>398.000</Qty><QU>m²</QU><UP>99.70</UP><IT>39680.60</IT><Description><CompleteText><OutlineText>Metallständerwand 150 mm, Brandschutz F30</OutlineText><DetailTxt>Trennwand mit Feuerwiderstand 30 Minuten als geprüftes System, beidseitig zwei Lagen Feuerschutzplatte, Mineralwolle nicht brennbar.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0040"><Qty>74.200</Qty><QU>m²</QU><UP>142.14</UP><IT>10546.79</IT><Description><CompleteText><OutlineText>Metallständerwand, Brandschutz F90</OutlineText><DetailTxt>Trennwand mit Feuerwiderstand 90 Minuten als geprüftes System, Dicke nach Systemnachweis.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0050"><Qty>96.300</Qty><QU>m²</QU><UP>9.68</UP><IT>932.18</IT><Description><CompleteText><OutlineText>Zulage Feuchtraumplatte</OutlineText><DetailTxt>Zulage zu 01.0010 und 01.0020 für imprägnierte Platten in Duschen und Umkleiden.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0060"><Qty>38.000</Qty><QU>St</QU><UP>149.35</UP><IT>5675.30</IT><Description><CompleteText><OutlineText>Türöffnung herstellen</OutlineText><DetailTxt>Öffnung für Innentür mit verstärktem UA-Profil, Sturz und Laibung beplankt.</DetailTxt></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="02"><LblTx>Unterdecken</LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>612.000</Qty><QU>m²</QU><UP>73.75</UP><IT>45135.00</IT><Description><CompleteText><OutlineText>Unterdecke Fahrzeughalle</OutlineText><DetailTxt>Abgehängte Decke aus zementgebundenen Platten, feuchtebeständig, Abhängehöhe bis 1,20 m.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>148.600</Qty><QU>m²</QU><UP>68.21</UP><IT>10136.01</IT><Description><CompleteText><OutlineText>Akustikdecke Lehrsaal</OutlineText><DetailTxt>Gelochte Gipsplattendecke mit Vlieskaschierung, Lochanteil nach Raumakustik.
+Bieterhinweis: Preis gilt nur zusammen mit Position 02.0010 (gleiche Kolonne).</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0030"><Qty>24.000</Qty><QU>St</QU><UP>116.82</UP><IT>2803.68</IT><Description><CompleteText><OutlineText>Revisionsöffnung</OutlineText><DetailTxt>Revisionsklappe 60 x 60 cm in Unterdecke, beplankt, mit Sicherung gegen Herabfallen.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0040"><Qty>46.500</Qty><QU>m</QU><UP>71.28</UP><IT>3314.52</IT><Description><CompleteText><OutlineText>Deckenschott F30</OutlineText><DetailTxt>Schott über Brandwand bis Rohdecke, Feuerwiderstand 30 Minuten.</DetailTxt></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="03"><LblTx>Bekleidungen</LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>18.000</Qty><QU>St</QU><UP>430.50</UP><IT>7749.00</IT><Description><CompleteText><OutlineText>Bekleidung Stahlstütze F90</OutlineText><DetailTxt>Stahlstütze HEB, dreiseitig bekleidet, Feuerwiderstand 90 Minuten, Profilmaße nach Statik.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>42.800</Qty><QU>m²</QU><UP>82.95</UP><IT>3550.26</IT><Description><CompleteText><OutlineText>Installationsvorwand</OutlineText><DetailTxt>Vorwand für Sanitärelemente, Höhe bis 1,30 m, zweilagig beplankt.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0030"><Qty>63.400</Qty><QU>m²</QU><UP>117.60</UP><IT>7455.84</IT><Description><CompleteText><OutlineText>Schachtwand F90</OutlineText><DetailTxt>Einseitig beplankte Schachtwand, Feuerwiderstand 90 Minuten.</DetailTxt></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+   <BoQCtgy RNoPart="04"><LblTx>Stundenlohnarbeiten</LblTx><BoQBody><Itemlist>
+    <Item RNoPart="0010"><Qty>40.000</Qty><QU>h</QU><UP>59.16</UP><IT>2366.40</IT><Description><CompleteText><OutlineText>Stundenlohn Facharbeiter</OutlineText><DetailTxt>Nur auf schriftliche Anordnung der Bauleitung, mit Stundenzettel.</DetailTxt></CompleteText></Description></Item>
+    <Item RNoPart="0020"><Qty>40.000</Qty><QU>h</QU><UP>46.92</UP><IT>1876.80</IT><Description><CompleteText><OutlineText>Stundenlohn Helfer</OutlineText><DetailTxt>Nur auf schriftliche Anordnung der Bauleitung, mit Stundenzettel.</DetailTxt></CompleteText></Description></Item>
+   </Itemlist></BoQBody></BoQCtgy>
+  </BoQBody></BoQCtgy>
+ </BoQBody></BoQ></Award>
+</GAEB>

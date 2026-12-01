@@ -1,0 +1,14 @@
+﻿Nr.;Art;Raum;Bauteil;Anzahl;Fläche [m²];Bemerkung
+E01;Bodeneinlauf;0.25;Boden;1;0,04;Waschraum Gruppe 1
+E02;Bodeneinlauf;0.35;Boden;1;0,04;Waschraum Gruppe 2
+E03;Bodeneinlauf;0.45;Boden;1;0,04;Waschraum Gruppe 3
+E04;Bodeneinlauf;0.55;Boden;1;0,04;Waschraum Gruppe 4
+E05;Bodenrinne;0.11;Boden;1;0,36;Küche, vor der Kochzeile
+E06;Bodeneinlauf;0.12;Boden;2;0,04;Spülküche
+E07;Revisionsklappe;0.10;Decke;3;0,36;Flur, Zugang Lüftung
+E08;Revisionsklappe;0.02;Unterdecke;1;0,36;Halle
+E09;Lüftungsgitter;0.15;Wand;4;0,12;Mehrzweckraum, Zuluft
+E10;Heizkörpernische;0.21;Brüstung;2;;Bauteil absichtlich unklar
+E11;Bodeneinlauf;;Boden;1;0,04;Raum fehlt in der Quelle
+E12;Revisionsklappe;0.99;Decke;1;0,36;Raum gibt es nicht
+E13;Bodentank Elektro;0.15;Fußboden;;0,09;Anzahl nicht eingetragen

@@ -1,0 +1,34 @@
+name: Idee
+description: Ein Vorschlag für einen Baustein, ein Modul oder eine Verbesserung.
+title: "Idee: "
+labels: ["idee"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem im Büroalltag löst es?
+      description: Erst das Problem, dann die Lösung — so lässt sich am besten abwägen.
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+      description: Wie könnte es in LV-Studio aussehen? Welche Spur, welcher Baustein?
+  - type: dropdown
+    id: art
+    attributes:
+      label: Art
+      options:
+        - eigener Baustein ohne Code
+        - Modul (Code)
+        - Oberfläche / Layout
+        - Anleitung / Dokumentation
+        - weiß nicht
+  - type: checkboxes
+    id: mithilfe
+    attributes:
+      label: Mithilfe
+      options:
+        - label: Ich würde das selbst bauen (mit etwas Begleitung).
+        - label: Ich kann erfundene Beispieldateien dazu beisteuern.

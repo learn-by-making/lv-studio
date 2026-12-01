@@ -1,0 +1,53 @@
+﻿Tür-Nr.;Geschoss;von Raum;nach Raum;Typ;Material;Breite [mm];Höhe [mm];Feuerschutz;Fabrikat;Bemerkung
+T0.01;EG;0.01;;Außentür;Aluminium;2200;2100;;Musterwerk AT 70;Haupteingang, außen
+T0.02;EG;0.01;0.02;Innentür;Holz;1135;2135;;Musterwerk TB 40;
+T0.03;EG;0.02;0.03;Innentür;Holz;885;2010;;Musterwerk TB 40;
+T0.04;EG;0.02;0.04;Innentür;Holz;885;2010;;Musterwerk TB 40;
+T0.05;EG;0.02;0.05;Innentür;Holz;885;2010;;Musterwerk TB 40;
+T0.06;EG;0.02;0.06;Innentür;Holz;885;2010;;Musterwerk TB 40;
+T0.07;EG;0.02;0.10;Rauchschutztür;Stahl;1135;2135;T30-RS;;selbstschließend
+T0.08;EG;0.02;0.T1;Brandschutztür;Stahl;1010;2135;T30-RS;;
+T0.09;EG;0.02;0.07;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.10;EG;0.02;0.08;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.11;EG;0.02;0.09;Innentür;Holz;1010;2135;;;barrierefrei
+T0.12;EG;0.02;0.14;Innentür;Holz;1135;2135;;;
+T0.13;EG;0.14;0.11;Innentür;Holz;1010;2135;;;Ausgabe
+T0.14;EG;0.11;0.12;Innentür;Holz;885;2010;;;
+T0.15;EG;0.11;0.13;Innentür;Holz;885;2010;;;
+T0.16;EG;0.10;0.15;Innentür;Holz;1135;2135;;;
+T0.17;EG;0.15;0.16;Innentür;Holz;1260;2135;;;zweiflügelig
+T0.18;EG;0.10;0.17;Innentür;Holz;760;2010;;;
+T0.18;EG;0.10;0.T1;Brandschutztür;Stahl;1010;2135;T30-RS;;Nummer doppelt vergeben
+T0.19;EG;0.02;0.18;Innentür;Holz;885;2010;;;
+T0.20;EG;0.02;0.19;Innentür;Holz;885;2010;;;
+T0.90;EG;0.14;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen
+T0.91;EG;0.15;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen
+T0.92;EG;0.15;0.99;Innentür;Holz;885;2010;;;Abstellraum außen, nicht im Raumbuch
+T0.21;EG;0.10;0.24;Innentür;Holz;1010;2135;;Musterwerk TB 40;Garderobe
+T0.22;EG;0.24;0.21;Innentür;Holz;1010;2135;;Musterwerk TB 40;Klemmschutz
+T0.23;EG;0.21;0.22;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.24;EG;0.21;0.23;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.25;EG;0.21;0.25;Innentür;Holz;885;2010;;;feuchtraumgeeignet
+T0.26;EG;0.25;0.26;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.27;EG;0.21;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen
+T0.31;EG;0.10;0.34;Innentür;Holz;1010;2135;;Musterwerk TB 40;Garderobe
+T0.32;EG;0.34;0.31;Innentür;Holz;1010;2135;;Musterwerk TB 40;Klemmschutz
+T0.33;EG;0.31;0.32;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.34;EG;0.31;0.33;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.35;EG;0.31;0.35;Innentür;Holz;885;2010;;;feuchtraumgeeignet
+T0.36;EG;0.35;0.36;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.37;EG;0.31;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen
+T0.41;EG;0.10;0.44;Innentür;Holz;1010;2135;;Musterwerk TB 40;Garderobe
+T0.42;EG;0.44;0.41;Innentür;Holz;1010;2135;;Musterwerk TB 40;Klemmschutz
+T0.43;EG;0.41;0.42;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.44;EG;0.41;0.43;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.45;EG;0.41;0.45;Innentür;Holz;885;2010;;;feuchtraumgeeignet
+T0.46;EG;0.45;0.46;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.47;EG;0.41;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen
+T0.51;EG;0.10;0.54;Innentür;Holz;1010;2135;;Musterwerk TB 40;Garderobe
+T0.52;EG;0.54;0.51;Innentür;Holz;1010;2135;;Musterwerk TB 40;Klemmschutz
+T0.53;EG;0.51;0.52;Innentür;Holz;885;2010;;Musterwerk TB 40;Klemmschutz
+T0.54;EG;0.51;0.53;Innentür;Holz;;2010;;Musterwerk TB 40;Breite fehlt in der Quelle
+T0.55;EG;0.51;0.55;Innentür;Holz;885;2010;;;feuchtraumgeeignet
+T0.56;EG;0.55;0.56;Innentür;Holz;760;2010;;;feuchtraumgeeignet
+T0.57;EG;0.51;;Fenstertür;Holz-Alu;1260;2260;;;Garten, Gegenseite außen

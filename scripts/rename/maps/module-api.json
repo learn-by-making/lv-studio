@@ -1,0 +1,14 @@
+{
+  "package": "packages/module-api",
+  "names": {
+    "POSITIONSDATEI_FORMAT": "POSITIONS_FILE_FORMAT", "POSITIONSDATEI_ENDUNG": "POSITIONS_FILE_EXTENSION",
+    "PositionsdateiErgebnis": "PositionsFileResult", "PositionsdateiLesen": "PositionsFileRead",
+    "positionsdateiLesen": "readPositionsFile", "positionsdateiSchema": "positionsFileSchema",
+    "Kopf": "Header", "Vorschlag": "ProposalSchema", "fehlerText": "errorText", "kopf": "header", "roh": "raw",
+    "modul": "moduleName", "praefix": "prefix", "verworfen": "discarded", "ohneMengenzeilen": "withoutQuantityRows",
+    "warnungen": "warnings", "gesehen": "seen", "eintrag": "entry", "nr": "rowNumber", "keyRoh": "rawKey",
+    "summe": "sum", "titel": "titles", "datei": "file", "doppelt": "duplicate", "fremd": "foreign", "kanal": "channel",
+    "menge": "quantity", "positionen": "positions", "zeile": "row"
+  },
+  "files": { "positionsdatei.ts": "positions-file.ts", "positionsdatei.test.ts": "positions-file.test.ts" }
+}

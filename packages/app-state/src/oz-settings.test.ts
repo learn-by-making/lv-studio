@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { DEFAULT_OZ_MASK } from '@lv-studio/lv-model';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useStack } from './stack-store.js';
+import { useStore } from './store.js';
+import { workStateFrom } from './work-state.js';
+
+const s = () => useStore.getState();
+
+beforeEach(() => {
+  useStack.setState({ stack: null, activeTrack: null, loaded: null, message: null, ifcPerTrack: {} });
+  s().newProject();
+  s().setLvOptions({ mask: DEFAULT_OZ_MASK, autoNumber: false });
+});
+
+const live = () => (s().project?.positions ?? []).filter((p) => !p.flags.isRemoved);
+
+describe('OZ settings reach the edit actions', () => {
+  it('„Beim Verschieben automatisch neu nummerieren" decides whether the others are renumbered', async () => {
+    await s().startDemo();
+    const title = live()[0]?.title as string;
+    const inTitle = () => live().filter((p) => p.title === title);
+    expect(s().insertPosition({ title }, { shortText: 'neu' }).ok).toBe(true);
+    expect(inTitle().length).toBeGreaterThan(2);
+    const first = inTitle()[0]?.key as string;
+    const last = (inTitle().at(-1) as { key: string }).key;
+    const ozBefore = new Map(inTitle().map((p) => [p.key, p.oz]));
+    // off: the second position keeps its OZ when the last one is moved in front of it
+    expect(s().movePositions([last], { title, index: 1 }).ok).toBe(true);
+    const second = inTitle().find((p) => p.key !== first && p.key !== last);
+    expect(second?.oz).toBe(ozBefore.get(second?.key as string));
+    expect(s().undoLv().ok).toBe(true);
+    // on: the title is numbered again in steps of 10
+    s().setLvOptions({ autoNumber: true });
+    expect(s().movePositions([last], { title, index: 1 }).ok).toBe(true);
+    const numbers = inTitle().map((p) => Number(p.oz.split('.').at(-1)));
+    expect(numbers).toEqual(numbers.map((_n, i) => (i + 1) * 10));
+  });
+
+  it('the mask and the setting are saved with the project and an old mask is read unchanged', () => {
+    s().setLvOptions({ mask: { ...DEFAULT_OZ_MASK, levels: ['title', 'subtitle'], subtitle: 2 }, autoNumber: true });
+    const saved = workStateFrom(s());
+    expect(saved.lvOptions?.autoNumber).toBe(true);
+    expect(saved.lvOptions?.mask.levels).toEqual(['title', 'subtitle']);
+    s().setLvOptions({ mask: { lot: 1, title: 2, position: 4, step: 10 } });
+    expect(s().lvOptions.mask).toEqual({ lot: 1, title: 2, position: 4, step: 10 });
+  });
+
+  it('renumberLv takes 1er or 10er for the run and keeps the project step', async () => {
+    await s().startDemo();
+    expect(s().renumberLv({ step: 1 }).ok).toBe(true);
+    expect(live()[0]?.oz.endsWith('0001')).toBe(true);
+    expect(s().renumberLv({ step: 10 }).ok).toBe(true);
+    expect(live()[0]?.oz.endsWith('0010')).toBe(true);
+    expect(s().lvOptions.mask.step).toBe(10);
+    expect(s().undoLv().ok).toBe(true);
+    expect(live()[0]?.oz.endsWith('0001')).toBe(true);
+  });
+});

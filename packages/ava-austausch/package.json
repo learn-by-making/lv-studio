@@ -1,0 +1,21 @@
+{
+  "name": "@lv-studio/ava-austausch",
+  "version": "0.7.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "AVA-Datenaustausch: what went to which AVA program and what came back, changes since the last dispatch, sync state per position, AVA profiles, exchange log.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@lv-studio/lv-model": "*",
+    "@lv-studio/gaeb": "*",
+    "@lv-studio/archive": "*",
+    "@lv-studio/rueckimport": "*",
+    "@lv-studio/datei": "*",
+    "@lv-studio/lv-vergleich": "*"
+  }
+}

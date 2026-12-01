@@ -1,0 +1,4 @@
+{
+  "package": "packages/template",
+  "names": { "neu": "current", "alt": "legacy" }
+}

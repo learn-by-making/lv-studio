@@ -1,0 +1,15 @@
+{
+  "package": "packages/post",
+  "names": {},
+  "typeMembers": {
+    "OffenerPunkt": {
+      "art": "kind", "thema": "topic", "spur": "track", "von": "by", "am": "at", "antwort": "answer", "erledigt": "done",
+      "quelle": "source"
+    },
+    "Zwischenstand": { "am": "at", "punkte": "items" },
+    "NotizEingabe": { "art": "kind", "von": "by", "herkunft": "origin" },
+    "PunktEingabe": { "art": "kind", "thema": "topic", "spur": "track", "von": "by", "quelle": "source" },
+    "AntwortZeile": { "zeile": "row", "antwort": "answer", "erledigt": "done" },
+    "Wann": { "jetzt": "now", "wer": "who" }
+  }
+}

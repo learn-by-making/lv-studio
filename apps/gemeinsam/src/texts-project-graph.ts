@@ -1,0 +1,32 @@
+/** The project level of the Baukasten: visible words German, keys English. */
+export const TEXTS_PROJECT_GRAPH = {
+  crumb: 'Projekt',
+  crumbLabel: 'Projekt-Ebene öffnen: alle Workflows und ihre Verbindungen',
+  title: 'Projekt-Ebene',
+  intro:
+    'Jeder Workflow ist ein Baustein: links seine Eingänge, rechts seine Ausgänge. Von links nach rechts in der Reihenfolge der Weitergabe. Einen Ausgang anklicken, dann einen Eingang mit demselben Namen: das verbindet. Doppelklick öffnet den Workflow.',
+  area: 'Projekt-Ebene: Workflows und ihre Verbindungen',
+  backToTrack: (name: string) => `zurück in „${name}“`,
+  noProject: 'Kein Projekt geöffnet.',
+  projectWide: 'projektweit',
+  showHints: 'Hinweise-Kabel zeigen',
+  inputs: 'Eingänge',
+  outputs: 'Ausgänge',
+  none: '—',
+  notWired: 'nicht verbunden',
+  from: (name: string) => `aus ${name}`,
+  to: (n: number) => (n === 1 ? 'an 1 Workflow' : `an ${n} Workflows`),
+  ranAt: (when: string) => `Lauf ${when}`,
+  noRun: 'kein Lauf gemerkt',
+  open: (name: string) => `${name} öffnen`,
+  portIn: (port: string, track: string) => `Eingang ${port} von „${track}“`,
+  portOut: (port: string, track: string) => `Ausgang ${port} von „${track}“`,
+  armed: (port: string, track: string) => `${port} aus „${track}“: jetzt einen Eingang „${port}“ anklicken. Esc bricht ab.`,
+  wrongInput: (port: string, input: string) => `Dieser Eingang nimmt ${input}, nicht ${port}.`,
+  connected: (port: string, a: string, b: string) => `Verbunden: ${port} von „${a}“ an „${b}“.`,
+  unwire: (port: string, from: string) => `Kabel ${port} von „${from}“ lösen`,
+  unwired: (port: string, a: string, b: string) => `Gelöst: ${port} von „${a}“ an „${b}“.`,
+  /** The Workflow nodes of an LV-Erstellung, listed in its node. */
+  nested: 'Workflows darin',
+  openNested: (name: string, state: string) => `Workflow „${name}“ öffnen (${state})`,
+};

@@ -1,0 +1,50 @@
+{
+  "name": "lv-studio-workspace",
+  "private": true,
+  "homepage": "https://lv-studio.de",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/learn-by-making/lv-studio.git"
+  },
+  "bugs": "https://github.com/learn-by-making/lv-studio/issues",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "modules/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "dev:studio": "npm run dev --workspace @lv-studio/studio",
+    "dev:pdf": "npm run dev --workspace @lv-studio/pdf-werkzeug",
+    "dev:wandler": "npm run dev --workspace @lv-studio/wandler-werkzeug",
+    "build": "npm run build --workspaces --if-present",
+    "build:single": "npm run build:single --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --build",
+    "lint": "biome lint .",
+    "lint:fix": "biome check --write .",
+    "beispiele": "node packages/app-state/scripts/beispiele-bundle.mjs",
+    "postinstall": "npm run beispiele",
+    "pretypecheck": "npm run beispiele"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
+    "@types/node": "^24.0.0",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.65.1",
+    "ts-morph": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

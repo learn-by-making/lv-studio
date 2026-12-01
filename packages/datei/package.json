@@ -1,0 +1,14 @@
+{
+  "name": "@lv-studio/datei",
+  "version": "0.7.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Files without libraries: ZIP read/write, CRC32, XLSX and CSV writers.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {}
+}

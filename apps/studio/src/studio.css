@@ -1,0 +1,163 @@
+/*
+ * The host's own styles: the demo note, the note for an old layout's address and the error
+ * boundary. The frame's stylesheet is scoped by the build (vite.config.ts, `scopeLayouts`).
+ */
+
+/*
+ * The demo note (demo.tsx), only in the online demo. Fixed, so it sits over
+ * either layout without touching their stylesheets; own colours that read on
+ * light and dark.
+ */
+.studio-demo {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 8px;
+  background: rgba(24, 24, 27, 0.92);
+  color: #f4f4f5;
+  font: 400 12px / 1.45 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.studio-demo strong {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.studio-demo span {
+  color: #d4d4d8;
+}
+.studio-demo b {
+  font-weight: 500;
+  color: #f4f4f5;
+  white-space: nowrap;
+}
+.studio-demo button {
+  align-self: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #f4f4f5;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.studio-demo button:hover,
+.studio-demo button:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* The note for an address that names an old layout (studio.tsx): at the top, the demo note sits below. */
+.studio-demo[data-studio-hinweis] {
+  top: 12px;
+  bottom: auto;
+}
+
+/*
+ * The error boundary (apps/gemeinsam/src/error-boundary.tsx): shown in place of the app after a
+ * render error. Not scoped to a layout: <html data-layout> and the frame's light/dark stay set after the
+ * crash, so it reads the frame's colours; the fallbacks are the frame's light ones.
+ */
+[data-fehlergrenze] {
+  --fg-grund: var(--fr-grund, #e7e5e0);
+  --fg-blatt: var(--fr-blatt, #fffefb);
+  --fg-tinte: var(--fr-tinte, #23252b);
+  --fg-leise: var(--fr-leise, #63615a);
+  --fg-kante: var(--fr-kante, #cfcbc1);
+  --fg-linie: var(--fr-linie, #ebe8e1);
+  --fg-titel: var(--fr-titel, #f6f4ef);
+  --fg-fokus: var(--fr-wahl-linie, #9aa7d6);
+  --fg-fehlt: var(--fr-fehlt, #a8392e);
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  background: var(--fg-grund);
+  color: var(--fg-tinte);
+  font: 400 13.5px / 1.45 'Inter Tight', Inter, system-ui, sans-serif;
+}
+[data-fehlergrenze-blatt] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  padding: 20px 24px;
+  background: var(--fg-blatt);
+  border-radius: 10px;
+  border-left: 3px solid var(--fg-fehlt);
+  box-shadow: var(--fr-blatt-schatten, 0 0 0 1px #23252b10, 0 1px 2px #23252b14, 0 2px 6px #23252b0a);
+}
+[data-fehlergrenze] h1 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+[data-fehlergrenze] p {
+  margin: 0 0 12px;
+}
+[data-fehlergrenze-knoepfe] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+[data-fehlergrenze-knoepfe] button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--fg-kante);
+  border-radius: 6px;
+  background: var(--fg-blatt);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+[data-fehlergrenze-knoepfe] button:first-child {
+  background: var(--fg-tinte);
+  border-color: var(--fg-tinte);
+  color: var(--fg-blatt);
+  font-weight: 600;
+}
+[data-fehlergrenze-knoepfe] button:hover:not(:first-child) {
+  background: var(--fg-titel);
+}
+[data-fehlergrenze-knoepfe] button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+[data-fehlergrenze] button:focus-visible,
+[data-fehlergrenze] summary:focus-visible {
+  outline: 2px solid var(--fg-fokus);
+  outline-offset: 2px;
+}
+[data-fehlergrenze-meldung] {
+  font-weight: 600;
+}
+[data-fehlergrenze] summary {
+  cursor: pointer;
+  color: var(--fg-leise);
+}
+[data-fehlergrenze-text] {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--fg-linie);
+  border-radius: 6px;
+  background: var(--fg-titel);
+  font: 12px / 1.4 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

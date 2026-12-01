@@ -1,0 +1,209 @@
+/* PDF-Werkzeug: Farben, Blätter und Kopfleiste wie der Rahmen von LV-Studio (apps/frame/src/frame.css); die Seite steht auf grauem Grund wie in jedem PDF-Programm. */
+:root {
+  --bg: #e7e5e0;
+  --kopf: #fffefb;
+  --titel: #f6f4ef;
+  --line: #cfcbc1;
+  --linie: #ebe8e1;
+  --fg: #23252b;
+  --muted: #63615a;
+  --accent: #6a79b8;
+  --wahl: #dde3f7;
+  --wahl-linie: #9aa7d6;
+  --rot: #a8392e;
+  --r: 10px;
+  --r-klein: 6px;
+  --blatt-schatten: 0 0 0 1px #23252b10, 0 1px 2px #23252b14, 0 2px 6px #23252b0a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1b19;
+    --kopf: #272624;
+    --titel: #22211f;
+    --line: #4a4743;
+    --linie: #353330;
+    --fg: #e6e2da;
+    --muted: #aca79d;
+    --accent: #8f9dd0;
+    --wahl: #343a50;
+    --wahl-linie: #8f9dd0;
+    --rot: #e3907f;
+    --blatt-schatten: 0 0 0 1px #fffaf00d, 0 1px 2px #0c0b0a59, 0 2px 6px #0c0b0a33;
+    color-scheme: dark;
+  }
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 13.5px/1.45 'Inter Tight', Inter, 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pw {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pw-kopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px;
+  background: var(--kopf);
+  border-bottom: 1px solid var(--line);
+}
+.pw-kopf button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--kopf);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pw-kopf button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pw-leise {
+  color: var(--muted);
+}
+.pw-ueber {
+  padding: 4px 16px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pw-rechts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pw-zoom {
+  min-width: 4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pw-meldung {
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pw-flaeche {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+}
+.pw-seite {
+  margin: 0 auto 24px;
+  width: max-content;
+}
+.pw-seite canvas {
+  display: block;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+.pw-seite figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.pw-leer {
+  margin-top: 20vh;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Gemeinsamer Plan-Viewer (0055): Leisten, Fläche, Markups in der Farbe dieses Werkzeugs. */
+.pw-flaeche { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.pw-flaeche > .pw-leer { margin: 20vh 16px 0; }
+.pw-flaeche > [data-planviewer] { flex: 1 1 0; min-height: 0; }
+/* Angedocktes Menü unten: ein Stück, ein- und ausklappbar; die Seite hat nur die Bildlaufleiste des PDF. */
+[data-pv-dock] { display: flex; flex-direction: column; max-height: 45vh; border-top: 1px solid var(--line); background: var(--kopf); }
+[data-pv-dock-kopf] { margin: 0; padding: 4px 16px; }
+[data-pv-dock-inhalt] { overflow: auto; min-height: 0; padding: 4px 16px 10px; }
+main [data-pv-flaeche][data-pv-flaeche='zaehlen'] { cursor: none; }
+.pw-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.pw-k { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--kopf); color: inherit; font: inherit; cursor: pointer; }
+.pw-k:disabled { opacity: 0.4; cursor: default; }
+.pw-k[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.pw-k-haupt { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pw-k-link { border-color: transparent; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; }
+.pw-feld { display: inline-flex; align-items: center; gap: 6px; }
+.pw-feld input:not([type='checkbox']) { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--kopf); color: inherit; font: inherit; width: 9em; }
+.pw-klein { font-size: 12px; }
+.pw-stark { font-weight: 600; }
+.pw-zahl { font-variant-numeric: tabular-nums; text-align: right; }
+.pw-warnung { color: var(--rot); font-weight: 600; }
+.pw-abschnitt h2 { font-size: 14px; margin: 16px 0 6px; }
+.pw-tabelle { border-collapse: collapse; width: 100%; background: var(--kopf); }
+.pw-tabelle th, .pw-tabelle td { border-bottom: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: middle; }
+.pw-tabelle th { color: var(--muted); font-weight: 400; }
+[data-pv-flaeche] { background: var(--bg); border: 1px solid var(--line); }
+[data-pv-flaeche]:focus-visible { outline: 2px solid var(--accent); }
+[data-pv-flaeche='auswahl'] { cursor: grab; }
+[data-pv-flaeche]:not([data-pv-flaeche='auswahl']) { cursor: crosshair; }
+[data-pv-blatt] { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
+[data-pv-ebene] { color: #c2410c; }
+[data-pv-ebene] [data-pv-markup='flaeche'] { color: #1d4ed8; }
+[data-pv-ebene] [data-pv-markup='zaehlen'] { color: #15803d; }
+[data-pv-ebene] [data-pv-fang] { color: #a21caf; }
+/* In Tabellen sagt die Spalte, was ein Feld ist: die Beschriftung bleibt für Screenreader, unsichtbar. */
+.pw-tabelle .pw-feld > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pw-tabelle .pw-feld input:not([type='checkbox']) { width: 8em; }
+
+/* Wie der Rahmen: die Kopfleiste ein Blatt mit Abstand zum Rand, ruhige Textknöpfe; das Dock ein Blatt. */
+.pw { padding: 8px; box-sizing: border-box; gap: 8px; }
+.pw-kopf {
+  flex: none;
+  gap: 4px;
+  height: 40px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--r);
+  box-shadow: var(--blatt-schatten);
+  white-space: nowrap;
+}
+.pw-kopf > b { padding: 0 10px; font-weight: 600; letter-spacing: -0.01em; }
+.pw-kopf > .pw-sitzung { padding: 0 6px; color: var(--fg); }
+.pw-kopf > .pw-sitzung[data-pw-sitzung='markiert'] { font-weight: 600; }
+.pw-kopf > .pw-leise { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.pw-kopf button { height: 28px; border: 0; border-radius: var(--r-klein); background: none; color: var(--muted); }
+.pw-kopf button:not(:disabled):hover,
+.pw-kopf button[aria-expanded='true'] { background: var(--titel); color: var(--fg); }
+.pw-ueber,
+.pw-meldung { border: 0; border-radius: var(--r); background: var(--kopf); box-shadow: var(--blatt-schatten); padding: 8px 16px; }
+.pw-flaeche { border-radius: var(--r); box-shadow: var(--blatt-schatten); background: var(--kopf); }
+.pw-k { height: 28px; border-color: var(--line); border-radius: var(--r-klein); }
+.pw-k:not(:disabled):hover { background: var(--titel); }
+.pw-k[aria-pressed='true'] { border-color: var(--wahl-linie); background: var(--wahl); color: var(--fg); box-shadow: inset 0 -2px 0 var(--wahl-linie); }
+.pw-k-haupt,
+.pw-k-haupt:not(:disabled):hover { background: var(--fg); border-color: var(--fg); color: var(--kopf); }
+.pw-k-link,
+.pw-k-link:not(:disabled):hover { background: none; }
+.pw-feld input:not([type='checkbox']) { height: 26px; border-radius: var(--r-klein); }
+.pw-tabelle th, .pw-tabelle td { border-bottom-color: var(--linie); }
+[data-pv-flaeche] { border: 0; border-radius: 0; }
+[data-pv-dock] { border-top-color: var(--linie); }
+[data-pv-flaeche]:focus-visible,
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Die Fehlergrenze (apps/gemeinsam/src/error-boundary.tsx): statt der App nach einem Renderfehler. */
+[data-fehlergrenze] { box-sizing: border-box; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; background: var(--bg); color: var(--fg); }
+[data-fehlergrenze-blatt] { box-sizing: border-box; width: 100%; max-width: 560px; padding: 20px 24px; background: var(--kopf); border-radius: 10px; border-left: 3px solid var(--rot); box-shadow: var(--blatt-schatten); }
+[data-fehlergrenze] h1 { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+[data-fehlergrenze] p { margin: 0 0 12px; }
+[data-fehlergrenze-knoepfe] { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+[data-fehlergrenze-knoepfe] button { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--kopf); color: inherit; font: inherit; cursor: pointer; }
+[data-fehlergrenze-knoepfe] button:first-child { background: var(--fg); border-color: var(--fg); color: var(--kopf); font-weight: 600; }
+[data-fehlergrenze-knoepfe] button:hover:not(:first-child) { background: var(--titel); }
+[data-fehlergrenze-meldung] { font-weight: 600; }
+[data-fehlergrenze] summary { cursor: pointer; color: var(--muted); }
+[data-fehlergrenze-text] { max-height: 40vh; overflow: auto; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--titel); font: 12px / 1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }

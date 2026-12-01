@@ -1,0 +1,59 @@
+name: Fehler
+description: Etwas funktioniert nicht oder rechnet falsch.
+title: "Fehler: "
+labels: ["fehler"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke! Bitte **keine echten Projektdaten** anhängen (Namen, Adressen, Preise). Eine kleine,
+        erfundene oder anonymisierte Datei, die den Fehler zeigt, hilft am meisten — oder eines der
+        Beispielprojekte.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Beispiel „Lindenhof" öffnen
+        2. Spur Mengen & Preise …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: fassung
+    attributes:
+      label: Fassung
+      options:
+        - LV-Studio (lv-studio.html)
+        - Wandler (lv-studio-wandler.html)
+        - PDF-Werkzeug (lv-studio-pdf.html)
+        - selbst gebaut / Entwicklungsserver
+    validations:
+      required: true
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Layout
+      options:
+        - Stapel
+        - Reiter
+        - beide
+        - weiß nicht
+  - type: input
+    id: version
+    attributes:
+      label: Version und Browser
+      description: Steht im Menü unter Hilfe/Über; Browser mit Version.
+      placeholder: "0.1.0, Firefox 140"
+  - type: textarea
+    id: dateien
+    attributes:
+      label: Dateien, Screenshots
+      description: Nur erfundene oder anonymisierte Daten.

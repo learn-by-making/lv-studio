@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lvstudio-palette/1",
+  "title": "LV-Studio: Palette (eigene Workflows und Phasen)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "eintraege"
+  ],
+  "properties": {
+    "format": {
+      "const": "lvstudio-palette/1"
+    },
+    "eintraege": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/eintrag"
+      }
+    }
+  },
+  "$defs": {
+    "eintrag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "art",
+        "datum",
+        "inhalt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "art": {
+          "enum": [
+            "workflow",
+            "phase"
+          ]
+        },
+        "beschreibung": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "datum": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+        },
+        "inhalt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/workflowInhalt"
+            },
+            {
+              "$ref": "#/$defs/phasenInhalt"
+            }
+          ]
+        },
+        "bausteine": {
+          "description": "Die eigenen Bausteine, die der Inhalt nutzt, je im Format lvstudio-baustein/1.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "format",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "format": {
+                "const": "lvstudio-baustein/1"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workflowInhalt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workflow"
+      ],
+      "properties": {
+        "workflow": {
+          "$ref": "#/$defs/workflow"
+        },
+        "kind": {
+          "description": "Die Art des Workflow-Knotens, aus dem der Workflow stammt; eingesetzt wird er wieder ein Knoten dieser Art. Fehlt sie, wird er ein Knoten ohne Art.",
+          "enum": [
+            "planning",
+            "reference-lvs",
+            "templates",
+            "products",
+            "lv-structure",
+            "positions",
+            "quantities",
+            "overarching",
+            "texts",
+            "lv-assembly",
+            "prices",
+            "cost-check",
+            "output",
+            "proof-lv"
+          ]
+        },
+        "revision": {
+          "description": "Die Vorlagen-Fassung dieses Knotens (nur mit „kind“, fehlt = 1); beim Lesen bekommt er, was die Vorlage seither dazubekam.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "phasenInhalt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "workflows"
+      ],
+      "properties": {
+        "phase": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          }
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "art",
+              "name",
+              "workflow"
+            ],
+            "properties": {
+              "art": {
+                "enum": [
+                  "grundlagen",
+                  "lv-erstellung",
+                  "produkte",
+                  "vorlagen",
+                  "mengen",
+                  "texte",
+                  "uebergeordnet",
+                  "export",
+                  "leselv",
+                  "vergabe",
+                  "bau",
+                  "offen"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "workflow": {
+                "$ref": "#/$defs/workflow"
+              }
+            }
+          }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "required": [
+        "blocks",
+        "connections"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "definition"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "definition": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "config": {
+                "description": "Einstellungen des Bausteins; ein Workflow-Knoten trägt hier unter „workflow“ seinen inneren Workflow, Eingang und Ausgang (IN und OUT) unter „plugs“ ihre Stecker ({ kind?, name?, renamed? }). Ältere Dateien mit „kinds“ (oder „arten“) werden beim Lesen zu Steckern gehoben, nur für verkabelte Arten. Einstellungen, die auf Positionen eines LV zeigen (z. B. „main“, „assignments“), werden nicht geschrieben und beim Lesen weggelassen.",
+                "type": "object"
+              },
+              "lockedSettings": {
+                "description": "Im Baukasten gesperrte Einstellungen: im Fenster „Eigenschaften“ nur lesbar (name, files, resultFormats, refresh).",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "fromPort": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "toPort": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            }
+          }
+        },
+        "positions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

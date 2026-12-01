@@ -1,0 +1,22 @@
+{
+  "package": "packages/lv-model",
+  "names": {},
+  "typeMembers": {
+    "Project": { "arbeitsstand": "workState", "verlauf": "history" },
+    "Position": {
+      "art": "kind", "artQuelle": "kindSource", "artKonflikt": "kindConflict", "wahlGruppe": "alternativeGroup",
+      "wahlRolle": "alternativeRole", "mitGp": "withTotal", "zulageZu": "addOnTo", "ausfuehrungWie": "executionAs",
+      "ozFest": "ozFixed", "ozGesetzt": "ozSet", "geloescht": "deleted", "mengeFehlt": "quantityMissing",
+      "preisManuell": "manualPrice", "preisKonflikt": "priceConflict"
+    },
+    "Deletion": { "am": "at", "grund": "reason" },
+    "PriceConflict": { "grund": "reason" },
+    "Title": { "herkunft": "origin", "manuell": "manual" },
+    "Contribution": { "bauabschnitt": "section", "merkmale": "properties" },
+    "Room": { "bauabschnitt": "section" },
+    "History": { "zurueck": "undo", "vor": "redo" },
+    "HistoryEntry": { "am": "at", "vorher": "before", "nachher": "after" },
+    "LvState": { "reihenfolge": "order", "positionen": "positions" },
+    "AiProvenance": { "pfad": "path", "modell": "model", "am": "at" }
+  }
+}

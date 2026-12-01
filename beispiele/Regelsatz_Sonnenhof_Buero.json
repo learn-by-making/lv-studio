@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "marker": "lv-studio-Regelsatz",
+    "version": "gbn-regelsatz/1",
+    "name": "Bürostandard Kita Sonnenhof (fiktiv)",
+    "createdAt": "2026-10-12T08:00:00.000Z"
+  },
+  "entries": [
+    {
+      "key": "plasterMinOpening",
+      "value": 2.5,
+      "unit": "m² je Öffnung",
+      "source": "eigene",
+      "reference": "DIN 18350",
+      "confirmed": true
+    },
+    {
+      "key": "tileHeight",
+      "value": 2.2,
+      "unit": "m",
+      "source": "eigene",
+      "reference": "DIN 18352",
+      "confirmed": true
+    },
+    {
+      "key": "floorFixtureMinArea",
+      "value": 0.1,
+      "unit": "m² je Einbau",
+      "source": "eigene",
+      "reference": "DIN 18365",
+      "confirmed": false
+    },
+    {
+      "key": "skirtingFrameAllowance",
+      "value": null,
+      "unit": "m je Tür",
+      "source": "eigene",
+      "confirmed": false
+    },
+    {
+      "key": "paintMinOpening",
+      "value": 0.1,
+      "unit": "m",
+      "source": "eigene",
+      "reference": "DIN 18363",
+      "confirmed": true
+    },
+    {
+      "key": "wallpaperMinOpening",
+      "value": 1.0,
+      "unit": "m² je Öffnung",
+      "source": "eigene",
+      "confirmed": false
+    }
+  ]
+}
