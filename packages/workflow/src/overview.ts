@@ -1,15 +1,14 @@
 import { BLOCKS, type BlockDefinition, type PortKind } from './catalogue.js';
-import { type BlockRole, classificationOf, FAMILY_PORTS, FAMILIES, type Family, type FamilyInfo } from './families.js';
+import { type BlockCategory, type BlockRole, blockCategoryOf, CATEGORIES, type CategoryInfo, classificationOf, FAMILY_PORTS, type Family, isFamily } from './families.js';
 import { isAiBlock, AI_PROFILES } from './ai-blocks.js';
 import { outputKinds, inputKinds, familyFormat, type PortFormat, portFamily } from './ports.js';
-import { blockOffered } from './retired.js';
-import { inPreparation } from './beta.js';
+import { blockOffered, inPreparation, isBuilt } from './block-status.js';
 
 /**
  * The colour of a family in the overview: the colour of the data it outputs (`familyFormat`), except
  * BEF. Seven families output lists and share the green; Befunde are what a check reports, read
- * apart from the data they speak about, so they get a colour of their own (`befund`, plan
- * 05.11.2026 P4 — assumed). Always shown with the three letters, never alone.
+ * apart from the data they speak about, so they get a colour of their own (`befund`,
+ * assumed). Always shown with the three letters, never alone.
  */
 export type FamilyColour = PortFormat | 'befund';
 
@@ -34,14 +33,19 @@ export interface OverviewBlock {
   id: string;
   name: string;
   description: string;
-  family: Family;
-  /** The tile's colour: its family's (`familyColour`). */
-  colour: FamilyColour;
+  /** `null` for a Strukturbaustein and an AI block. */
+  family: Family | null;
+  /** Its place in the overview: the family, `struktur` or `ki` (`blockCategoryOf`). */
+  category: BlockCategory;
+  /** The tile's colour: its family's (`familyColour`); none without a family. */
+  colour: FamilyColour | null;
   role: BlockRole;
+  /** An Übersetzer without a wire input: it reads a file or a tool in (the arrow before its name). */
+  readsIn: boolean;
   status: OverviewStatus;
-  /** An own block of the office (0043), placed in the family of what it outputs. */
+  /** An own block of the office, placed in the family of what it outputs. */
   own: boolean;
-  /** An AI block whose chat can be tried (0038): placed like a block, it never runs in the chain. */
+  /** An AI block whose chat can be tried: placed like a block, it never runs in the chain. */
   preview: boolean;
   /** „In Vorbereitung“ (`inPreparation`): italic and grey, not placed. An AI preview is not. */
   preparing: boolean;
@@ -49,10 +53,11 @@ export interface OverviewBlock {
   outputs: PortKind[];
 }
 
+/** One row of the overview: a family, the Strukturbausteine or „KI (geplant)“ (`CATEGORIES`). */
 export interface OverviewFamily {
-  info: FamilyInfo;
-  /** The display colour of the family (`familyColour`). */
-  colour: FamilyColour;
+  info: CategoryInfo;
+  /** The display colour of the family (`familyColour`); none for the places without a family. */
+  colour: FamilyColour | null;
   /** What the family hands on (`FAMILY_PORTS`). */
   outputs: readonly PortKind[];
   blocks: OverviewBlock[];
@@ -69,46 +74,46 @@ export interface OverviewOptions {
   onlyFilled?: boolean;
 }
 
-/** The kind of an own block, from its ports (it has no entry in `CLASSIFICATION`). */
+/** The Art of an own block, from its ports (only a shipped definition names its `role`): nothing out → Ausgabe, else Übersetzer. */
 function ownRole(b: BlockDefinition): BlockRole {
-  const inbound = inputKinds(b);
-  const outbound = outputKinds(b);
-  if (outbound.length === 0) return 'ausgabe';
-  if (inbound.length === 0) return 'erzeuger';
-  return outbound.some((k) => inbound.includes(k)) ? 'filter' : 'umwandler';
+  return outputKinds(b).length === 0 ? 'ausgabe' : 'uebersetzer';
 }
 
-function matches(b: BlockDefinition, family: Family, needle: string): boolean {
+function matches(b: BlockDefinition, category: BlockCategory, needle: string): boolean {
   if (needle === '') return true;
-  return [b.name, b.description, family, ...(b.contains ?? [])].some((s) => s.toLowerCase().includes(needle));
+  return [b.name, b.description, category, ...(b.contains ?? [])].some((s) => s.toLowerCase().includes(needle));
 }
 
 /**
- * Every family in `FAMILIES` order with its blocks in catalogue order (own blocks last). WFL shows
- * only the `ausgang` (settable on every level since 0058); the Workflow node itself is made by
- * collapsing, not picked, and `eingang` only lives inside one.
+ * Every place in `CATEGORIES` order — the ten families, the Strukturbausteine, „KI (geplant)“ — with
+ * its blocks in catalogue order (own blocks last). The Strukturbausteine show `eingang` and
+ * `ausgang` (settable on every level, KB1); the Workflow node itself is made by collapsing, not picked.
  */
 export function kitOverview(o: OverviewOptions): OverviewFamily[] {
   const inWorkflow = new Set(o.inWorkflow ?? []);
   const needle = (o.search ?? '').trim().toLowerCase();
   const entries: OverviewBlock[] = [];
   const status = (b: BlockDefinition, preview: boolean): OverviewStatus => {
-    if (!b.available && !preview) return 'geplant';
+    if (!isBuilt(b) && !preview) return 'geplant';
     return inWorkflow.has(b.id) ? 'imWorkflow' : 'verfuegbar';
   };
   for (const b of BLOCKS) {
     // A retired block is not offered; a project that has it keeps it in its graph.
     if (b.replacedBy || !blockOffered(b)) continue;
     const e = classificationOf(b.id);
-    if (!e || !matches(b, e.family, needle)) continue;
+    const category = blockCategoryOf(b.id);
+    if (!e || !category || !matches(b, category, needle)) continue;
     const preview = isAiBlock(b.id) && AI_PROFILES[b.id].stage === 'vorschau';
     entries.push({
       id: b.id,
       name: b.name,
       description: b.description,
       family: e.family,
-      colour: familyColour(e.family),
+      category,
+      colour: e.family ? familyColour(e.family) : null,
       role: e.role,
+      // An AI block reads nothing in: it has no ports at all.
+      readsIn: e.role === 'uebersetzer' && b.inputs.length === 0 && !isAiBlock(b.id),
       status: status(b, preview),
       own: false,
       preview: preview,
@@ -127,8 +132,10 @@ export function kitOverview(o: OverviewOptions): OverviewFamily[] {
       name: b.name,
       description: b.description,
       family: family,
+      category: family,
       colour: familyColour(family),
       role: ownRole(b),
+      readsIn: inputKinds(b).length === 0 && outbound.length > 0,
       status: status(b, false),
       own: true,
       preview: false,
@@ -137,11 +144,11 @@ export function kitOverview(o: OverviewOptions): OverviewFamily[] {
       outputs: outbound,
     });
   }
-  return FAMILIES.map((info) => ({
+  return CATEGORIES.map((info) => ({
     info,
-    colour: familyColour(info.code),
-    outputs: FAMILY_PORTS[info.code],
-    blocks: entries.filter((x) => x.family === info.code),
+    colour: isFamily(info.code) ? familyColour(info.code) : null,
+    outputs: isFamily(info.code) ? FAMILY_PORTS[info.code] : [],
+    blocks: entries.filter((x) => x.category === info.code),
   })).filter((f) => !o.onlyFilled || f.blocks.length > 0);
 }
 
@@ -156,16 +163,13 @@ export function countOverview(families: readonly OverviewFamily[]): Record<Overv
   return n;
 }
 
-/** Reading files in first, writing files out next, then the rest; within each by name. */
-const ROLE_RANK: Partial<Record<BlockRole, number>> = { erzeuger: 0, ausgabe: 1 };
-
 /**
  * The order of the dense grid (like TouchDesigner's OP-Create dialog): the blocks that read a file
- * in and those that write one out stand first in their family, the rest follows; each group in
- * alphabetical order (German collation).
+ * in (`readsIn`) and those that write one out (Ausgabe) stand first in their family, the rest
+ * follows; each group in alphabetical order (German collation).
  */
-export function sortOverview<T extends Pick<OverviewBlock, 'name' | 'role'>>(blocks: readonly T[]): T[] {
-  const rank = (b: T) => ROLE_RANK[b.role] ?? 2;
+export function sortOverview<T extends Pick<OverviewBlock, 'name' | 'role' | 'readsIn'>>(blocks: readonly T[]): T[] {
+  const rank = (b: T) => (b.readsIn ? 0 : b.role === 'ausgabe' ? 1 : 2);
   return [...blocks].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'));
 }
 

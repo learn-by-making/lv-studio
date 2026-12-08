@@ -35,7 +35,7 @@ Ein Gewerk, ein LV: **Bodenbelag**. Die LV-Erstellung besteht aus Workflows:
 | Workflow | Stationen | Dateien |
 |---|---|---|
 | Planung auswerten | Raumliste, Türliste | 01, 11 |
-| Positionen | Vorlagenbibliothek · LV lesen → Übernehmen und bewerten → LVZ „Positionsliste“ | 12, 09 |
+| Positionen | Vorlagenbibliothek · LV lesen → Übernehmen → LVZ „Positionsliste“ | 12, 09 |
 | Mengen | Flächengewerke (Räume, Türen) → Mengen zuordnen ← Positionsliste · Listen → LV (Türliste als Liste der Schwellen) | 01, 11 |
 | Teil-LV Böden | LVZ ← Mengen zuordnen → Schätzpreise | 08 |
 | Teil-LV Türen | LVZ ← Listen → LV → Preise lesen | 08 |

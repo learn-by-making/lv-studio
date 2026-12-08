@@ -7,7 +7,7 @@ import { stepsForTrack } from './fahrplan.js';
 import { useStack } from './stack-store.js';
 import { useStore } from './store.js';
 import { costTracking } from '@lv-studio/abrechnung';
-import { constructionAwards, awardWithoutContract } from './m7/construction.js';
+import { constructionAwards, awardWithoutContract } from './construction/construction.js';
 
 let clock = 0;
 beforeEach(() => {

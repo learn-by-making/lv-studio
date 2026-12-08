@@ -1,5 +1,5 @@
 /**
- * Whole Workflows from the palette or a palette file (the frame's plus, step 3 of 23 Nov 2026): an entry
+ * Whole Workflows from the palette or a palette file (the frame's plus): an entry
  * of kind `phase` holds whole Workflows (tracks) and is put in through the palette's one path
  * (`usePalette.insert`) for a given LV; an entry of kind `workflow` is one Station and is not put in
  * here (it belongs in the Baukasten). A phase with an LV-Erstellung is refused whole for an LV that

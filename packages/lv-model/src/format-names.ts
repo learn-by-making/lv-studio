@@ -195,7 +195,7 @@ export function gbnNamesToEnglish<T>(raw: T): T {
 
 /**
  * The other way: a project under the gbn/17 names. Only for building old files in tests (a fixture
- * from today's builders, as a file of before the format step); the app never writes old names.
+ * from today's builders, as a file under the gbn/17 names); the app never writes old names.
  */
 export function gbnNamesToGerman<T>(raw: T): T {
   return walk(raw, PROJECT, true) as T;

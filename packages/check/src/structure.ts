@@ -239,7 +239,7 @@ export function checkWithoutUnit(positions: readonly Position[], rules: CheckRul
   const out: Finding[] = [];
   for (const position of live(positions)) {
     if (position.unit.trim() !== '') continue;
-    // A kind without quantity has no unit to miss (0047).
+    // A kind without quantity has no unit to miss.
     if (!hasQuantityAndPrice(position)) continue;
     out.push({
       id: `ohneEinheit:${position.key}`,

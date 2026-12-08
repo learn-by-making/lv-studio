@@ -26,7 +26,7 @@ export const RULESET_VERSION = 'gbn-regelsatz/1' as const;
 /** The marker line, so a file is recognisable as one of ours before parsing. */
 export const RULESET_MARKER = 'lv-studio-Regelsatz';
 
-/** The marker written before LV-Studio was renamed. Never written; still read. */
+/** The marker of older rule-set files. Never written; still read. */
 export const LEGACY_RULESET_MARKER = 'growbyneed-Regelsatz';
 
 export interface RuleSetMeta {
@@ -103,7 +103,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// 'ki' (0038) travels as 'ki': a number an AI proposed and somebody took in is
+// 'ki' travels as 'ki': a number an AI proposed and somebody took in is
 // still that, in the next office too. Read as 'eigene' it would be laundered.
 const SOURCES: ValueSource[] = ['vorbelegt', 'atv', 'eigene', 'planer', 'ki'];
 

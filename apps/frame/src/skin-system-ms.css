@@ -1,0 +1,213 @@
+/*
+ * Skin „System MS“ of the layout "frame": the frame in the manner of the system's own programs on a
+ * Windows PC. White windows with small rounded corners on a light grey ground, a white head, the
+ * system's blue for the selection and the accent, a bar of the accent for what is open, a field with
+ * a darker line at its foot, the system's font. The arrangement, the sizes and every word are the
+ * frame's: only the look changes.
+ *
+ * The system font is named, never shipped: on Windows the frame takes the system's own font;
+ * elsewhere the list falls through to Inter, which the app brings along. The same for the monospace.
+ *
+ * Its evening is not designed yet: in the evening it keeps these day values under the dark frame.
+ *
+ * Contrast (WCAG AA for text), by day: ink on the window 17.2 : 1, quiet on the window 6.6, on the
+ * ground 5.9, on the selection 5.2; red on the window 6.5 and on its own ground 5.6; the accent on
+ * the window 6.3, and the main button's word on it the same; a quiet sign on the frame 6.0.
+ */
+
+:root[data-skin='system-ms'] {
+  /* the ground between the windows, a window, a title row, a window's head */
+  --fr-grund: #f3f3f3;
+  --fr-blatt: #ffffff;
+  --fr-titel: #fafafa;
+  --fr-kopf-grund: #ffffff;
+  --fr-tinte: #1b1b1b;
+  --fr-leise: #5d5d5d;
+  --fr-linie: #ededed;
+  --fr-kante: #e5e5e5;
+  --fr-wahl: #cce8ff;
+  --fr-wahl-linie: #005fb8;
+  --fr-fokus: #005fb8;
+  /* the kit's controls */
+  --fr-feld: #ffffff;
+  --fr-feld-linie: #e5e5e5;
+  --fr-gesetzt: #f6f6f6;
+  --fr-gesetzt-linie: #e5e5e5;
+  --fr-gedrueckt: #e0eef9;
+  --fr-gedrueckt-linie: #9ec5e8;
+  --fr-primaer: #005fb8;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #f9f9f9;
+  --fr-aus-linie: #e5e5e5;
+  --fr-aus-text: #a0a0a0;
+  --fr-gruppe: #404040;
+  --fr-trenn: #ededed;
+  --fr-fehlt: #b3261e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
+
+  /* the dark frame: a neutral charcoal, signs and words light on it */
+  --fr-rahmen: #202020;
+  --fr-rahmen-linie: #343434;
+  --fr-rahmen-text: #d6d6d6;
+  --fr-rahmen-leise: #9d9d9d;
+  --fr-rahmen-hell: #ffffff;
+  --fr-rahmen-grenze: #000000;
+  --fr-rahmen-knopf: #4a4a4a;
+  --fr-rahmen-fuge: #2d2d2d;
+
+  /* what the shared LV grid reads: its head on white */
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-kante);
+  --line-strong: var(--fr-leise);
+  --head: #ffffff;
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  /*
+   * Rounded a little: buttons and fields 4 px, windows 6 px, floating ones 8 px. The signs of a
+   * Fahrplan's kind (□ Arbeit, ■ Ausgabe) stay square: their shape is their meaning.
+   */
+  --fr-r: 6px;
+  --fr-r-klein: 4px;
+  --fr-r-schwebe: 8px;
+  --fr-r-reiter: 4px;
+  --fr-r-knoten: 6px;
+  --fr-r-fein: 4px;
+  --fr-r-code: 4px;
+  --fr-r-strich: 0;
+  --fr-blatt-schatten: 0 0 0 1px #e5e5e5;
+  --fr-schwebe-schatten: 0 0 0 1px #d5d5d5, 0 16px 32px rgba(0, 0, 0, 0.22);
+  --fr-pop-schatten: 0 0 0 1px #d5d5d5, 0 8px 16px rgba(0, 0, 0, 0.14);
+  --fr-schwebe-kante: transparent;
+  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the Baukasten: grey wires that curve, white Bausteine */
+  --fr-kabel: #8a8a8a;
+  --fr-knoten-grund: #ffffff;
+  --fr-knoten-kante: #b9bdc2;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --fr-reiter-farbe: #005fb8;
+  --fr-reiter-schatten: none;
+  /* a document in a file preview: light, like the paper it shows */
+  --fr-vorschau-grund: #ffffff;
+  --fr-dokument: #ffffff;
+  --fr-dokument-tinte: #1b1b1b;
+  --fr-dokument-leise: #616161;
+  --fr-dokument-linie: #e0e0e0;
+  --fr-dokument-kopf: #f3f3f3;
+  --fr-plakette: #ffffff;
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  /* the system's font where there is one, Inter elsewhere; Standard's sizes */
+  --fr-schrift: 'Segoe UI Variable Text', 'Segoe UI', Inter, system-ui, sans-serif;
+  --fr-schrift-code: 'Cascadia Mono', Consolas, monospace;
+  --fr-gewicht-normal: 400;
+  --fr-gewicht-mittel: 600;
+  --fr-gewicht-fett: 700;
+  --fr-groesse-text: 11.5px;
+  --fr-groesse-schalter: 11.5px;
+  --fr-groesse-klein: 10.5px;
+  --fr-groesse-kopf: 11px;
+  --fr-groesse-titel: 13px;
+  --fr-groesse-vorschau: 10.5px;
+  --fr-groesse-marke: 10.5px;
+  --fr-groesse-code: 9px;
+  --fr-zeile-text: 1.4;
+  --fr-zeile-schalter: 1.4;
+  --fr-zeile-kopf: 14px;
+  --fr-zeile-marke: 14px;
+  --fr-zeile-code: 12px;
+
+  /* the families as in Standard: their colours are the design's, the same in every skin */
+  --fr-fam-l: 0.555;
+  --fr-fam-c: 0.07;
+  --fr-fam-ink: #ffffff;
+  color-scheme: light;
+}
+
+/* ---------- look rules: shapes a token cannot say ---------- */
+
+/* What a rail opens: a faint ground and a bar of the accent on the side towards the work area. */
+:root[data-skin='system-ms'] [data-rail-item][data-rail-marked],
+:root[data-skin='system-ms'] [data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  background: #343434;
+  box-shadow: inset 3px 0 0 #60cdff;
+}
+
+:root[data-skin='system-ms'] [data-rail='right'] [data-rail-item][data-rail-marked],
+:root[data-skin='system-ms'] [data-rail='right'] [data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  box-shadow: inset -3px 0 0 #60cdff;
+}
+
+/* Dateien: the folder filled in the system's yellow. */
+:root[data-skin='system-ms'] [data-rail-item='dateien'] > svg {
+  fill: #f7cd55;
+  stroke: #d9a520;
+}
+
+/* The Workflow tabs: no hairlines; the open one a tab with rounded top corners on the ground, bold. */
+:root[data-skin='system-ms'] [data-top-tabs-list] > [data-top-tab],
+:root[data-skin='system-ms'] [data-top-tabs-more-button],
+:root[data-skin='system-ms'] [data-top-tabs-after] [data-frame-add-workflow-button] {
+  border-color: transparent;
+}
+
+:root[data-skin='system-ms'] [data-top-tabs-list] > [data-top-tab][aria-selected='true'] {
+  border-color: var(--fr-rahmen);
+  border-radius: 6px 6px 0 0;
+  box-shadow: inset 0 3px 0 var(--fr-rahmen);
+}
+
+/* A window's head: white, its line under it fainter than the window's. */
+:root[data-skin='system-ms'] [data-window-bar] {
+  border-bottom-color: #ededed;
+}
+
+/* Tabs: on white without dividers; the open one carries the accent's line at its foot, bold. */
+:root[data-skin='system-ms'] [data-kit-tabs] {
+  border-bottom-color: #ededed;
+  background: var(--fr-blatt);
+}
+
+:root[data-skin='system-ms'] button[data-kit-tab] {
+  border-right-color: transparent;
+}
+
+:root[data-skin='system-ms'] [data-kit-tab][aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+}
+
+/* The current row of a tree: a light blue ground with the accent's bar at its left, bold. */
+:root[data-skin='system-ms'] [data-kit-tree-row][data-kit-current] {
+  border-radius: 4px;
+  background: #e5f1fb;
+  box-shadow: inset 3px 0 0 var(--fr-wahl-linie);
+}
+
+/* A field to edit: a darker line at its foot. A value set or computed: rounded, its foot quiet. */
+:root[data-skin='system-ms'] [data-kit-field-value] > :is(input, select, textarea),
+:root[data-skin='system-ms'] [data-kit-search] > input {
+  border-bottom-color: #8a8a8a;
+}
+
+:root[data-skin='system-ms'] [data-kit-field-value] > :is(input, select):disabled {
+  border-bottom-color: var(--fr-gesetzt-linie);
+}
+
+:root[data-skin='system-ms'] [data-kit-field-value='set'] {
+  border-radius: 4px;
+}
+
+/* „Oberfläche öffnen“ in the accent. */
+:root[data-skin='system-ms'] button[data-work-open] {
+  color: var(--fr-wahl-linie);
+}

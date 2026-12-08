@@ -2,24 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { BLOCKS, blockById, searchBlocks } from './catalogue.js';
 import { candidates } from './families.js';
 import { addWorkflowKindWired, kindNodeOf } from './kit-graph.js';
-import { blockOffered, blockRetirement, graphHasPhase, kindOffered, kindRetiredRefusal, offeredWorkflowKinds, RETIRED_WORD, retiredRefusal } from './retired.js';
+import { blockOffered, isBuilt } from './block-status.js';
+import { blockRetirement, graphHasPhase, kindOffered, kindRetiredRefusal, offeredWorkflowKinds, RETIRED_WORD, retiredRefusal } from './retired.js';
 import { runWorkflow } from './run.js';
 import { connectionProblem, emptyWorkflow } from './workflow.js';
 import { WORKFLOW_KINDS, workflowKind, workflowKindNode } from './workflow-kinds.js';
 
 const RETIRED = ['baustelleneinrichtung', 'geruest', 'stundenlohn'];
+/** KA2.7: left the catalogue for the Eigene Einstellungen. */
+const OWN_SETTINGS = ['vorlagenbibliothek', 'eigene-regeln', 'bauteilvorgaben'];
+/** KA2.8: left the catalogue for a Werkzeug in the right rail. */
+const TOOLS = ['wandler'];
+/** KA3: IN is the one loader and reads these blocks' files itself. */
+const AT_IN = ['modell-lesen', 'gaeb-tabelle', 'termine-lesen', 'positionen-aus-datei'];
+const ALL = [...RETIRED, ...OWN_SETTINGS, ...TOOLS, ...AT_IN];
+const reasonOf = (id: string) =>
+  RETIRED.includes(id) ? /Leistungsfächer|normale Position/ : OWN_SETTINGS.includes(id) ? /Eigenen Einstellungen/ : AT_IN.includes(id) ? /^IN liest .* an IN laden/ : /Werkzeug in der rechten Leiste/;
 
-/** Three Bausteine and one workflow kind are retired. */
+/** Seven Bausteine and one workflow kind are retired. */
 describe('retired Bausteine and workflow kinds', () => {
-  it('exactly the three Bausteine of „Übergeordnete Positionen“ are retired, each with a German reason', () => {
-    expect(BLOCKS.filter((b) => !blockOffered(b)).map((b) => b.id)).toEqual(RETIRED);
-    for (const id of RETIRED) {
+  it('exactly the three Bausteine of „Übergeordnete Positionen“, the three of the Eigene Einstellungen, the Wandler and the four readers IN took over are retired, each with a German reason', () => {
+    expect(BLOCKS.filter((b) => !blockOffered(b)).map((b) => b.id).sort()).toEqual([...ALL].sort());
+    for (const id of ALL) {
       const def = blockById(id);
       // Retired is not planned: a project that has one keeps running it.
-      expect(def?.available, id).toBe(true);
+      expect(def && isBuilt(def), id).toBe(true);
       expect(def?.replacedBy, id).toBeUndefined();
-      expect(blockRetirement(id)?.reason, id).toMatch(/Leistungsfächer|normale Position/);
-      expect(retiredRefusal(id), id).toBe(`„${def?.name}“ ${RETIRED_WORD}: ${def?.retired?.reason}`);
+      expect(blockRetirement(id)?.reason, id).toMatch(reasonOf(id));
+      expect(retiredRefusal(id), id).toBe(`„${def?.name}“ ${RETIRED_WORD}: ${def?.retiredReason}`);
     }
     expect(retiredRefusal('leistungsfaecher')).toBeNull();
     expect(retiredRefusal('unbekannt')).toBeNull();
@@ -27,10 +37,10 @@ describe('retired Bausteine and workflow kinds', () => {
 
   it('a retired block is in no search and no create dialog', () => {
     expect(searchBlocks('').map((b) => b.id)).not.toEqual(expect.arrayContaining(['geruest']));
-    for (const id of RETIRED) expect(searchBlocks('').some((b) => b.id === id), id).toBe(false);
+    for (const id of ALL) expect(searchBlocks('').some((b) => b.id === id), id).toBe(false);
     expect(searchBlocks('Gerüst').some((b) => b.id === 'geruest')).toBe(false);
     const offered = candidates(BLOCKS, {}).map((c) => c.id);
-    for (const id of RETIRED) expect(offered, id).not.toContain(id);
+    for (const id of ALL) expect(offered, id).not.toContain(id);
     expect(offered).toContain('leistungsfaecher');
     // From a list output: the Gerüst took a list and is still not offered.
     expect(candidates(BLOCKS, { from: { name: 'Türliste', outputs: ['list'] } }).some((c) => c.id === 'geruest')).toBe(false);

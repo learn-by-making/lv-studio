@@ -11,8 +11,8 @@ import type { DeviationField, AvaPhase, Feedback, ReturnValue } from './types.js
 
 /**
  * Reading a file that came back from an AVA — through `packages/rueckimport`,
- * not a second parser. `leseAvaDatei` reads 82/84/86 (with the assumptions of
- * decision 0026) and `vergleiche` matches it to the LV per OZ. This file only
+ * not a second parser. `leseAvaDatei` reads 82/84/86 (with the assumptions
+ * `packages/rueckimport` states) and `vergleiche` matches it to the LV per OZ. This file only
  * keeps the compact part the exchange log needs: per position what the file
  * said (texts as hashes), so the sync status can be answered later without the
  * file.

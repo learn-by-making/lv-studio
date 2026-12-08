@@ -1,0 +1,275 @@
+/*
+ * Skin „System OS“ of the layout "frame": the frame in the manner of the system's own programs on a
+ * Mac. Windows of white with rounded corners on a light grey ground, a lighter head, the system's
+ * blue for the selection and the accent, pills for what is open, the system's font. The arrangement,
+ * the sizes and every word are the frame's: only the look changes.
+ *
+ * The system font is named, never shipped: on a Mac the frame takes the system's own font; elsewhere
+ * the list falls through to Inter, which the app brings along. The same for the monospace.
+ *
+ * Its evening (june, 08.12.2026) has the colours june accepted in the prototype; the variables the
+ * prototype did not name are derived in their character.
+ *
+ * Contrast (WCAG AA for text), by day: ink on the window 16.8 : 1, quiet on the window 6.5, on the
+ * ground 5.3, on the selection 5.1; red on the window 6.5 and on its own ground 5.6; the main
+ * button's word on its blue 5.7; a quiet sign on the frame 4.9. The system's accent (#007aff, 4.0 on
+ * white) is kept for lines and marks, where 3 : 1 is enough; the main button takes a deeper step of
+ * it so its word reads. In the evening: ink on the window 12.5, quiet on the window 6.3, on the
+ * ground 7.7, on a head 5.1, on the selection 5.2; red on the window 5.5 and on its own ground 4.5;
+ * the accent on the window 5.3; a family's code on its colour at least 6.7 (skin.test.ts measures it).
+ */
+
+:root[data-skin='system-os'] {
+  /* the ground between the windows, a window, a title row, a window's head */
+  --fr-grund: #e8e8ea;
+  --fr-blatt: #ffffff;
+  --fr-titel: #f7f7f9;
+  --fr-kopf-grund: #f6f6f7;
+  --fr-tinte: #1d1d1f;
+  --fr-leise: #5e5e63;
+  --fr-linie: #e5e5ea;
+  --fr-kante: #d1d1d6;
+  --fr-wahl: #d6e6ff;
+  --fr-wahl-linie: #007aff;
+  --fr-fokus: #007aff;
+  /* the kit's controls */
+  --fr-feld: #ffffff;
+  --fr-feld-linie: #c7c7cc;
+  --fr-gesetzt: #f2f2f7;
+  --fr-gesetzt-linie: #e5e5ea;
+  --fr-gedrueckt: #e5e5ea;
+  --fr-gedrueckt-linie: #c7c7cc;
+  --fr-primaer: #0063d1;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #f5f5f7;
+  --fr-aus-linie: #e5e5ea;
+  --fr-aus-text: #9a9aa0;
+  --fr-gruppe: #48484a;
+  --fr-trenn: #e5e5ea;
+  --fr-fehlt: #b3261e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
+
+  /* the dark frame: a warmer graphite, signs and words light on it */
+  --fr-rahmen: #2c2c2e;
+  --fr-rahmen-linie: #48484a;
+  --fr-rahmen-text: #d1d1d6;
+  --fr-rahmen-leise: #98989d;
+  --fr-rahmen-hell: #ffffff;
+  --fr-rahmen-grenze: #111111;
+  --fr-rahmen-knopf: #545458;
+  --fr-rahmen-fuge: #3a3a3c;
+
+  /* what the shared LV grid reads: its head on near-white */
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-linie);
+  --line-strong: var(--fr-leise);
+  --head: #fafafa;
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  /*
+   * Rounded: buttons and fields 6 px, windows 10 px, a Baustein 8 px. The signs of a Fahrplan's kind
+   * (□ Arbeit, ■ Ausgabe) stay square: their shape is their meaning.
+   */
+  --fr-r: 10px;
+  --fr-r-klein: 6px;
+  --fr-r-schwebe: 10px;
+  --fr-r-reiter: 6px;
+  --fr-r-knoten: 8px;
+  --fr-r-fein: 6px;
+  --fr-r-code: 4px;
+  --fr-r-strich: 0;
+  --fr-blatt-schatten: 0 0 0 1px #d1d1d6;
+  --fr-schwebe-schatten: 0 0 0 1px #c7c7cc, 0 14px 34px rgba(0, 0, 0, 0.28);
+  --fr-pop-schatten: 0 0 0 1px #c7c7cc, 0 10px 28px rgba(0, 0, 0, 0.22);
+  --fr-schwebe-kante: transparent;
+  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the Baukasten: grey wires that curve, white Bausteine */
+  --fr-kabel: #8e8e93;
+  --fr-knoten-grund: #ffffff;
+  --fr-knoten-kante: #b9bdc2;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --fr-reiter-farbe: #007aff;
+  --fr-reiter-schatten: none;
+  /* a document in a file preview: light, like the paper it shows */
+  --fr-vorschau-grund: #ffffff;
+  --fr-dokument: #ffffff;
+  --fr-dokument-tinte: #1d1d1f;
+  --fr-dokument-leise: #636366;
+  --fr-dokument-linie: #e5e5ea;
+  --fr-dokument-kopf: #f2f2f7;
+  --fr-plakette: #ffffff;
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  /* the system's font where there is one, Inter elsewhere; Standard's sizes */
+  --fr-schrift: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, system-ui, sans-serif;
+  --fr-schrift-code: ui-monospace, Menlo, Consolas, monospace;
+  --fr-gewicht-normal: 400;
+  --fr-gewicht-mittel: 600;
+  --fr-gewicht-fett: 700;
+  --fr-groesse-text: 11.5px;
+  --fr-groesse-schalter: 11.5px;
+  --fr-groesse-klein: 10.5px;
+  --fr-groesse-kopf: 11px;
+  --fr-groesse-titel: 13px;
+  --fr-groesse-vorschau: 10.5px;
+  --fr-groesse-marke: 10.5px;
+  --fr-groesse-code: 9px;
+  --fr-zeile-text: 1.4;
+  --fr-zeile-schalter: 1.4;
+  --fr-zeile-kopf: 14px;
+  --fr-zeile-marke: 14px;
+  --fr-zeile-code: 12px;
+
+  /* the families as in Standard: their colours are the design's, the same in every skin */
+  --fr-fam-l: 0.555;
+  --fr-fam-c: 0.07;
+  --fr-fam-ink: #ffffff;
+  color-scheme: light;
+}
+
+/*
+ * System OS in the evening: the system's own dark graphite. Windows a step lighter than the ground,
+ * the head a step lighter again, the selection a deep blue with the system's light blue as its line
+ * and the accent, the red one step lighter. The frame darker still; documents stay light; the
+ * families lighter, as in Standard's evening.
+ */
+:root[data-skin='system-os'][data-frame-theme='dunkel'] {
+  --fr-grund: #1c1c1e;
+  --fr-blatt: #2c2c2e;
+  --fr-titel: #323234;
+  --fr-kopf-grund: #3a3a3c;
+  --fr-tinte: #f2f2f7;
+  --fr-leise: #aeaeb2;
+  --fr-linie: #3a3a3c;
+  --fr-kante: #48484a;
+  --fr-wahl: #123a66;
+  --fr-wahl-linie: #4da3ff;
+  --fr-fokus: #4da3ff;
+  --fr-fehlt: #ff7a70;
+  --fr-feld: #1c1c1e;
+  --fr-feld-linie: #545458;
+  --fr-gesetzt: #3a3a3c;
+  --fr-gesetzt-linie: #48484a;
+  --fr-gedrueckt: #48484a;
+  --fr-gedrueckt-linie: #636366;
+  --fr-primaer: #0063d1;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #242426;
+  --fr-aus-linie: #3a3a3c;
+  --fr-aus-text: #6e6e73;
+  --fr-gruppe: #d1d1d6;
+  --fr-trenn: #3a3a3c;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 10%, var(--fr-blatt));
+  --head: #323234;
+
+  --fr-rahmen: #161618;
+  --fr-rahmen-linie: #3a3a3c;
+  --fr-rahmen-knopf: #48484a;
+  --fr-rahmen-fuge: #2c2c2e;
+
+  --fr-blatt-schatten: 0 0 0 1px #48484a;
+  --fr-schwebe-schatten: 0 0 0 1px #545458, 0 14px 34px rgba(0, 0, 0, 0.55);
+  --fr-pop-schatten: 0 0 0 1px #545458, 0 10px 28px rgba(0, 0, 0, 0.5);
+  --fr-schleier: rgba(0, 0, 0, 0.5);
+  --fr-kabel: #8e8e93;
+  --fr-knoten-grund: #2c2c2e;
+  --fr-knoten-kante: #545458;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --fr-reiter-farbe: #4da3ff;
+  --fr-plakette: #1c1c1e;
+  /* the families lighter in the evening, as in Standard */
+  --fr-fam-l: 0.72;
+  --fr-fam-c: 0.065;
+  --fr-fam-ink: #1c1c1e;
+  color-scheme: dark;
+}
+
+/* ---------- look rules: shapes a token cannot say ---------- */
+
+/* What a rail opens: a pill, a lighter ground with a fine light ring (the ring is its line). */
+:root[data-skin='system-os'] [data-rail-item][data-rail-marked],
+:root[data-skin='system-os'] [data-rail-slot] [data-notices-button][aria-expanded='true'],
+:root[data-skin='system-os'] [data-rail='right'] [data-rail-item][data-rail-marked],
+:root[data-skin='system-os'] [data-rail='right'] [data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  border-radius: 7px;
+  background: #4e4e50;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+/* Dateien: the folder filled in the system's blue. */
+:root[data-skin='system-os'] [data-rail-item='dateien'] > svg {
+  fill: #6cb4f8;
+  stroke: #2f8ee8;
+}
+
+/* The Workflow tabs: no hairlines; the open one a grey pill, inset from the bar's edges, bold. */
+:root[data-skin='system-os'] [data-top-tabs-list] > [data-top-tab],
+:root[data-skin='system-os'] [data-top-tabs-more-button],
+:root[data-skin='system-os'] [data-top-tabs-after] [data-frame-add-workflow-button] {
+  border-color: transparent;
+  border-radius: 9px;
+}
+
+:root[data-skin='system-os'] [data-top-tabs-list] > [data-top-tab][aria-selected='true'] {
+  border-color: var(--fr-rahmen);
+  background: #636366;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 3px var(--fr-rahmen);
+}
+
+/* A window's head: its line under it fainter than the window's. */
+:root[data-skin='system-os'] [data-window-bar] {
+  border-bottom-color: #e5e5ea;
+}
+
+/* Tabs as a segmented control: the row on the window's white, the open one a framed pill, bold. */
+:root[data-skin='system-os'] [data-kit-tabs] {
+  border-bottom-color: #e5e5ea;
+  background: var(--fr-blatt);
+}
+
+:root[data-skin='system-os'] button[data-kit-tab] {
+  border-right-color: transparent;
+}
+
+:root[data-skin='system-os'] [data-kit-tab][aria-selected='true'] {
+  border-radius: 9px;
+  background: #e5e5ea;
+  box-shadow:
+    inset 0 0 0 2px var(--fr-blatt),
+    inset 0 0 0 3px #c7c7cc;
+}
+
+/* The current row of a tree: a rounded ground, its line at the left, bold. */
+:root[data-skin='system-os'] [data-kit-tree-row][data-kit-current] {
+  border-radius: 6px;
+}
+
+/* A value set or computed: rounded like a field to edit. */
+:root[data-skin='system-os'] [data-kit-field-value='set'] {
+  border-radius: 6px;
+}
+
+/* In the evening the same shapes in the evening's greys: the head's line, the segmented control. */
+:root[data-skin='system-os'][data-frame-theme='dunkel'] [data-window-bar],
+:root[data-skin='system-os'][data-frame-theme='dunkel'] [data-kit-tabs] {
+  border-bottom-color: var(--fr-linie);
+}
+
+:root[data-skin='system-os'][data-frame-theme='dunkel'] [data-kit-tab][aria-selected='true'] {
+  background: var(--fr-gedrueckt);
+  box-shadow:
+    inset 0 0 0 2px var(--fr-blatt),
+    inset 0 0 0 3px var(--fr-gedrueckt-linie);
+}

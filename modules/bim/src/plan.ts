@@ -186,7 +186,7 @@ function placementOf(model: SpfModel, id: number | undefined, scale: number): Tr
  * `IfcPolyline` or an IFC4 `IfcIndexedPolyCurve` over a 2D point list.
  *
  * Exported (unchanged) for `modules/bim-ansicht`, so the one place that
- * decides which profile curves are exact stays here (decision 0032).
+ * decides which profile curves are exact stays here.
  */
 export function curvePoints(
   model: SpfModel,

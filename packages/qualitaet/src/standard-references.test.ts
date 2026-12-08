@@ -61,11 +61,12 @@ describe('Normverweise prüfen', () => {
     { norm: 'DIN 2000', ausgabeGueltig: '2019-06' },
   ];
 
-  it('ohne Liste: nur „ohne Ausgabe", die Listenprüfungen sind nicht geprüft', () => {
+  it('ohne Liste: kein Befund, die Listenprüfungen sind nicht geprüft; ein Verweis ohne Ausgabe ist kein Befund (KB4)', () => {
     expect(STANDARD_LIST_EMPTY).toEqual([]);
     const r = checkStandardReferences(standardSources([pos('01.0010', 'Wand', 'Ebenheit nach DIN 4711.')]));
-    expect(r.befunde.map((b) => b.check)).toEqual(['normOhneAusgabe']);
-    expect(r.ran).toEqual(['normOhneAusgabe']);
+    expect(r.verweise.map((v) => v.ausgabe)).toEqual([null]);
+    expect(r.befunde).toEqual([]);
+    expect(r.ran).toEqual([]);
     expect(r.notRun.map((n) => n.grund)).toEqual(
       Array(4).fill('nicht geprüft: keine eigene Normenliste'),
     );
@@ -95,11 +96,13 @@ describe('Normverweise prüfen', () => {
   it('Vorbemerkungen werden mitgeprüft und als Text benannt', () => {
     const r = qualityCheck({
       positions: [],
-      normen: { weitereTexte: [{ name: 'Vorbemerkungen', text: 'Es gilt die VOB/B.' }] },
+      normen: { liste: list, weitereTexte: [{ name: 'Vorbemerkungen', text: 'Es gilt die VOB/B.' }] },
     });
-    const b = r.befunde.find((x) => x.check === 'normOhneAusgabe');
+    const b = r.befunde.find((x) => x.check === 'normUnbekannt');
     expect(b?.at.positionKey).toBe('text:Vorbemerkungen');
-    expect(b?.text).toBe('Vorbemerkungen: VOB/B ohne Ausgabe');
+    expect(b?.text).toBe('Vorbemerkungen: VOB/B nicht in der eigenen Normenliste');
+    // Without its edition it is no finding of its own (KB4).
+    expect(r.befunde.map((x) => x.check)).toEqual(['normUnbekannt']);
   });
 });
 

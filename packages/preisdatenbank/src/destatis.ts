@@ -1,7 +1,7 @@
 /**
  * The construction price index of the Federal Statistical Office (Destatis, GENESIS-Online table
- * 61261, „Preisindizes für die Bauwirtschaft“), read from a file the planner downloaded himself
- * (0063). LV-Studio ships no index values and goes to no server: a value from the office's own
+ * 61261, „Preisindizes für die Bauwirtschaft“), read from a file the planner downloaded himself.
+ * LV-Studio ships no index values and goes to no server: a value from the office's own
  * download carries its source, a value recalled from memory would be a plausible wrong number.
  *
  * Read: the „Flatfile CSV“ export (ffcsv) — one header line, then one value per line,

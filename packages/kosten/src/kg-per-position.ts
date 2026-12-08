@@ -5,8 +5,8 @@ import { lvFromPositions } from './lv.js';
 import { type AssignmentLevel, type AssignmentEntry, assign } from './assignment.js';
 
 /**
- * The Kostengruppe a position **has** (0054, handoff point 5): what the planner decided, never a
- * proposal. The planner's table of 0028 (`kostenZuordnung`, ebene position / titel / lv) is where
+ * The Kostengruppe a position **has**: what the planner decided, never a
+ * proposal. The planner's assignment table (`kostenZuordnung`, ebene position / titel / lv) is where
  * a KG is stored; this resolves it per position and writes entries into it.
  *
  * A proposal (Kostenberechnung, IFC class, keyword) becomes a position's KG only when the planner

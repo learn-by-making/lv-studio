@@ -1,5 +1,5 @@
 /**
- * Übernehmen und bewerten: a working selection over template positions, and
+ * Übernehmen: a working selection over template positions, and
  * the target structure built from it.
  *
  * The planner marks positions of a template (the office's own LV, a foreign
@@ -103,7 +103,8 @@ function entryFrom(
  * A position proposal for the core, shaped like `PositionProposal` of
  * module-api with one deliberate difference: `quantity` is `null`. The
  * contract's `quantity: number` would force a 0 here, and a 0 from a template
- * is an invented quantity. Decision 0027 lists this as „should move".
+ * is an invented quantity. The contract (or core's merge) needs an „empty
+ * quantity" before these proposals can be merged.
  */
 export interface StructureProposal {
   key: string;

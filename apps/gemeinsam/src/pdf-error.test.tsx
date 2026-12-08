@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DesignFrame } from './design.js';
-import { PdfPreview } from './file-preview.js';
-import { PlanViewer } from './plan-viewer.js';
-import { BARE } from './test-design.js';
+import { DesignFrame } from './controls/design.js';
+import { PdfPreview } from './dock/file-preview.js';
+import { PlanViewer } from './pages/plan-viewer.js';
+import { BARE } from './controls/test-design.js';
 
 // A PDF that does not open shows a sentence and „Erneut versuchen“, never an endless „Lädt …“.
 const opens = vi.hoisted(() => ({ results: [] as (() => Promise<unknown>)[] }));

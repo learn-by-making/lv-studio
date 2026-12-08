@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isBuilt } from '@lv-studio/workflow';
 import { conditionSentence, assess, assessAll } from './condition.js';
 import {
   fromExampleTable,
@@ -554,14 +555,14 @@ describe('Register und Bibliothek', () => {
     expect(readBlockId('eigen:test.block@1.0.0')).toEqual({ id: 'test.block', version: '1.0.0' });
     expect(readBlockId('lv')).toBeNull();
     const d = asBlockDefinition(v1);
-    expect([d.available, d.inputs, d.outputs]).toEqual([true, ['list'], ['positions']]);
+    expect([isBuilt(d), d.inputs, d.outputs]).toEqual([true, ['list'], ['positions']]);
     expect(d.contains?.at(-1)).toContain('Enthält keinen Programmcode');
   });
   it('fehlende Definition: „Baustein fehlt", nicht ausführbar, mit Grund', () => {
     const register = { library: [], project: [] };
     const d = catalogueBlock(register, 'eigen:x.y@2.0.0');
     expect(d?.name).toBe('Baustein fehlt: x.y v2.0.0');
-    expect(d?.available).toBe(false);
+    expect(d && isBuilt(d)).toBe(false);
     expect(missingBlock('lv')).toBeUndefined();
   });
   it('Projektkopie vor Bibliothek; Workflow nimmt nur, was er nutzt', () => {

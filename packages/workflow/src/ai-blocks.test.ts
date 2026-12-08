@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { isBuilt } from './block-status.js';
 import { blockById, blocksByPhase } from './catalogue.js';
+import { aiActive } from './ai-active.js';
 import {
   hardwareHint,
   AI_BLOCK_IDS,
   AI_PROFILES,
-  aiActive,
   vramNeed,
 } from './ai-blocks.js';
 import { addBlock, emptyWorkflow } from './workflow.js';
@@ -15,7 +16,7 @@ describe('AI blocks (0038)', () => {
       const b = blockById(id);
       expect(b, id).toBeDefined();
       // None runs inside the chain: no ports, no runner.
-      expect(b?.available).toBe(false);
+      expect(b && isBuilt(b)).toBe(false);
       expect(b?.inputs).toEqual([]);
       expect(b?.outputs).toEqual([]);
       expect(b?.description).toMatch(/^Rechnet .+\. Verlässt den Rechner: .+\.$/);

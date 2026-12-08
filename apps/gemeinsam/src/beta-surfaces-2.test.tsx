@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Beta surfaces, part 2 on the Lindenhof example, one path each:
+ * Block surfaces, part 2 on the Lindenhof example, one path each:
  * 5. „Mengen zuordnen“: the list with what each position takes, assign (a sum), release, „offen mit
  *    Grund“; „x von y mit Menge“ on the page and in the node's report; quantities without position listed;
  * 6. „Listen → LV“: the four steps — the list, column → field, grouping and quantity, the preview of
@@ -14,14 +14,14 @@ import { arrivedAt, loadExample, trackLastRun, useStack, useStore } from '@lv-st
 import { blockAt, isWorkBlock } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { type Design, DesignFrame } from './design.js';
-import { setNavigator } from './frame.js';
-import { lvTable, lvTableView } from './lv-table.js';
-import { NodeInfo, pageForBlock } from './node.js';
+import { type Design, DesignFrame } from './controls/design.js';
+import { setNavigator } from './dock/frame.js';
+import { lvTable, lvTableView } from './lv/lv-table.js';
+import { NodeInfo, pageForBlock } from './dock/node.js';
 import { SharedPage } from './pages.js';
-import { BARE } from './test-design.js';
+import { BARE } from './controls/test-design.js';
 import { TEXTS } from './texts.js';
-import { standAt } from './workflow-tabs.js';
+import { standAt } from './dock/workflow-tabs.js';
 
 const T_OUT = { timeout: 30000 };
 const ROOT = fileURLToPath(new NodeURL('../../../beispiele/lindenhof/', import.meta.url));

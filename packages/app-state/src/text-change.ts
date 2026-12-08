@@ -4,7 +4,7 @@
  * what would change; writing goes through the table's write path with a reason, like a single edit.
  *
  * Inserting never doubles: where the insertion already stands right there, the place is counted as
- * „schon da" and left alone — the same rule as the equivalence phrase of a product name (0040).
+ * „schon da" and left alone — the same rule as the equivalence phrase of a product name.
  */
 
 export type TextChangeKind = 'dahinter' | 'davor' | 'ersetzen';

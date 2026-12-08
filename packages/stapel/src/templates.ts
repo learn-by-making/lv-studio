@@ -15,9 +15,7 @@ import type { OutputName, PhaseKey, ProjectTemplateKey } from './types.js';
 /**
  * Projektvorlagen: which Spuren a new project gets, and how they are wired.
  *
- * From „LV-Studio 16 - Planung.md“ (Projektvorlagen, Vorschlag) and the scope
- * answers of 21 Oct (decision 0014): most Spuren are built now; Grundlagen
- * (with the Kostenberechnung) and Offene Punkte are project-wide, everything
+ * Grundlagen (with the Kostenberechnung) and Offene Punkte are project-wide, everything
  * else exists once per Gewerk.
  */
 export interface ProjectTemplateDefinition {
@@ -77,14 +75,14 @@ export function chain(name: string, blocks: string[], wires: [string, string][])
 }
 
 /**
- * The Vergabe of a Gewerk (0058): the Preisspiegel over the offers. It reads the Spur's LV,
+ * The Vergabe of a Gewerk: the Preisspiegel over the offers. It reads the Spur's LV,
  * which arrives from the LV-Erstellung through the Zufluss `lv`; the Auftrags-LV is chosen on its
  * page and handed on as `auftrag`.
  */
 const award = () => chain('Vergabe', ['preisspiegel'], []);
 
 /**
- * The starting workflows every template shares (0058). The Bau workflow has none: the
+ * The starting workflows every template shares. The Bau workflow has none: the
  * Abrechnung works on the Spur's own state (contract, Aufmaße, Nachträge, Rechnungen), not on a chain.
  */
 const SHARED_WORKFLOWS: Partial<Record<PhaseKey, () => Workflow>> = { vergabe: award };
@@ -143,7 +141,6 @@ export const PROJECT_TEMPLATES: readonly ProjectTemplateDefinition[] = [
 
 /** The wires between the workflows a new project starts with (Fassung 2). No MZU: bottom-up first. */
 export const LV_CREATION_WIRES: readonly { from: WorkflowKind; to: WorkflowKind; kind: PortKind }[] = [
-  { from: 'planning', to: 'quantities', kind: 'rooms' },
   { from: 'planning', to: 'quantities', kind: 'list' },
   { from: 'positions', to: 'lv-assembly', kind: 'positions' },
   { from: 'quantities', to: 'lv-assembly', kind: 'positions' },

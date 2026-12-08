@@ -5,6 +5,7 @@ import {
   fileKind,
   MIGRATIONS,
   migrate,
+  OLDER_FORMAT_REFUSAL,
   parse,
   StackFormatError,
   serialize,
@@ -303,25 +304,22 @@ describe('the .lvprojekt file', () => {
   it('round-trips through serialize and parse', () => {
     const s = full();
     const text = serialize(s);
-    expect(JSON.parse(text).format).toBe('lvstudio/5');
+    expect(JSON.parse(text).format).toBe('lvstudio/7');
     expect(parse(text)).toEqual(JSON.parse(text));
     expect(serialize(parse(text))).toBe(text);
   });
 
   it('refuses a newer format with a clear German message', () => {
-    const text = serialize({ ...lindenhof(), format: 'lvstudio/6' as 'lvstudio/5' });
+    const text = serialize({ ...lindenhof(), format: 'lvstudio/8' as 'lvstudio/7' });
     expect(() => parse(text)).toThrow(StackFormatError);
-    expect(() => parse(text)).toThrow(/neueren LV-Studio-Version gespeichert.*bis lvstudio\/5/);
+    expect(() => parse(text)).toThrow(/neueren LV-Studio-Version gespeichert.*bis lvstudio\/7/);
   });
 
-  it('reads an lvprojekt/1 file: it gets the four phases, its workflows keep kind and id (0058)', () => {
+  it('refuses a file of a format before lvstudio/7 (lvprojekt/1 … lvstudio/6), and names a doubled phase id', () => {
     const raw = JSON.parse(serialize(lindenhof()));
-    raw.format = 'lvprojekt/1';
-    delete raw.phases;
-    const s = parse(JSON.stringify(raw));
-    expect(s.format).toBe('lvstudio/5');
-    expect(s.phases.map((p) => p.name)).toEqual(['LV-Erstellung', 'Vergabe', 'Bau', 'projektweit']);
-    expect(s.tracks.map((x) => x.id)).toEqual(raw.tracks.map((x: { id: string }) => x.id));
+    for (const format of ['lvprojekt/1', 'lvprojekt/4', 'lvstudio/5', 'lvstudio/6']) {
+      expect(() => parse(JSON.stringify({ ...raw, format }))).toThrow(OLDER_FORMAT_REFUSAL);
+    }
     const broken = JSON.parse(serialize(lindenhof()));
     broken.phases = [{ id: 'a', name: 'A', order: 1 }, { id: 'a', name: 'B', order: 2 }];
     expect(() => parse(JSON.stringify(broken))).toThrow(/doppelte Phasen-Id/);
@@ -347,7 +345,7 @@ describe('the .lvprojekt file', () => {
   });
 
   it('migrate has a version table and leaves the current format alone', () => {
-    expect(MIGRATIONS.map((m) => `${m.from} → ${m.to}`)).toEqual(['lvprojekt/1 → lvprojekt/2', 'lvprojekt/2 → lvprojekt/3', 'lvprojekt/3 → lvprojekt/4', 'lvprojekt/4 → lvstudio/5']);
+    expect(MIGRATIONS.map((m) => `${m.from} → ${m.to}`)).toEqual(['lvprojekt/1 → lvprojekt/2', 'lvprojekt/2 → lvprojekt/3', 'lvprojekt/3 → lvprojekt/4', 'lvprojekt/4 → lvstudio/5', 'lvstudio/5 → lvstudio/6']);
     const raw = JSON.parse(serialize(lindenhof()));
     expect(migrate(raw)).toBe(raw);
     expect(() => migrate({ ...raw, format: 'gaeb/3' })).toThrow(
@@ -368,11 +366,11 @@ describe('the .lvprojekt file', () => {
     expect(s.name).toBe('Bürohaus Lindenhof');
     expect(s.trades).toEqual([{ id: 'bodenbelag', name: 'Bodenbelag' }]);
     expect(s.tracks).toHaveLength(1);
-    expect(s.format).toBe('lvstudio/5');
+    expect(s.format).toBe('lvstudio/7');
     expect(s.tracks[0]).toMatchObject({ id: 'bodenbelag/lv-erstellung', phase: 'lv-erstellung', content: gbn });
     expect(s.tracks[0]?.workflow.blocks.map((b) => [b.id, b.config.kind])).toEqual([['wf-quantities', 'quantities']]);
     const inside = s.tracks[0]?.workflow.blocks[0]?.config.workflow as { blocks: { definition: string }[] };
-    expect(inside.blocks.map((b) => b.definition)).toEqual(['raumliste', 'flaechengewerke', 'lv']);
+    expect(inside.blocks.map((b) => b.definition)).toEqual(['liste', 'flaechengewerke', 'lv']);
     expect(s.log[0]?.what).toMatch(
       /^Einzelprojekt „Lindenhof\.gbn“ \(gbn\/\d+\) als Projekt mit einem Workflow geöffnet$/,
     );

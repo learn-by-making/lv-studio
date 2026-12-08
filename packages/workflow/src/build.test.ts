@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildName } from './build.js';
-import { AI_BLOCKS, AI_PROFILES, aiActive } from './ai-blocks.js';
+import { aiActive } from './ai-active.js';
+import { AI_PROFILES } from './ai-blocks.js';
+import { AI_BLOCKS } from './blocks/index.js';
 import { runWorkflow } from './run.js';
 import type { Workflow } from './workflow.js';
 
-/** 0049 superseded by 0065 (06.11.2026): AGPL-3.0-or-later, one build, nothing locked. */
+/** AGPL-3.0-or-later, one build, nothing locked. */
 describe('ein Build (0065)', () => {
   it('der Build heißt LV-Studio, ohne „Plus“', () => {
     expect(buildName()).toBe('LV-Studio');
@@ -17,7 +19,8 @@ describe('ein Build (0065)', () => {
   });
 
   it('KI bleibt experimentell und aus: kein Chat ohne KI-Baustein, Chat nur mit einem Baustein in Vorschau', () => {
-    for (const k of AI_BLOCKS) expect(k.maturity, k.id).toBe('experimental');
+    // No AI block is a link of the chain: none is built in the catalogue's sense.
+    for (const k of AI_BLOCKS) expect(k.status, k.id).toBe('planned');
     const empty = aiActive({ blocks: [], connections: [] } as unknown as Workflow);
     expect(empty.active).toBe(false);
     expect(empty.chatPossible).toBe(false);

@@ -31,7 +31,7 @@ export function sourceLoaded(source: SourceRef): Promise<SourceLoaded> {
 }
 
 /**
- * After opening a project or switching the Gewerk: calculate as before, or, when inputs were loaded
+ * After opening a project or switching the Gewerk: calculate in full, or, when inputs were loaded
  * since the last update (`pendingSources`), read only those and keep the saved LV. `null`: nothing
  * to run. See `runOnOpenWith`.
  */

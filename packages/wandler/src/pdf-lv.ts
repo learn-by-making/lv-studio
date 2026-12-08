@@ -5,11 +5,11 @@ import { LV_COLUMNS } from './gaeb.js';
 import type { Message, Column, ConvertedTable, ConverterResult, CellValue } from './types.js';
 
 /**
- * An LV printed as PDF → LV table (0042), from the text of its pages.
+ * An LV printed as PDF → LV table, from the text of its pages.
  *
  * Pure: it takes the pieces of text with their position (what a PDF content
  * stream says: „this string at x, y"), so it can be tested without a file
- * and fed by any reader. `@lv-studio/wandler/drehscheibe` reads the PDF.
+ * and fed by any reader. `@lv-studio/drehscheibe` reads the PDF.
  *
  * How a printed LV is read, and what is never guessed:
  *  - Lines are pieces whose baselines lie within 2 pt.
@@ -546,7 +546,7 @@ export function pdfPagesToLv(
 
     // Positionsart word above the short text.
     let kindWord: string | null = null;
-    // Our PDF also prints „Zulage zu …" / „Ausführung wie AB …" below it (0047).
+    // Our PDF also prints „Zulage zu …" / „Ausführung wie AB …" below it.
     while (textLines[0] && POSITION_KIND_RE.test(textLines[0].text)) {
       const line = (textLines.shift() as { text: string }).text;
       kindWord = kindWord === null ? line : `${kindWord} · ${line}`;

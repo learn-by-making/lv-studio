@@ -91,8 +91,8 @@ export interface ChecklistInput {
   rundreise?: RoundTrip | null;
   /**
    * The sync state from the exchange log. A return from the AVA that differs from a value set by
-   * hand is a conflict too, even though it is not stored on the position (22 Oct 2026: the
-   * checklist said „keine offenen Konflikte" while the LV showed one).
+   * hand is a conflict too, even though it is not stored on the position: otherwise
+   * the checklist would say „keine offenen Konflikte" while the LV shows one.
    */
   synchron?: { zeilen: readonly { oz: string; status: string }[] } | null;
   /** Stop the dispatch on „auffällig“. Default: report only. */

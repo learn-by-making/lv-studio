@@ -1,7 +1,7 @@
 import type { ModuleMemory, Workflow } from '@lv-studio/workflow';
 
 /**
- * The project as a stack of Spuren (decision 0014).
+ * The project as a stack of Spuren.
  *
  * A project is not one workflow. Per Gewerk there is a stack of Spuren that
  * run at the same time and feed each other in a fixed order: Grundlagen →
@@ -15,8 +15,13 @@ import type { ModuleMemory, Workflow } from '@lv-studio/workflow';
  * don't rename.
  */
 
-/** The project file's format (`lvstudio/5`: the number goes on from `lvprojekt/4`). */
-export const STACK_FORMAT = 'lvstudio/5' as const;
+/**
+ * The project file's format (the number goes on from `lvprojekt/4`). `lvstudio/7` (KA2, 08.12.2026):
+ * every table is one Datenart Liste and one block „Liste“; Raumliste, Türliste, Einbauten,
+ * „Excel → Tabelle“, Leitfabrikat-Liste and „Kostenberechnung lesen“ are gone. An older file is
+ * refused, not migrated (june, 08.12.2026: there are no old projects).
+ */
+export const STACK_FORMAT = 'lvstudio/7' as const;
 
 export type PhaseKey =
   /**
@@ -38,7 +43,7 @@ export type PhaseKey =
   | 'offen';
 
 /**
- * A phase of the work (0058): LV-Erstellung, Vergabe, Bau, and what is project-wide. It
+ * A phase of the work: LV-Erstellung, Vergabe, Bau, and what is project-wide. It
  * groups workflows; a workflow belongs to the phase it was put into (`Track.phaseId`), else to
  * its kind's (`processPhaseOfTrack`). The project file keeps the list, so an office can name and
  * order them; the app edits it through `phases-edit.ts` (create, rename, move,
@@ -52,9 +57,9 @@ export interface ProcessPhase {
 
 /**
  * Whether a phase exists once for the project or once per Gewerk.
- * Grundlagen (including the Kostenberechnung, decided 21 Oct) and Offene
+ * Grundlagen (including the Kostenberechnung) and Offene
  * Punkte are project-wide. Übergeordnete Positionen are **a title inside each
- * Gewerk's LV**, not an LV of their own (decided 21 Oct), so that phase is
+ * Gewerk's LV**, not an LV of their own, so that phase is
  * per Gewerk.
  */
 export type PhaseScope = 'projekt' | 'gewerk';
@@ -72,7 +77,7 @@ export interface PhaseDefinition {
   scope: PhaseScope;
   /** The default steps of this phase's Fahrplan. A workflow may add more. */
   steps: PhaseStep[];
-  /** The long name from v16 („Produkte & Neutralisierung“), for headings. */
+  /** The long name („Produkte & Neutralisierung“), for headings. */
   langLabel?: string;
 }
 
@@ -117,10 +122,17 @@ export interface Track {
   /** The workflow's kind. Without `phaseId` it also says the phase (`PROCESS_PHASE_OF`). */
   phase: PhaseKey;
   /**
-   * The phase (`ProcessPhase.id`) this workflow was put into, when it is not its kind's (P1b,
-   * 05.11.2026). Missing: the kind's phase. Set through `setWorkflowPhase`.
+   * The phase (`ProcessPhase.id`) this workflow was put into, when it is not its kind's.
+   * Missing: the kind's phase. Set through `setWorkflowPhase`. Never stored on an LV-Erstellung,
+   * whose phase is its kind's always (`phaseIdOfTrack`).
    */
   phaseId?: string;
+  /**
+   * The phase is locked („gesperrt“, `lvstudio/6`): `setWorkflowPhase` refuses to move the workflow.
+   * Missing: not locked. Set and cleared through `setWorkflowPhaseLock`. An LV-Erstellung is locked
+   * by its kind whatever this says (`phaseLockOf`).
+   */
+  phaseLocked?: boolean;
   /** `null` for project-wide phases. */
   trade: string | null;
   name: string;
@@ -307,7 +319,7 @@ export interface ProjectStack {
   id: string;
   name: string;
   template: ProjectTemplateKey;
-  /** The phases the workflows are grouped in (0058), since `lvprojekt/2`. */
+  /** The phases the workflows are grouped in, since `lvprojekt/2`. */
   phases: ProcessPhase[];
   trades: Trade[];
   tracks: Track[];
@@ -320,13 +332,13 @@ export interface ProjectStack {
     dates?: unknown;
     bimCheck?: unknown;
     filing?: unknown;
-    /** The Grundlagenregister (`@lv-studio/plaene` Register), project-wide (0040). */
+    /** The Grundlagenregister (`@lv-studio/plaene` Register), project-wide. */
     register?: unknown;
-    /** The Postfach (`@lv-studio/post`, lvstudio-post/1), project-wide (0040). */
+    /** The Postfach (`@lv-studio/post`, lvstudio-post/1), project-wide. */
     mailbox?: unknown;
-    /** What a plan from Bauablauf-Studio brought beside the schedule: Soll/Ist, the planner's lead times, its cost file (0061). */
+    /** What a plan from Bauablauf-Studio brought beside the schedule: Soll/Ist, the planner's lead times, its cost file. */
     constructionPlan?: unknown;
-    /** The project's part of the index chain (`ProjektIndexwahl` of `@lv-studio/preisdatenbank`, 4d3). */
+    /** The project's part of the index chain (`ProjektIndexwahl` of `@lv-studio/preisdatenbank`). */
     priceIndex?: unknown;
   };
   /** Spur hints („Hinweise“). Optional so older files stay valid. */
@@ -342,7 +354,7 @@ export interface ProjectStack {
    */
   inputNamePattern?: string;
   /**
-   * Module switches per project (decision 0025): module id → on/off. A module
+   * Module switches per project: module id → on/off. A module
    * not listed is on. Optional so older files stay valid.
    */
   modules?: Record<string, boolean>;

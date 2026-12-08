@@ -1,14 +1,16 @@
 /**
- * Ausgabe-Bausteine: one block per data kind that writes
- * a file out of the net, like TouchDesigner's „Movie File Out“ — GAEB (`tabelle-gaeb`), PDF
- * (`pdf-schreiben`), Tabelle (`weitere-formate`), Austausch (`austausch-schreiben`) and Bericht
- * (`bericht-schreiben`). The format is chosen in the block's config (`format`).
+ * Ausgabe-Bausteine: blocks that write
+ * a file out of the net, like TouchDesigner's „Movie File Out“ — the LV („LV ausgeben“,
+ * `lv-ausgeben`, the formats ticked in its config `formats`) and the findings („Bericht schreiben“,
+ * `bericht-schreiben`, one format in its config `format`).
  *
- * **A run writes nothing.** The runner says what would be written and keeps what arrived on its
- * wire (`AusgabeVorbereitet`); only the button „Schreiben“ (`ausgabeSchreiben` in the store) writes,
- * with the exporter the rest of the app uses — the Export-Station's for GAEB, PDF and CSV, the
- * page's for Excel and Word, the command line's for `lvstudio-lv/1`, the Wandler's table writers for
- * a report. Never a second path, never in the background.
+ * **A run writes nothing to the project.** The runner says what would be written and keeps what
+ * arrived on its wire (`OutputPrepared`, one per ticked format); the result files of the run
+ * (`resultFilesOf`) are made from it, one per ticked format, and only the button „Schreiben“
+ * (`outputWrite` in the store) puts a file into the project, with the exporter the rest of the app
+ * uses — the Export-Station's for GAEB, PDF and CSV, the page's for Excel and Word, the command
+ * line's for `lvstudio-lv/1`, the Wandler's table writers for a report. Never a second path, never
+ * in the background.
  */
 import { SEVERITY_LABEL } from '@lv-studio/check';
 import type { GenerationResult } from '@lv-studio/core';
@@ -16,14 +18,8 @@ import type { Position, Title } from '@lv-studio/lv-model';
 import type { ConvertedTable, CellValue } from '@lv-studio/wandler';
 import { type Bundle, valuesOf } from '@lv-studio/workflow';
 
-/** The five Ausgabe-Bausteine, one per data kind. */
-export const OUTPUT_BLOCKS = [
-  'tabelle-gaeb',
-  'pdf-schreiben',
-  'weitere-formate',
-  'austausch-schreiben',
-  'bericht-schreiben',
-] as const;
+/** The Ausgabe-Bausteine: the LV and the findings. */
+export const OUTPUT_BLOCKS = ['lv-ausgeben', 'bericht-schreiben'] as const;
 export type OutputBlockId = (typeof OUTPUT_BLOCKS)[number];
 
 export function isOutputBlock(id: string): id is OutputBlockId {
@@ -35,6 +31,8 @@ export interface OutputFormat {
   id: string;
   label: string;
   geplant?: string;
+  /** The words for the result file's name (`{art}`), where one block writes several formats. */
+  art?: string;
 }
 
 export interface OutputFormate {
@@ -44,15 +42,16 @@ export interface OutputFormate {
 
 /**
  * The formats per block. Planned formats stand in the list with their reason — a format the
- * exporter cannot write is said, never quietly left out (planned blocks are never hidden).
+ * exporter cannot write is said, never quietly left out (planned blocks are never hidden). The
+ * formats of „LV ausgeben“ are those GAEB, PDF, Tabelle and Austausch schreiben had (KA2.4).
  */
 export const OUTPUT_FORMATE: Readonly<Record<OutputBlockId, OutputFormate>> = {
-  'tabelle-gaeb': {
+  'lv-ausgeben': {
     standard: 'x83',
     formate: [
-      { id: 'x81', label: 'X81 Leistungsbeschreibung' },
-      { id: 'x82', label: 'X82 Kostenanschlag (mit Preisen)' },
-      { id: 'x83', label: 'X83 Angebotsaufforderung' },
+      { id: 'x81', label: 'X81 Leistungsbeschreibung', art: 'LV X81' },
+      { id: 'x82', label: 'X82 Kostenanschlag (mit Preisen)', art: 'LV X82' },
+      { id: 'x83', label: 'X83 Angebotsaufforderung', art: 'LV X83' },
       {
         id: 'x84',
         label: 'X84 Angebot',
@@ -70,28 +69,17 @@ export const OUTPUT_FORMATE: Readonly<Record<OutputBlockId, OutputFormate>> = {
         label: 'DA11 Aufmaß',
         geplant: 'DA11 schreibt LV-Studio noch nicht; das Aufmaß bleibt in der Abrechnung.',
       },
-    ],
-  },
-  'pdf-schreiben': {
-    standard: 'bieter',
-    formate: [
-      { id: 'bieter', label: 'Bieter-PDF (ohne Preise)' },
-      { id: 'bepreist', label: 'LV-PDF bepreist' },
-    ],
-  },
-  'weitere-formate': {
-    standard: 'excel-lv',
-    formate: [
-      { id: 'excel-lv', label: 'Excel-LV (unbepreist, mit Marker zum Zurücklesen)' },
-      { id: 'excel-lv-preise', label: 'Excel-LV bepreist' },
-      { id: 'csv', label: 'Mengenermittlung (CSV)' },
-      { id: 'word-lv', label: 'Word-LV' },
-    ],
-  },
-  'austausch-schreiben': {
-    standard: 'lvstudio-lv/1',
-    formate: [
-      { id: 'lvstudio-lv/1', label: 'lvstudio-lv/1 (für Bauablauf-Studio und andere Werkzeuge)' },
+      { id: 'bieter', label: 'Bieter-PDF (ohne Preise)', art: 'LV PDF' },
+      { id: 'bepreist', label: 'LV-PDF bepreist', art: 'LV PDF bepreist' },
+      { id: 'excel-lv', label: 'Excel-LV (unbepreist, mit Marker zum Zurücklesen)', art: 'LV Excel' },
+      { id: 'excel-lv-preise', label: 'Excel-LV bepreist', art: 'LV Excel bepreist' },
+      { id: 'csv', label: 'Mengenermittlung (CSV)', art: 'Mengenermittlung' },
+      { id: 'word-lv', label: 'Word-LV', art: 'LV Word' },
+      {
+        id: 'lvstudio-lv/1',
+        label: 'lvstudio-lv/1 (für Bauablauf-Studio und andere Werkzeuge)',
+        art: 'LV Austausch',
+      },
     ],
   },
   'bericht-schreiben': {
@@ -107,6 +95,38 @@ export const OUTPUT_FORMATE: Readonly<Record<OutputBlockId, OutputFormate>> = {
     ],
   },
 };
+
+/**
+ * The formats ticked at „LV ausgeben“ (config `formats`), in the order of `OUTPUT_FORMATE`, an
+ * unknown id at the end; without the key the block's standard (X83, as „GAEB schreiben“ had). An
+ * empty list stays empty: nothing ticked is said by the run, never filled in.
+ */
+export function tickedFormats(config: Record<string, unknown>): string[] {
+  const def = OUTPUT_FORMATE['lv-ausgeben'];
+  if (!Array.isArray(config.formats)) return [def.standard];
+  const ids = [...new Set(config.formats.filter((f): f is string => typeof f === 'string'))];
+  const order = (id: string) => {
+    const i = def.formate.findIndex((f) => f.id === id);
+    return i < 0 ? def.formate.length : i;
+  };
+  return ids.sort((a, b) => order(a) - order(b));
+}
+
+/** The config of „LV ausgeben“ with `id` ticked or not. */
+export function tickFormat(config: Record<string, unknown>, id: string, on: boolean): { formats: string[] } {
+  const now = tickedFormats(config).filter((f) => f !== id);
+  return { formats: tickedFormats({ formats: on ? [...now, id] : now }) };
+}
+
+/**
+ * The Export-Station's format a ticked format of „LV ausgeben“ is written in, or undefined (Excel,
+ * Word, the exchange file and the planned ones are not the station's).
+ */
+export function stationFormatOf(id: string): 'x81' | 'x82' | 'x83' | 'pdf' | 'csv' | undefined {
+  if (id === 'x81' || id === 'x82' || id === 'x83' || id === 'csv') return id;
+  if (id === 'bieter' || id === 'bepreist') return 'pdf';
+  return undefined;
+}
 
 /** The chosen format (config `format`, else the block's standard) and why it cannot be written. */
 export function outputFormatChoice(
@@ -144,8 +164,6 @@ export interface OutputPrepared {
   format: string;
   formatLabel: string;
   lv?: OutputLv;
-  /** A file already built in memory (a GAEB file from a list); written as it is. */
-  file?: { name: string; content: string | Uint8Array; mime: string };
   /** The findings as a table („Bericht schreiben“). */
   findings?: ConvertedTable;
   report: string[];
@@ -177,28 +195,40 @@ export function lvAtInput(
   };
 }
 
-/** The payload of an LV Ausgabe; throws (the block's reason) when no position arrived. */
-export function lvOutput(
-  block: OutputBlockId,
+/**
+ * The payloads of „LV ausgeben“, one per ticked format (`tickedFormats`); throws (the block's
+ * reason) when no position arrived or no format is ticked. A planned or unknown format is prepared
+ * with its lock, so the run and the result files say why it is not written.
+ */
+export function lvOutputs(
   instance: { id: string; config: Record<string, unknown> },
   lv: OutputLv,
-): OutputPrepared {
+): OutputPrepared[] {
   const n = lv.positions.filter((p) => !p.flags.isRemoved).length;
   if (n === 0) throw new Error('Kein LV angekommen.');
-  const { format, sperre: lock } = outputFormatChoice(block, instance.config);
-  return {
-    kind: 'ausgabe',
-    block: instance.id,
-    outputBlock: block,
-    format: format.id,
-    formatLabel: format.label,
-    lv,
-    report: [
-      `${n} Positionen${lv.readFrom ? ` (gelesen aus ${lv.readFrom})` : ''} — ${format.label}.`,
-      lock ?? 'Wird erst mit „Schreiben“ geschrieben.',
-    ],
-    lock,
-  };
+  const ticked = tickedFormats(instance.config);
+  if (ticked.length === 0) throw new Error('Kein Format angehakt — in der Einstellung mindestens ein Format wählen.');
+  const def = OUTPUT_FORMATE['lv-ausgeben'];
+  return ticked.map((id) => {
+    const format = def.formate.find((f) => f.id === id);
+    const lock = format
+      ? (format.geplant ?? null)
+      : `Format „${id}“ gibt es hier nicht (${def.formate.map((f) => f.id).join(', ')}).`;
+    const label = format?.label ?? id;
+    return {
+      kind: 'ausgabe',
+      block: instance.id,
+      outputBlock: 'lv-ausgeben',
+      format: id,
+      formatLabel: label,
+      lv,
+      report: [
+        `${n} Positionen${lv.readFrom ? ` (gelesen aus ${lv.readFrom})` : ''} — ${label}.`,
+        lock ?? 'Ins Projekt erst mit „Schreiben“.',
+      ],
+      lock,
+    } satisfies OutputPrepared;
+  });
 }
 
 /* ---------------------------------------------------------------- Bericht */
@@ -348,17 +378,24 @@ export function reportOutput(
   };
 }
 
-/** The prepared payload of a block instance in a run's outputs, or `null` (did not run). */
-export function outputFromRun(
+/** Every prepared payload of a block instance in a run's outputs (one per ticked format). */
+export function outputsFromRun(
   values: readonly unknown[] | undefined,
   blockId: string,
-): OutputPrepared | null {
-  const p = (values ?? []).filter(
+): OutputPrepared[] {
+  return (values ?? []).filter(
     (w): w is OutputPrepared =>
       typeof w === 'object' &&
       w !== null &&
       (w as { kind?: unknown }).kind === 'ausgabe' &&
       (w as OutputPrepared).block === blockId,
   );
-  return p.at(-1) ?? null;
+}
+
+/** The last prepared payload of a block instance in a run's outputs, or `null` (did not run). */
+export function outputFromRun(
+  values: readonly unknown[] | undefined,
+  blockId: string,
+): OutputPrepared | null {
+  return outputsFromRun(values, blockId).at(-1) ?? null;
 }

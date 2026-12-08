@@ -19,14 +19,14 @@ import { addBlock, connect, defaultWorkflow, emptyWorkflow, type Workflow } from
 
 /** A runner that announces itself on every output port of its definition. */
 function echo(value: unknown): Runners[string] {
-  return ({ instance }) => ({ rooms: [`${instance.id}:${value}`] });
+  return ({ instance }) => ({ list: [`${instance.id}:${value}`] });
 }
 
 const RUNNERS: Runners = {
-  raumliste: echo('rooms'),
-  bim: echo('model'),
+  liste: echo('list'),
+  'modell-liste': echo('model'),
   flaechengewerke: ({ inputs }) => ({
-    positions: [`from(${valuesOf<string>(inputs, 'rooms').join('+')})`],
+    positions: [`from(${valuesOf<string>(inputs, 'list').join('+')})`],
   }),
   lv: ({ inputs }) => ({ lv: [`lv(${valuesOf<string>(inputs, 'positions').join('+')})`] }),
 };
@@ -41,13 +41,13 @@ function build(blocks: string[], wires: [string, string][]): Workflow {
 describe('the default chain', () => {
   it('runs every block, in order', async () => {
     const report = await runWorkflow(defaultWorkflow(), RUNNERS);
-    expect(report.ran).toEqual(['raumliste', 'flaechengewerke', 'lv']);
+    expect(report.ran).toEqual(['liste', 'flaechengewerke', 'lv']);
     expect(report.skipped).toEqual([]);
   });
 
   it('carries the values along the wires', async () => {
     const report = await runWorkflow(defaultWorkflow(), RUNNERS);
-    expect(collect<string>(report, 'lv')).toEqual(['lv(from(raumliste:rooms))']);
+    expect(collect<string>(report, 'lv')).toEqual(['lv(from(liste:list))']);
   });
 });
 
@@ -58,10 +58,10 @@ describe('two sources into one generator', () => {
    * one happened to be looked at last.
    */
   const workflow = build(
-    ['raumliste', 'bim', 'flaechengewerke', 'lv'],
+    ['liste', 'modell-liste', 'flaechengewerke', 'lv'],
     [
-      ['raumliste', 'flaechengewerke'],
-      ['bim', 'flaechengewerke'],
+      ['liste', 'flaechengewerke'],
+      ['modell-liste', 'flaechengewerke'],
       ['flaechengewerke', 'lv'],
     ],
   );
@@ -69,37 +69,37 @@ describe('two sources into one generator', () => {
   it('gives the generator both inputs', async () => {
     const report = await runWorkflow(workflow, RUNNERS);
     expect(valuesOf<string>(report.outputs.get('flaechengewerke'), 'positions')).toEqual([
-      'from(raumliste:rooms+bim:model)',
+      'from(liste:list+modell-liste:model)',
     ]);
   });
 
   it('runs both sources before the generator', async () => {
     const report = await runWorkflow(workflow, RUNNERS);
-    expect(report.ran.indexOf('flaechengewerke')).toBeGreaterThan(report.ran.indexOf('bim'));
+    expect(report.ran.indexOf('flaechengewerke')).toBeGreaterThan(report.ran.indexOf('modell-liste'));
   });
 });
 
 describe('two generators into one LV', () => {
   it('collects both sets of positions', async () => {
     let workflow = build(
-      ['raumliste', 'flaechengewerke', 'lv'],
-      [['raumliste', 'flaechengewerke']],
+      ['liste', 'flaechengewerke', 'lv'],
+      [['liste', 'flaechengewerke']],
     );
     workflow = addBlock(workflow, 'flaechengewerke').workflow;
-    workflow = connect(workflow, 'raumliste', 'flaechengewerke-2');
+    workflow = connect(workflow, 'liste', 'flaechengewerke-2');
     workflow = connect(workflow, 'flaechengewerke', 'lv');
     workflow = connect(workflow, 'flaechengewerke-2', 'lv');
 
     const report = await runWorkflow(workflow, RUNNERS);
     expect(collect<string>(report, 'lv')).toEqual([
-      'lv(from(raumliste:rooms)+from(raumliste:rooms))',
+      'lv(from(liste:list)+from(liste:list))',
     ]);
   });
 });
 
 describe('what does not run, and why', () => {
   it('skips a block that is not available yet, and names it', async () => {
-    const workflow = build(['raumliste', 'qualitaetspruefung'], []);
+    const workflow = build(['liste', 'qualitaetspruefung'], []);
     const report = await runWorkflow(workflow, RUNNERS);
     expect(report.skipped.map((entry) => entry.id)).toEqual(['qualitaetspruefung']);
     expect(report.skipped[0]?.reason).toContain('noch nicht verfügbar');
@@ -109,7 +109,7 @@ describe('what does not run, and why', () => {
   it('distinguishes "no runner wired up" from "not available"', async () => {
     // The catalogue says the block works; this build has nothing for it. That
     // is a different sentence, and the planner can act on exactly one of them.
-    const report = await runWorkflow(defaultWorkflow(), { raumliste: echo('rooms') });
+    const report = await runWorkflow(defaultWorkflow(), { liste: echo('list') });
     const generator = report.skipped.find((entry) => entry.id === 'flaechengewerke');
     expect(generator?.reason).toContain('keine Ausführung hinterlegt');
   });
@@ -123,7 +123,7 @@ describe('what does not run, and why', () => {
     const report = await runWorkflow(workflow, {
       ...RUNNERS,
       flaechengewerke: ({ inputs }) => {
-        if (valuesOf<string>(inputs, 'rooms').length === 0) {
+        if (valuesOf<string>(inputs, 'list').length === 0) {
           throw new Error('Keine Räume angekommen.');
         }
         return { positions: ['x'] };
@@ -159,7 +159,7 @@ describe('what does not run, and why', () => {
   });
 
   it('prefers "cannot run at all" over "nothing arrived"', async () => {
-    const report = await runWorkflow(defaultWorkflow(), { raumliste: echo('rooms') });
+    const report = await runWorkflow(defaultWorkflow(), { liste: echo('list') });
     const lv = report.skipped.find((entry) => entry.id === 'lv');
     expect(lv?.reason).toContain('keine Ausführung hinterlegt');
     expect(lv?.upstream).toBe(false);
@@ -169,24 +169,24 @@ describe('what does not run, and why', () => {
     // The case the first version got wrong: an empty model block must not stop
     // a generator that has a perfectly good room list.
     const workflow = build(
-      ['raumliste', 'bim', 'flaechengewerke', 'lv'],
+      ['liste', 'modell-liste', 'flaechengewerke', 'lv'],
       [
-        ['raumliste', 'flaechengewerke'],
-        ['bim', 'flaechengewerke'],
+        ['liste', 'flaechengewerke'],
+        ['modell-liste', 'flaechengewerke'],
         ['flaechengewerke', 'lv'],
       ],
     );
     const report = await runWorkflow(workflow, {
       ...RUNNERS,
-      bim: () => {
+      'modell-liste': () => {
         throw new Error('Kein Modell geladen.');
       },
     });
 
-    expect(report.ran).toEqual(['raumliste', 'flaechengewerke', 'lv']);
-    expect(report.skipped.map((entry) => entry.id)).toEqual(['bim']);
+    expect(report.ran).toEqual(['liste', 'flaechengewerke', 'lv']);
+    expect(report.skipped.map((entry) => entry.id)).toEqual(['modell-liste']);
     // And the generator saw only what really arrived.
-    expect(collect<string>(report, 'lv')).toEqual(['lv(from(raumliste:rooms))']);
+    expect(collect<string>(report, 'lv')).toEqual(['lv(from(liste:list))']);
   });
 
   it('does not let one failing block take the whole run down', async () => {
@@ -196,7 +196,7 @@ describe('what does not run, and why', () => {
         throw new Error('Regelwert fehlt');
       },
     });
-    expect(report.ran).toEqual(['raumliste']);
+    expect(report.ran).toEqual(['liste']);
     expect(report.skipped.find((entry) => entry.id === 'flaechengewerke')?.reason).toBe(
       'Regelwert fehlt',
     );
@@ -239,13 +239,13 @@ describe('inputsFor', () => {
   it('only passes on what the target has a port for', async () => {
     // The generator emits `positions`; a block that takes only `rooms` must
     // not see them appear from nowhere.
-    const workflow = build(['raumliste', 'flaechengewerke'], [['raumliste', 'flaechengewerke']]);
+    const workflow = build(['liste', 'flaechengewerke'], [['liste', 'flaechengewerke']]);
     const outputs = new Map<string, Bundle>([
-      ['raumliste', { rooms: ['a'], lv: ['should not travel'] }],
+      ['liste', { list: ['a'], lv: ['should not travel'] }],
     ]);
     const block = workflow.blocks.find((entry) => entry.id === 'flaechengewerke');
     const inputs = inputsFor(workflow, block as never, outputs);
-    expect(inputs).toEqual({ rooms: ['a'] });
+    expect(inputs).toEqual({ list: ['a'] });
   });
 
   it('is empty for a block with nothing feeding it', () => {

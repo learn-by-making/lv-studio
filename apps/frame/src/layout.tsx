@@ -7,15 +7,15 @@
  * windows' contents (`TabStrip` in „Stationen“, `NetMapView`, `KitGraph`, `LvGridProperties`), the
  * status line (`StatusLine`) and the command palette (`CommandPalette`) are all in
  * `@lv-studio/gemeinsam`. What is here: which windows there are and where each may dock,
- * the top bar (the menu „LV-Studio ▾“; the LV with its list, the
- * Workflow tabs (the shared `TopTabs`) and the plus behind them at the left (it also loads whole
- * Workflows from the palette or a palette file); at the right „Hinweise“ (the shared `Notices`), the
- * search, the four window
- * switches, light/dark and the full-screen sign; one row that never overlaps, frame.css says in which
- * order its pieces give way), „Stationen | Kategorie“ in the title line of „Stationen“,
- * „Beispiel-Oberfläche“ at the right end of the status line, how a jump is shown (the navigator), the start
- * without a project, and the CSS (`frame.css`, the skin „Bogen“ by day and in the evening, and
- * `lv-grid.css`, the grid's Excel look).
+ * the top bar (☰, the menu, with the LV list until the Projekt-Browser; the program's name; the
+ * Workflow tabs (the shared `TopTabs`) and the plus behind them (it also loads whole Workflows from
+ * the palette or a palette file); at the right Fahrplan and Baukasten, undo, redo and save,
+ * light/dark and the full-screen sign), the two side rails (the shared `Rail`: at the left Workflow,
+ * Dateien and Offene Punkte; at the right Eigenschaften, then Suche, Verlauf, „Hinweise“ (the shared
+ * `Notices`) and Info), „Stationen | Kategorie“ in the title line of the Workflow's window, the status
+ * line (VE and LP; the Beta mark and „Beispiel-Oberfläche“ at its right end), how a jump is shown
+ * (the navigator), the start without a project, and the CSS (`frame.css`, the skin „Standard“ by
+ * day and in the evening, and `lv-grid.css`, the grid's Excel look).
  *
  * The words on screen: the track is the Workflow („LV-Erstellung“), a Workflow node is a
  * Station, a block inside is a Baustein, the station groups are `input`, `data`, `work`, `output`, a
@@ -25,8 +25,13 @@
  * light/dark are the frame's own (light/dark: `data-frame-theme` on `<html>`, remembered under
  * `lvs.frame.theme`, `?theme=dark` for a review link).
  */
+import './skin-standard.css';
 import './frame.css';
 import './lv-grid.css';
+// The other skins after Standard: each one's day outweighs Standard's evening by coming later.
+import './skin-system-os.css';
+import './skin-system-ms.css';
+import './skin-architekt.css';
 import {
   EXAMPLE_PROJECTS,
   type ExampleId,
@@ -38,6 +43,11 @@ import {
   type NavWorkflow,
   navigationModel,
   type PaletteResult,
+  connectProjectFolder,
+  download,
+  folderSupported,
+  projectDownloadName,
+  useProjectFolder,
   tradeSwitch,
   usePalette,
   useStack,
@@ -46,41 +56,55 @@ import {
   workflowTabsOf,
 } from '@lv-studio/app-state';
 import {
-  AboutLvStudio,
-  activeLvWorkflow,
-  currentStation,
-  navigationNow,
-  FilePreviewWindows,
-  LV_STUDIO_VERSION,
-  CommandPalette,
   createTrade,
-  DesignFrame,
-  type Dock,
-  type DockConfig,
-  DockFrame,
   emptyProject,
-  KIT_WINDOW_ID,
-  KitGraph,
-  LvGrid,
-  LoadedStands,
-  LvGridProperties,
-  LvStationPage,
   loadDemo,
   loadExampleFiles,
-  lvGrid,
-  navigate,
-  Notices,
   openTarget,
   openWorkflow,
   PAGES,
-  PROPERTIES_WINDOW_ID,
   pageForStation,
   readProjectFile,
   repeat,
   SharedPage,
-  StatusLine,
   saveProject,
   saveSentence,
+  TEXTS,
+  undo,
+  useLists,
+  useSession,
+  insertWholeWorkflow,
+  loadWholeWorkflowFile,
+  WHOLE_WORKFLOW_FILES,
+  type WholeWorkflowAnswer,
+  wholeWorkflowEntries,
+} from '@lv-studio/gemeinsam/app';
+import { AboutLvStudio, Bar, Button, DesignFrame, Field, FieldChoice, FieldGroup, Fields, FieldText, LV_STUDIO_VERSION, Note, SearchField, Segments, TypeRow, WindowHead } from '@lv-studio/gemeinsam/controls';
+import {
+  activeLvWorkflow,
+  currentStation,
+  navigationNow,
+  FilePreviewWindows,
+  type Dock,
+  type DockConfig,
+  DockFrame,
+  type DockWords,
+  PageWindows,
+  ProjectBrowser,
+  resetArrangement,
+  Projects,
+  setSurfaceInWindow,
+  useLvGridShown,
+  KIT_WINDOW_ID,
+  BlockTabs,
+  KitGraph,
+  LvStationPage,
+  navigate,
+  navigateDone,
+  Notices,
+  PROPERTIES_WINDOW_ID,
+  StatusLine,
+  useLvStationView,
   select,
   selectionNow,
   setNavigator,
@@ -88,33 +112,59 @@ import {
   showWindow,
   standAt,
   TabStrip,
-  TEXTS,
   TopTabs,
   TRANSIT_WINDOW_ID,
+  NetMapLevel,
   NetMapView,
-  undo,
   useCursorSelects,
   useDock,
-  useLists,
   useNavigation,
   useSelection,
-  useSession,
-  insertWholeWorkflow,
-  loadWholeWorkflowFile,
-  WHOLE_WORKFLOW_FILES,
-  type WholeWorkflowAnswer,
   WindowFrame,
-  wholeWorkflowEntries,
   WorkflowProperties,
-} from '@lv-studio/gemeinsam';
+} from '@lv-studio/gemeinsam/dock';
+import { LvGrid, LvGridProperties, LvOutline, lvGrid } from '@lv-studio/gemeinsam/lv';
+import { CommandPalette, ItemPanel, LoadedStands } from '@lv-studio/gemeinsam/pages';
+import type { DockRails } from '@lv-studio/gemeinsam/dock';
 import { fileDialog } from '@lv-studio/gemeinsam/design-plain';
 import { betaCutOn, phaseOffered } from '@lv-studio/workflow';
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { Handover, LayoutModule } from '../../studio/src/choice.js';
-import { addressTheme, FRAME_DESIGN, FRAME_START, type FrameUi, say, setLegend, setStationsView, setTheme, THEME_ATTR, useFrame, warn } from './design.js';
+import { addressTheme, DENSITY_ROW, FRAME_DESIGN, FRAME_SKINS, FRAME_START, type FrameDensity, type FrameUi, say, setBrowserOrder, setCreateExplanation, setSkin, setDensity, setLeftOverlay, setLegend, setLogo, setStationsView, setTheme, SKIN_ATTR, THEME_ATTR, useFrame, warn } from './design.js';
+import {
+  CloseSign,
+  ConverterSign,
+  DockSideSign,
+  FilesSign,
+  FloatSign,
+  FullSign,
+  HistorySign,
+  InfoSign,
+  KitSign,
+  LockSign,
+  LogoPlaceholder,
+  MenuSign,
+  NoticesSign,
+  OpenItemsSign,
+  OutlineSign,
+  PdfToolSign,
+  PopOutSign,
+  ProjectSign,
+  ProjectsSign,
+  PropertiesSign,
+  SettingsSign,
+  RedoSign,
+  SaveSign,
+  SearchSign,
+  TransitSign,
+  UndoSign,
+  UnfullSign,
+  WorkflowSign,
+} from './icons.js';
 import { BEISPIEL_DATEIEN } from './lib/beispiele-daten.gen.js';
-import { DOCK_WORDS, LOADED_STANDS_WORDS, NOTICES_WORDS, STATUS_WORDS, T, TAB_WORDS, TOP_TABS_WORDS, WORKFLOW_PROPERTIES_WORDS } from './strings.js';
+import { fileAsDataAddress, isLogoSource, LOGO_ACCEPT, LOGO_TEXT_MAX, logoRefusal } from './logo.js';
+import { BLOCK_TABS_WORDS, BROWSER_WORDS, DOCK_WORDS, LOADED_STANDS_WORDS, OUTLINE_WORDS, PROJECTS_WORDS, NOTICES_WORDS, STATUS_WORDS, T, TAB_WORDS, TOP_TABS_WORDS, WORKFLOW_PROPERTIES_WORDS } from './strings.js';
 
 /* ---------- the windows ---------- */
 
@@ -124,27 +174,71 @@ export const DOCK_KEY = 'lvs.dock.frame';
 /** The window „Stationen“: the Workflow's Stationen and the Bausteine of the open one. */
 export const STATIONS_WINDOW_ID = 'stationen';
 
+/** The window „Verlauf“: the LV's undo steps (the shared page `verlauf`), opened from the right rail. */
+export const HISTORY_WINDOW_ID = 'verlauf';
+
+/** The window „Gliederung“: the structure of what the middle shows (an LV: its titles and positions). */
+export const OUTLINE_WINDOW_ID = 'gliederung';
+
+/** The windows of the left rail besides the Workflow: Projekte, the Projekt-Browser, Dateien, Offene Punkte. */
+export const PROJECTS_WINDOW_ID = 'projekte';
+export const BROWSER_WINDOW_ID = 'projekt';
+export const FILES_WINDOW_ID = 'dateien';
+export const ITEMS_WINDOW_ID = 'offene-punkte';
+
+/** The window „Einstellungen“: the gear in the top row of the right rail, and „Einstellungen“ in ☰. */
+export const SETTINGS_WINDOW_ID = 'einstellungen';
+
+/** A window of the left rail: left or floating, with the lock; closed until the rail opens it. */
+const leftWindow = (id: string) => ({ id, start: 'closed' as const, back: 'left' as const, places: ['left', 'float'] as const, lockable: true });
+
 /**
- * The four windows, each with the places it may have: „Stationen“ at the left (top,
- * bottom, left, right, floating; it stays a narrow column at half width, and alone at the top or the
- * bottom its zone is as high as its two rows, `fitsRow`), the Fahrplan at the bottom,
- * the Baukasten closed (it opens at the bottom beside the Fahrplan), „Eigenschaften“ at the right (not
- * at the top). An arrangement remembered under `DOCK_KEY` still loads as it was: this is only the start;
- * a window it does not know yet („Stationen“) gets its start place by the repair path.
+ * The windows and the sides each may dock at, as the design's table of windows says: the windows of
+ * the left rail (the Workflow's „Stationen“) left or floating — it stays a narrow column at half
+ * width; „Eigenschaften“, „Gliederung“ and „Verlauf“ right, bottom or floating; the Fahrplan bottom
+ * or floating, and it may fill the middle (Vollbild). Every side window has the lock. Opening a window
+ * from a rail replaces the unlocked one of its side; „Eigenschaften“ and „Gliederung“ share the right
+ * column (`stacksWith`). „Gliederung“ starts open, under „Eigenschaften“ (the maintainer's decision of
+ * 7 Dec 2026); an arrangement remembered under `DOCK_KEY` keeps
+ * its own, and „Layout zurücksetzen“ brings this start back.
+ *
+ * The Baukasten is no window any more: it stands in the middle (`FrameUi.middle`). An arrangement
+ * remembered under `DOCK_KEY` still loads: its Baukasten is dropped without a word (`retired`), a
+ * place a window may no longer have is repaired to its start and said.
  */
 export const FRAME_DOCK: DockConfig = {
+  replaceIn: ['left', 'right'],
+  retired: [KIT_WINDOW_ID],
   windows: [
-    { id: STATIONS_WINDOW_ID, start: 'left', places: ['top', 'bottom', 'left', 'right', 'float'], narrowColumn: true, fitsRow: true },
-    { id: TRANSIT_WINDOW_ID, start: 'bottom', canBeLarge: true, places: ['left', 'right', 'bottom', 'float'] },
-    { id: KIT_WINDOW_ID, start: 'closed', back: 'bottom', canBeLarge: true, places: ['left', 'right', 'bottom', 'float'] },
-    { id: PROPERTIES_WINDOW_ID, start: 'right', places: ['bottom', 'left', 'right', 'float'] },
+    leftWindow(PROJECTS_WINDOW_ID),
+    leftWindow(BROWSER_WINDOW_ID),
+    { id: STATIONS_WINDOW_ID, start: 'left', places: ['left', 'float'], narrowColumn: true, lockable: true },
+    leftWindow(FILES_WINDOW_ID),
+    leftWindow(ITEMS_WINDOW_ID),
+    { id: TRANSIT_WINDOW_ID, start: 'bottom', canBeLarge: true, places: ['bottom', 'float'] },
+    { id: PROPERTIES_WINDOW_ID, start: 'right', places: ['right', 'bottom', 'float'], lockable: true, stacksWith: [OUTLINE_WINDOW_ID] },
+    { id: OUTLINE_WINDOW_ID, start: 'right', places: ['right', 'bottom', 'float'], lockable: true, stacksWith: [PROPERTIES_WINDOW_ID] },
+    { id: HISTORY_WINDOW_ID, start: 'closed', back: 'right', places: ['right', 'bottom', 'float'], lockable: true },
+    { id: SETTINGS_WINDOW_ID, start: 'closed', back: 'right', places: ['right', 'float'], lockable: true },
   ],
 };
 
-/** The name of the open track (the Workflow, „LV-Erstellung“), read from the model; null without one. */
-function useWorkflowName(): string | null {
-  return useStack((s) => s.stack?.tracks.find((t) => t.id === s.activeTrack)?.name ?? null);
-}
+/** The dock's words with the frame's line signs for the group at the right of each title line. */
+export const FRAME_DOCK_WORDS: DockWords = {
+  ...DOCK_WORDS,
+  to: {
+    left: { ...DOCK_WORDS.to.left, sign: <DockSideSign side="left" /> },
+    right: { ...DOCK_WORDS.to.right, sign: <DockSideSign side="right" /> },
+    bottom: { ...DOCK_WORDS.to.bottom, sign: <DockSideSign side="bottom" /> },
+    top: { ...DOCK_WORDS.to.top, sign: <DockSideSign side="top" /> },
+    float: { ...DOCK_WORDS.to.float, sign: <FloatSign /> },
+  },
+  large: { ...DOCK_WORDS.large, sign: <FullSign /> },
+  unlarge: { ...DOCK_WORDS.unlarge, sign: <UnfullSign /> },
+  lock: { ...DOCK_WORDS.lock, sign: <LockSign /> },
+  middleFull: { ...DOCK_WORDS.middleFull, signOff: <FullSign />, signOn: <UnfullSign /> },
+  signs: { popOut: <PopOutSign />, close: <CloseSign /> },
+};
 
 /**
  * A click on a Station (a Workflow node) in „Stationen“: the one navigation shows it (`frameNavigator`,
@@ -170,6 +264,10 @@ function selectionBelongs(track: string): boolean {
   const sel = selectionNow();
   if (!sel) return true;
   if (sel.kind === 'block') return sel.track === track;
+  if (sel.kind === 'table') return false;
+  // The project stays what it is; a VE while its own Workflows open (its line opened one of them).
+  if (sel.kind === 'project') return true;
+  if (sel.kind === 've') return useStack.getState().stack?.tracks.find((t) => t.id === track)?.trade === sel.trade;
   return useStore.getState().project?.positions.some((p) => p.key === sel.key) ?? false;
 }
 
@@ -199,17 +297,86 @@ function useSelectionFollowsWorkflow(): void {
   }, []);
 }
 
+/** A click on a Workflow (a tab, its line in the Projekt-Browser) shows the Workflow: the project or a VE selected gives way. */
+function leaveOuterSelection(): void {
+  const sel = selectionNow();
+  if (sel?.kind === 'project' || sel?.kind === 've') select(null);
+}
+
+/** The project's line in the Projekt-Browser: its settings (the phases) in „Eigenschaften“, which opens. */
+function chooseProject(): void {
+  select({ kind: 'project' });
+  dockNow?.show(PROPERTIES_WINDOW_ID);
+}
+
 /**
- * The window „Eigenschaften“: the selected position or Baustein (the shared `LvGridProperties`); with
- * nothing selected the open Workflow itself; with an LV chosen that lacks the open Workflow, that.
+ * A VE's line in the Projekt-Browser: it opens as before (`chooseTrade`), and „Eigenschaften“ shows its
+ * settings — selected after the jump, which selects the Baustein it shows.
+ */
+function chooseVe(trade: string): void {
+  void chooseTrade(trade).then(() => select({ kind: 've', trade }));
+}
+
+/** „Eigenschaften“ of the project: its name, then its phases (the shared page, where Workflows are put into a phase). */
+function ProjectProperties() {
+  const name = useStack((s) => s.stack?.name ?? null);
+  if (name === null) return <Note>{T.properties.noProject}</Note>;
+  return (
+    <div data-properties="" data-properties-kind="project">
+      <TypeRow kind={T.properties.project} name={<span data-properties-name="">{name}</span>} data={{ 'data-properties-head': '' }} />
+      <div data-properties-page="">
+        <SharedPage id="phasen" title={T.properties.phases} table={frameGrid.table} toLv={backToTable} onClose={() => select(null)} />
+      </div>
+    </div>
+  );
+}
+
+/** „Eigenschaften“ of a VE: its name and Kostengruppe, set values (nothing else of a VE can be set yet). */
+function VeProperties({ trade }: { trade: string }) {
+  const ve = useStack((s) => s.stack?.trades.find((g) => g.id === trade) ?? null);
+  if (!ve) return <Note>{T.properties.veGone}</Note>;
+  return (
+    <div data-properties="" data-properties-kind="ve">
+      <TypeRow kind={T.properties.ve} name={<span data-properties-name="">{ve.name}</span>} data={{ 'data-properties-head': '' }} />
+      <Fields>
+        <Field name={T.properties.veName} set data={{ 'data-properties-ve': 'name' }}>
+          {ve.name}
+        </Field>
+        <Field name={T.properties.veCostGroup} set data={{ 'data-properties-ve': 'cost-group' }}>
+          {ve.costGroup ?? '–'}
+        </Field>
+      </Fields>
+      <Note>{T.properties.veMore}</Note>
+    </div>
+  );
+}
+
+/**
+ * The window „Eigenschaften“: what is selected — the project or a VE (their lines in the
+ * Projekt-Browser), a position, the table or a Baustein (the shared `LvGridProperties`); with nothing
+ * selected the open Workflow itself, with the way to the table's Gliederung; with an LV chosen that
+ * lacks the open Workflow, that.
  */
 function FrameProperties() {
   const sel = useSelection();
   const missing = useFrame((u) => u.missing);
   const station = useFrame((u) => u.station);
   const name = useStack((s) => (missing ? (s.stack?.trades.find((g) => g.id === missing.trade)?.name ?? missing.trade) : null));
+  if (sel?.kind === 'project') return <ProjectProperties />;
+  if (sel?.kind === 've') return <VeProperties trade={sel.trade} />;
   if (missing) return <p data-properties="" data-properties-kind="missing">{T.missing.line(missing.label, name ?? missing.trade)}</p>;
-  if (!sel) return <WorkflowProperties words={WORKFLOW_PROPERTIES_WORDS} station={station} />;
+  if (!sel) {
+    const outline = (
+      <Field name={T.properties.tableOutline}>
+        <Button kind="link" data={{ 'data-settings-table-link': '' }} onClick={showTableProperties}>
+          {T.properties.tableOutlineLink}
+        </Button>
+      </Field>
+    );
+    return <WorkflowProperties words={WORKFLOW_PROPERTIES_WORDS} station={station} lockSign={<LockSign />} more={outline} />;
+  }
+  // A Baustein in tabs (Baustein · Zustand · Eingänge · Ausgang); a block with a table leads to its Gliederung.
+  if (sel.kind === 'block') return <BlockTabs key={`${sel.track}|${sel.reportId}`} sel={sel} words={BLOCK_TABS_WORDS} onOutline={showTableProperties} />;
   return <LvGridProperties grid={frameGrid} />;
 }
 
@@ -241,6 +408,8 @@ export async function frameNavigator(target: NavTarget): Promise<void> {
   if (useFrame.getState().missing) useFrame.getState().set({ missing: null });
   // A jump shows the middle: a window made large gives it back.
   dockNow?.act((a) => (a.large ? { ...a, large: null } : a));
+  // The middle shows the work again, unless the jump asks for the Baukasten (set below).
+  if (useFrame.getState().middle !== 'werk') useFrame.getState().set({ middle: 'werk' });
   if (target.kind === 'position') {
     frameGrid.table.jumpTo(target.key);
     return;
@@ -263,10 +432,15 @@ export async function frameNavigator(target: NavTarget): Promise<void> {
   }
   frameGrid.view.set({ editing: null, unlockAsk: null, sel: [], open: {} });
   useFrame.getState().set({ page: null, station: r.station });
-  if (standAt(target) && target.kit) dockNow?.show(KIT_WINDOW_ID);
+  if (standAt(target) && target.kit) showKit();
   // A jump to the page already in the middle changes nothing to see — say so and flash it.
   const after = lvShownNow();
   if (target.kind === 'workflow' && !target.kit && before && after && before.key === after.key) shownAlready(after.name);
+}
+
+/** The Baukasten in the middle (the top bar's „Baukasten“, a jump to it, a Fahrplan stop). */
+export function showKit(): void {
+  useFrame.getState().set({ middle: 'baukasten' });
 }
 
 /** The LV workflow's station shown in the middle now (track, node and station), or null. */
@@ -297,52 +471,54 @@ export function openPageFromTop(id: (typeof TOP_PAGES)[number]): void {
   void navigate({ kind: 'werkzeug', id });
 }
 
+/**
+ * The two tools of the right rail, each a shared page shown in the middle: the PDF-Werkzeug (the shared
+ * plan viewer, `pdf-plan`) and the Wandler (the shared Drehscheibe and the single Wandler, `wandler`),
+ * the same parts the tools on their own show. They need no project: the middle shows a tool without one.
+ */
+export const TOOL_PAGES = { pdfTool: 'pdf-plan', converter: 'wandler' } as const;
+
+type ToolPage = (typeof TOOL_PAGES)[keyof typeof TOOL_PAGES];
+
+/** Whether a page is one of the tools of the right rail. */
+export function isToolPage(id: string | null): id is ToolPage {
+  return id !== null && (Object.values(TOOL_PAGES) as string[]).includes(id);
+}
+
+/** A tool's sign in the right rail: open, it closes the tool (the middle shows the work again); closed, it opens it in the middle. */
+function toggleTool(id: ToolPage, shown: boolean): void {
+  if (shown) useFrame.getState().set({ page: null });
+  else void navigate({ kind: 'werkzeug', id });
+}
+
 /** „zurück zur Tabelle“: the page closes and the LV grid of the open LV is shown (as a jump to a position does). */
 function backToTable(): void {
   useFrame.getState().set({ page: null });
   showLvGrid();
 }
 
-/** The key of the tab „Unterlagen“ when the project has no Grundlagen to stand behind it. */
-export const DOCUMENTS_TAB = 'unterlagen';
+/** The project-wide tracks the left rail has windows for: „Dateien“ (the Grundlagen) and „Offene Punkte“. */
+const RAIL_PHASES = ['grundlagen', 'offen'];
 
 /**
- * The tabs of the top bar: „Unterlagen“ (the Grundlagen, which shows the page
- * „Unterlagen“: what is loaded and the Ablage), the other project-wide tabs („Offene Punkte“), and last
- * the Workflows, which frame.css draws as index cards. Without a Grundlagen track the tab still stands
- * and opens the page. While the page is open from the menu, only „Unterlagen“ is marked.
+ * The tabs of the top bar: the Workflows of the shown LV (and a project-wide one the rail does not
+ * open), a small gap where the phase changes. „Dateien“ and „Offene Punkte“ stand in the left rail.
+ * While the page „Dateien“ is open, no tab is marked.
  */
 export function barTabs(list: readonly NavTab[], documentsOpen: boolean): NavTab[] {
-  const base = list.find((t) => t.phase === 'grundlagen');
-  const documents: NavTab = base
-    ? { ...base, label: T.documents.tab }
-    : {
-        key: DOCUMENTS_TAB,
-        track: DOCUMENTS_TAB,
-        phase: 'grundlagen',
-        label: T.documents.tab,
-        projektweit: true,
-        ablaufphaseId: '',
-        groupStart: false,
-        active: false,
-        needsWork: false,
-        state: 'fertig',
-        workflows: [],
-        target: { kind: 'werkzeug', id: 'ablage' },
-      };
-  const project = list.filter((t) => t.projektweit && t !== base);
-  const workflows = list.filter((t) => !t.projektweit && t !== base);
-  return [
-    ...[documents, ...project].map((t) => ({ ...t, groupStart: false })),
-    ...workflows.map((t, i) => ({ ...t, groupStart: i === 0 || t.ablaufphaseId !== workflows[i - 1]?.ablaufphaseId })),
-  ].map((t) => (documentsOpen ? { ...t, active: t === documents || t.key === documents.key } : t));
+  const tabs = list.filter((t) => !(t.projektweit && RAIL_PHASES.includes(t.phase)));
+  return tabs.map((t, i) => ({
+    ...t,
+    groupStart: i > 0 && t.ablaufphaseId !== tabs[i - 1]?.ablaufphaseId,
+    active: documentsOpen ? false : t.active,
+  }));
 }
 
 /**
- * The page „Unterlagen“: Grundlagen and Ablage on one page — what the LVs have
- * loaded (the shared `LoadedStands`), then the project folder, its files, the folder plan and the
- * backups (the shared `FilingTool` of the page „Ablage“). Shown by the tab „Unterlagen“ (the Grundlagen)
- * and by „Projektordner …“ in the menu.
+ * The page „Dateien“: the Ablage, the one store of all files of the project (KA3) — every file loaded
+ * at IN, per LV (the shared `LoadedStands`), then the project folder they are filed into, its
+ * folder plan and the backups (the shared `FilingTool` of the page „Ablage“). Shown by the tab
+ * „Dateien“ (the Grundlagen) and by „Projektordner …“ in the menu.
  */
 function Documents({ page }: { page?: boolean }) {
   const back = () => useFrame.getState().set({ page: null });
@@ -356,6 +532,38 @@ function Documents({ page }: { page?: boolean }) {
 }
 
 /* ---------- the menu „LV-Studio ▾“ ---------- */
+
+/** „Speichern unter …“: a copy of the project file as a download, beside the save (the folder stays as it is). */
+function saveCopy(): void {
+  const stack = useStack.getState().stack;
+  if (!stack) {
+    warn(T.menu.noProject);
+    return;
+  }
+  const name = projectDownloadName(stack);
+  download(name, useStack.getState().saveStack(), 'application/json');
+  say(T.menu.savedAs(name));
+}
+
+/** „Zuletzt geöffnet“ in ☰: the projects this browser knows, each opens, set in under the word; with none the word alone stands greyed. */
+function RecentInMenu({ run }: { run: (what: () => void) => () => void }) {
+  const recent = useStore((s) => s.recent);
+  useEffect(() => {
+    void useStore.getState().refreshRecent();
+  }, []);
+  return (
+    <div role="group" aria-label={T.menu.recent} data-frame-menu-recent="" data-empty={recent.length === 0 ? '' : undefined}>
+      <span className="fr-menu-kopf" aria-disabled={recent.length === 0 ? true : undefined}>
+        {T.menu.recent}
+      </span>
+      {recent.slice(0, 5).map((r) => (
+        <button key={r.id} type="button" role="menuitem" data-frame-menu-item="zuletzt" onClick={run(() => void useStore.getState().openRecentProject(r.id))}>
+          {r.name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Open a project file from the disk (the one open path of the session). */
 function openFromDisk(): void {
@@ -420,7 +628,7 @@ function useUndoKeys(): void {
 
 /* ---------- the window the menu opens: „Über LV-Studio“ ---------- */
 
-/** „Projektordner …“ opens the page „Ablage“, no longer a window of its own. */
+/** „Projektordner …“ opens the page „Dateien“, not a window, so the menu's one window is „Über“. */
 export type MenuWindow = 'ueber';
 
 /** The shared `WindowFrame`'s id of each (it keys its remembered place, `lvs.window.<id>`). */
@@ -489,11 +697,15 @@ function MenuWindows() {
   );
 }
 
+/** The LV list, opened from the menu ☰ until the Projekt-Browser takes it. */
+export const useLvList = create<{ open: boolean }>(() => ({ open: false }));
+
 /**
- * Left in the top bar: „LV-Studio ▾“: Neues Projekt · Projekt öffnen … · Speichern | Rückgängig ·
- * Wiederholen | Projektordner … · Gliederung und Nummerierung … | Über LV-Studio. No examples. Lines
- * between the groups, no headings. The two in the third group open a page in the middle (`ablage`,
- * `oz-gliederung`), the same the tab „Ablage“ and the table's „Gliederung“ open.
+ * Left in the top bar: ☰, the menu: Neues Projekt · Projekt öffnen … | LV wechseln … |
+ * Projektordner … · Gliederung und Nummerierung … | Über LV-Studio. No examples. Lines between the
+ * groups, no headings. „LV wechseln …“ opens the LV list (until the Projekt-Browser); the two in the
+ * third group open a page in the middle (`ablage`, `oz-gliederung`), the same the rail's „Dateien“ and
+ * the table's „Gliederung“ open. Undo, redo and save are buttons of the top bar.
  * The arrows move between the entries, Escape closes and gives the focus back to the button.
  */
 function ProjectMenu() {
@@ -501,10 +713,7 @@ function ProjectMenu() {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const hasProject = useStore((s) => s.project !== null);
-  const canUndo = useStore((s) => s.canUndoLv());
-  const canRedo = useStore((s) => s.canRedoLv());
-  const editing = useSyncExternalStore(frameGrid.view.subscribe, () => frameGrid.view.getState().editing !== null);
-  useUndoKeys();
+  const folderName = useProjectFolder((f) => (f.status === 'verbunden' ? f.name : null));
   useEffect(() => {
     if (open) root.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
   }, [open]);
@@ -531,8 +740,17 @@ function ProjectMenu() {
   };
   return (
     <div className="fr-menu" ref={root} data-frame-menu="">
-      <button ref={button} type="button" className="fr-menu-knopf" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {T.menu.button} <span aria-hidden="true">▾</span>
+      <button
+        ref={button}
+        type="button"
+        className="fr-menu-knopf"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={T.menu.button}
+        title={T.menu.button}
+        onClick={() => setOpen(!open)}
+      >
+        <MenuSign />
       </button>
       {open ? (
         <div
@@ -562,59 +780,38 @@ function ProjectMenu() {
           <button type="button" role="menuitem" data-frame-menu-item="oeffnen" onClick={run(openFromDisk)}>
             {T.menu.open}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-frame-menu-item="speichern"
-            disabled={!hasProject}
-            title={hasProject ? undefined : T.menu.noProject}
-            onClick={run(() => void saveFromMenu())}
-          >
-            {T.menu.save}
-          </button>
+          <RecentInMenu run={run} />
           <hr className="fr-menu-linie" />
           <button
             type="button"
             role="menuitem"
-            data-frame-menu-item="rueckgaengig"
-            aria-keyshortcuts="Control+Z"
-            disabled={!canUndo || editing}
-            title={editing && canUndo ? T.menu.cellOpen : T.menu.undoKey}
-            onClick={run(() => undoFromMenu('zurueck'))}
+            data-frame-menu-item="speichern-unter"
+            disabled={!hasProject}
+            title={hasProject ? undefined : T.menu.noProject}
+            onClick={run(saveCopy)}
           >
-            {T.menu.undo}
+            {T.menu.saveAs}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-frame-menu-item="wiederholen"
-            aria-keyshortcuts="Control+Y Control+Shift+Z"
-            disabled={!canRedo || editing}
-            title={editing && canRedo ? T.menu.cellOpen : T.menu.redoKey}
-            onClick={run(() => undoFromMenu('vor'))}
-          >
-            {T.menu.redo}
-          </button>
+          {/* A linked folder is a state, said in a quiet line; unlinked, the entry links one. */}
+          {folderName ? (
+            <p role="none" data-frame-menu-note="" data-frame-menu-linked="">
+              {T.menu.linked(folderName)}
+            </p>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              data-frame-menu-item="ablage"
+              disabled={!hasProject || !folderSupported()}
+              title={!folderSupported() ? T.menu.noFolder : undefined}
+              onClick={run(() => void connectProjectFolder())}
+            >
+              {T.menu.link}
+            </button>
+          )}
           <hr className="fr-menu-linie" />
-          <button
-            type="button"
-            role="menuitem"
-            data-frame-menu-item="projektordner"
-            disabled={!hasProject}
-            title={hasProject ? undefined : T.menu.noProject}
-            onClick={run(() => openPageFromTop('ablage'))}
-          >
-            {T.menu.folder}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            data-frame-menu-item="gliederung"
-            disabled={!hasProject}
-            title={hasProject ? undefined : T.menu.noProject}
-            onClick={run(() => openPageFromTop('oz-gliederung'))}
-          >
-            {T.menu.structure}
+          <button type="button" role="menuitem" data-frame-menu-item="einstellungen" onClick={run(() => dockNow?.show(SETTINGS_WINDOW_ID))}>
+            {T.menu.settings}
           </button>
           <hr className="fr-menu-linie" />
           <button type="button" role="menuitem" data-frame-menu-item="ueber" onClick={run(() => openMenuWindow('ueber'))}>
@@ -659,15 +856,16 @@ function useShownNavigation(): NavModel | null {
 
 /**
  * Choose an LV: the open Workflow stays — the same kind in the other LV (`tradeSwitch`). If that
- * LV has none, nothing is opened: the bar shows its Workflows and the middle offers to add it.
+ * LV has none, nothing is opened: the bar shows its Workflows and the middle offers to add it. Done
+ * when the jump is.
  */
-export function chooseTrade(trade: string): void {
+export async function chooseTrade(trade: string): Promise<void> {
   const stack = liveStack();
   if (!stack) return;
   const sp = useStack.getState();
   const r = tradeSwitch(stack, trade, { track: sp.activeTrack, node: sp.activeNode });
   if (r.kind === 'open') {
-    navigate(r.target);
+    await navigateDone(r.target);
     return;
   }
   useFrame.getState().set({ missing: { trade, label: r.label, target: r.target, offered: phaseOffered(r.phase) } });
@@ -675,6 +873,7 @@ export function chooseTrade(trade: string): void {
 
 /** A Workflow tab: through the one navigation; the LV-Erstellung goes back to the node open last there. */
 function chooseTab(t: NavTab, onShown: () => void): void {
+  leaveOuterSelection();
   if (t.active && !useFrame.getState().missing) {
     onShown();
     return;
@@ -710,26 +909,36 @@ export function lvMatches(name: string, query: string): boolean {
 }
 
 /**
- * The open LV's name with „▾“ (for a project-wide Workflow the LV last looked at, as `switches`
- * decides). The list: a search field (focused), every LV of the project in its order, the open one
+ * The LV list, opened by „LV wechseln …“ in the menu ☰ (until the Projekt-Browser takes it; the open
+ * LV is the one the bar's Workflows belong to — for a project-wide Workflow the LV last looked at, as
+ * `switches` decides). A search field (focused), every LV of the project in its order, the open one
  * `aria-current` and marked by a tick, an LV whose Workflows need work with its count; at the end
  * „Neues LV“ (`createTrade`, the session's one way to add a Gewerk). Arrows move, Enter opens, Escape
- * closes and gives the focus back.
+ * closes and gives the focus back to ☰.
  */
 function LvSwitch({ nav }: { nav: NavModel }) {
-  const [open, setOpen] = useState(false);
+  const open = useLvList((l) => l.open);
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const [naming, setNaming] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLElement | null>(null);
   const close = useCallback(() => {
-    setOpen(false);
+    useLvList.setState({ open: false });
     setNaming(null);
   }, []);
   useAway(open, root, button, close);
+  // Each opening starts at the open LV, with an empty search.
+  useEffect(() => {
+    if (!open) return;
+    // The focus goes back to the lens in the Projekt-Browser that opened it (else ☰).
+    button.current = document.querySelector<HTMLElement>('[data-frame-lv-search-open]') ?? document.querySelector<HTMLElement>('[data-frame-menu] > button');
+    setQuery('');
+    setNaming(null);
+    setAt(Math.max(0, nav.trades.findIndex((g) => g.active)));
+  }, [open, nav.trades]);
   const current = nav.trade;
-  if (!current) return null;
+  if (!current || !open) return null;
   const shown = nav.trades.filter((g) => lvMatches(g.name, query));
   // The rows a key can reach: the LVs found, then „Neues LV“.
   const count = shown.length + 1;
@@ -741,7 +950,7 @@ function LvSwitch({ nav }: { nav: NavModel }) {
     }
     close();
     button.current?.focus();
-    if (!g.active || useFrame.getState().missing) chooseTrade(g.id);
+    if (!g.active || useFrame.getState().missing) void chooseTrade(g.id);
   };
   const create = (name: string) => {
     const n = name.trim();
@@ -754,35 +963,21 @@ function LvSwitch({ nav }: { nav: NavModel }) {
     close();
     button.current?.focus();
     const made = useStack.getState().stack?.trades.at(-1);
-    if (made) chooseTrade(made.id);
-  };
-  const toggle = () => {
-    setQuery('');
-    setAt(Math.max(0, nav.trades.findIndex((g) => g.active)));
-    setNaming(null);
-    setOpen(!open);
+    if (made) void chooseTrade(made.id);
   };
   return (
     <div className="fr-lv" ref={root} data-frame-lv="">
-      <button ref={button} type="button" className="fr-oben-knopf" data-frame-lv-button="" aria-haspopup="listbox" aria-expanded={open} title={T.lv.tip(current.name)} onClick={toggle}>
-        <span data-frame-lv-name="">{current.name}</span>
-        <span aria-hidden="true">▾</span>
-      </button>
       {open ? (
-        <div className="fr-lv-liste" data-frame-lv-list="" style={{ left: Math.round(button.current?.getBoundingClientRect().left ?? 14) }}>
+        <div className="fr-lv-liste" data-frame-lv-list="" role="dialog" aria-label={T.lv.tip(current.name)}>
           {naming === null ? (
-            <input
-              // biome-ignore lint/a11y/noAutofocus: the list was opened on purpose; the search is its first step
-              autoFocus
-              type="search"
-              data-frame-lv-search=""
-              aria-label={T.lv.search}
-              placeholder={T.lv.search}
-              aria-controls="fr-lv-optionen"
-              aria-activedescendant={`fr-lv-${at}`}
+            // The list was opened on purpose: the search, the kit's one field, is its first step.
+            <SearchField
+              focus
+              label={T.lv.search}
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
+              inputData={{ 'data-frame-lv-search': '', 'aria-controls': 'fr-lv-optionen', 'aria-activedescendant': `fr-lv-${at}` }}
+              onChange={(v) => {
+                setQuery(v);
                 setAt(0);
               }}
               onKeyDown={(e) => {
@@ -970,10 +1165,11 @@ function AddWorkflow({ nav }: { nav: NavModel }) {
               {w.label}
             </button>
           ))}
+          {/* Nothing to add is a fact, not a button that waits: a quiet line. */}
           {missing.length === 0 ? (
-            <button type="button" role="menuitem" disabled data-frame-add-workflow-none="">
+            <p role="none" data-frame-menu-note="" data-frame-add-workflow-none="">
               {held ? T.beta.plusNone : T.add.none}
-            </button>
+            </p>
           ) : null}
           {paletteOffered ? <hr className="fr-plus-linie" data-frame-add-workflow-line="" /> : null}
           {paletteOffered && whole.length > 0 ? (
@@ -1038,12 +1234,10 @@ function WorkflowTabsInBar({ nav, onShown }: { nav: NavModel; onShown: () => voi
 export const GIVE_WAY_ATTR = 'data-frame-give';
 
 /**
- * The order of giving way: the right of the bar gives way before a tab is cut — 1. the
- * search keeps its sign, 2. the switches their letter, 3. „Hinweise“ its short form (step 3: the button
- * „Offene Punkte“ is gone, its tab is the one place). The media queries of frame.css do this by the
- * window's width; how wide the tabs are, CSS cannot know, so here the smallest step is chosen at which every tab fits at its full name (measured with the
- * tab's own font). Only then the tabs shrink and overflow
- * (`TopTabs`), and last the LV's name is cut.
+ * The right of the bar gives way before a tab is cut: Fahrplan and Baukasten keep only their sign
+ * (step 1). The media queries of frame.css do this by the window's width; how wide the tabs are, CSS
+ * cannot know, so here the step is chosen at which every tab fits at its full name (measured with the
+ * tab's own font). Only then the tabs shrink and overflow (`TopTabs`).
  */
 function useGiveWay(tabs: readonly NavTab[]): void {
   const key = tabs.map((t) => [t.label, t.active, t.needsWork, t.groupStart].join('|')).join(';');
@@ -1071,19 +1265,13 @@ function useGiveWay(tabs: readonly NavTab[]): void {
         return Math.ceil(ctx.measureText(text).width);
       };
       const plus = bar.querySelector('[data-top-tabs-after]')?.getBoundingClientRect().width ?? 0;
-      // A tab: its name, 2 × 10 px padding, the sign of work with its 5 px gap, 9 px before a new phase; 2 px between tabs.
-      // A Workflow is an index card: 6 px more padding and its two edges.
+      // A tab: its name, 2 × 12 px padding and its line, the sign of work with its 6 px gap, 9 px before a new phase.
       const list = now.current;
       const need =
-        list.reduce(
-          (sum, t) =>
-            sum + width(t.label, t.active) + 20 + (t.projektweit ? 0 : 8) + (t.needsWork ? width(TOP_TABS_WORDS.work.sign, true) + 5 : 0) + (t.groupStart ? 9 : 0),
-          0,
-        ) +
-        2 * Math.max(0, list.length - 1) +
+        list.reduce((sum, t) => sum + width(t.label, t.active) + 25 + (t.needsWork ? width(TOP_TABS_WORDS.work.sign, true) + 6 : 0) + (t.groupStart ? 9 : 0), 0) +
         plus +
         4;
-      for (const step of ['0', '1', '2', '3']) {
+      for (const step of ['0', '1']) {
         if (step === '0') bar.removeAttribute(GIVE_WAY_ATTR);
         else bar.setAttribute(GIVE_WAY_ATTR, step);
         if (row.getBoundingClientRect().width >= need) return;
@@ -1118,33 +1306,69 @@ function MissingWorkflow({ missing }: { missing: NonNullable<FrameUi['missing']>
 
 /* ---------- the right of the top bar ---------- */
 
-/** The right of the top bar: „Hinweise“ and the search („Offene Punkte“ is a tab). */
-function TopEnd() {
+/**
+ * Undo, redo and save in the top bar: the session's one undo and save (`undoFromMenu`,
+ * `saveFromMenu`); Strg+Z, Strg+Y and Strg+Umschalt+Z press the first two. While a cell of the LV grid
+ * is being edited, its field has Strg+Z and the two buttons wait.
+ */
+function TopActions() {
+  const hasProject = useStore((s) => s.project !== null);
+  const canUndo = useStore((s) => s.canUndoLv());
+  const canRedo = useStore((s) => s.canRedoLv());
+  const editing = useSyncExternalStore(frameGrid.view.subscribe, () => frameGrid.view.getState().editing !== null);
+  return (
+    <span data-frame-actions="" role="group" aria-label={T.top.actions}>
+      <button
+        type="button"
+        className="fr-zeichen-knopf"
+        data-frame-action="rueckgaengig"
+        aria-label={T.menu.undo}
+        aria-keyshortcuts="Control+Z"
+        disabled={!canUndo || editing}
+        title={editing && canUndo ? T.menu.cellOpen : `${T.menu.undo} (${T.menu.undoKey})`}
+        onClick={() => undoFromMenu('zurueck')}
+      >
+        <UndoSign />
+      </button>
+      <button
+        type="button"
+        className="fr-zeichen-knopf"
+        data-frame-action="wiederholen"
+        aria-label={T.menu.redo}
+        aria-keyshortcuts="Control+Y Control+Shift+Z"
+        disabled={!canRedo || editing}
+        title={editing && canRedo ? T.menu.cellOpen : `${T.menu.redo} (${T.menu.redoKey})`}
+        onClick={() => undoFromMenu('vor')}
+      >
+        <RedoSign />
+      </button>
+      <button
+        type="button"
+        className="fr-zeichen-knopf"
+        data-frame-action="speichern"
+        aria-label={T.menu.save}
+        disabled={!hasProject}
+        title={hasProject ? T.menu.save : T.menu.noProject}
+        onClick={() => void saveFromMenu()}
+      >
+        <SaveSign />
+      </button>
+    </span>
+  );
+}
+
+/** „Beta“ with the version at the right of the status line, then „Beispiel-Oberfläche“: words, not a colour. */
+function StatusEnd() {
+  const density = useFrame((u) => u.density);
   return (
     <>
-      {/* „Beta“ with the version, a word in the bar, not a colour. */}
+      <span data-frame-density="">{T.densityWord(T.settings.densities[density])}</span>
       {betaCutOn() ? (
         <span className="fr-beta" data-frame-beta="" title={T.beta.markTip}>
           {T.beta.mark(LV_STUDIO_VERSION)}
         </span>
       ) : null}
-      <Notices words={NOTICES_WORDS} />
-      <button
-        type="button"
-        className="fr-suche"
-        data-frame-search=""
-        aria-haspopup="dialog"
-        aria-keyshortcuts="Control+K"
-        title={T.top.searchTip}
-        onClick={() => useFrame.getState().set({ palette: true })}
-      >
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-          <circle cx="7" cy="7" r="4.25" />
-          <path d="M10.2 10.2 13.5 13.5" />
-        </svg>
-        <span data-frame-search-word="">{T.top.search}</span>
-        <kbd>{T.top.searchKey}</kbd>
-      </button>
+      <ExampleWord />
     </>
   );
 }
@@ -1169,7 +1393,7 @@ function ThemeButton() {
     setTheme(dark ? 'hell' : 'dunkel');
   };
   return (
-    <button type="button" data-frame-theme-button="" aria-pressed={dark} aria-label={T.top.toDark} title={dark ? T.top.toLight : T.top.toDark} onClick={press}>
+    <button type="button" className="fr-zeichen-knopf" data-frame-theme-button="" aria-pressed={dark} aria-label={T.top.toDark} title={dark ? T.top.toLight : T.top.toDark} onClick={press}>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         {dark ? (
           <>
@@ -1184,7 +1408,7 @@ function ThemeButton() {
   );
 }
 
-/** Light or dark on `<html>`, where the frame's custom properties live; taken away when the frame goes. */
+/** Light or dark and the skin on `<html>`, where the frame's custom properties live; taken away when the frame goes. */
 function useThemeOnRoot(search: string): void {
   // The address (`?theme=dark`) holds for this visit, not remembered.
   useLayoutEffect(() => {
@@ -1197,6 +1421,18 @@ function useThemeOnRoot(search: string): void {
     html.setAttribute(THEME_ATTR, theme);
     return () => html.removeAttribute(THEME_ATTR);
   }, [theme]);
+  const density = useFrame((u) => u.density);
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute('data-density', density);
+    return () => html.removeAttribute('data-density');
+  }, [density]);
+  const skin = useFrame((u) => u.skin);
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute(SKIN_ATTR, skin);
+    return () => html.removeAttribute(SKIN_ATTR);
+  }, [skin]);
 }
 
 /** The command palette over the frame (Strg+K or „Suchen und Befehle“); the focus goes back where it was. */
@@ -1257,50 +1493,428 @@ function LegendButton() {
 }
 
 /**
- * „Stationen | Kategorie“ in the title line of „Stationen“: two buttons, the pressed one by weight and
- * a line (not colour alone); the choice is remembered in this browser.
+ * The button „Einpassen“ in the Fahrplan's title line: the whole plan in the window, even below the
+ * 60 % the Fahrplan otherwise keeps; a second press, or a zoom with Strg + wheel, leaves it.
+ */
+function FitButton() {
+  const whole = useFrame((u) => u.fahrplanWhole);
+  return (
+    <button
+      type="button"
+      data-frame-fit-button=""
+      aria-pressed={whole}
+      title={whole ? T.fit.off : T.fit.on}
+      onClick={() => useFrame.getState().set({ fahrplanWhole: !whole })}
+    >
+      {T.fit.label}
+    </button>
+  );
+}
+
+/**
+ * The sorting of the Workflow-Gliederung, a switch filling the row under the head of „Workflow“:
+ * Reihenfolge · Bausteinart · Datenart, the pressed one by weight and ground (not colour alone);
+ * remembered in this browser.
  */
 function StationsViewButtons() {
   const view = useFrame((u) => u.stationsView);
   return (
-    <span role="group" aria-label={T.stationsView.group} data-frame-stations-view="">
-      {(['stationen', 'kategorie'] as const).map((v) => (
-        <button key={v} type="button" data-frame-stations-view-button={v} aria-pressed={view === v} onClick={() => setStationsView(v)}>
-          {T.stationsView[v]}
-        </button>
-      ))}
-    </span>
+    <Bar>
+      <Segments
+        label={T.stationsView.group}
+        value={view}
+        options={(['stationen', 'kategorie', 'datenart'] as const).map((v) => [v, T.stationsView[v]] as const)}
+        onChoose={setStationsView}
+        wide
+        data={{ 'data-frame-stations-view': '' }}
+        each="data-frame-stations-view-button"
+      />
+    </Bar>
   );
 }
 
 /* ---------- the middle ---------- */
 
+/** The element in the middle's head the grid's head is drawn into (set when the head is mounted). */
+const useMiddleHead = create<{ el: HTMLElement | null }>(() => ({ el: null }));
+
+/** A stable ref for that element (a new function each render would unmount the grid's head every time). */
+function setMiddleHead(el: HTMLElement | null): void {
+  if (useMiddleHead.getState().el !== el) useMiddleHead.setState({ el });
+}
+
+/** The LV grid in the middle: its head (views, fold, filter, „+“, search …) stands in the middle's head. */
+function GridInMiddle() {
+  const el = useMiddleHead((h) => h.el);
+  return <LvGrid grid={frameGrid} barTarget={el} />;
+}
+
 /** The LV grid of a station whose page is the LV (`LvStationPage` puts it there). */
 function lvGridOf(): ReactNode {
-  return <LvGrid grid={frameGrid} />;
+  return <GridInMiddle />;
 }
 
 /** A tool page, or a station of a track that is not the LV track. */
 function PageInMiddle({ id, onBack }: { id: string; onBack: () => void }) {
   const title = PAGES.find((p) => p.id === id)?.text ?? id;
-  // A page opened from the top bar or the menu goes back to the table.
+  // A page opened from the top bar or the menu goes back to the table; a tool of the right rail has no
+  // way back here: its sign in the rail closes it.
   const fromTop = (TOP_PAGES as readonly string[]).includes(id);
   return (
     <div data-frame-page={id}>
-      <button type="button" className="fr-k fr-k-link" data-frame-page-back="" onClick={fromTop ? backToTable : onBack}>
-        {fromTop ? T.backToTable : T.back}
-      </button>
+      {isToolPage(id) ? null : (
+        <button type="button" className="fr-k fr-k-link" data-frame-page-back="" onClick={fromTop ? backToTable : onBack}>
+          {fromTop ? T.backToTable : T.back}
+        </button>
+      )}
       <SharedPage id={id} title={title} table={frameGrid.table} toLv={onBack} onClose={onBack} />
     </div>
   );
 }
 
+/**
+ * The Baukasten in the middle, where the table is otherwise (the top bar's „Baukasten“ switches).
+ * A Baustein chosen is shown in „Eigenschaften“, which opens if it is closed: the one place for its
+ * settings. Fixed columns in „Baustein hinzufügen“, a click on a port opens it filtered, „+ Baustein“.
+ */
+function KitInMiddle() {
+  const head = useMiddleHead((h) => h.el);
+  return (
+    // The scope of the shared node-mark rules (kit-window.css); it draws nothing itself.
+    <div data-kit-window="" data-frame-kit="">
+      <KitGraph
+        onPage={(id) => navigate({ kind: 'werkzeug', id })}
+        onSelect={() => dockNow?.show(PROPERTIES_WINDOW_ID)}
+        columns
+        portOpensDialog
+        addButton
+        headTarget={head}
+      />
+    </div>
+  );
+}
+
+/**
+ * „Baukasten“ in the top bar, beside „Fahrplan“ and drawn like it: it switches the middle between
+ * the work (table, page) and the Baukasten; pressed while the Baukasten is in the middle.
+ */
+function KitButton() {
+  const on = useFrame((u) => u.middle) === 'baukasten';
+  return (
+    <button
+      type="button"
+      data-dock-toggle={KIT_WINDOW_ID}
+      aria-pressed={on}
+      title={on ? T.kit.toWork : T.kit.toKit}
+      onClick={() => useFrame.getState().set({ middle: on ? 'werk' : 'baukasten' })}
+    >
+      <KitSign />
+      {T.windows.baukasten}
+    </button>
+  );
+}
+
+/**
+ * The window „Gliederung“: the structure of what the middle shows. For the LV grid its titles and
+ * positions (the shared `LvOutline`; a click shows the row in the table); anything else in the middle
+ * has no structure the frame can show yet, and the window says so in words.
+ */
+function FrameOutline() {
+  const gridShown = useLvGridShown();
+  const middle = useFrame((u) => u.middle);
+  const page = useFrame((u) => u.page);
+  const missing = useFrame((u) => u.missing);
+  const project = useStore((s) => s.project !== null);
+  if (!project) return <Note data={{ 'data-frame-outline-none': '' }}>{T.outline.noProject}</Note>;
+  if (middle === 'werk' && !page && !missing && gridShown) return <LvOutline words={OUTLINE_WORDS} onPosition={(key) => void navigate({ kind: 'position', key })} />;
+  return <Note data={{ 'data-frame-outline-none': '' }}>{middle === 'baukasten' ? T.outline.kit : T.outline.none}</Note>;
+}
+
+/** Open a Workflow by its track, through the one navigation (the Projekt-Browser's click); „Eigenschaften“ shows it. */
+function openTrack(id: string): void {
+  leaveOuterSelection();
+  const t = useStack.getState().stack?.tracks.find((x) => x.id === id);
+  if (t) void navigate({ kind: 'workflow', phase: t.phase, track: t.id, trade: t.trade ?? null, station: null });
+}
+
+/** „als Tabelle“ in the window „Offene Punkte“: the project-wide Workflow „Offene Punkte“ in the middle. */
+function openItemsTable(): void {
+  const t = useStack.getState().stack?.tracks.find((x) => x.trade === null && x.phase === 'offen');
+  if (t) openTrack(t.id);
+}
+
+/**
+ * The window „Projekt“: the Projekt-Browser (shared) by AVA or by VE, the order remembered; a VE opens
+ * as the LV switch did (`chooseTrade`) and „Eigenschaften“ shows its settings; the project's name
+ * above the tree shows the project's settings there; „+ VE“ asks for a name in a line under the tree.
+ * A Workflow's phase is set in „Eigenschaften“.
+ */
+function FrameBrowser() {
+  const order = useFrame((u) => u.browserOrder);
+  const trade = useStack((s) => s.activeTrade);
+  const projectSelected = useSelection()?.kind === 'project';
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const add = () => {
+    const n = name.trim();
+    if (!n) return;
+    const reason = createTrade(n);
+    if (reason) {
+      warn(reason);
+      return;
+    }
+    setAdding(false);
+    setName('');
+    say(T.browser.created(n));
+  };
+  return (
+    <>
+      <ProjectBrowser
+        words={BROWSER_WORDS}
+        order={order}
+        onOrder={setBrowserOrder}
+        onWorkflow={openTrack}
+        onVe={chooseVe}
+        onAddVe={() => setAdding(true)}
+        openVe={trade}
+        onProject={chooseProject}
+        projectSelected={projectSelected}
+      />
+      {adding ? (
+        <Bar data={{ 'data-frame-new-ve': '' }}>
+          <input
+            aria-label={T.browser.newName}
+            placeholder={T.browser.newName}
+            // biome-ignore lint/a11y/noAutofocus: the line opens on the planner's press to take the name
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') add();
+              if (e.key === 'Escape') setAdding(false);
+            }}
+          />
+          <Button small disabled={!name.trim()} onClick={add}>
+            {T.browser.create}
+          </Button>
+        </Bar>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The window „Dateien“: the Ablage (KA3), one list of all files of the project — what was loaded
+ * at IN, per LV (the shared `LoadedStands`) — and the linked project folder they are filed into, its
+ * backups (the shared page „Ablage“): the same as the page „Dateien“, in a narrow window. The
+ * second list „Im Projekt“ went (june, 08.12.2026).
+ */
+function FilesWindow() {
+  return (
+    <div data-frame-files="">
+      <LoadedStands words={LOADED_STANDS_WORDS} />
+      <SharedPage id="ablage" title={T.documents.filing} table={frameGrid.table} toLv={backToTable} onClose={() => dockNow?.toggle(FILES_WINDOW_ID)} />
+    </div>
+  );
+}
+
+/** The head of the Projekt-Browser: the LV list with its search (once in ☰), a lens. */
+function LvSearchButton() {
+  return (
+    <button type="button" data-frame-lv-search-open="" aria-label={T.menu.lvSearch} title={T.menu.lvSearch} onClick={() => useLvList.setState({ open: true })}>
+      <SearchSign />
+    </button>
+  );
+}
+
+/** Show the whole table in „Eigenschaften“ (Gliederung, Spalten): the one place for the table's structure. */
+function showTableProperties(): void {
+  select({ kind: 'table' });
+  dockNow?.show(PROPERTIES_WINDOW_ID);
+}
+
+/** In the head of „Gliederung“ (and in the Workflow's „Eigenschaften“): to the table's Gliederung in „Eigenschaften“. */
+function TableLink() {
+  return (
+    <button type="button" data-frame-table-link="" title={T.properties.tableOutline} onClick={showTableProperties}>
+      {T.properties.tableOutline}
+    </button>
+  );
+}
+
+/** One line of Einstellungen: the name right, the value left (the kit's field). */
+function SettingRow({ name, set = false, children }: { name: string; set?: boolean; children: ReactNode }) {
+  return (
+    <Field name={name} set={set} data={{ 'data-settings-value': '' }}>
+      {children}
+    </Field>
+  );
+}
+
+/**
+ * Two or more choices as the kit's segmented switch (the pressed one by weight and ground): two fill the
+ * value's column, more keep their words whole and wrap.
+ */
+function Choice<T extends string>({ name, value, options, onChoose }: { name: string; value: T; options: readonly (readonly [T, string])[]; onChoose: (v: T) => void }) {
+  return <Segments label={name} value={value} options={options} onChoose={onChoose} wide={options.length <= 2} data={{ 'data-settings-choice': '' }} />;
+}
+
+/** „Eigenes Logo laden …“: the file dialog for a picture; `takeLogo` checks and keeps it. */
+function loadLogo(): void {
+  FRAME_DESIGN.services.chooseFile(LOGO_ACCEPT, (f) => void takeLogo(f));
+}
+
+/**
+ * Take a file as the planner's logo: refused with the reason when it is not a PNG, JPEG, WebP or SVG
+ * of at most 200 KB (`logoRefusal`); kept as a data address in this browser and drawn as an `<img>`.
+ * The text beside the logo stays.
+ */
+export async function takeLogo(f: File): Promise<void> {
+  const refusal = logoRefusal(f);
+  if (refusal) {
+    warn(refusal);
+    return;
+  }
+  let src: string;
+  try {
+    src = await fileAsDataAddress(f);
+  } catch {
+    warn(T.logo.unreadable(f.name));
+    return;
+  }
+  if (!isLogoSource(src)) {
+    warn(T.logo.wrongType(f.name));
+    return;
+  }
+  if (setLogo({ src, name: f.name, text: useFrame.getState().logo?.text ?? '' })) say(T.logo.loaded(f.name));
+  else warn(T.logo.notKept);
+}
+
+/** „Standard-Logo“: the placeholder again, the own logo and its text forgotten. */
+function resetLogo(): void {
+  setLogo(null);
+  say(T.logo.reset);
+}
+
+/**
+ * The logo at the foot of the left rail: the placeholder with „learnbymaking“ beside it, or the
+ * planner's own picture (always as wide as the closed rail, at its left) with her text, if any. The
+ * word stands only while the rail is open (frame.css).
+ */
+function RailLogo() {
+  const logo = useFrame((u) => u.logo);
+  const word = logo ? logo.text : T.logo.word;
+  return (
+    <span data-frame-logo={logo ? 'eigen' : 'standard'} title={logo ? logo.text || T.logo.own : T.logo.word}>
+      <span data-frame-logo-box="">{logo ? <img src={logo.src} alt={logo.text || T.logo.own} data-frame-logo-image="" /> : <LogoPlaceholder label={T.logo.placeholder} />}</span>
+      {word ? (
+        <span data-frame-logo-word="" aria-hidden="true">
+          {word}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The window „Einstellungen“: only what holds for every project, the program's settings — Darstellung
+ * (the skin, the density; row height and text size of the table are in the table's properties), Layout (the left windows beside or over the middle,
+ * reset the layout), Benutzerdefiniert (an own logo for the foot of the left rail, its text), the keys. The settings of the project, a VE and a Workflow are in „Eigenschaften“
+ * (select it). Only what exists; nothing pretends. Built of the kit: fields with the names right and
+ * the values left, a group's heading.
+ */
+function Settings() {
+  const S = T.settings;
+  const skin = useFrame((u) => u.skin);
+  const density = useFrame((u) => u.density);
+  const overlay = useFrame((u) => u.leftOverlay);
+  const logo = useFrame((u) => u.logo);
+  const createExplanation = useFrame((u) => u.createExplanation);
+  const project = useStore((st) => st.project !== null);
+  return (
+    <div data-frame-settings="">
+      <Fields names="wide">
+        <FieldGroup>{S.display}</FieldGroup>
+        <FieldChoice name={S.skin} value={skin} options={FRAME_SKINS.map((s) => [s, S.skins[s]] as const)} onChoose={setSkin} data={{ 'data-settings-skin': '' }} />
+        <Note>{S.skinEvening}</Note>
+        <SettingRow name={S.density}>
+          <Choice name={S.density} value={density} options={[['kompakt', S.densities.kompakt], ['komfort', S.densities.komfort]]} onChoose={chooseDensity} />
+        </SettingRow>
+        <SettingRow name={S.createExplanation}>
+          <Choice name={S.createExplanation} value={createExplanation ? 'an' : 'aus'} options={[['an', S.onOff.an], ['aus', S.onOff.aus]]} onChoose={(v) => setCreateExplanation(v === 'an')} />
+        </SettingRow>
+        <FieldGroup>{S.layout}</FieldGroup>
+        <SettingRow name={S.leftWindows}>
+          <Choice name={S.leftWindows} value={overlay ? 'over' : 'beside'} options={[['beside', S.leftDocked], ['over', S.leftOverlay]]} onChoose={(v) => setLeftOverlay(v === 'over')} />
+        </SettingRow>
+        <SettingRow name="">
+          <Button
+            small
+            data={{ 'data-settings-reset': '' }}
+            onClick={() => {
+              dockNow?.act((_a, v) => resetArrangement(FRAME_DOCK, v));
+              say(S.resetDone);
+            }}
+          >
+            {S.reset}
+          </Button>
+        </SettingRow>
+        <FieldGroup>{S.ownSettings}</FieldGroup>
+        <SettingRow name="">
+          <Button small disabled={!project} data={{ 'data-settings-own': '' }} onClick={() => void navigate({ kind: 'werkzeug', id: 'eigene-einstellungen' })}>
+            {S.ownSettingsOpen}
+          </Button>
+        </SettingRow>
+        <Note>{S.ownSettingsLead}</Note>
+        <FieldGroup>{S.own}</FieldGroup>
+        <SettingRow name={S.logo} set>
+          <span data-settings-logo-name="">{logo ? logo.name : S.logoStandard}</span>
+        </SettingRow>
+        <SettingRow name="">
+          <Button small data={{ 'data-settings-logo-load': '' }} onClick={loadLogo}>
+            {S.logoLoad}
+          </Button>
+          {logo ? (
+            <Button small data={{ 'data-settings-logo-reset': '' }} onClick={resetLogo}>
+              {S.logoReset}
+            </Button>
+          ) : null}
+        </SettingRow>
+        {logo ? (
+          <FieldText
+            name={S.logoText}
+            value={logo.text}
+            placeholder={S.logoTextHint}
+            onChange={(text) => setLogo({ ...logo, text: text.slice(0, LOGO_TEXT_MAX) })}
+            data={{ 'data-settings-logo-text': '' }}
+          />
+        ) : null}
+        <Note>{S.logoLoadTip}</Note>
+        <FieldGroup>{S.keys}</FieldGroup>
+        {S.keyList.map(([k, what]) => (
+          <SettingRow key={k} name={k} set>
+            {what}
+          </SettingRow>
+        ))}
+      </Fields>
+    </div>
+  );
+}
+
+/** Kompakt or Komfort: remembered, and the LV grid's rows follow (20 or 26 px; finer steps stay possible). */
+function chooseDensity(d: FrameDensity): void {
+  setDensity(d);
+  frameGrid.setSurface({ rowHeight: DENSITY_ROW[d] });
+}
+
 function Middle() {
   const nav = useNavigation();
+  const mode = useFrame((u) => u.middle);
   const page = useFrame((u) => u.page);
   const station = useFrame((u) => u.station);
   const missing = useFrame((u) => u.missing);
   const back = () => useFrame.getState().set({ page: null });
+  if (mode === 'baukasten') return <KitInMiddle />;
   if (missing) return <MissingWorkflow missing={missing} />;
   if (page === 'ablage') return <Documents page />;
   if (page) return <PageInMiddle id={page} onBack={back} />;
@@ -1309,7 +1923,7 @@ function Middle() {
   if (active && !active.node && active.phase !== 'lv-erstellung') {
     const other = pageForStation(active.phase, station);
     // Grundlagen is project-wide: what is loaded are the LVs' inputs, not its own track's
-    // sources — so its room-list station, and a station without a page, show the page „Unterlagen“.
+    // sources — so its room-list station, and a station without a page, show the page „Dateien“.
     if (active.phase === 'grundlagen' && (other === 'quellen' || !other)) return <Documents />;
     if (other) return <PageInMiddle id={other} onBack={back} />;
     return <p className="fr-hinweis">{T.notYet.track}</p>;
@@ -1317,14 +1931,38 @@ function Middle() {
   return <LvStationPage lvGrid={lvGridOf()} table={frameGrid.table} toLv={back} />;
 }
 
+/**
+ * The middle without a project: the start page, or, when „Baukasten“ is pressed, the Baukasten's
+ * empty state, which says that a project must be open first and leads back to the start page.
+ */
+function NoProjectMiddle() {
+  const kit = useFrame((u) => u.middle) === 'baukasten';
+  if (!kit) return <Empty />;
+  return (
+    <div className="fr-leer" data-frame-kit-empty="">
+      <h2>{T.windows.baukasten}</h2>
+      <p>{T.kit.noProject}</p>
+      <div className="fr-reihe">
+        <button type="button" className="fr-k" onClick={() => useFrame.getState().set({ middle: 'werk' })}>
+          {T.kit.toStart}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Without a project: new, open, the examples. The full start page comes later. */
 /**
- * The start page. No „Beispiel Lindenhof“ (`loadDemo`, an old state without Workflows; `?demo=1`
+ * The start page. No „Beispiel Lindenhof“ (`loadDemo`, a demo state without Workflows; `?demo=1`
  * stays for tests); only the examples this build bundles, in the Beta only those not marked
- * `beta: false`.
+ * `beta: false`. „Beispiel laden“ beside „Neues Projekt“ and „Projekt öffnen …“ loads the one example
+ * through `loadExampleFiles` (the path of `?beispiel=`); with several it opens their list.
  */
 function Empty() {
   const examples = examplesOffered(BEISPIEL_DATEIEN, betaCutOn());
+  const [listOpen, setListOpen] = useState(false);
+  const only = examples.length === 1 ? examples[0] : undefined;
+  const load = (id: ExampleId) => void loadExampleFiles(id, BEISPIEL_DATEIEN);
   return (
     <div className="fr-leer" data-frame-empty="">
       <h2>{T.empty.title}</h2>
@@ -1336,17 +1974,31 @@ function Empty() {
         <button type="button" className="fr-k" onClick={openFromDisk}>
           {T.empty.open}
         </button>
+        {examples.length > 0 ? (
+          <button
+            type="button"
+            className="fr-k"
+            data-frame-example-load=""
+            title={only ? T.empty.exampleTip(only.name, only.shows) : undefined}
+            aria-expanded={only ? undefined : listOpen}
+            onClick={() => (only ? load(only.id) : setListOpen((o) => !o))}
+          >
+            {T.empty.example}
+          </button>
+        ) : null}
       </div>
-      <ul className="fr-beispiele">
-        {examples.map((b) => (
-          <li key={b.id}>
-            <button type="button" className="fr-k fr-k-link" onClick={() => void loadExampleFiles(b.id, BEISPIEL_DATEIEN)}>
-              {b.name}
-            </button>{' '}
-            <span className="fr-leise">{b.shows}</span>
-          </li>
-        ))}
-      </ul>
+      {!only && listOpen ? (
+        <ul className="fr-beispiele">
+          {examples.map((b) => (
+            <li key={b.id}>
+              <button type="button" className="fr-k fr-k-link" onClick={() => load(b.id)}>
+                {b.name}
+              </button>{' '}
+              <span className="fr-leise">{b.shows}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -1397,60 +2049,205 @@ export function startOptions(search: string): { demo: boolean; example: ExampleI
   return { demo: p.has('demo') && demo !== '0' && named(demo) === null, example: named(p.get('beispiel')) ?? named(demo) };
 }
 
+/** The words of the two rails. */
+const RAIL_WORDS = {
+  name: (side: 'left' | 'right') => (side === 'left' ? T.rails.left : T.rails.right),
+  expand: T.rails.expand,
+  collapse: T.rails.collapse,
+};
+
+/**
+ * The two side rails. Left, each a window of the left side: Projekte, Projekt (the Projekt-Browser),
+ * Workflow (the Workflow-Gliederung), Dateien and Offene Punkte. Right, the windows of the right
+ * column: „Eigenschaften“, „Gliederung“ and „Einstellungen“ (the gear); then the search (the palette,
+ * Strg+K), „Verlauf“, „Hinweise“ (its list opens beside the rail) and „Info“ (the window „Über
+ * LV-Studio“); then the two tools, PDF-Werkzeug and Wandler, each opened in the middle
+ * (`TOOL_PAGES`). At the foot of the left rail the logo.
+ */
+function useRails(): DockRails {
+  const palette = useFrame((u) => u.palette);
+  const about = useMenuWindows((m) => m.open.includes('ueber'));
+  const page = useFrame((u) => (u.middle === 'werk' ? u.page : null));
+  const tool = (id: string, label: string, icon: ReactNode, pageId: ToolPage) => ({
+    id,
+    label,
+    icon,
+    marked: page === pageId,
+    section: 2,
+    onPress: () => toggleTool(pageId, page === pageId),
+  });
+  return {
+    words: RAIL_WORDS,
+    foot: <RailLogo />,
+    left: [{ window: PROJECTS_WINDOW_ID }, { window: BROWSER_WINDOW_ID }, { window: STATIONS_WINDOW_ID }, { window: FILES_WINDOW_ID }, { window: ITEMS_WINDOW_ID }],
+    // What belongs to the project stands at the top (Eigenschaften, Gliederung, Hinweise, Verlauf), the tools after
+    // a line; what belongs to the program stands at the foot: Einstellungen, then the search and the info.
+    right: [
+      { window: PROPERTIES_WINDOW_ID },
+      { window: OUTLINE_WINDOW_ID },
+      { id: 'hinweise', node: <Notices words={NOTICES_WORDS} icon={<NoticesSign />} opens="beside" /> },
+      { window: HISTORY_WINDOW_ID },
+      tool('pdf-werkzeug', T.rails.pdfTool, <PdfToolSign />, TOOL_PAGES.pdfTool),
+      tool('wandler', T.rails.converter, <ConverterSign />, TOOL_PAGES.converter),
+      { window: SETTINGS_WINDOW_ID, end: true },
+      {
+        id: 'suche',
+        label: T.rails.search,
+        icon: <SearchSign />,
+        marked: palette,
+        popup: 'dialog',
+        keys: 'Control+K',
+        end: true,
+        onPress: () => useFrame.getState().set({ palette: !palette }),
+      },
+      {
+        id: 'info',
+        label: T.rails.info,
+        icon: <InfoSign />,
+        marked: about,
+        end: true,
+        onPress: () => (about ? closeMenuWindow('ueber') : openMenuWindow('ueber')),
+      },
+    ],
+  };
+}
+
+/* ---------- what each window's head says it shows ---------- */
+
+/** A page's own kind: the first part of its title in the catalogue („Ablage“, „Mengen und Preise“). */
+function pageWord(id: string): string {
+  return (PAGES.find((p) => p.id === id)?.text ?? id).split(':')[0] ?? id;
+}
+
+/**
+ * What the middle shows, as a fixed word for the kind of view (`T.head`): the Baukasten, an LV
+ * („LV-Ansicht“), a page by its kind, a Baustein's view, a Workflow; never the name of what is open
+ * (the Projekt-Browser and the status line say which VE and Workflow that is). Follows `Middle`.
+ */
+function useMiddleSubject(): string | null {
+  const nav = useNavigation();
+  const mode = useFrame((u) => u.middle);
+  const page = useFrame((u) => u.page);
+  const missing = useFrame((u) => u.missing);
+  const station = useFrame((u) => u.station);
+  const lvView = useLvStationView();
+  const project = useStore((s) => s.project !== null);
+  const stack = useStack((s) => s.stack !== null);
+  if (mode === 'baukasten') return T.head.kit;
+  if (missing) return T.head.workflow;
+  if (page === 'ablage') return T.head.files;
+  if (page === TOOL_PAGES.pdfTool) return T.head.pdfTool;
+  if (page === TOOL_PAGES.converter) return T.head.converter;
+  // Without a project the middle is the start page (a tool of the right rail aside).
+  if (!project || !stack) return T.head.start;
+  if (page) return pageWord(page);
+  const active = nav?.active ?? null;
+  if (active && !active.node && active.phase !== 'lv-erstellung') {
+    const other = pageForStation(active.phase, station);
+    if (active.phase === 'grundlagen' && (other === 'quellen' || !other)) return T.head.files;
+    return other ? pageWord(other) : T.head.workflow;
+  }
+  if (!lvView) return null;
+  if (lvView.kind === 'lv') return T.head.lv;
+  if (lvView.kind === 'page') return pageWord(lvView.page);
+  return lvView.kind === 'station' ? T.head.block : T.head.workflow;
+}
+
+/** The middle's head, top left: what the middle shows (it has no name of its own), then the slot of the grid's head. */
+function MiddleHead() {
+  const subject = useMiddleSubject();
+  return (
+    <>
+      <WindowHead {...(subject ? { subject } : {})} />
+      <span data-frame-middle-slot="" ref={setMiddleHead} />
+    </>
+  );
+}
+
 function Frame() {
   const project = useStore((s) => s.project);
   const stack = useStack((s) => s.stack);
   const said = useFrame((u) => u.said);
   const legend = useFrame((u) => u.legend);
+  const fahrplanWhole = useFrame((u) => u.fahrplanWhole);
   const stationsView = useFrame((u) => u.stationsView);
-  const dock = useDock({ storageKey: DOCK_KEY, config: FRAME_DOCK, words: DOCK_WORDS });
+  const dock = useDock({ storageKey: DOCK_KEY, config: FRAME_DOCK, words: FRAME_DOCK_WORDS });
+  const leftOverlay = useFrame((u) => u.leftOverlay);
   dockNow = dock;
   useCursorSelects(frameGrid.table);
   useFrameKeys();
+  useUndoKeys();
   useSelectionFollowsWorkflow();
   const station = useFrame((u) => u.station);
   const open = project !== null && stack !== null;
-  const workflowName = useWorkflowName();
+  // A tool of the right rail is shown in the middle with or without a project.
+  const toolShown = useFrame((u) => u.middle === 'werk' && isToolPage(u.page));
   const shownNav = useShownNavigation();
   useLastNode();
-  // Docked at the top or the bottom: two rows; at a side or floating: one vertical list.
-  const stationsAt = dock.arrangement.windows[STATIONS_WINDOW_ID]?.place;
-  const orientation = stationsAt === 'top' || stationsAt === 'bottom' ? 'row' : 'column';
+  const rails = useRails();
   const windows = [
     {
       id: STATIONS_WINDOW_ID,
-      // The window's title is the Workflow's name; its switch in the top bar says „Stationen“.
-      title: (open ? workflowName : null) ?? T.windows.stationen,
-      switchLabel: T.windows.stationen,
-      switchShort: T.windowsShort.stationen,
-      bar: <StationsViewButtons />,
-      // Without a project the list says „Kein LV geöffnet“ (TAB_WORDS.noWorkflows).
-      content: <TabStrip words={TAB_WORDS} narrow={dock.narrow} orientation={orientation} view={stationsView} currentStep={station} onWorkflow={(w) => void chooseStation(w)} />,
+      // The head says „Workflow“, the kind of view; which one is said in the Projekt-Browser and the status line.
+      title: T.windows.workflow,
+      switchLabel: T.rails.workflow,
+      switchAt: 'rail' as const,
+      icon: <WorkflowSign />,
+      // The sorting under the head, then the list; without a project the list says „Kein LV geöffnet“ (TAB_WORDS.noWorkflows).
+      content: (
+        <>
+          <StationsViewButtons />
+          <TabStrip words={TAB_WORDS} narrow={dock.narrow} orientation="column" view={stationsView} currentStep={station} onWorkflow={(w) => void chooseStation(w)} />
+        </>
+      ),
     },
     {
       id: TRANSIT_WINDOW_ID,
       title: T.windows.fahrplan,
-      switchShort: T.windowsShort.fahrplan,
-      bar: <LegendButton />,
+      icon: <TransitSign />,
+      bar: (
+        <>
+          <LegendButton />
+          <FitButton />
+        </>
+      ),
+      // „Ebene: Projekt › VE › Workflow“ under the head: names stand in the window, never in its head.
       content: (
-        <NetMapView legend={legend} onStation={(track) => void openWorkflow(track, T.occasion).then(() => dock.show(KIT_WINDOW_ID))} />
+        <>
+          <NetMapLevel />
+          <NetMapView
+            legend={legend}
+            whole={fahrplanWhole}
+            onWholeEnd={() => useFrame.getState().set({ fahrplanWhole: false })}
+            onStation={(track) => void openWorkflow(track, T.occasion).then(showKit)}
+          />
+        </>
       ),
     },
+    { id: PROJECTS_WINDOW_ID, title: T.windows.projekte, switchAt: 'rail' as const, icon: <ProjectsSign />, content: <Projects words={PROJECTS_WORDS} /> },
     {
-      id: KIT_WINDOW_ID,
-      title: T.windows.baukasten,
-      switchShort: T.windowsShort.baukasten,
-      content: (
-        // The scope of the shared node-mark rules (kit-window.css); it draws nothing itself.
-        <div data-kit-window="">
-          {/* A node clicked is shown in „Eigenschaften“, which opens if it is closed: the one place for its settings.
-              B5: fixed columns in „Baustein hinzufügen“, a click on a port opens it filtered, „+ Baustein“, and the
-              docked bar „Eigenschaften im Baukasten“ (while it is open, a click here stays here). */}
-          <KitGraph onPage={(id) => navigate({ kind: 'werkzeug', id })} onSelect={() => dock.show(PROPERTIES_WINDOW_ID)} columns portOpensDialog addButton sidebar />
-        </div>
-      ),
+      id: BROWSER_WINDOW_ID,
+      // The head says what the window is; the project's name stands above its tree.
+      title: T.windows.projektBrowser,
+      switchLabel: T.rails.project,
+      switchAt: 'rail' as const,
+      icon: <ProjectSign />,
+      bar: <LvSearchButton />,
+      content: <FrameBrowser />,
     },
-    { id: PROPERTIES_WINDOW_ID, title: T.windows.eigenschaften, switchShort: T.windowsShort.eigenschaften, content: <FrameProperties /> },
+    { id: FILES_WINDOW_ID, title: T.windows.dateien, switchAt: 'rail' as const, icon: <FilesSign />, content: <FilesWindow /> },
+    { id: ITEMS_WINDOW_ID, title: T.windows.offenePunkte, switchAt: 'rail' as const, icon: <OpenItemsSign />, content: <ItemPanel toLv={backToTable} onTable={openItemsTable} /> },
+    // The head says only „Eigenschaften“; a position's kind and OZ stand in the window's first line, above its tabs.
+    { id: PROPERTIES_WINDOW_ID, title: T.windows.eigenschaften, switchAt: 'rail' as const, icon: <PropertiesSign />, content: <FrameProperties /> },
+    { id: OUTLINE_WINDOW_ID, title: T.windows.gliederung, switchAt: 'rail' as const, icon: <OutlineSign />, bar: <TableLink />, content: <FrameOutline /> },
+    { id: SETTINGS_WINDOW_ID, title: T.settings.title, switchAt: 'rail' as const, icon: <SettingsSign />, content: <Settings /> },
+    {
+      id: HISTORY_WINDOW_ID,
+      title: T.windows.verlauf,
+      switchAt: 'rail' as const,
+      icon: <HistorySign />,
+      content: <SharedPage id="verlauf" title={T.windows.verlauf} table={frameGrid.table} toLv={backToTable} onClose={() => dock.toggle(HISTORY_WINDOW_ID)} />,
+    },
   ];
   return (
     <>
@@ -1460,20 +2257,32 @@ function Frame() {
         brand={
           <>
             <ProjectMenu />
+            <span className="fr-name" data-frame-name="">
+              {T.top.name}
+            </span>
             {open && shownNav ? <LvSwitch nav={shownNav} /> : null}
             {open && shownNav ? <WorkflowTabsInBar nav={shownNav} onShown={() => dock.show(STATIONS_WINDOW_ID)} /> : null}
           </>
         }
-        end={<TopEnd />}
-        tail={<ThemeButton />}
-        middle={open ? <Middle /> : <Empty />}
-        status={<StatusLine table={frameGrid.table} words={STATUS_WORDS} narrow={dock.narrow} message={said} end={<ExampleWord />} />}
+        tail={
+          <>
+            <TopActions />
+            <ThemeButton />
+          </>
+        }
+        toggleAfter={<KitButton />}
+        rails={rails}
+        leftOverlay={leftOverlay}
+        middleHead={<MiddleHead />}
+        middle={open || toolShown ? <Middle /> : <NoProjectMiddle />}
+        status={<StatusLine words={STATUS_WORDS} narrow={dock.narrow} message={said} end={<StatusEnd />} shown={open ? shownNav : null} />}
         onMessage={say}
       />
       <Messages />
       <Palette />
       <MenuWindows />
       <FilePreviewWindows />
+      <PageWindows lvGrid={<LvGrid grid={frameGrid} />} table={frameGrid.table} toLv={backToTable} />
     </>
   );
 }
@@ -1482,6 +2291,8 @@ export function FrameLayout({ search = '' }: { search?: string }) {
   useSession();
   useThemeOnRoot(search);
   useEffect(() => setNavigator(frameNavigator), []);
+  // While the Baukasten fills the work area, „Oberfläche öffnen“ opens a large floating window over it.
+  useEffect(() => setSurfaceInWindow(() => useFrame.getState().middle === 'baukasten' && dockNow?.full === true), []);
   const [started] = useState(() => ({ done: false }));
   useEffect(() => {
     if (started.done) return;

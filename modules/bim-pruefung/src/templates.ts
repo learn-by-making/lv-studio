@@ -691,7 +691,7 @@ const consistency: RuleTemplate = {
     }
 
     if (p.ungueltigeGlobalId !== false) {
-      // Read anyway (decision 0024) — and said, because BCF, the model
+      // Read anyway — and said, because BCF, the model
       // comparison and the status book all hold on to the GlobalId.
       for (const issue of model.globalIdHinweise()) {
         const entity = model.spf.entities.get(issue.id);

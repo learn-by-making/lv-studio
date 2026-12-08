@@ -6,7 +6,7 @@ import type { PhaseKey, Step } from './types.js';
 /**
  * The Fahrplan of a Spur, derived from its workflow and a few counted facts.
  *
- * This is the pure core of the process line (decision 0012): a step appears
+ * This is the pure core of the process line: a step appears
  * because a block in the chain needs it, and its count is the status. The app
  * counts the facts from its engine state (`faktenAusStore` in app-state); this
  * function only decides what the counts mean, so both apps read the same
@@ -33,7 +33,7 @@ export interface WorkflowFacts {
   textsFilled?: number;
   textsEmpty?: number;
   /*
-   * Facts of the other phases (decision 0025). Each is optional: a phase whose
+   * Facts of the other phases. Each is optional: a phase whose
    * facts the app does not pass keeps its steps waiting — a step is never
    * „erledigt" without a count behind it.
    */
@@ -59,11 +59,11 @@ export interface WorkflowFacts {
   /** Offene Punkte: points, Zwischenstände, answered, done. */
   open?: { items: number; snapshots: number; answered: number; done: number };
   /**
-   * Vergabe (0058): offers held, bidders in the last Preisspiegel (`null` = not run), the
+   * Vergabe: offers held, bidders in the last Preisspiegel (`null` = not run), the
    * contractor of the Auftrags-LV (`null` = none chosen).
    */
   award?: { bids: number; bidders: number | null; contract: string | null };
-  /** Abrechnung (0058): contract, Aufmaße, Nachträge and Rechnungen, with what is still open. */
+  /** Abrechnung: contract, Aufmaße, Nachträge and Rechnungen, with what is still open. */
   construction?: { contract: string | null; measurements: number; changeOrders: number; changeOrdersOpen: number; invoices: number; invoicesOpen: number };
 }
 
@@ -335,7 +335,7 @@ export function waitingSteps(phase: PhaseKey): Step[] {
 
 /**
  * Steps for a Spur of the given phase. The LV-Erstellung (and an old Mengen &
- * Preise workflow that was not merged, P1b) and Texte are derived from the
+ * Preise workflow that was not merged) and Texte are derived from the
  * workflow; every other phase from the facts the app passes for it, and waits
  * when it passes none.
  */

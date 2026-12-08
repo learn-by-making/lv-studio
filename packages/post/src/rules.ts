@@ -1,7 +1,7 @@
 import type { FoundationsKind } from './types.js';
 
 /**
- * The sorting rules, as data the office can edit (decision 0036).
+ * The sorting rules, as data the office can edit.
  *
  * Every word list and pattern here is a **placeholder of ours**
  * (`quelle: 'vorbelegt'`): plausible for a German office, not taken from

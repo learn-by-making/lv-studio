@@ -9,7 +9,7 @@ import {
 } from './types.js';
 
 /**
- * Word (.docx) tables → Tabelle, and Tabelle → plain text (0042).
+ * Word (.docx) tables → Tabelle, and Tabelle → plain text.
  *
  * Only tables are read: a Word document's paragraphs have no columns, and
  * turning prose into rows would be a guess. Paragraphs outside the tables are

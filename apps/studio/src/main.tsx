@@ -1,11 +1,19 @@
-// Fonts of the layouts, bundled (no network): Stapel uses Inter 300–500, Reiter Inter Tight and Inter,
-// Tabelle and Klassisch Inter Tight 400–600.
-import '@fontsource/inter/300.css';
+// Fonts, bundled (no network): the frame uses Inter in the weights 400–700.
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
-import '@fontsource/inter-tight/400.css';
-import '@fontsource/inter-tight/500.css';
-import '@fontsource/inter-tight/600.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+// The skin „Architekt“: IBM Plex Sans Condensed and IBM Plex Mono (OFL), latin and latin-ext only.
+import '@fontsource/ibm-plex-sans-condensed/latin-400.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-ext-400.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-ext-600.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-700.css';
+import '@fontsource/ibm-plex-sans-condensed/latin-ext-700.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import '@fontsource/ibm-plex-mono/latin-ext-600.css';
 import './studio.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -13,7 +21,7 @@ import { ErrorBoundary } from '@lv-studio/gemeinsam/error-boundary';
 import { saveAfterCrash } from './crash.js';
 import { Studio } from './studio.js';
 
-// One build, everything in it (decision 0065, 06.11.2026: no Plus build any more).
+// One build, everything in it: there is one version for everyone, nothing is locked.
 document.title = 'LV-Studio';
 
 const root = document.getElementById('root');

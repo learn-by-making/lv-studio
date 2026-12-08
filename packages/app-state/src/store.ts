@@ -1,3 +1,4 @@
+import { ablageFileIn, ablageOf, plugOfNewWires, plugWireFirst } from './ablage.js';
 import {
   type ChangesSince,
   changesSince,
@@ -6,7 +7,6 @@ import {
   markSent,
   originOf,
   outputFileName,
-  recordInput,
   recordOutput,
   serializeLineage,
   sha256,
@@ -57,8 +57,6 @@ import {
   applyUpdate,
   breakdownFileName,
   type Decision,
-  type GenerationResult,
-  type GonePosition,
   generateInto,
   EMPTY_SOURCE_VALUES,
   logToCsv,
@@ -126,11 +124,8 @@ import {
 } from '@lv-studio/flaechen';
 import { exportGaeb, type GaebPhase, type GaebVersion } from '@lv-studio/gaeb';
 import {
-  applyProfile,
-  bestProfile,
   createProfile,
   detect,
-  detectionSummary,
   type MappingProfile,
   pickSheet,
   readCsv,
@@ -159,30 +154,25 @@ import {
   mapColumns,
 } from '@lv-studio/list-lv';
 import {
-  activeStand,
   type BuildingOpening,
   type ColumnMapping,
   countConflicts,
   countManualChanges,
   emptyProject,
-  eur,
   type Fixture,
   netTotal,
   type OutputPurpose,
   type OutputRecord,
   type OverridableField,
-  withoutAnyPrice,
   type OzMask,
   type Position,
   type Project,
   type Room,
-  SCHEMA_VERSION,
   type SourceRef,
   specialKindsText,
   type Title,
   countSpecialKinds,
 } from '@lv-studio/lv-model';
-import { lvJson } from '@lv-studio/lv-export';
 import {
   type ComponentMapping,
   confirmFactors,
@@ -202,15 +192,12 @@ import { buildLvPdf } from '@lv-studio/pdf';
 import {
   coverSheet,
   demoProjectInfo,
-  missingFor,
   type ProjectInfo,
   projectSummary,
   projectTitle,
 } from '@lv-studio/projekt';
 import {
   buildTemplate,
-  mappingFromTemplate,
-  recogniseTemplate,
   type TakeoffTemplate,
   templateConvention,
   templateCsv,
@@ -227,18 +214,22 @@ import {
   type Topic,
   type TopicCatalogue,
 } from '@lv-studio/vorbemerkungen';
-import { tableToCsv, tableToPdf } from '@lv-studio/wandler';
 import {
   addBlock,
   type Family,
   type PortKind,
   blockById,
+  isBuilt,
   type Connection,
   connect,
   connectionProblem,
   defaultWorkflow,
   addPorts,
   editPlugs,
+  inRefusal,
+  kindOfFile,
+  plugFileClear,
+  plugFileSet,
   type PlugEdit,
   type PlugEnd,
   plugConnection,
@@ -258,32 +249,22 @@ import {
   collapse,
   type RunReport,
   removeBlock,
-  runSummary,
   runWorkflow,
-  valuesOf,
   type Workflow,
-  mainLvBlock,
-  reportId,
   type BlockInstance,
   isKindGraph,
   nextInstanceIdIn,
   workflowKindOf,
   WORKFLOW_NODE_ID,
   blockAt,
-  changedSince,
-  neededFor,
   retiredRefusal,
 } from '@lv-studio/workflow';
 import { create } from 'zustand';
 import { frozenBundleOf, useRunProgress } from './frozen-output.js';
 import { type LvBasis, type WorkState, workStateFields, projectWithWorkState } from './work-state.js';
-import { OUTPUT_FORMATE, type OutputPrepared, outputFromRun, isOutputBlock } from './output.js';
 import { download, downloadBytes } from './download.js';
 import { gaebQuantityGate, type MissingQuantity, missingQuantityReason } from './gaeb-gate.js';
-import { blockFingerprints } from './node-state.js';
-import { blockInsertIn } from './kette.js';
-import { estimateFillsOf, keepEstimateFills, keepEstimateProposals } from './estimate-marks.js';
-import type { LvWithFills } from './price-fill.js';
+import { blockInsertIn, listInsertIn, modelListInsertIn } from './kette.js';
 import {
   type LvActionsState,
   lvActions,
@@ -291,23 +272,41 @@ import {
   STANDARD_LV_OPTIONS,
   sumsRuleNow,
 } from './lv-actions.js';
-import { type M3State, m3Actions } from './m3/index.js';
-import type { StackAccess } from './m3/typen.js';
+import { type M3State, m3Actions } from './areas/index.js';
+import type { StackAccess } from './areas/typen.js';
 import {
   type OwnBlocksState,
   ownBlocksActions,
-  ownRunsFrom,
-} from './m4/own-blocks.js';
-import { type AvaComparisonState, avaComparisonActions } from './m5/ava-comparison.js';
-import { type AvaExchangeState, avaExchangeActions } from './m5/ava-exchange.js';
-import { type FormSheetsState, formSheetsActions } from './m6/form-sheets.js';
-import { type ConstructionState, constructionActions } from './m7/construction.js';
-import { type PriceDatabaseState, priceDatabaseActions } from './m6/price-database.js';
+} from './own-blocks/own-blocks.js';
+import { type AvaComparisonState, avaComparisonActions } from './ava/ava-comparison.js';
+import { type AvaExchangeState, avaExchangeActions } from './ava/ava-exchange.js';
+import { type FormSheetsState, formSheetsActions } from './own-settings/form-sheets.js';
+import { type ConstructionState, constructionActions } from './construction/construction.js';
+import { type PriceDatabaseState, priceDatabaseActions } from './own-settings/price-database.js';
 import { type ModuleActionsState, moduleActions } from './module-actions.js';
 import { type TypingModeState, typingActions } from './typing-mode.js';
 import { type CheckMarksState, checkMarkActions, withDuplicatesSettled } from './check-marks.js';
-import { type FiledFile, buildRunners, checkResultsOf, generatedLvs, type IfcModelSource } from './runners.js';
-import { hasModuleResults, moduleResultsOf } from './runners-module.js';
+import { type FiledFile, buildRunners } from './runners.js';
+import {
+  bidComparisonRan,
+  checkResultAfter,
+  fingerprintsAfter,
+  moduleResultsAfter,
+  ownBlockRunsAfter,
+  resultsPatch,
+  runEndOf,
+  runOptionsOf,
+  runPlanOf,
+} from './procedures/generate-lv.js';
+import {
+  failureToastOf,
+  refusalOf,
+  roomListRead,
+  roomListWritesOf,
+  sameContentOf,
+  TEMPLATE_TITLE,
+} from './procedures/import-room-list.js';
+import { outputWriteOf, writtenResultOf } from './procedures/write-output.js';
 import { BrowserStorage } from './storage/browser.js';
 import { ProjectFolder, projectFolder } from './storage/folder.js';
 import { fileLoadedInput, folderHooks, type PlacedOutput } from './folder-hooks.js';
@@ -441,21 +440,6 @@ export interface UpdateState {
 
 const MODULE_OPTIONS = { moduleKey: flaechenManifest.key };
 
-/** The fields the surface-trades module needs from a room list. */
-const ROOM_FIELDS = [
-  'number',
-  'name',
-  'storey',
-  'floorArea',
-  'perimeter',
-  'height',
-  'finishFloor',
-  'finishWall',
-  'finishCeiling',
-  'finishSkirting',
-  'openings',
-] as const;
-
 /** One adapter for the whole session; it holds the open file handle. */
 /** German labels for the retention classes, used in the log and the UI. */
 export const PURPOSE_LABEL: Record<OutputPurpose, string> = {
@@ -463,8 +447,6 @@ export const PURPOSE_LABEL: Record<OutputPurpose, string> = {
   versendet: 'versendet',
   schnittstelle: 'Schnittstelle',
 };
-
-const TEMPLATE_TITLE = 'Flächengewerke';
 
 /**
  * The parts a takeoff template consists of.
@@ -516,37 +498,6 @@ export const TEMPLATE_PARTS: Record<
   },
 };
 
-/**
- * A template over every trade.
- *
- * Used as the label-to-field key when one of our own templates comes back: it
- * contains every column the module could ever ask for, so a returned file maps
- * whatever subset it carries. Also the source of the rule fingerprint a
- * returned file is compared against.
- */
-/**
- * The BIM block's model as the runners see it, with its file text where the app still has it —
- * „IFC → Tabelle" and the IFC-Ansicht read the text, so a model wired into them works (0058).
- */
-function ifcModelOfBim(
-  name: string,
-  model: NonNullable<BimState['model']>,
-  source: { name: string; text: string } | null,
-): IfcModelSource {
-  return source && source.name === name ? { name, model, text: source.text } : { name, model };
-}
-
-function fullTemplate(rules: RuleSet, units: UnitSet): TakeoffTemplate {
-  return buildTemplate(
-    takeoffBrief(
-      TRADES.map((trade) => trade.key),
-      rules,
-      units,
-    ),
-    { module: flaechenManifest.key, title: TEMPLATE_TITLE, createdAt: '' },
-  );
-}
-
 const storage = new BrowserStorage();
 
 /**
@@ -558,7 +509,7 @@ const folder = projectFolder;
 /**
  * A produced file: into the open project's folder when one is connected (an LV file into
  * `<Gewerk>/1_Ausschreibung/LV/<Datum_Fassung>/`, a rule set or the Messliste into
- * `…/Mengenermittlung`), else — or when writing there failed — a download, as before. Where it went.
+ * `…/Mengenermittlung`), else — or when writing there failed — a download. Where it went.
  */
 async function placeOutput(
   place: 'lv' | 'mengenermittlung',
@@ -592,7 +543,7 @@ function now(): string {
  * is unvalidated and the elements for Bedarf / Wahl / Zulage / Stundenlohn /
  * Ausführungsbeschreibung / Hinweistext / Dokument are an open question
  * (docs/open-questions-gaeb.md), so every such position goes out as a plain
- * item — and the export says so, **listing every position by kind** (0047),
+ * item — and the export says so, **listing every position by kind**,
  * instead of leaving it to luck.
  */
 export function positionKindNotExportiert(positions: readonly Position[]): string {
@@ -621,7 +572,7 @@ export interface StationsBlocked {
 
 /**
  * The Export-Station's file for an LV: GAEB X81/X82/X83, the LV-PDF, the Mengenermittlung as CSV.
- * One builder for the station (`runExport`) and the Ausgabe-Bausteine (`ausgabeSchreiben`) —
+ * One builder for the station (`runExport`) and the Ausgabe-Bausteine (`outputWrite`) —
  * the same LV gives the same bytes, whichever button wrote it. A GAEB file of an LV with positions
  * without quantity is not made unless `allowMissingQuantity` (`gaebQuantityGate`).
  */
@@ -716,7 +667,7 @@ export function stationsFile(
   };
 }
 
-/** What `exportSchreiben` writes: a finished file and the words for the log and the toast. */
+/** What `exportWrite` writes: a finished file and the words for the log and the toast. */
 export interface ToWritingFile {
   fileName: string;
   content: string | Uint8Array;
@@ -769,6 +720,16 @@ function withStep(before: Project, edited: Project, label: string): Project {
       ),
     ),
   };
+}
+
+/**
+ * Does a saved project hold a file in its Ablage (KB9)? Read with the readers of the saved work state
+ * (`workStateFields`: its workflow and the files of its blocks) and the Ablage's own (`ablageOf`): the
+ * files loaded at an IN. A planner who loaded only files is offered the recovery too.
+ */
+function holdsAblageFiles(project: Project): boolean {
+  const fields = workStateFields(project, { checkRules: defaultCheckRules(), lvOptions: STANDARD_LV_OPTIONS });
+  return !!fields.workflow && ablageOf(fields.workflow, fields.blockFiles ?? {}).length > 0;
 }
 
 function defaultSettings(): Settings {
@@ -868,7 +829,7 @@ interface State
    */
   roomTableAdopt: (table: SourceTable, mapping: ColumnMapping[], fileName: string, step: StandStep) => StandApplied;
   /**
-   * The project stack, as far as the engine may touch it (0040). Set by
+   * The project stack, as far as the engine may touch it. Set by
    * `stapel-store.ts` when it loads; null when the engine runs without a stack.
    */
   stackAccess: StackAccess | null;
@@ -950,7 +911,7 @@ interface State
    * The blocks (report ids) that read „veraltet“ when the project was saved with pending sources:
    * opening marks only these, so a block updated before saving stays current.
    * Read from the work state (`staleBlocks`); null when the file has none (then everything behind a
-   * pending source is marked, as before). Not used once a run in this session made fingerprints.
+   * pending source is marked). Not used once a run in this session made fingerprints.
    */
   savedStale: string[] | null;
   /**
@@ -1090,16 +1051,16 @@ interface State
    * and the Baukasten's own adding is refused. Returns the refusal reason, or null.
    */
   addBlockToWorkflow: (definitionId: string, options?: { level?: boolean }) => string | null;
-  /** Removing, wiring and moving happen on the level the Baukasten shows (`bkPfad`, 0058 D3). */
+  /** Removing, wiring and moving happen on the level the Baukasten shows (`bkPfad`). */
   removeBlockFromWorkflow: (instanceId: string) => void;
   startConnection: (instanceId: string | null) => void;
-  /** With `port` only that wire (0058); without, every kind both blocks share. */
+  /** With `port` only that wire; without, every kind both blocks share. */
   finishConnection: (instanceId: string, port?: PortKind) => void;
   /** With `port` only that wire; without, every wire between the two blocks. */
   disconnectBlocks: (from: string, to: string, port?: PortKind) => void;
-  /** Where the planner dropped a node on the Baukasten plane; saved with the workflow (0058). */
+  /** Where the planner dropped a node on the Baukasten plane; saved with the workflow. */
   nodeMove: (instanceId: string, pos: NodePosition) => void;
-  /** The Workflow nodes the Baukasten has stepped into, outermost first; empty: the top level (0058). */
+  /** The Workflow nodes the Baukasten has stepped into, outermost first; empty: the top level. */
   kitPath: string[];
   /** Step into a Workflow node on the level shown. */
   kitIn: (instanceId: string) => void;
@@ -1111,7 +1072,7 @@ interface State
   kitExpand: (instanceId: string) => string | null;
   /**
    * Inside a Workflow node: one more kind on its Eingang or Ausgang, so the node takes or gives it
-   * outside (0058, D3 rest). The reason when refused, else `null`; logged.
+   * outside. The reason when refused, else `null`; logged.
    */
   kitPortAdd: (direction: 'eingang' | 'ausgang', kind: PortKind) => string | null;
   /**
@@ -1120,11 +1081,16 @@ interface State
    */
   kitPlugs: (blockId: string, edit: PlugEdit) => string | null;
   /**
+   * KA3: plug `index` of the IN `blockId` (on the shown level) reads the file `file` of the Ablage,
+   * or (null) gives its file up. The file decides the plug's Datenart. A German reason when refused.
+   */
+  kitPlugFile: (blockId: string, index: number, file: string | null, path?: readonly string[]) => string | null;
+  /**
    * A cable `from` → `to` of `kind` let go on a free plug: the plug takes the kind and shows its name. The
    * wire itself is made by the layout's connect action right after; the reason when refused.
    */
   kitPlugTake: (from: string, to: string, kind: PortKind, end: PlugEnd) => string | null;
-  /** Show the level `pfad` (a block found on another level, 0058 D3 rest). */
+  /** Show the level `pfad` (a block found on another level). */
   kitJump: (path: readonly string[]) => void;
   setCatalogueQuery: (query: string) => void;
   setCatalogueFamily: (family: Family | 'alle') => void;
@@ -1172,7 +1138,7 @@ interface State
   /**
    * Refused (with the reason, also as a toast) while the LV is „veraltet“ (`lvStale`):
    * the generated blocks would name inputs the LV was not calculated from. `evenIfStale`: the
-   * examples, which build their notes mid-chain as before.
+   * examples, which build their notes mid-chain.
    */
   regenerateNotes: (options?: { evenIfStale?: boolean }) => NotesRegenerated;
   /** Load the fictional demo library and its checklist. */
@@ -1309,13 +1275,14 @@ interface State
   ) => Promise<string | null>;
   /**
    * „Schreiben“ of an Ausgabe-Baustein: writes what its last run prepared, in the format of
-   * its config, with the exporter the rest of the app uses. The only way such a block writes — a
-   * run never does. A GAEB file with positions without quantity is refused (`missing` names them)
-   * unless `allowMissingQuantity` is set for this one write.
+   * its config (at „LV ausgeben“ the ticked `format`, else the first ticked), with the exporter the
+   * rest of the app uses. The only way such a block puts a file into the project — a run never does.
+   * A GAEB file with positions without quantity is refused (`missing` names them) unless
+   * `allowMissingQuantity` is set for this one write.
    */
   outputWrite: (
     blockId: string,
-    options?: { allowMissingQuantity?: boolean },
+    options?: { allowMissingQuantity?: boolean; format?: string },
   ) => Promise<{ ok: true; text: string } | { ok: false; reason: string; missing?: MissingQuantity[] }>;
   closeExport: () => void;
   exportBreakdown: () => void;
@@ -1450,17 +1417,17 @@ export const useStore = create<State>((set, get) => ({
   ...typingActions(set, get),
   // Prüfmarken by hand (gbn/21): reminders on a position or a value, never a value themselves.
   ...checkMarkActions(set, get),
-  // Round 3 (0040): Pläne, IFC-Ansicht, Vorlagen, Übergeordnet, Qualität, Produktmatrix, Post.
+  // The areas: Pläne, IFC-Ansicht, Vorlagen, Übergeordnet, Qualität, Produktmatrix, Post.
   ...m3Actions(set, get),
-  // Own blocks without code (0043).
+  // Own blocks without code.
   ...ownBlocksActions(set, get),
-  // AVA-Datenaustausch (0046).
+  // AVA-Datenaustausch.
   ...avaExchangeActions(set, get),
-  // LV aus der AVA zurückholen, Drei-Wege-Abgleich (0048).
+  // LV aus der AVA zurückholen, Drei-Wege-Abgleich.
   ...avaComparisonActions(set, get),
-  // Preisdatenbank (0051): own settings, the prices across projects.
+  // Preisdatenbank: own settings, the prices across projects.
   ...priceDatabaseActions(set, get),
-  // Formblätter (0053): one Datenliste feeds the award's forms.
+  // Formblätter: one Datenliste feeds the award's forms.
   ...formSheetsActions(set, get),
   ...constructionActions(set, get),
   // Stände of the imported inputs (gbn/19).
@@ -1536,7 +1503,7 @@ export const useStore = create<State>((set, get) => ({
       sourceTable: null,
       workflow: defaultWorkflow(),
       section: 'workflow',
-      openBlock: 'raumliste',
+      openBlock: 'liste',
       flowStep: 1,
       tab: 'module',
       selected: null,
@@ -1597,162 +1564,52 @@ export const useStore = create<State>((set, get) => ({
    * planner can see what was guessed.
    */
   importSourceFile: async (file) => {
-    // The same content as the active Stand: nothing changes, and that is said.
     const loaded = new Uint8Array(await file.arrayBuffer());
     const checksum = await sha256(loaded);
-    const active = activeStand(get().project?.stands ?? [], { kind: 'raumliste' });
-    if (active?.checksum === checksum) {
-      set({ lastStand: { source: { kind: 'raumliste' }, outcome: 'same', standId: active.id, text: SAME_CONTENT_TEXT } });
-      get().toast('Inhaltlich gleich', SAME_CONTENT_TEXT);
+    const same = sameContentOf(get().project?.stands ?? [], checksum);
+    if (same) {
+      set({ lastStand: same.lastStand });
+      get().toast(same.toast.title, same.toast.text);
       // A version without a link gets it now: the same content, no new version.
-      await fileLoadedInput(active.id, file.name, loaded);
+      await fileLoadedInput(same.standId, file.name, loaded);
       return;
     }
     get().sourceValuesRemember(file.name);
     const { project, settings, profiles } = get();
-    const lower = file.name.toLowerCase();
-    const isWorkbook = lower.endsWith('.xlsx') || lower.endsWith('.xlsm');
 
-    // GAEB 90/2000 are recognised and refused with the reason (0035, 0040) —
-    // their specification is not public, so nothing is guessed from them.
-    const old = get().formatHint(file.name, loaded);
-    if (old) {
-      get().toast('Format erkannt, nicht lesbar', old);
-      return;
-    }
-
-    if (!isWorkbook && !lower.endsWith('.csv') && !lower.endsWith('.txt')) {
-      get().toast('Noch nicht lesbar', `${file.name}: .xlsx und .csv werden gelesen.`);
+    const refused = refusalOf(file.name, get().formatHint(file.name, loaded));
+    if (refused) {
+      get().toast(refused.toast.title, refused.toast.text);
       return;
     }
 
     set({ busy: true });
     try {
       const bytes = loaded;
-
-      // Both readers end at the same place: rows of text, German-formatted.
-      let rows: string[][];
-      let origin: string;
-      if (isWorkbook) {
-        const sheet = pickSheet(readXlsx(bytes));
-        rows = sheet.rows;
-        origin = `Tabellenblatt „${sheet.name}"`;
-      } else {
-        const read = readCsv(bytes);
-        rows = read.rows;
-        origin = `${read.encoding}, Trennzeichen „${read.delimiter}"`;
-      }
-
-      if (rows.length < 2) {
-        get().toast('Datei leer', 'Die Datei enthält keine Tabelle.');
+      const read = roomListRead({ fileName: file.name, bytes, project, settings, profiles });
+      if (read.kind === 'refused') {
+        get().toast(read.toast.title, read.toast.text);
         return;
       }
-      const read = { rows };
-
-      // Our own takeoff template coming back: the columns are known, so
-      // nothing is guessed. The marker sits above the header row, where the
-      // header detection already skips it.
-      const ownTemplate = recogniseTemplate(read.rows);
-
-      const found = detect(read.rows, [...ROOM_FIELDS]);
-      const table = toTable(read.rows, found.headerRow);
-
-      // Order of preference: our own template (we wrote the header), then a
-      // remembered profile (a human checked it once), then detection.
-      const profile = ownTemplate ? null : bestProfile(profiles, table.header);
-      const mapping = ownTemplate
-        ? mappingFromTemplate(fullTemplate(settings.rules, settings.units), table.header)
-        : profile
-          ? applyProfile(profile, table.header, found.mapping)
-          : found.mapping;
-
-      // A list measured against other deduction rules does not fit this state.
-      // Worth saying, not worth refusing: the planner decides.
-      const staleRules =
-        ownTemplate !== null &&
-        ownTemplate.ruleStamp !== fullTemplate(settings.rules, settings.units).meta.ruleStamp;
-
-      const parsed = roomsRead(table, mapping, settings);
-      const summary = detectionSummary(mapping);
-      const base = project ?? emptyProject(file.name.replace(/\.[^.]+$/, ''));
       // The Stand of this file: a new one, or an older one with the same content again.
-      const applied = standApply(get(), { kind: 'raumliste' }, { kind: 'load', facts: { checksum, size: bytes.length } }, file.name, { table, mapping }, now());
-
-      let log = appendLog(
-        applied.log ? appendLog(base.log, applied.log.kind, applied.log.text, now()) : base.log,
-        'import',
-        `Raumliste importiert: ${file.name} · ${parsed.rooms.length} Räume · ${origin}, Kopfzeile ${found.headerRow + 1}`,
-        now(),
-      );
-      log = appendLog(
-        log,
-        'mapping',
-        ownTemplate
-          ? `Eigene Messliste erkannt (${ownTemplate.version}, Regelstand ${ownTemplate.ruleStamp}) — Spalten übernommen, nicht geraten`
-          : profile
-            ? `Zuordnung aus Profil „${profile.name}" übernommen`
-            : `Spalten erkannt: ${summary.mapped} zugeordnet, ${summary.needsCheck} zu prüfen`,
-        now(),
-      );
-      if (staleRules) {
-        log = appendLog(
-          log,
-          'mapping',
-          'Die Vorlage wurde gegen einen anderen Regelstand erzeugt. Mengen bitte gegen die aktuellen Abzugsregeln prüfen.',
-          now(),
-        );
-      }
-
-      set({
-        screen: 'app',
-        project: {
-          ...base,
-          module: flaechenManifest.key,
-          sourceFile: file.name,
-          rooms: parsed.rooms,
-          mapping,
-          settings: settings as unknown as Record<string, unknown>,
-          inputs: [
-            recordInput({
-              id: `i-${Date.now().toString(36)}`,
-              fileName: file.name,
-              kind: isWorkbook ? 'xlsx' : 'csv',
-              importedAt: now(),
-              // A workbook is binary: the checksum is taken over the bytes either way.
-              checksum,
-              byteLength: bytes.length,
-            }),
-            ...base.inputs,
-          ],
-          log,
-          stands: applied.stands,
-        },
-        lastStand: applied.notice,
-        sourceTable: table,
-        rooms: parsed.rooms,
-        warnings: parsed.warnings,
-        section: 'workflow',
-        openBlock: 'raumliste',
-        flowStep: 2,
-        dirty: true,
-        saved: false,
+      const applied = standApply(get(), { kind: 'raumliste' }, { kind: 'load', facts: { checksum, size: bytes.length } }, file.name, { table: read.table, mapping: read.mapping }, now());
+      const writes = roomListWritesOf(read, settings, applied, {
+        checksum,
+        byteLength: bytes.length,
+        now: () => now(),
+        inputId: () => `i-${Date.now().toString(36)}`,
       });
+      set(writes.patch);
+      // The chain reads the room list through a „Liste“ of Räume (KA2): put one in where it is missing.
+      const withList = listInsertIn(get().workflow, 'raeume').workflow;
+      if (withList !== get().workflow) set({ workflow: withList });
 
       // The file into the project folder, linked to its version (nothing without a folder).
       await fileLoadedInput(applied.stand?.id, file.name, bytes);
-      get().toast(
-        ownTemplate ? 'Messliste gelesen' : 'Raumliste gelesen',
-        ownTemplate
-          ? `${parsed.rooms.length} Räume · Spalten aus der Vorlage${staleRules ? ' · anderer Regelstand' : ''}`
-          : `${parsed.rooms.length} Räume · ${summary.mapped} Spalten zugeordnet${
-              summary.needsCheck > 0 ? `, ${summary.needsCheck} zu prüfen` : ''
-            }`,
-      );
+      get().toast(writes.toast.title, writes.toast.text);
     } catch (error) {
-      get().toast(
-        error instanceof XlsxError ? 'Excel-Datei nicht lesbar' : 'Import fehlgeschlagen',
-        error instanceof Error ? error.message : 'Die Datei konnte nicht gelesen werden.',
-      );
+      const failure = failureToastOf(error);
+      get().toast(failure.title, failure.text);
     } finally {
       set({ busy: false });
     }
@@ -1908,7 +1765,7 @@ export const useStore = create<State>((set, get) => ({
       ),
     };
     set({ project: next, dirty: true, saved: false });
-    // An old record names `ausgang` …: nothing is written there any more.
+    // A record from an older project names `ausgang` …: nothing is written there.
     if (record.folder?.includes('/')) {
       const path = `${record.folder}/${record.fileName}`;
       await placeLineage({ path, folder: record.folder, fileName: record.fileName, hints: [] }, next, now());
@@ -1920,7 +1777,7 @@ export const useStore = create<State>((set, get) => ({
     await get().refreshRecent();
     // The project folder is kept per project and comes back when that project opens.
     const project = await storage.loadAutosave();
-    if (project && (project.positions.length > 0 || project.rooms.length > 0)) {
+    if (project && (project.positions.length > 0 || project.rooms.length > 0 || holdsAblageFiles(project))) {
       set({ recovery: project });
     }
   },
@@ -1951,14 +1808,14 @@ export const useStore = create<State>((set, get) => ({
       set({ openBlock: null });
       return;
     }
-    // On any level (0058, D3 rest): a block inside a Workflow node opens like one on top.
+    // On any level: a block inside a Workflow node opens like one on top.
     const instance = blockWithId(get().workflow, openBlock)?.block;
     const definition = instance ? blockById(instance.definition) : undefined;
     const patch: Partial<State> = { openBlock, section: 'workflow', addPanelOpen: false };
-    if (definition?.id === 'raumliste') patch.flowStep = 1;
+    if (definition?.id === 'liste') patch.flowStep = 1;
     if (definition?.id === 'flaechengewerke') patch.flowStep = 3;
     if (definition?.id === 'lv') patch.flowStep = 4;
-    if (definition?.id === 'bim') patch.activeModule = 'bim';
+    if (definition?.id === 'modell-liste') patch.activeModule = 'bim';
     else if (definition) patch.activeModule = 'flaechen';
     set(patch as State);
   },
@@ -2029,7 +1886,7 @@ export const useStore = create<State>((set, get) => ({
     const wiredTo = feeder ?? consumer;
     get().toast(
       `„${definition.name}“ hinzugefügt`,
-      definition.available
+      isBuilt(definition)
         ? wiredTo
           ? `Verbunden mit „${blockById(wiredTo.definition)?.name ?? wiredTo.id}“`
           : standalone
@@ -2065,7 +1922,7 @@ export const useStore = create<State>((set, get) => ({
       get().toast('Verbindung nicht möglich', problem);
       return;
     }
-    const next = connect(workflow, connectFrom, instanceId, port);
+    const next = plugOfNewWires(workflow, connect(workflow, connectFrom, instanceId, port));
     set({
       workflow: changeWorkflowAtPath(get().workflow, get().kitPath, () => next),
       connectFrom: null,
@@ -2169,6 +2026,26 @@ export const useStore = create<State>((set, get) => ({
       dirty: true,
       saved: false,
     });
+    return null;
+  },
+  kitPlugFile: (blockId, index, file, at) => {
+    const locked = graphLockProblem();
+    if (locked) return locked;
+    // The Baukasten's level, or the Workflow node whose page chose the file.
+    const path = at ?? get().kitPath;
+    if (file === null) {
+      set({ workflow: plugFileClear(get().workflow, path, blockId, index), dirty: true, saved: false });
+      return null;
+    }
+    const held = ablageFileIn(get().workflow, get().blockFiles, file);
+    if (!held) return `„${file}“ ist nicht in der Ablage.`;
+    const head = typeof held.inhalt === 'string' ? held.inhalt.slice(0, 600) : new TextDecoder().decode(held.inhalt.slice(0, 600));
+    const kind = kindOfFile(file, head);
+    if (!kind) return inRefusal(file, head);
+    const r = plugFileSet(get().workflow, path, blockId, file, kind, index);
+    if (!r.ok) return r.reason;
+    // Chosen on a Workflow's page: wired as the Baukasten would show it.
+    set({ workflow: at ? plugWireFirst(r.workflow, path, blockId, r.plug, kind) : r.workflow, dirty: true, saved: false });
     return null;
   },
   kitPlugTake: (from, to, kind, end) => {
@@ -2299,17 +2176,8 @@ export const useStore = create<State>((set, get) => ({
 
     // Adopting means putting the model into the chain, not replacing what is
     // already in it. A project with a room list *and* a model keeps both.
-    let next = workflow;
-    // The LV track's graph: into the Workflow node of its kind.
-    if (isKindGraph(next)) next = blockInsertIn(next, 'bim').workflow;
-    else if (!hasBlock(next, 'bim')) {
-      const added = addBlock(next, 'bim');
-      next = added.workflow;
-      const consumer = next.blocks.find(
-        (block) => connectionProblem(next, added.instance.id, block.id) === null,
-      );
-      if (consumer) next = connect(next, added.instance.id, consumer.id);
-    }
+    // „Modell → Liste“ of Räume (KA2.3); in the LV track's graph into the Workflow node of its kind.
+    const next = modelListInsertIn(workflow, 'raeume').workflow;
 
     // The model brings its openings along. A door list the planner imported by
     // hand stays — it carries fire ratings and locks a model rarely has — so
@@ -2476,19 +2344,18 @@ export const useStore = create<State>((set, get) => ({
 
     // The model becomes a source block in the chain, wired into „Listen → LV",
     // the same way a spreadsheet would be.
-    let next = workflow;
-    // The LV track's graph: into the Workflow node of its kind.
-    if (isKindGraph(next)) next = blockInsertIn(next, 'bim').workflow;
-    else if (!hasBlock(next, 'bim')) {
-      next = addBlock(next, 'bim').workflow;
-    }
+    // „Modell → Liste“ of Türen or Bauteile (KA2.3), by the type picked.
+    const rows = /^ifcdoor$/i.test(bim.pickedType) ? 'tueren' : 'bauteile';
+    const source = modelListInsertIn(workflow, rows);
+    let next = source.workflow;
     // The LV track's graph: into the Workflow node of its kind.
     if (isKindGraph(next)) next = blockInsertIn(next, 'list2lv').workflow;
     else if (!hasBlock(next, 'list2lv')) {
       next = addBlock(next, 'list2lv').workflow;
     }
-    if (connectionProblem(next, 'bim', 'list2lv') === null) {
-      next = connect(next, 'bim', 'list2lv');
+    const list2lv = next.blocks.find((b) => b.definition === 'list2lv')?.id;
+    if (list2lv && connectionProblem(next, source.instanceId, list2lv) === null) {
+      next = connect(next, source.instanceId, list2lv);
     }
     set({ workflow: next });
 
@@ -2508,7 +2375,7 @@ export const useStore = create<State>((set, get) => ({
           log: appendLog(
             project.log,
             'import',
-            `Elementliste aus Modell: ${built.note} · Spalten: ${built.table.header.join(', ')}` +
+            `Liste aus dem Modell: ${built.note} · Spalten: ${built.table.header.join(', ')}` +
               (built.selection.unclear > 0
                 ? ` · ${built.selection.unclear} Element(e) nicht beurteilbar${
                     bim.includeUnclear ? ', mit übernommen' : ', nicht in der Liste'
@@ -2723,7 +2590,7 @@ export const useStore = create<State>((set, get) => ({
     const topics = demoTopics();
     const notes = demoBlocks();
     set({ notes, topics, dirty: true, saved: false });
-    // The examples build their notes as before, whatever state their chain is in mid-build.
+    // The examples build their notes whatever state their chain is in mid-build.
     get().regenerateNotes({ evenIfStale: true });
     get().toast('Beispiel-Bausteine geladen', notesSummary(topics, get().notes));
   },
@@ -3280,15 +3147,8 @@ export const useStore = create<State>((set, get) => ({
     // workflow never reads would look like it worked and do nothing.
     let next = workflow;
     // The LV track's graph: into the Workflow node of its kind.
-    if (isKindGraph(next)) next = blockInsertIn(next, 'tuerliste').workflow;
-    else if (!hasBlock(next, 'tuerliste')) {
-      const added = addBlock(next, 'tuerliste');
-      next = added.workflow;
-      const consumer = next.blocks.find(
-        (block) => connectionProblem(next, added.instance.id, block.id) === null,
-      );
-      if (consumer) next = connect(next, added.instance.id, consumer.id);
-    }
+    // A „Liste“ of Türen (KA2), on a flat chain wired to the first block that takes it.
+    next = listInsertIn(next, 'tueren').workflow;
 
     const mismatches = reconcileDoors(get().rooms, parsed.openings);
     // The demo's door list as a Stand: table and mapping, no bytes.
@@ -3329,15 +3189,8 @@ export const useStore = create<State>((set, get) => ({
 
     let next = workflow;
     // The LV track's graph: into the Workflow node of its kind.
-    if (isKindGraph(next)) next = blockInsertIn(next, 'einbauten').workflow;
-    else if (!hasBlock(next, 'einbauten')) {
-      const added = addBlock(next, 'einbauten');
-      next = added.workflow;
-      const consumer = next.blocks.find(
-        (block) => connectionProblem(next, added.instance.id, block.id) === null,
-      );
-      if (consumer) next = connect(next, added.instance.id, consumer.id);
-    }
+    // A „Liste“ of Bauteile (KA2), on a flat chain wired to the first block that takes it.
+    next = listInsertIn(next, 'bauteile').workflow;
 
     const stray = reconcileFixtures(get().rooms, parsed.fixtures);
     const findings = [...parsed.warnings, ...stray];
@@ -3510,246 +3363,58 @@ export const useStore = create<State>((set, get) => ({
   },
 
   generateLv: async (options) => {
-    const { project, settings, rooms, workflow, bim } = get();
-    if (!project) return;
-    // ↻ on a node: what is current since the last run is passed on.
-    const target = options?.target;
-    // `force` (sourceLoaded): the target runs, nothing else runs again, the LV is not written.
-    const force = !!(target && options?.force);
-    const last = get().runReport;
-    const then = get().runFingerprints;
     // The block files and the active Stände' checksums: what every fingerprint is made with.
     const filesOf = (id: string) => fingerprintFilesNow(get())[id] ?? [];
-    const changed = target && last && then ? changedSince(workflow, then, filesOf) : null;
-    // Only a run that is no `sourceLoaded` run settles the pending sources.
-    const settle = () => {
-      if (!force) settlePending(get, set);
-    };
-
-    // Files the converter blocks wrote in this run (0042), for the app to offer.
+    // Files the converter blocks wrote in this run, for the app to offer.
     const filed: Record<string, FiledFile> = {};
-    // The LV block that makes the project's LV, found before the run.
-    const mainLv = mainLvBlock(workflow);
-    const report = await runWorkflow(
-      workflow,
-      buildRunners({
-        rooms,
-        bimRooms: bim.mapped?.rooms ?? [],
-        ifcModelle: bim.model ? [ifcModelOfBim(bim.fileName ?? 'Modell', bim.model, get().ifcSource)] : [],
-        openings: get().openings,
-        fixtures: get().fixtures,
-        bimTable:
-          bim.model && bim.pickedType && bim.pickedFields.length > 0
-            ? (() => {
-                const built = elementTable(bim.model, bim.pickedType, bim.pickedFields, {
-                  fileName: bim.fileName ?? undefined,
-                  filters: bim.filters,
-                  includeUnclear: bim.includeUnclear,
-                });
-                return { table: built.table, note: built.note };
-              })()
-            : null,
-        list: {
-          table: get().listTable,
-          kind: get().listKind,
-          mapping: get().listMapping,
-          settings: get().listSettings,
-        },
-        fans: {
-          table: get().fansTable,
-          settings: get().fansMapping
-            ? {
-                mapping: get().fansMapping as ComponentMapping,
-                derived: get().fansDerived,
-                titleKey: '01',
-                titleName: 'Bauteile',
-              }
-            : null,
-        },
-        checkRules: get().checkRules,
-        info: project.info,
-        notes: get().notes,
-        services: get().services,
-        existing: project.positions,
-        existingTitles: project.titles,
-        // Only the main LV carries the manual layer.
-        ...(mainLv ? { mainLv: mainLv.block.id } : {}),
-        settings,
+    const plan = runPlanOf(
+      get(),
+      options,
+      {
         moduleKey: MODULE_OPTIONS.moduleKey,
-        // The files each block instance holds (0024), the module blocks' context (0029).
         files: (id) => get().blockFiles[id]?.at(-1),
         fileList: (id) => get().blockFiles[id] ?? [],
-        equivalent: get().equivalent,
-        hints: get().hints,
-        costsAssignment: get().costsAssignment,
-        lvName: get().trackContext?.name ?? project.name,
-        trade: get().trackContext?.trade ?? (project.info.gewerk || null),
-        track: get().trackContext?.track ?? null,
-        // Round 3 (0040): the blocks that read their own store slice, and the stack.
+        // The Ablage (KA3): a file any IN of this Vergabeeinheit loaded, by its name.
+        ablageFile: (name) => ablageFileIn(get().workflow, get().blockFiles, name),
+        // The blocks that read their own store slice, and the stack.
         state: () => get(),
         stack: () => get().stackAccess?.read() ?? null,
         now: () => now(),
         ablegen: (id, file) => {
           filed[id] = file;
         },
-      }),
-      {
-        ...(target
-          ? { target, reuse: last, isStale: (id: string) => (force ? id === target : !changed || changed.has(id)) }
-          : {}),
-        // „aktualisieren aus“: a frozen block passes on what it kept.
+      },
+      filesOf,
+    );
+    if (!plan) return;
+    const { workflow, target } = plan;
+    // Only a run that is no `sourceLoaded` run settles the pending sources.
+    const settle = () => {
+      if (!plan.force) settlePending(get, set);
+    };
+
+    const report = await runWorkflow(
+      workflow,
+      buildRunners(plan.context),
+      runOptionsOf(plan, {
         frozen: (id) => frozenBundleOf(blockAt(workflow, id)),
         onProgress: (progress) => useRunProgress.setState({ progress, target: target ?? null }),
-        ...(options?.showProgress ? { breathe: true } : {}),
-      },
+      }),
     );
     useRunProgress.setState({ progress: null, target: null });
 
-    // What the blocks looked like for this run: a later change makes them out of date. A
-    // block a refresh did not need keeps its fingerprint of the run it last ran in.
-    // What ran in this run, not passed on from the last one or from a frozen block.
-    const passed = new Set([...(report.reused ?? []), ...(report.frozen ?? [])]);
-    const fresh = report.ran.filter((id) => !passed.has(id));
-    const nowPrints = blockFingerprints(workflow, filesOf);
-    const needed = target ? new Set(neededFor(workflow, target.split('/'))) : null;
-    const kept = new Set((report.reused ?? []).filter((id) => !needed?.has(id)));
-    const keepsOld = (id: string) => kept.has(id) || [...kept].some((k) => k.startsWith(`${id}/`));
-    // A kept block behind one that ran again is out of date: its input is not what it saw.
-    const ranAgain = new Set(fresh);
-    const behind = needed
-      ? changedSince(workflow, Object.fromEntries(Object.entries(nowPrints).map(([id, fp]) => [id, ranAgain.has(id) ? `${fp}!` : fp])), filesOf)
-      : new Set<string>();
-    // A forced run never writes the LV (below): a main LV block it had to run gives an output the
-    // project does not have, so it reads „veraltet“.
-    const mainRid = mainLv ? reportId(mainLv.path, mainLv.block.id) : null;
-    const forcedMain = force && mainRid !== null && fresh.includes(mainRid);
-    set({
-      runFingerprints: {
-        ...(needed && then
-          ? Object.fromEntries(
-              Object.entries(nowPrints).map(([id, fp]) => [id, kept.has(id) && behind.has(id) ? '!' : keepsOld(id) ? (then[id] ?? fp) : fp]),
-            )
-          : nowPrints),
-        ...(forcedMain && mainRid ? { [mainRid]: '!' } : {}),
-      },
-    });
-    // What the module blocks produced — reachable from the store like the checks.
-    const moduleResults = moduleResultsOf(report.outputs, report.ran);
-    const hintTable = moduleResults.hinweistabellen.at(-1);
-    // Reports of the own blocks (0043), kept beside the module results.
-    set({ ownBlockRuns: ownRunsFrom(report) });
-    // The Schätzpreise proposals stay on their blocks, so their page lists them after opening.
-    const keptProposals = keepEstimateProposals(get().workflow, report.outputs);
-    set({
-      moduleResults,
-      filedFiles: filed,
-      ...(hintTable ? { hints: hintTable.zeilen } : {}),
-      ...(keptProposals !== get().workflow ? { workflow: keptProposals } : {}),
-    });
-    // The offers of a Preisspiegel go into the Preisdatenbank by themselves (0051);
-    // a block with config `preisdatenbank: false` (every demo block) keeps them out.
-    if (moduleResultsOf(report.outputs, fresh).preisspiegel.length > 0) void get().pricesFromBidComparison({ still: true });
+    const { runFingerprints, fresh } = fingerprintsAfter(plan, report, filesOf);
+    set({ runFingerprints });
+    const moduleResults = moduleResultsAfter(report);
+    set({ ownBlockRuns: ownBlockRunsAfter(report) });
+    set(resultsPatch(get().workflow, report, moduleResults, filed));
+    if (bidComparisonRan(report, fresh)) void get().pricesFromBidComparison({ still: true });
 
-    // Findings travel with the run, like everything else the chain produced.
-    // Null rather than an empty result when no check ran at all: „nothing
-    // found" and „not checked" are different answers.
-    const checks = checkResultsOf(report.outputs, report.ran);
-    const checkResult =
-      checks.length === 0
-        ? null
-        : {
-            findings: checks.flatMap((entry) => entry.findings),
-            ran: [...new Set(checks.flatMap((entry) => entry.ran))],
-            notRun: checks.flatMap((entry) => entry.notRun),
-          };
-
-    // Whichever block ended up holding an LV — the app does not need to know
-    // which instance that was, and a planner may well have renamed it.
-    // An LV a block only read or previewed („GAEB → LV“, LV-Morph) is not one of them.
-    const produced = generatedLvs(report);
-    const proposals = report.ran.flatMap((id) =>
-      valuesOf<ProposalResult>(report.outputs.get(id), 'positions'),
-    );
-    // A refresh that did not reach the main LV leaves the project's LV as it is (the manual layer
-    // stays): it shows what the blocks gave.
-    if (target && (force || !mainRid || !fresh.includes(mainRid))) {
-      set({ runReport: report, warnings: [...get().doorWarnings, ...get().fixtureWarnings, ...proposals.flatMap((r) => [...r.warnings])], checkResult });
-      if (!force) get().toast('Aktualisiert', runSummary(report));
-      settle();
-      return;
-    }
-    // The door-list findings travel with every run: they are about the source
-    // documents, not about this generation, and they stay until the documents
-    // change.
-    const warnings = [
-      ...get().doorWarnings,
-      ...get().fixtureWarnings,
-      ...proposals.flatMap((r) => [...r.warnings]),
-    ];
-
-    if (produced.length === 0) {
-      // Nothing was produced: say what stopped it rather than leaving the
-      // button looking broken.
-      const blocking = report.skipped.filter((entry) => !entry.upstream);
-      set({ runReport: report, warnings, checkResult });
-      // A Spur whose chain has no LV block (Produkte, Lese-LV …) ran fine.
-      const withoutLv = !hasBlock(workflow, 'lv');
-      if (
-        withoutLv &&
-        (hasModuleResults(moduleResults) || get().ownBlockRuns.length > 0)
-      ) {
-        get().toast('Kette ausgeführt', runSummary(report));
-        settle();
-        return;
-      }
-      get().toast(
-        'Kein LV erzeugt',
-        blocking[0] ? `${blocking[0].label}: ${blocking[0].reason}` : runSummary(report),
-      );
-      settle();
-      return;
-    }
-
-    // Already carries the manual layer: the LV block produced it that way, so
-    // every block behind it saw the LV the planner actually has.
-    // The main LV's output by its report id; a workflow without one keeps the last.
-    const mainOut = mainLv
-      ? valuesOf<GenerationResult & { kind?: unknown }>(report.outputs.get(reportId(mainLv.path, mainLv.block.id)), 'lv').find((x) => x.kind === undefined)
-      : undefined;
-    const lv = (mainOut ?? produced[produced.length - 1]) as GenerationResult;
-    let log = appendLog(
-      project.log,
-      'generation',
-      `LV erzeugt: ${lv.positions.length} Positionen, ${withoutAnyPrice(lv.positions) ? 'noch keine Preise' : `Summe ${eur(netTotal(lv.positions))}`} · ${runSummary(report)}`,
-      now(),
-    );
-    // Positions whose source row is gone are named, never dropped silently.
-    const named = (list: readonly GonePosition[]) => list.map((g) => `${g.oz} ${g.shortText}`).join('; ');
-    const goneKept = (lv.gone ?? []).filter((g) => g.kept);
-    const goneDropped = (lv.gone ?? []).filter((g) => !g.kept);
-    if (goneKept.length > 0) log = appendLog(log, 'generation', `Quellzeile entfallen, Position bleibt als „entfallen“ mit den Werten von Hand: ${named(goneKept)}`, now());
-    if (goneDropped.length > 0) log = appendLog(log, 'generation', `Quellzeile entfallen, Position ohne Werte von Hand aus dem LV genommen: ${named(goneDropped)}`, now());
-
-    // The main LV's Schätzpreise stay known after the file is opened again.
-    const keptFills = mainLv
-      ? keepEstimateFills(get().workflow, mainLv.block.id, estimateFillsOf((mainOut as LvWithFills | undefined)?.priceFills))
-      : get().workflow;
-    set({
-      ...(keptFills !== get().workflow ? { workflow: keptFills } : {}),
-      project: { ...project, titles: lv.titles, positions: lv.positions, log },
-      // The inputs this LV was calculated from: the export record of a stale LV names them.
-      lvBasis: { ...(project.sourceFile !== undefined ? { sourceFile: project.sourceFile } : {}), sourceRevision: project.sourceRevision },
-      warnings,
-      runReport: report,
-      checkResult,
-      flowStep: 4,
-      selected: lv.positions[0]?.key ?? null,
-      dirty: true,
-      saved: false,
-    });
+    const end = runEndOf(plan, report, { fresh, moduleResults, checkResult: checkResultAfter(report) }, get(), now);
+    set(end.patch);
     // What moved since a source was replaced is listed for acknowledgement.
-    set({ sourceValues: sourceValuesAfterGenerierung(get()) });
-    get().toast('LV erzeugt', `${lv.positions.length} Positionen · ${runSummary(report)}`);
+    if (end.kind === 'lv') set({ sourceValues: sourceValuesAfterGenerierung(get()) });
+    if (end.toast) get().toast(end.toast.title, end.toast.text);
     settle();
   },
 
@@ -3984,7 +3649,7 @@ export const useStore = create<State>((set, get) => ({
     const positions = project.positions.filter((p) => exportState.titles[p.title]);
     const titles = project.titles.filter((t) => exportState.titles[t.key]);
     const stamp = new Date();
-    // The PDF is bytes, not text: `stationsDatei` keeps it apart rather than squeezing it through a
+    // The PDF is bytes, not text: `stationsFile` keeps it apart rather than squeezing it through a
     // conversion that would corrupt it.
     const file = stationsFile({ titles, positions }, project, {
       format: exportState.format,
@@ -4078,129 +3743,27 @@ export const useStore = create<State>((set, get) => ({
 
   outputWrite: async (blockId, options = {}) => {
     const s = get();
-    const instance = s.workflow.blocks.find((b) => b.id === blockId);
-    if (!instance || !isOutputBlock(instance.definition)) {
-      return { ok: false, reason: 'Kein Ausgabe-Baustein.' };
-    }
-    const name = blockById(instance.definition)?.name ?? instance.definition;
-    const p: OutputPrepared | null = outputFromRun(s.runReport?.outputs.get(blockId)?.list, blockId);
-    if (!p) return { ok: false, reason: `„${name}“ ist noch nicht gelaufen — erst die Kette ausführen.` };
-    // The format of the config now: a format changed after the run is written as chosen, or refused
-    // with its reason — never the old one silently.
-    const formate = OUTPUT_FORMATE[p.outputBlock];
-    const chosen = typeof instance.config.format === 'string' ? instance.config.format : p.format;
-    const format = formate.formate.find((f) => f.id === chosen);
-    if (!format) return { ok: false, reason: `Format „${chosen}“ gibt es bei „${name}“ nicht.` };
-    if (format.geplant) return { ok: false, reason: format.geplant };
-    if (!s.project) return { ok: false, reason: 'Kein Projekt geöffnet.' };
-
-    const stamp = new Date();
-    // Set by `station` when the GAEB gate stops the file.
-    const gate: { blocked: MissingQuantity[] | null } = { blocked: null };
-    const station = (f: ExportFormat, pdfPrices = false): ToWritingFile | null => {
-      const lv = p.lv as NonNullable<OutputPrepared['lv']>;
-      const d = stationsFile(lv, s.project as Project, {
-        format: f,
-        version: '3.3',
-        sourceRefs: false,
-        pdfPrices,
-        pdfVat: 19,
-        stamp,
-        summenRegel: sumsRuleNow(get()),
+    const end = outputWriteOf(
+      {
+        blockId,
+        instance: s.workflow.blocks.find((b) => b.id === blockId),
+        ran: s.runReport?.outputs.get(blockId)?.list,
+        project: s.project,
+        trackContext: s.trackContext,
+        sumRule: sumsRuleNow(s),
+        mask: s.lvOptions.mask,
+        stamp: new Date(),
         allowMissingQuantity: options.allowMissingQuantity === true,
-        mask: get().lvOptions.mask,
-      });
-      if ('blocked' in d) {
-        gate.blocked = d.blocked;
-        return null;
-      }
-      const n = lv.positions.filter((x) => !x.flags.isRemoved).length;
-      return {
-        fileName: outputFileName({ label: d.label, extension: d.extension, date: stamp }),
-        content: d.content,
-        mime: d.mime,
-        kind: d.kind,
-        what: `${d.kind.toUpperCase()} · ${n} Positionen · Baustein „${name}“`,
-        extra: d.withoutKind,
-        note: d.note,
-      } satisfies ToWritingFile;
-    };
-    const lvData = () => {
-      const lv = p.lv as NonNullable<OutputPrepared['lv']>;
-      return { name: lv.name, titles: lv.titles, positions: lv.positions };
-    };
-
-    let file: ToWritingFile | null = null;
-    if (p.outputBlock === 'tabelle-gaeb') {
-      if (p.lv) file = station(format.id as ExportFormat);
-      else if (p.file) {
-        if (chosen !== p.format) {
-          return { ok: false, reason: `Die Datei wurde als ${p.format.toUpperCase()} vorbereitet — nach dem Formatwechsel erst die Kette ausführen.` };
-        }
-        file = { fileName: p.file.name, content: p.file.content, mime: p.file.mime, kind: p.format, what: `${p.format.toUpperCase()} aus einer Tabelle · Baustein „${name}“` };
-      }
-    } else if (p.outputBlock === 'pdf-schreiben') {
-      file = station('pdf', format.id === 'bepreist');
-    } else if (p.outputBlock === 'weitere-formate') {
-      if (format.id === 'csv') file = station('csv');
-      else if (format.id === 'word-lv') {
-        const w = get().exportWordLv({}, lvData());
-        if (w) file = { fileName: w.name, content: w.bytes, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'docx', what: `Word-LV · Baustein „${name}“` };
-      } else {
-        const x = get().exportExcelLv({ prices: format.id === 'excel-lv-preise', longText: true }, lvData());
-        if (x) {
-          file = {
-            fileName: x.name,
-            content: x.bytes,
-            mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            kind: 'xlsx',
-            what: `Excel-LV${format.id === 'excel-lv-preise' ? ' bepreist' : ''} · Baustein „${name}“`,
-            note: x.hints[0] ?? '',
-          };
-        }
-      }
-    } else if (p.outputBlock === 'austausch-schreiben') {
-      const lv = p.lv as NonNullable<OutputPrepared['lv']>;
-      const project = s.project;
-      const r = lvJson({
-        name: project.name,
-        datei: `${project.name}.gbn`,
-        projektformat: SCHEMA_VERSION,
-        lvs: [
-          {
-            spur: s.trackContext?.track ?? null,
-            lvName: lv.name,
-            gewerk: s.trackContext?.trade ?? (project.info.gewerk?.trim() || null),
-            losNr: null,
-            projekt: { ...project, titles: lv.titles, positions: lv.positions },
-          },
-        ],
-      });
-      if (!r.ok) return { ok: false, reason: r.grund };
-      file = {
-        fileName: `${project.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'LV'}.lvstudio-lv.json`,
-        content: `${JSON.stringify(r.lv, null, 2)}\n`,
-        mime: 'application/json;charset=utf-8',
-        kind: 'lvstudio-lv',
-        what: `lvstudio-lv/1 · Baustein „${name}“`,
-      };
-    } else if (p.outputBlock === 'bericht-schreiben' && p.findings) {
-      if (format.id === 'pdf') {
-        const r = tableToPdf(p.findings, { datum: stamp, titel: p.findings.name });
-        if (!r.ok) return { ok: false, reason: r.fehler };
-        file = { fileName: r.ergebnis.dateiname, content: r.ergebnis.bytes, mime: 'application/pdf', kind: 'pdf', what: `Prüfbericht · ${p.findings.zeilen.length} Befunde · Baustein „${name}“` };
-      } else {
-        const r = tableToCsv(p.findings);
-        if (!r.ok) return { ok: false, reason: r.fehler };
-        file = { fileName: r.ergebnis.dateiname, content: r.ergebnis.text, mime: 'text/csv;charset=utf-8', kind: 'csv', what: `Befunde · ${p.findings.zeilen.length} Zeilen · Baustein „${name}“` };
-      }
-    }
-    if (gate.blocked) {
-      return { ok: false, reason: missingQuantityReason(gate.blocked, '„Trotzdem schreiben“ wählen'), missing: gate.blocked };
-    }
-    if (!file) return { ok: false, reason: `„${name}“ hat nichts zu schreiben — kein LV angekommen.` };
-    const where = await get().exportWrite(file);
-    return where ? { ok: true, text: `${name}: ${where}` } : { ok: false, reason: 'Kein Projekt geöffnet.' };
+        ...(options.format !== undefined ? { format: options.format } : {}),
+      },
+      {
+        stationsFile,
+        exportWordLv: (o, lv) => get().exportWordLv(o, lv),
+        exportExcelLv: (o, lv) => get().exportExcelLv(o, lv),
+      },
+    );
+    if (!end.ok) return end;
+    return writtenResultOf(end.name, await get().exportWrite(end.file));
   },
 
   exportBreakdown: () => {
@@ -4306,7 +3869,7 @@ export const useStore = create<State>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
 
-// Another workflow (another Spur, a loaded file) starts on its top level (0058): a path into
+// Another workflow (another Spur, a loaded file) starts on its top level: a path into
 // the last one's nodes could name a node of the same id here.
 useStore.subscribe((s, before) => {
   if (s.kitPath.length > 0 && s.workflow.id !== before.workflow.id) useStore.setState({ kitPath: [] });

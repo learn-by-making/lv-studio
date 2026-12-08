@@ -1,5 +1,5 @@
 /**
- * The life of an estimated unit price (0063): how the EP of a position in the estimate came about —
+ * The life of an estimated unit price: how the EP of a position in the estimate came about —
  * which prices of the office's database were candidates, from which project and bidder, of which
  * date, indexed how, the spread, what the planner changed by hand and why, and his notes. Like the
  * life of a position, but for the price.
@@ -25,7 +25,7 @@ export interface PriceDeterminationCandidate {
 export interface PriceDeterminationStep {
   /** When (ISO). */
   am: string;
-  /** `datei`: taken from a returned file (offer, order) by the Rückimport, with how it was matched (0064). */
+  /** `datei`: taken from a returned file (offer, order) by the Rückimport, with how it was matched. */
   art: 'schaetzpreis' | 'hand' | 'notiz' | 'datei';
   /** The EP after this step; `null` for a note. */
   ep: number | null;

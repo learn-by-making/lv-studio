@@ -171,7 +171,7 @@ function readable(key: string): string {
 }
 
 function labelOf(key: string, port: PortKind | undefined): string {
-  if (port === 'rooms' && key in ROOM_FIELD_LABEL) return ROOM_FIELD_LABEL[key as keyof typeof ROOM_FIELD_LABEL];
+  if (port === 'list' && key in ROOM_FIELD_LABEL) return ROOM_FIELD_LABEL[key as keyof typeof ROOM_FIELD_LABEL];
   return COLUMN_LABEL[key] ?? readable(key);
 }
 

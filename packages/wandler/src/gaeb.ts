@@ -108,7 +108,7 @@ export function gaebToTable(xml: string, fileName: string): ConverterResult<Gaeb
     report.push({ art: 'unklar', text: warning });
   }
 
-  // Since 0023 the reader leaves a missing <QU> empty and names the items.
+  // The reader leaves a missing <QU> empty and names the items.
   if (lv.missingUnit.length > 0) {
     report.push({
       art: 'unklar',
@@ -333,6 +333,13 @@ export function tableToLv(
      * so (PDF, Word, text, project); GAEB cannot, so it leaves such rows out.
      */
     mengeFehltErlaubt?: boolean;
+    /**
+     * With `mengeFehltErlaubt`: keep a row that has neither quantity nor unit as such a position,
+     * its unit empty. A printed LV's position without quantity has no unit either (the PDF reader
+     * takes a unit only with its quantity); without this it would be left out. Opt-in, for
+     * „LV aus PDF lesen“; every other target keeps the rule „no unit, no position“.
+     */
+    einheitFehltBeiFehlenderMenge?: boolean;
   } = {},
 ): ConverterResult<LvFromTable> {
   const { zuordnung: assignment, bericht: report } = assignLvColumns(table);
@@ -419,7 +426,9 @@ export function tableToLv(
     if (isMissing) {
       report.push({
         art: 'unklar',
-        text: `Zeile ${nr}: OZ ${oz} ohne Menge — als „Menge fehlt“ übernommen.`,
+        text: `Zeile ${nr}: OZ ${oz} ohne Menge${
+          text(valueText(row, 'einheit')) === '' && options.einheitFehltBeiFehlenderMenge === true ? ' und ohne Einheit' : ''
+        } — als „Menge fehlt“ übernommen.`,
         zeile: nr,
         oz: ozText,
       });
@@ -439,7 +448,9 @@ export function tableToLv(
       });
     }
     const unit = text(valueText(row, 'einheit'));
-    if (unit === '') return excluded(`OZ ${oz} ohne Einheit, nicht übernommen.`);
+    if (unit === '' && !(isMissing && options.einheitFehltBeiFehlenderMenge === true)) {
+      return excluded(`OZ ${oz} ohne Einheit, nicht übernommen.`);
+    }
 
     const ep = number(valueText(row, 'ep'));
     if (ep.wert === null && ep.roh !== '') {
@@ -546,7 +557,7 @@ export function lvToTable(
   const lines = [...live]
     .sort((a, b) => a.oz.localeCompare(b.oz, 'de', { numeric: true }))
     .map((p) => {
-      // A kind without quantity and price (0047) has empty cells, not „fehlt" and not 0.
+      // A kind without quantity and price has empty cells, not „fehlt" and not 0.
       const withPart = hasQuantityAndPrice(p);
       const isMissing = withPart && quantityMissing(p);
       if (isMissing) withoutQuantity.push(p.oz);

@@ -3,7 +3,7 @@ import type { Message } from '@lv-studio/wandler';
 export type { Message as Meldung };
 
 /**
- * E-mails from a folder (decision 0036).
+ * E-mails from a folder.
  *
  * This package reads .eml and .msg files, keeps a mailbox of what it read, and
  * sorts what a mail says into **proposals**: answers to open points, new

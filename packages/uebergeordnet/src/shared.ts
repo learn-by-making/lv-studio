@@ -2,9 +2,9 @@ import { type Contribution, round2 } from '@lv-studio/lv-model';
 import type { PositionProposal, ProposalResult, Warning } from '@lv-studio/module-api';
 
 /**
- * Shared pieces of the Übergeordnete Positionen (Spur 06, decision 0034).
+ * Shared pieces of the Übergeordnete Positionen (Spur 06).
  *
- * Übergeordnete Positionen are a title inside each Gewerk's LV (0014), not a
+ * Übergeordnete Positionen are a title inside each Gewerk's LV, not a
  * Gewerk of their own. Every generator here returns proposals for that title;
  * core merges them. Nothing in this package writes an LV.
  *

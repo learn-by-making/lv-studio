@@ -129,7 +129,7 @@ describe('Liste der Referenzen', () => {
     expect(r[4]).toMatchObject({ istDieses: true, anheftQuelle: 'dieses' });
   });
 
-  it('übernehmen nur über den Baustein „Übernehmen und bewerten“, der die Datei hält', () => {
+  it('übernehmen nur über den Baustein „Übernehmen“, der die Datei hält', () => {
     const s = {
       workflow: {
         blocks: [{ id: 'u1', definition: 'uebernehmen-bewerten', config: { auswahl: { eintraege: [{ vorlage: 'm.X83', key: 'k1', entscheidung: 'uebernehmen' }] } } }],

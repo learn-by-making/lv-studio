@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Der Seitenkatalog: wohin eine Station führt, welche Seiten noch je Layout sind,
- * und dass keine Seite mehr gesperrt ist (ein Build, 0065). Dazu die Teile unter einer
+ * und dass keine Seite gesperrt ist, weil es eine Fassung für alle gibt. Dazu die Teile unter einer
  * Position (`PositionParts`) mit einer Entscheidung über einen Konflikt.
  */
 import 'fake-indexeddb/auto';
@@ -9,12 +9,12 @@ import { useStore } from '@lv-studio/app-state';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Design, DesignFrame } from './design.js';
-import { lvTable, lvTableView } from './lv-table.js';
-import { PositionParts } from './lv-table-parts.js';
+import { type Design, DesignFrame } from './controls/design.js';
+import { lvTable, lvTableView } from './lv/lv-table.js';
+import { PositionParts } from './lv/lv-table-parts.js';
 import type { MotorServices } from './motor.js';
 import { SHARED_PAGES, SharedPage, PAGES, pageForStation } from './pages.js';
-import { BARE } from './test-design.js';
+import { BARE } from './controls/test-design.js';
 import { TEXTS } from './texts.js';
 
 const motor: MotorServices = {
@@ -47,7 +47,7 @@ describe('the page catalogue', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(SHARED_PAGES.length).toBeGreaterThan(30);
     expect(PAGES.filter((s) => !s.shared).map((s) => s.id)).toContain('tipps');
-    // the Baukasten-Übersicht made the Baukasten a shared page
+    // the Baukasten is a shared page (the Baukasten-Übersicht)
     expect(SHARED_PAGES.map((s) => s.id)).toContain('baukasten');
   });
 

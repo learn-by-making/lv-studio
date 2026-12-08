@@ -1,11 +1,11 @@
 /**
- * Das Navigationsmodell (0055): welche Seiten es gibt — Projekt → Gewerk →
+ * Das Navigationsmodell: welche Seiten es gibt — Projekt → Gewerk →
  * Phase → Workflow → Station —, was gesperrt ist, was Arbeit braucht und wohin ein Sprung führt.
  * Einmal, für jedes Layout. Ein Layout entscheidet nur, wie es das zeigt: Stapel als Schalter mit
  * Zeilen und Fahrplan, Reiter als Reiter je Workflow mit Stationen, ein neues Layout als Baum.
  *
  * Gebaut auf dem, was `@lv-studio/stapel` schon gemeinsam ableitet (`schalter()`, `phasenVon`,
- * `brauchtArbeit`): hier kommt dazu, was die Layouts bis zum 02.11.2026 je für sich wussten — die
+ * `brauchtArbeit`): hier kommt dazu, was sonst jedes Layout für sich wüsste — die
  * Stationen eines Workflows, die Liste offener Arbeit und das Ziel eines
  * Sprungs. Rein: kein React, keine Wörter (ein Zustand ist eine Art, das Wort sagt das Layout).
  */
@@ -26,7 +26,8 @@ import {
   type LvWorkflowNode,
   ALL_PHASES,
 } from '@lv-studio/stapel';
-import { definitionOf, executionOrder, innerWorkflow, INPUT_NODE_ID, instanceLabel, mainLvBlock, OUTPUT_NODE_ID } from '@lv-studio/workflow';
+import { definitionOf, executionOrder, innerWorkflow, INPUT_NODE_ID, instanceLabel, isBuilt, mainLvBlock, OUTPUT_NODE_ID } from '@lv-studio/workflow';
+import { behaviourOf } from './blocks/index.js';
 
 /* ---------- wohin ein Sprung führt ---------- */
 
@@ -76,7 +77,7 @@ export interface NavWorkflow {
   /** Leer für die Workflows der LV-Spur: ihre Reihenfolge ist die der Knoten, nicht eine Nummer. */
   nr: string;
   label: string;
-  /** Die Phase des Ablaufs, zu der der Workflow gehört (0058), mit dem Namen des Projekts. */
+  /** Die Phase des Ablaufs, zu der der Workflow gehört, mit dem Namen des Projekts. */
   ablaufphase: string;
   ablaufphaseId: string;
   /** Der erste Workflow einer anderen Phase als der davor: das Layout setzt ihn ab. */
@@ -140,8 +141,7 @@ export interface NavModel {
 
 /**
  * Wo ein Workflow aufgeht, wenn kein Ziel eine Station nennt: die Seite, für die man ihn öffnet
- * (das LV in Mengen & Preise, der Versand im Export …), sonst seine erste Station. Bis 02.11.2026
- * stand das nur in Stapel (`ersterSchritt`).
+ * (das LV in Mengen & Preise, der Versand im Export …), sonst seine erste Station.
  */
 export const START_STATION: Readonly<Partial<Record<PhaseKey, string>>> = {
   'lv-erstellung': 'mengen',
@@ -174,16 +174,6 @@ function stations(phase: PhaseKey, track: string, trade: string | null, steps: r
   }));
 }
 
-/**
- * Die Schritte des Fahrplans der LV-Spur (die Fakten: Positionen, Preise, Kostenabgleich), die
- * eine Station gleicher Aufgabe übernimmt: ein LVZ sagt „12 Pos.“ wie der Schritt Mengen.
- */
-const LV_BLOCK_STEP: Readonly<Record<string, string>> = {
-  lv: 'mengen',
-  schaetzpreise: 'schaetzpreise',
-  kostenabgleich: 'abgleich-kb',
-};
-
 /** Ein Knotenzustand des gemerkten Laufs als Zustand einer Station. */
 const STATE_OF_NODE: Readonly<Record<NodeState, StepState>> = {
   gut: 'erledigt',
@@ -199,7 +189,7 @@ const STATE_OF_NODE: Readonly<Record<NodeState, StepState>> = {
  * Die Stationen eines Workflows der LV-Spur: die Bausteine im Knoten in Laufreihenfolge, ohne
  * Eingang und Ausgang. Ihr Zustand kommt aus dem gemerkten Lauf der Spur (`lastRun`, je Baustein
  * `knoten/baustein`); ein Baustein, dessen Aufgabe ein Schritt des Fahrplans zählt
- * (`LV_BLOCK_STEP`), nimmt dessen Zustand und Zahl — nur im Knoten des Haupt-LV (`mainLvBlock`),
+ * (`step` in seinem Verhalten, `blocks/`), nimmt dessen Zustand und Zahl — nur im Knoten des Haupt-LV (`mainLvBlock`),
  * denn die Schritte zählen das LV des Gewerks. Ein Teil-LV zählt seine eigenen Positionen aus dem
  * gemerkten Lauf. Ohne gemerkten Lauf wartet eine Station.
  */
@@ -211,13 +201,13 @@ export function nodeStations(track: Track, node: LvWorkflowNode, trade: string |
   const mainNode = mainLvBlock(track.workflow)?.path[0];
   const ownLv = mainNode === undefined || mainNode === node.id;
   return blocks.map((b): NavStation => {
-    const stepId = ownLv ? LV_BLOCK_STEP[b.definition] : undefined;
+    const stepId = ownLv ? behaviourOf(b.definition)?.step : undefined;
     const step = stepId ? track.steps.find((x) => x.id === stepId) : undefined;
     const memory = track.lastRun?.nodes[`${node.id}/${b.id}`];
     const remembered = memory?.state;
     const def = definitionOf(b);
     // Planned, or a block without ports that only holds settings: it waits, it is no work.
-    const planned = def?.available === false || (!!def && def.inputs.length === 0 && def.outputs.length === 0);
+    const planned = (!!def && !isBuilt(def)) || (!!def && def.inputs.length === 0 && def.outputs.length === 0);
     const state: StepState = planned ? 'wartet' : step ? step.state : remembered ? STATE_OF_NODE[remembered] : 'wartet';
     const own = b.definition === 'lv' && memory?.positions !== undefined ? `${memory.positions} Pos.` : undefined;
     const count = planned ? undefined : step ? step.count : own;
@@ -308,7 +298,7 @@ export function navigationModel(stack: ProjectStack, activeTrack: string | null,
       };
     };
     const w = one(track, z.state, z.opened, z.key);
-    // Two or more Workflows of this kind in this phase (a second Vergabe, step 4 of 23 Nov): each one, for the tabs.
+    // Two or more Workflows of this kind in this phase (a second Vergabe): each one, for the tabs.
     if (z.tracks.length > 1) w.sameKind = z.tracks.map((t) => one(t.id, t.state, z.opened && t.id === track, `${z.key}#${t.id}`));
     return [w];
   });
@@ -391,7 +381,7 @@ export function phaseLabel(phase: PhaseKey): string {
 }
 
 /**
- * The tabs of the top bar (frame, step 2 of 23 Nov 2026): one per created track of the model, in the
+ * The tabs of the top bar (frame): one per created track of the model, in the
  * model's order (the phases), the nodes of the LV-Erstellung folded into one. A Workflow not created yet
  * is no tab (`missingWorkflowsOf` lists those). `groupStart` is counted among the tabs, so the gap stands
  * where the phase changes between two tabs that are shown. `stack` only gives the tracks' names.

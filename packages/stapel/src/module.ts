@@ -34,7 +34,7 @@ export interface ModuleSwitching {
 }
 
 /**
- * Switch a module on or off for the whole project (decision 0025).
+ * Switch a module on or off for the whole project.
  *
  * Off: every Spur whose workflow holds one of the module's blocks loses them
  * through `moduleSchalten()`, and what was taken out is remembered per Spur —

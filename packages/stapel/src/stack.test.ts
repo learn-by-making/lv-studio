@@ -126,7 +126,6 @@ describe('Projektvorlagen', () => {
     const lv = trackById(s, 'bodenbelag/lv-erstellung');
     expect(workflowNodesOf(lv).map((n) => n.kind)).toEqual(['planning', 'positions', 'quantities', 'texts', 'lv-assembly', 'prices', 'output']);
     expect(lv.workflow.connections.map((c) => `${c.from}>${c.to}:${c.fromPort}`)).toEqual([
-      'wf-planning>wf-quantities:rooms',
       'wf-planning>wf-quantities:list',
       'wf-positions>wf-lv-assembly:positions',
       'wf-quantities>wf-lv-assembly:positions',

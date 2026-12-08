@@ -6,7 +6,7 @@ import { type ReadContext, type CommandProposal, proposalTargetKinds } from './t
 import { newProposal, stable, proposalKey } from './proposal.js';
 
 /**
- * The proposal file `lvstudio-vorschlaege/1` (decisions 0013, 0038, 0039).
+ * The proposal file `lvstudio-vorschlaege/1`.
  *
  * What the MCP helper — or any outside process — writes **next to** the
  * project (`<projekt>.lvstudio.vorschlaege.json`), never into it: an outside
@@ -20,7 +20,7 @@ import { newProposal, stable, proposalKey } from './proposal.js';
  * AI may not do is refused and reported, never applied. What passes comes
  * back as open proposals for the review list; the app applies one only after
  * the planner accepts it. Decisions are recorded in the project and its log,
- * never written back into this file (0039 §7).
+ * never written back into this file.
  */
 export const PROPOSAL_FILE_FORMAT = 'lvstudio-vorschlaege/1' as const;
 export const PROPOSAL_FILE_EXTENSION = '.vorschlaege.json';

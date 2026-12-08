@@ -1,5 +1,5 @@
 /**
- * Vorlauf je Gewerk (0062): how long a contractor needs between the award (Zuschlag) and the
+ * Vorlauf je Gewerk: how long a contractor needs between the award (Zuschlag) and the
  * earliest assembly on site — own settings, one row per Gewerk, because they repeat
  * from project to project (windows and doors long, painters short). LV-Studio ships **no** value
  * (none); a Gewerk without one stays empty.

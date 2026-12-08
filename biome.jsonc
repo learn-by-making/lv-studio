@@ -46,6 +46,72 @@
       }
     }
   },
+  "overrides": [
+    {
+      // Engine source is pure (docs/invariants.md): no DOM, no Node, no React. Tests, the
+      // app-state package and the few Node entry points (MCP helper, CLIs, eval) are exempt.
+      "includes": [
+        "packages/**/src/**",
+        "modules/**/src/**",
+        "!packages/app-state/**",
+        "!packages/tests/**",
+        "!packages/mcp-helper/**",
+        "!packages/befehle/src/eval/**",
+        "!**/cli.ts",
+        "!**/cli-commands.ts",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/test-helpers.ts",
+        "!**/test-data/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "node:*",
+                      "fs",
+                      "fs/*",
+                      "path",
+                      "path/*",
+                      "react",
+                      "react/*",
+                      "react-dom",
+                      "react-dom/*",
+                      "zustand",
+                      "zustand/*"
+                    ],
+                    "message": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "process": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "Buffer": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "require": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "__dirname": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "document": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "window": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "localStorage": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "sessionStorage": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "indexedDB": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md.",
+                  "navigator": "Engine packages are pure: no DOM, no Node, no React — see docs/invariants.md."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single",

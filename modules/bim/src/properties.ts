@@ -293,7 +293,7 @@ export function propertyValues(
   const unread: UnreadProperty[] = [];
   // Only sets assigned through IfcRelDefinesByProperties, the same ones the
   // text map reads. A type object's own HasPropertySets are read by neither
-  // (open, see decision 0024), so the two maps cannot disagree.
+  // (an open question), so the two maps cannot disagree.
   const definitions = propertySetsByRelation(model);
 
   for (const { setId, objects } of definitions) {

@@ -65,7 +65,7 @@
 }
 
 /*
- * The error boundary (apps/gemeinsam/src/error-boundary.tsx): shown in place of the app after a
+ * The error boundary (apps/gemeinsam/src/controls/error-boundary.tsx): shown in place of the app after a
  * render error. Not scoped to a layout: <html data-layout> and the frame's light/dark stay set after the
  * crash, so it reads the frame's colours; the fallbacks are the frame's light ones.
  */
@@ -87,7 +87,7 @@
   padding: 32px 16px;
   background: var(--fg-grund);
   color: var(--fg-tinte);
-  font: 400 13.5px / 1.45 'Inter Tight', Inter, system-ui, sans-serif;
+  font: 400 13.5px / 1.45 Inter, system-ui, sans-serif;
 }
 [data-fehlergrenze-blatt] {
   box-sizing: border-box;

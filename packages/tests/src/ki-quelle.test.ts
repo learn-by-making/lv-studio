@@ -4,7 +4,7 @@ import type { ConfirmableValue } from '@lv-studio/module-api';
 import { describe, expect, it } from 'vitest';
 
 /**
- * ValueSource „ki" (decisions 0013, 0038): a value an AI proposed and a
+ * ValueSource „ki": a value an AI proposed and a
  * person took in says so — in the project and in a rule set that travels.
  */
 describe('ValueSource ki', () => {

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
- * „Oberfläche öffnen“ on an LVZ whose LV is already in the middle changed nothing
- * to see. Now the status line names it and the middle flashes once.
+ * „Oberfläche öffnen“ on an LVZ whose LV is already in the middle would change nothing
+ * to see, so the status line names it and the middle flashes once.
  */
 import { useStack } from '@lv-studio/app-state';
-import { closeProject, KIT_WINDOW_ID, showKitSidebar } from '@lv-studio/gemeinsam';
+import { closeProject } from '@lv-studio/gemeinsam/app';
+import { KIT_WINDOW_ID, showKitSidebar } from '@lv-studio/gemeinsam/dock';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { FRAME_START, useFrame } from './design.js';

@@ -1,30 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { BETA, inBeta, inPreparation } from './beta.js';
-import { BLOCKS } from './catalogue.js';
+import { inBeta, inPreparation, isBuilt } from './block-status.js';
+import { BLOCKS, blockById } from './catalogue.js';
 import { candidates } from './families.js';
 import { kitOverview } from './overview.js';
 
-describe('the Beta field', () => {
-  it('every catalogue block has its entry, and no entry is extra', () => {
-    expect(Object.keys(BETA).sort()).toEqual(BLOCKS.map((b) => b.id).sort());
-  });
-
+describe('the Beta, from the block status', () => {
   it('a block not built is always in Vorbereitung; the preset leaves out the 14 without a surface, the IFC blocks, the AVA-Datenaustausch, PDU and VTP (their pages are out)', () => {
-    for (const b of BLOCKS) if (!b.available) expect(inBeta(b)).toBe(false);
-    const out = BLOCKS.filter((b) => b.available && !BETA[b.id]).map((b) => b.id).sort();
+    for (const b of BLOCKS) if (!isBuilt(b)) expect(inBeta(b)).toBe(false);
+    const out = BLOCKS.filter((b) => isBuilt(b) && !inBeta(b)).map((b) => b.id).sort();
     expect(out).toEqual(
-      ['aufmassvorlage', 'ava-austausch', 'bim', 'bim-pruefung', 'modell-lesen', 'ifc-ansicht', 'ifc-tabelle', 'informationsauswertung', 'kostengruppen-din276', 'lv-morph', 'lv-vergleich', 'modellvergleich', 'neutralisieren', 'normverweise', 'positionen-aus-datei', 'preisdatenbank-uebernehmen', 'preise-lesen', 'termine-lesen', 'uebernehmen-bewerten', 'vergabeterminplan'].sort(),
+      // KA3: Modell lesen, Termine lesen and Positionen aus Datei went (IN reads their files).
+      ['aufmassvorlage', 'ava-austausch', 'bim-pruefung', 'modell-liste', 'ifc-ansicht', 'kostengruppen-din276', 'lv-morph', 'lv-vergleich', 'modellvergleich', 'normverweise', 'preisdatenbank-uebernehmen', 'preise-lesen', 'uebernehmen-bewerten', 'vergabeterminplan'].sort(),
     );
-    // The six whose surface comes in rounds 1 and 2 are in.
-    for (const id of ['excel-tabelle', 'gaeb-tabelle', 'vorlagenbibliothek', 'grundlagenregister', 'assign-quantities', 'list2lv']) expect(BETA[id]).toBe(true);
+    // These five are in the Beta; the Vorlagenbibliothek left the catalogue for the Eigene Einstellungen (KA2.7).
+    for (const id of ['liste', 'grundlagenregister', 'assign-quantities', 'list2lv']) expect(blockById(id)?.status, id).toBe('ready');
+    // KA3: „LV lesen“ went; IN reads a GAEB file as an LV.
+    expect(blockById('gaeb-tabelle')?.status).toBe('retired');
+    expect(blockById('vorlagenbibliothek')?.status).toBe('retired');
   });
 
   it('the create dialog and the Übersicht mark them, never offer them, and never hide them', () => {
     const c = candidates(BLOCKS, {}).find((k) => k.id === 'lv-morph');
     expect(c).toMatchObject({ fits: false, preparing: true });
-    expect(candidates(BLOCKS, {}).find((k) => k.id === 'raumliste')).toMatchObject({ fits: true, preparing: false });
+    expect(candidates(BLOCKS, {}).find((k) => k.id === 'liste')).toMatchObject({ fits: true, preparing: false });
     const tile = kitOverview({}).flatMap((f) => f.blocks).find((b) => b.id === 'lv-morph');
     expect(tile?.preparing).toBe(true);
-    expect(inPreparation({ id: 'ein-eigener', available: true })).toBe(false);
+    expect(inPreparation({ status: 'ready' })).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
  * The helper tools („Werkzeuge") as a list the apps can show.
  *
  * `funktion` names the export of this package that does the work, so an app
- * (or a command layer, see decision 0013) can wire an entry without a second
+ * (or the command layer) can wire an entry without a second
  * table of its own.
  */
 
@@ -28,8 +28,8 @@ export interface ConverterEntry {
   /** Whether the function returns a Promise. */
   asynchron: boolean;
   /**
-   * The entry point that exports `funktion`: absent = `@lv-studio/wandler`,
-   * `drehscheibe` = `@lv-studio/wandler/drehscheibe` (0042: the converters
+   * The package that exports `funktion`: absent = `@lv-studio/wandler`,
+   * `drehscheibe` = `@lv-studio/drehscheibe` (the converters
    * that need the PDF reader, the Word/Excel LV writers or the project file
    * live there, because those packages depend on this one).
    */
@@ -113,7 +113,7 @@ export const CONVERTERS: readonly ConverterEntry[] = [
     von: 'ifc',
     nach: 'tabelle',
     beschreibung:
-      'Liest Räume (Nummer, Name, Geschoss, Fläche, Höhe, Umfang mit Herkunft) und je IFC-Klasse eine Elementliste. Was das Modell nicht hat, bleibt leer.',
+      'Liest Räume (Nummer, Name, Geschoss, Fläche, Höhe, Umfang mit Herkunft) und je IFC-Klasse eine Liste. Was das Modell nicht hat, bleibt leer.',
     funktion: 'ifcToTable',
     asynchron: false,
   },

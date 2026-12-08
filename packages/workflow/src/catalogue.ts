@@ -1,11 +1,10 @@
-import type { Maturity } from '@lv-studio/module-api';
-import { NEW_BLOCKS } from './blocks.js';
-import { type Family, classificationOf } from './families.js';
-import { AI_BLOCKS } from './ai-blocks.js';
-import { OUTPUT_NODE_ID, WORKFLOW_NODES, workflowNode } from './nodes.js';
+import { CATALOGUE_BLOCKS, WORKFLOW_NODES, workflowNode } from './blocks/index.js';
+import type { BlockRole, Family } from './families.js';
+import { isWorkflowNodeId, type WorkflowNodeId } from './nodes.js';
 import type { FilePort } from './ports.js';
+import type { StationGroupOverride } from './station-group.js';
 import { extraBlock } from './extra-blocks.js';
-import { blockOffered, type Retirement } from './retired.js';
+import { blockOffered } from './block-status.js';
 
 /**
  * The Baukasten — the catalogue of building blocks a workflow is composed of.
@@ -23,20 +22,23 @@ import { blockOffered, type Retirement } from './retired.js';
 /**
  * What flows along a connection. Two blocks fit when an output meets an input of the same kind.
  *
- * One kind per data structure (0058): `list` used to carry rooms' neighbours, prices,
- * costs, products, hints and registers alike, so a Kostenberechnung could be wired into a
- * Produktcheck and the check found nothing. Each kind belongs to one family (`PORT_FAMILY` in
- * `ports.ts`). `list` keeps its name for the element lists, because own blocks
- * (`lvstudio-baustein/1`) already write it.
+ * Every table is one kind, the Datenart Liste (`list`, KA2): a room list, a door list, a
+ * Kostenberechnung and a list of Leitfabrikate travel alike, each with its Listenart, and a
+ * consumer reads the standard columns of the kind it needs and reports what is missing (`Liste`
+ * in `@lv-studio/wandler`). Each kind belongs to one family (`PORT_FAMILY` in `ports.ts`).
  */
 export type PortKind =
-  /** A room list: number, name, storey, areas, finishes, openings. */
-  | 'rooms'
-  /** An element list or any table: doors, fittings, IFC elements, a spreadsheet. */
+  /**
+   * A Liste: rows with named columns plus its Listenart (Räume, Türen, Bauteile, Produkte, Kosten,
+   * Termine, andere): a room list, a door list, a Kostenberechnung, IFC elements, a spreadsheet.
+   */
   | 'list'
   /** LV positions with their sources and calculation path. */
   | 'positions'
-  /** A complete bill of quantities, titles and all. */
+  /**
+   * A complete bill of quantities, titles and all. A GAEB file loaded at IN is an LV too (KA3: the
+   * kinds `gaeb` and `lv` became one): the LV as read, carrying its file for a block that reads GAEB.
+   */
   | 'lv'
   /** Free text blocks: preliminary notes, project description. */
   | 'text'
@@ -44,20 +46,16 @@ export type PortKind =
   | 'findings'
   /** Prices per position: an estimate, offers. */
   | 'prices'
-  /** Costs per cost group (DIN 276), a Kostenberechnung. */
-  | 'costs'
   /** What people wrote: PDF comments, open points, answers. */
   | 'notes'
-  /** Products and Leitfabrikate. */
-  | 'products'
-  /** A register of plans and documents. */
-  | 'register'
   /** A building model (IFC), handed on from the block that holds it. Only on file ports. */
   | 'model'
-  /** A PDF file (plans, documents), handed on from the block that holds it (0058 4b). Only on file ports. */
+  /**
+   * A Dokument: every PDF, a plan as well as a printed LV, and the register of plans and documents
+   * (KA3: the kinds `pdf` and `register` became one). The wire does not ask what the PDF is; the
+   * Übersetzer that reads it says when it finds nothing that fits.
+   */
   | 'pdf'
-  /** A GAEB file (X81–X86), handed on from the block that read or wrote it (0058 4b). Only on file ports. */
-  | 'gaeb'
   /**
    * A schedule file (`bauablauf-plan/1`, a Bauzeitenplan as xlsx/csv), handed on from „Termine lesen"
    * to a block that reads a schedule (TRM). Only on file ports.
@@ -65,20 +63,15 @@ export type PortKind =
   | 'termine';
 
 export const PORT_KINDS: readonly PortKind[] = [
-  'rooms',
   'list',
   'positions',
   'lv',
   'text',
   'findings',
   'prices',
-  'costs',
   'notes',
-  'products',
-  'register',
   'model',
   'pdf',
-  'gaeb',
   'termine',
 ];
 
@@ -118,16 +111,114 @@ export const BLOCK_PHASES: readonly BlockPhase[] = [
   'offen',
 ];
 
-export interface BlockDefinition {
-  id: string;
+/**
+ * Where a block stands. Only the helpers in `block-status.ts` and `retired.ts` read it; every
+ * other place asks them (`isBuilt`, `inBeta`, `inPreparation`, `blockOffered`, `retiredRefusal`).
+ * - `ready`: runs and is offered.
+ * - `preparation` („in Vorbereitung“): runs; shown italic and grey, never offered for a new
+ *   instance; a project that has one keeps it and it runs as before.
+ * - `planned`: a description, no working code yet; it can be planned and wired, never run.
+ * - `retired`: runs in a project that has it, offered nowhere; the reason is `retiredReason`.
+ */
+export type BlockStatus = 'ready' | 'preparation' | 'planned' | 'retired';
+
+/**
+ * The status and the retirement reason together, so the compiler refuses a retired block without
+ * a reason and a reason on any other block.
+ */
+type BlockStatusFields =
+  | {
+      status: 'retired';
+      /**
+       * Why it is not offered, in German, with no successor block (`replacedBy` is for one
+       * that has a successor): shown by `retiredRefusal` and `blockRetirement` in `retired.ts`.
+       */
+      retiredReason: string;
+    }
+  | { status: Exclude<BlockStatus, 'retired'>; retiredReason?: undefined };
+
+/** `Id` is narrowed to a literal only for the shipped definitions (`defineBlock`); elsewhere it is any string. */
+export type BlockDefinition<Id extends string = string> = BlockFields<Id> & BlockStatusFields;
+
+/**
+ * A block this build ships (`BLOCKS`, the Workflow nodes): its family, role and Kürzel are part of
+ * its definition, so the compiler refuses a shipped block without them. An own block
+ * (`eigen:<id>@<version>`) is a plain `BlockDefinition` and has none of them; its kind is read from
+ * its ports (`overview.ts`), `classificationOf()` answers `null` for it and `blockCode()` takes its
+ * Kürzel from its name.
+ */
+export type ShippedBlockDefinition<Id extends string = string> = BlockDefinition<Id> & ShippedFields;
+
+interface ShippedFields {
+  /**
+   * The family by data structure, i.e. what the block gives out (rules in `families.ts`); `null` for
+   * a Strukturbaustein (IN, OUT, Workflow) and an AI block, which belong to no family.
+   */
+  family: Family | null;
+  /** The Art: Übersetzer, Hauptbaustein, Ausgabe, Ansicht or Strukturbaustein (`ROLE_NAME`). */
+  role: BlockRole;
+  /**
+   * The block's own Kürzel: three characters (IN and OUT two and three), large in the middle of the
+   * node and before its name in the create dialog. The family code (LIS …) is shared by many blocks
+   * and says what kind of data, the Kürzel says which block. Only A–Z and 0–9, no umlauts: MFA, not
+   * MFÄ. Eingang and Ausgang are IN and OUT. A Kürzel is never saved, only drawn. The compiler
+   * demands one on every shipped block, a test keeps them unique and ASCII; read it with
+   * `blockCode()`, which also answers for an own block.
+   */
+  code: string;
+  /**
+   * An Arbeitsbaustein: a main node where a person does not only confirm but works — several
+   * inputs arrive, one sorts, adds by hand, compares, confirms, and the flow goes on. It carries a
+   * mark in the graph and a double ring in the Fahrplan. The set is a proposal, to be confirmed; a
+   * check that only asks for a confirmation is a Prüfpunkt (◆), not one of these. Only a block with
+   * a page of its own is one: Listen → LV (LTL) is one; Übernehmen (UEB) becomes one
+   * when it has its surface.
+   */
+  workBlock?: true;
+  /**
+   * The block holds exactly one file: loading another replaces it, whatever its name
+   * (`blockFileLoad` in app-state). Such a block is **one source** for the Stände of its input
+   * (gbn/19, `SourceRef` without `file`); every other block keeps one file per name, and each name
+   * is a source of its own. Read it with `holdsOneFile()`, which answers `false` for an own block.
+   */
+  holdsOneFile?: true;
+  /**
+   * Where the rule of `station-group.ts` gives this block the wrong station group: the group (or
+   * `null`: not a station) and why. A test refuses an override that equals the rule's answer.
+   * `stationGroupOf()` reads it by id from the shipped definition, so a caller's copy of the
+   * definition keeps it and an own block cannot claim one.
+   */
+  stationGroup?: StationGroupOverride;
+  /**
+   * The block's help text, in German (its tip in `@lv-studio/tipps` until that package went with
+   * Stapel and Reiter, 08.12.2026). Derived from the catalogue's description but written as help: what the block
+   * does, what it never does, and — for a block that cannot run — that it is „Vorschau“ or
+   * „geplant“ and why. The compiler demands it on every block of the catalogue
+   * (`CatalogueBlockDefinition`, also the replaced entries and the AI blocks); the Workflow node and
+   * its IN are not in the catalogue and have none.
+   */
+  help?: BlockHelp;
+}
+
+/**
+ * A block of the catalogue (`BLOCKS`): a shipped block with its help text, so the compiler refuses
+ * a catalogue block without one. `defineBlock()` demands this shape.
+ */
+export type CatalogueBlockDefinition<Id extends string = string> = ShippedBlockDefinition<Id> & { help: BlockHelp };
+
+/** A block's help text: a short line and a few sentences. */
+export interface BlockHelp {
+  /** ≤ 80 characters, shown on hover. */
+  short: string;
+  /** 2–4 sentences, shown in the popup and on the Hilfe page. */
+  long: string;
+}
+
+interface BlockFields<Id extends string> {
+  id: Id;
   name: string;
   /** One line, as it appears on the catalogue card. */
   description: string;
-  maturity: Maturity;
-  /** False while the block is a description rather than working code. */
-  available: boolean;
-  /** Icon name from the app icon set. */
-  icon: string;
   inputs: PortKind[];
   outputs: PortKind[];
   /** A port's own name where the kind's name does not say it („LV-Teile“ on the LV block). */
@@ -141,363 +232,66 @@ export interface BlockDefinition {
   phase?: BlockPhase;
   /**
    * Files the block reads or writes at its edge (an IFC model, a GAEB file). A file port with a
-   * `kind` is connectable (0058): a wire of that kind feeds it, and without one the block reads
+   * `kind` is connectable: a wire of that kind feeds it, and without one the block reads
    * the file it holds. Without `kind` it is shown only.
    */
   files?: { inputs: FilePort[]; outputs: FilePort[] };
   /**
    * For an entry that stays only for saved workflows: the id of the block that
-   * does its work now (0040). Such an entry is `available: false` and says so.
+   * does its work. Such an entry is `planned` and says so.
    */
   replacedBy?: string;
-  /**
-   * No longer offered, with no successor block: the reason, in German. Such
-   * an entry stays `available` — a project that has it keeps it and it runs as before — but no list
-   * offers it and no path adds a new one (`blockOffered`, `retiredRefusal` in `retired.ts`).
-   */
-  retired?: Retirement;
 }
+
+/**
+ * The id of a shipped catalogue block (`BLOCKS`), derived from the definitions. A table keyed by it
+ * is checked by the compiler: a misspelt key is an error, and a `Record<BlockId, …>` misses none.
+ * A stored `BlockInstance.definition` stays a string: a project can name an own block or a block
+ * this build does not know. The Workflow node and its IN are not in `BLOCKS` (`WorkflowNodeId`).
+ */
+export type BlockId = (typeof CATALOGUE_BLOCKS)[number]['id'];
 
 /**
  * The catalogue.
  *
- * `available: true` means there is code behind it that runs today. Everything
+ * Every block that is not `planned` has code behind it that runs today. Everything
  * else is in here so the shape of the kit is visible — and so a workflow that
  * references it can be drawn, saved and explained before it can be executed.
  */
-export const BLOCKS: readonly BlockDefinition[] = [
-  {
-    id: 'raumliste',
-    name: 'Raumliste',
-    description: 'Räume aus Tabelle oder Raumbuch',
-    maturity: 'pilot',
-    available: true,
-    icon: 'sheet',
-    inputs: [],
-    outputs: ['rooms'],
-    steps: ['Datei', 'Zuordnung'],
-    contains: ['Spaltenerkennung mit Güte', 'Zuordnungsprofile', 'Demo-Raumliste'],
-  },
-  {
-    id: 'tuerliste',
-    name: 'Türliste',
-    description: 'Türen mit beiden Räumen, für Mengen aus Beziehungen',
-    maturity: 'experimental',
-    available: true,
-    icon: 'sheet',
-    inputs: [],
-    outputs: ['list'],
-    contains: [
-      'Breite, Höhe, von Raum, nach Raum',
-      'Abgleich mit den Türen im Raumbuch',
-      'Belagswechsel abgeleitet',
-      'Demo-Türliste 1. OG',
-    ],
-  },
-  {
-    id: 'einbauten',
-    name: 'Einbauten',
-    description: 'Bodeneinläufe, Revisionsklappen und Ähnliches je Bauteil',
-    maturity: 'experimental',
-    available: true,
-    icon: 'list',
-    inputs: [],
-    outputs: ['list'],
-    contains: [
-      'Art, Raum, Bauteil, Anzahl',
-      'Bauteil entscheidet über das Gewerk',
-      'Anarbeiten je Stück oder pauschal',
-      'Demo-Einbauverzeichnis 1. OG',
-    ],
-  },
-  {
-    id: 'bim',
-    name: 'BIM / IFC-Raumdaten',
-    description: 'Räume direkt aus dem Modell lesen',
-    maturity: 'experimental',
-    available: true,
-    icon: 'cube',
-    inputs: [],
-    // Two outputs, because a model answers two different questions: what the
-    // rooms are, and what the elements of one type are. The second feeds
-    // „Listen → LV" exactly as a spreadsheet would.
-    outputs: ['rooms', 'list'],
-    // The model itself goes on as a file port (0058): an IFC block behind this one reads the
-    // same model without picking it again.
-    files: {
-      inputs: [{ label: 'IFC', format: 'ifc' }],
-      outputs: [{ label: 'Modell', format: 'ifc', kind: 'model' }],
-    },
-    steps: ['Modell', 'Zuordnung', 'Räume', 'Elemente'],
-    contains: [
-      'IfcSpace mit Basismengen',
-      'Beläge aus Property-Sets',
-      'Öffnungen aus Raumbegrenzungen',
-      'Elementlisten je IFC-Typ, Parameter wählbar',
-    ],
-  },
-  {
-    id: 'flaechengewerke',
-    name: 'Flächengewerke',
-    description: 'Boden, Wand und Decke aus Raumlisten',
-    maturity: 'pilot',
-    available: true,
-    icon: 'sigma',
-    // `list` is reference data, not a second source of rooms: a door list
-    // gives frame widths and which two rooms a door connects, which is what
-    // the relation quantities need. The door positions a door list could also
-    // produce belong to another trade — see „Listen → LV".
-    inputs: ['rooms', 'list'],
-    outputs: ['positions'],
-    steps: ['Raumliste', 'Zuordnung', 'Regeln', 'LV'],
-    contains: [
-      'Abzugsregeln je Gewerk (VOB/C)',
-      'Textvorlagen mit Platzhaltern',
-      'Mengenermittlung je Raum',
-      'Mengen aus Beziehungen (Zargen, Übergangsprofile)',
-      'Einheitspreise je Belag',
-    ],
-  },
-  {
-    id: 'lv',
-    name: 'Leistungsverzeichnis',
-    description: 'Positionen sammeln, bearbeiten, übergeben',
-    maturity: 'pilot',
-    available: true,
-    icon: 'tree',
-    // LV parts and prices: the LV block may stand several times,
-    // once per part and once for the whole; prices fill only empty prices.
-    inputs: ['positions', 'text', 'lv', 'prices'],
-    inputLabels: { lv: 'LV-Teile' },
-    outputs: ['lv'],
-    steps: ['Baum', 'Tabelle', 'Export'],
-    contains: [
-      'Sperren und manuelle Werte',
-      'Quellaktualisierung mit Konflikten',
-      'GAEB X83 / X82',
-      'Mengenermittlung als CSV',
-    ],
-  },
-  {
-    id: 'mengencheck',
-    name: 'Mengencheck',
-    description: 'Mengen plausibilisieren — berichtet, ändert nie',
-    maturity: 'experimental',
-    available: true,
-    icon: 'checkc',
-    // Either behind a generator or behind the finished LV. Behind the LV is
-    // the better place: those are the OZ numbers the planner sees, and the
-    // manual values are already on them.
-    inputs: ['positions', 'lv'],
-    outputs: ['findings'],
-    steps: ['Grenzwerte', 'Prüfung', 'Befunde'],
-    contains: [
-      'Verhältnis Wand zu Boden je Raum',
-      'Ausreißer gegenüber Vergleichsräumen',
-      'Abzüge über Grenzwert',
-      'Mengen ohne Quelle und Nullmengen',
-      'Manuelle Werte gegen den Rechenweg',
-    ],
-  },
-  {
-    id: 'qualitaetspruefung',
-    name: 'Qualitätsprüfung',
-    description:
-      'Früherer Platzhalter — die Prüfung läuft jetzt als Baustein „Qualitätsprüfung (LV)“; dieser Eintrag bleibt für gespeicherte Workflows und läuft nicht',
-    maturity: 'experimental',
-    available: false,
-    replacedBy: 'lv-qualitaet',
-    icon: 'list',
-    inputs: ['lv'],
-    outputs: ['findings'],
-    contains: ['Ersetzt durch „Qualitätsprüfung (LV)“ (lv-qualitaet)'],
-  },
-  {
-    id: 'produktcheck',
-    name: 'Produktcheck',
-    description:
-      'Produktangaben auf Neutralität prüfen — berichtet, ändert nie; mit Leitfabrikat-Liste auch gegen die Liste',
-    maturity: 'experimental',
-    available: true,
-    icon: 'filter',
-    // Positions or the finished LV; the Leitfabrikat list on `products` is optional.
-    inputs: ['positions', 'lv', 'products'],
-    outputs: ['findings'],
-    contains: [
-      'Herstellernamen im Text',
-      'Fehlendes „oder gleichwertig“',
-      'Leitfabrikate ohne Kriterien',
-      'Ohne Liste: die zwei Listen-Prüfungen „nicht geprüft“',
-    ],
-  },
-  {
-    id: 'aufmassvorlage',
-    name: 'Messliste',
-    description: 'Vorgeben, was gemessen werden muss',
-    maturity: 'pilot',
-    available: true,
-    icon: 'sheet',
-    inputs: [],
-    outputs: [],
-    contains: [
-      'Spalten aus den Positionen abgeleitet',
-      'Anleitung zum Ausdrucken',
-      'Erlaubte Schreibweisen der Beläge',
-      'Rückimport ohne Spaltenraten',
-    ],
-  },
-  {
-    id: 'vorbemerkungen',
-    name: 'Vorbemerkungen',
-    description: 'Textbausteine verwalten — und was LV-Studio selbst beitragen kann',
-    maturity: 'experimental',
-    available: true,
-    icon: 'file',
-    inputs: [],
-    outputs: ['text'],
-    steps: ['Checkliste', 'Bausteine', 'Vorschau'],
-    contains: [
-      'Eigene Bausteine mit Platzhaltern',
-      'Zuordnung auf Titelebene',
-      'Checkliste mit Normverweis — ohne Normtext',
-      'Erzeugt: Grundlagen, Mengenermittlung, Abzüge, offene Punkte',
-    ],
-  },
-  {
-    id: 'projektbeschreibung',
-    name: 'Projektbeschreibung',
-    description: 'Bauvorhaben, Beteiligte, Rahmendaten',
-    maturity: 'experimental',
-    available: true,
-    icon: 'file',
-    inputs: [],
-    outputs: ['text'],
-    steps: ['Angaben', 'Deckblatt'],
-    contains: [
-      'Bauvorhaben, Bauort, Leistungsbereich',
-      'Auftraggeber, Vergabestelle, aufstellendes Büro',
-      'Vergabenummer und Termine',
-      'Sagt, was auf dem Deckblatt noch fehlt',
-    ],
-  },
-  {
-    id: 'list2lv',
-    name: 'Listen → LV',
-    description: 'Beliebige Listen in Positionen wandeln',
-    maturity: 'experimental',
-    available: true,
-    icon: 'sheet',
-    inputs: ['list'],
-    outputs: ['positions'],
-    steps: ['Liste', 'Zuordnung', 'Gruppierung', 'LV'],
-    contains: [
-      'Listenart aus den Spaltenüberschriften erkannt',
-      'Spaltenzuordnung mit Güte, von Hand korrigierbar',
-      'Gleiche Merkmale werden eine Position',
-      'Du wählst, welche Spalten gleich sein müssen und woraus die Menge kommt',
-    ],
-  },
-  {
-    id: 'mengenfaecher',
-    name: 'Mengenfächer',
-    description: 'Ein Aufmaß, mehrere Positionen',
-    maturity: 'experimental',
-    available: true,
-    icon: 'refresh',
-    inputs: ['list'],
-    outputs: ['positions'],
-    steps: ['Liste', 'Spalten', 'Faktoren', 'Positionen'],
-    contains: [
-      'Je Mengenspalte eine Position, in ihrer Einheit',
-      'Aufteilen, wo eine Eigenschaft im Bauteil abweicht',
-      'Faktor je Bezeichnung, vom Planer bestätigt',
-      'Demo-Wandliste Rohbau',
-    ],
-  },
-  {
-    id: 'leistungsfaecher',
-    name: 'Leistungsfächer',
-    description: 'Leistungen, die aus keiner Menge folgen',
-    maturity: 'experimental',
-    available: true,
-    icon: 'list',
-    // Two outputs, and that *is* the design. A Besondere Leistung and a
-    // standard position are positions. A **Nebenleistung is not**: it is
-    // included in the unit price, and tendering it as its own position means
-    // it gets paid twice. So it leaves on the `text` port, into the
-    // Vorbemerkungen, and cannot become a position by accident.
-    inputs: ['positions'],
-    outputs: ['positions', 'text'],
-    steps: ['Gewerk', 'Auswahl', 'Positionen'],
-    contains: [
-      'Nebenleistungen: aufgeführt, nie als Position',
-      'Besondere Leistungen: als Position, wenn gewollt',
-      'Standardpositionen mit Optionen und Default-Text',
-      'Wiederkehrendes aus eigenen LVs erkannt',
-    ],
-  },
-  {
-    id: 'bauteilvorgaben',
-    name: 'Bauteilvorgaben',
-    description: 'Was ein Bauteil können muss',
-    maturity: 'experimental',
-    available: true,
-    icon: 'sliders',
-    // A catalogue, like „Eigene Regeln": the planner's own data that other blocks read
-    // rather than something wired into a chain. Whether it also produces
-    // positions of its own is open and deliberately not answered here.
-    inputs: [],
-    outputs: [],
-    steps: ['Katalog', 'Unterlagen', 'Zuordnung'],
-    contains: [
-      'Katalog je Bauteiltyp, selbst gepflegt und exportierbar',
-      'Zuordnung über die Bezeichnung, einmal bestätigt',
-      'Vorgaben aus Unterlagen gelesen, mit Herkunft',
-      'Leitfabrikat nur mit Kriterien — und nur auf Wunsch',
-    ],
-  },
-  {
-    id: 'lvmorph',
-    name: 'LV umformatieren',
-    description:
-      'Früherer Platzhalter — Formate wandeln (GAEB, PDF, Excel, Word …) macht jetzt der Baustein „Wandler“; dieser Eintrag bleibt für gespeicherte Workflows und läuft nicht',
-    maturity: 'experimental',
-    available: false,
-    // 0042: „GAEB-Konvertierung allein brauchen wir nicht" — the
-    // conversion hub replaces it. Umstrukturieren/Umnummerieren stays „LV-Morph".
-    replacedBy: 'wandler',
-    icon: 'refresh',
-    inputs: ['lv'],
-    outputs: ['lv'],
-    contains: [
-      'Ersetzt durch „Wandler“ (wandler): von/nach zwischen Excel, CSV, PDF, GAEB, Word, IFC, JSON, Text',
-      'OZ-Maske und Titel: „LV-Morph“ (lv-morph)',
-    ],
-  },
-  {
-    id: 'eigene-regeln',
-    name: 'Eigene Regeln',
-    description: 'Geprüfte Abzugswerte aus den eigenen Einstellungen, als Datei',
-    maturity: 'experimental',
-    available: true,
-    icon: 'sliders',
-    inputs: [],
-    outputs: [],
-    contains: [
-      'Regelsatz als JSON exportieren und einlesen',
-      'Werte mit Quelle, Abschnitt und Normausgabe',
-      'Bestätigung reist nicht mit',
-      'Abweichende Einheit wird nicht übernommen',
-    ],
-  },
-  // Added 21 Oct 2026 (decision 0024): the BIM checks, the converters and the
-  // planned modules of the v16 module list. Additive — no id above changed.
-  ...NEW_BLOCKS,
-  // The AI blocks (0038): no ports, never in the chain; they switch the chat on.
-  ...AI_BLOCKS,
-  // The „Out“ of a workflow (0058 4c): placeable on every level, what reaches it goes out.
-  ...WORKFLOW_NODES.filter((b) => b.id === OUTPUT_NODE_ID),
-];
+export const BLOCKS: readonly CatalogueBlockDefinition[] = CATALOGUE_BLOCKS;
+
+const BUILT_IN_IDS: ReadonlySet<string> = new Set(BLOCKS.map((block) => block.id));
+
+/** Whether `id` (from stored data, any string) names a shipped catalogue block. */
+export function isBuiltInBlockId(id: string): id is BlockId {
+  return BUILT_IN_IDS.has(id);
+}
+
+/** The shipped blocks with the Workflow node and its IN, which `BLOCKS` leaves out. A Map, so `constructor` finds nothing. */
+const SHIPPED: ReadonlyMap<string, ShippedBlockDefinition> = new Map(
+  [...BLOCKS, ...WORKFLOW_NODES].map((block) => [block.id, block]),
+);
+
+/** The shipped definition for an id from stored data; `undefined` for an own or unknown block. */
+export function shippedBlock(id: string): ShippedBlockDefinition | undefined {
+  return SHIPPED.get(id);
+}
+
+/**
+ * Whether a block (by its definition id from stored data) holds exactly one file (`holdsOneFile` on
+ * its definition); `false` for an own or unknown block, which keeps one file per name.
+ */
+export function holdsOneFile(definitionId: string): boolean {
+  return shippedBlock(definitionId)?.holdsOneFile === true;
+}
+
+/**
+ * The entry of a table keyed by shipped block ids, for an id from stored data. An own or unknown
+ * block has none, and neither has a name an object inherits (`constructor`).
+ */
+export function blockEntry<V>(table: Readonly<Partial<Record<BlockId | WorkflowNodeId, V>>>, id: string): V | undefined {
+  return isBuiltInBlockId(id) || isWorkflowNodeId(id) ? table[id] : undefined;
+}
 
 /** The catalogue grouped by phase, in phase order; blocks without one under `null`. */
 export function blocksByPhase(): { phase: BlockPhase | null; blocks: BlockDefinition[] }[] {
@@ -517,7 +311,7 @@ export function searchBlocks(query: string, family?: Family | 'alle'): BlockDefi
   const needle = query.trim().toLowerCase();
   return BLOCKS.filter((block) => {
     if (!blockOffered(block)) return false;
-    if (family && family !== 'alle' && classificationOf(block.id)?.family !== family) return false;
+    if (family && family !== 'alle' && block.family !== family) return false;
     if (needle === '') return true;
     return (
       block.name.toLowerCase().includes(needle) ||

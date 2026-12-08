@@ -44,7 +44,7 @@ import {
 import { withLog } from '@lv-studio/stapel';
 import { workflowAtPath, changeWorkflowAtPath } from '@lv-studio/workflow';
 import { create } from 'zustand';
-import { ownRegisterFrom } from './m4/own-blocks.js';
+import { ownRegisterFrom } from './own-blocks/own-blocks.js';
 import { graphLockProblem } from './graph-lock.js';
 import { useStack } from './stack-store.js';
 import { useStore } from './store.js';

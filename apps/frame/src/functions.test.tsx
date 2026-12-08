@@ -8,15 +8,23 @@
  * them is built, its line goes and this list gets shorter.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
-import { closeProject, createTrade, KIT_WINDOW_ID, navigate, navigationNow, PAGES, PROPERTIES_WINDOW_ID, showLvGrid, TRANSIT_WINDOW_ID } from '@lv-studio/gemeinsam';
+import { closeProject, createTrade, PAGES } from '@lv-studio/gemeinsam/app';
+import {
+  KIT_WINDOW_ID,
+  navigate,
+  navigationNow,
+  PROPERTIES_WINDOW_ID,
+  showLvGrid,
+  TRANSIT_WINDOW_ID,
+} from '@lv-studio/gemeinsam/dock';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
-import { setBetaCut } from '@lv-studio/workflow';
-import { FRAME_START, rememberedStationsView, STATIONS_VIEW_KEY, THEME_ATTR, THEME_KEY, useFrame } from './design.js';
-import { chooseTrade, DOCK_KEY, FrameLayout, frameLayout, STATIONS_WINDOW_ID, startOptions } from './layout.js';
+import { FAMILIES, setBetaCut } from '@lv-studio/workflow';
+import { FRAME_START, rememberedStationsView, SKIN_ATTR, STATIONS_VIEW_KEY, THEME_ATTR, THEME_KEY, useFrame } from './design.js';
+import { chooseTrade, DOCK_KEY, FrameLayout, frameLayout, frameNavigator, HISTORY_WINDOW_ID, OUTLINE_WINDOW_ID, STATIONS_WINDOW_ID, startOptions } from './layout.js';
 import { DOCK_WORDS, NOTICES_WORDS, STATION_GROUP_WORDS, T, TAB_WORDS, TOP_TABS_WORDS } from './strings.js';
 
-// Written before the Beta's cut: Vergabe, Abrechnung and the palette in the plus. The cut is lifted
+// These tests need Vergabe, Abrechnung and the palette in the plus, so the Beta's cut is lifted
 // here; `beta.test.tsx` checks it on.
 beforeAll(() => setBetaCut(false));
 afterAll(() => setBetaCut(true));
@@ -52,7 +60,7 @@ const R1_GAPS: Record<string, string> = {
 };
 
 /**
- * The buttons that left the LV grid's toolbar, and where their function is now — or that
+ * The buttons the LV grid's toolbar does not have, and where their function is instead — or that
  * it is a named gap. Every entry is checked below: the button is gone, and the place named exists.
  */
 const LEFT_THE_TOOLBAR: Record<string, string> = {
@@ -83,7 +91,7 @@ async function demo() {
   await waitFor(() => expect(useStack.getState().activeTrack).toContain('lv-erstellung'), T_OUT);
   await waitFor(() => expect(document.querySelector('[data-workflow-tab]')).toBeTruthy(), T_OUT);
   // The example has finished loading only when it stands on the node of the main LV (`toStart`): a
-  // jump made before that is undone by it (the cause of the earlier flaky failures under load).
+  // jump made before that is undone by it, which makes a test fail now and then under load.
   await waitFor(() => expect(useStack.getState().activeNode).not.toBeNull(), T_OUT);
 }
 
@@ -188,10 +196,15 @@ it('the station of the main LV shows the LV grid; a missing quantity is the dash
     { timeout: 70000 },
   );
   expect(document.querySelectorAll('[data-dock-middle] tr[data-lv-grid-row="position"]').length).toBeGreaterThan(10);
+  // The unit column says „ME“ as in the design's table; its tooltip and name say „Mengeneinheit“.
+  const unitHead = document.querySelector('[data-dock-middle] thead th[data-lv-grid-col="unit"]') as HTMLElement;
+  expect(unitHead.textContent).toBe('ME');
+  expect(unitHead.getAttribute('title')).toBe('Mengeneinheit');
+  expect(unitHead.getAttribute('aria-label')).toBe('Mengeneinheit');
   // A missing quantity: the en dash in Menge and GP, never 0,00 and never the word; its name is „fehlt“.
   const missing = missingNow();
   if (!missing) throw new Error('Lindenhof ohne fehlende Menge');
-  const row = rowOf(missing.key) as HTMLElement;
+  let row = rowOf(missing.key) as HTMLElement;
   for (const col of ['qty', 'gp']) {
     const td = row.querySelector(`td[data-lv-grid-cell="${col}"]`) as HTMLElement;
     expect(td.hasAttribute('data-missing')).toBe(true);
@@ -202,9 +215,11 @@ it('the station of the main LV shows the LV grid; a missing quantity is the dash
   for (const td of document.querySelectorAll('[data-dock-middle] td[data-missing]')) {
     expect(td.textContent).not.toMatch(/0,00|fehlt/);
   }
-  // The toolbar: „Tabelle | Baum“, „Langtext“, „Langtexte auf“, the title views, size, the
-  // Eingabemodus, „Prüfmarken“ last; what left it (LEFT_THE_TOOLBAR) is gone, and no side region is open.
-  const bar = document.querySelector('[data-dock-middle] [data-lv-grid-bar]') as HTMLElement;
+  // The table's head stands in the head of the middle: „Tabelle | Baum“, „Langtext“, „Langtexte auf“, the
+  // fold in steps, filter, „+“, search, the Eingabemodus, „Prüfmarken“ last; what left it is gone, no side region.
+  const bar = document.querySelector('[data-dock-middle-head] [data-lv-grid-bar]') as HTMLElement;
+  for (const sel of ['[data-lv-grid-fold-step]', '[data-lv-grid-filter-button]', '[data-lv-grid-plus-button]', '[data-lv-grid-search] input[type="search"]']) expect(bar.querySelector(sel)).not.toBeNull();
+  for (const sel of ['[data-lv-grid-folds]', '[data-lv-grid-size]', '[data-lv-grid-outline-button]', '[data-lv-grid-gone]']) expect(bar.querySelector(sel)).toBeNull();
   expect([...bar.querySelectorAll('[data-lv-grid-view-button]')].map((b) => b.textContent)).toEqual(['Tabelle', 'Baum']);
   expect(bar.querySelector('[data-lv-grid-long-column]')?.textContent).toBe('Langtext');
   expect(bar.querySelector('[data-lv-grid-all-long]')?.textContent).toBe('Langtexte auf');
@@ -214,25 +229,36 @@ it('the station of the main LV shows the LV grid; a missing quantity is the dash
     expect(bar.querySelector(`[data-pa-bereich="${gone}"], [data-pa-gruppe="${gone}"]`)).toBeNull();
   }
   expect([...bar.querySelectorAll('button')].at(-1)?.textContent).toBe('Prüfmarken');
+  // The search is the kit's field with the magnifier: typing searches the table, the hits after it; Escape ends it.
+  const search = bar.querySelector('[data-lv-grid-search] input') as HTMLInputElement;
+  const rowsNow = () => document.querySelectorAll('[data-dock-middle] tr[data-lv-grid-row="position"]').length;
+  const all = rowsNow();
+  act(() => void fireEvent.change(search, { target: { value: 'Sockel' } }));
+  expect(rowsNow()).toBeGreaterThan(0);
+  expect(rowsNow()).toBeLessThan(all);
+  expect(bar.querySelector('[data-lv-grid-search] [data-kit-search-count]')?.textContent).toMatch(/Treffer$/);
+  act(() => void fireEvent.keyDown(search, { key: 'Escape' }));
+  expect(search.value).toBe('');
+  expect(rowsNow()).toBe(all);
+  row = rowOf(missing.key) as HTMLElement;
   expect(document.querySelector('[data-dock-middle] [data-pa-gliederung], [data-dock-middle] [data-pa-vorschau]')).toBeNull();
   // „Prüfmarken“ marks the grid.
   act(() => void fireEvent.click(bar.querySelector('[data-lv-grid-marks-button]') as HTMLElement));
   expect(document.querySelector('[data-dock-middle] [data-lv-grid]')?.getAttribute('data-lv-grid-marks')).toBe('on');
-  // The cursor on that position: „Eigenschaften“ shows the grid's row details for it, the text first.
+  // The cursor on that position: „Eigenschaften“ shows the grid's row details for it, tab Position first.
   act(() => void fireEvent.mouseDown(row.querySelector('td[data-lv-grid-cell="short"]') as HTMLElement));
   await waitFor(() => expect(win(PROPERTIES_WINDOW_ID)?.querySelector(`[data-lv-row-details="${missing.key}"]`)).toBeTruthy(), T_OUT);
-  expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-lv-part]')?.getAttribute('data-lv-part')).toBe('text');
+  expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-lv-part]')?.getAttribute('data-lv-part')).toBe('werte');
+  expect([...(win(PROPERTIES_WINDOW_ID)?.querySelectorAll('[data-properties-tab]') ?? [])].map((t) => t.textContent)).toEqual(['Position', 'Menge', 'Preis', 'Text']);
   const values = win(PROPERTIES_WINDOW_ID)?.querySelector('[data-lv-part="werte"]');
   expect(values?.querySelector('[data-missing]')?.getAttribute('aria-label')).toBe('fehlt');
   expect(values?.textContent).not.toMatch(/fehlt/);
   expect(win(PROPERTIES_WINDOW_ID)?.textContent).not.toMatch(/0,00\s*St/);
-  // The status line: the sum of the grid's sum row, what is open.
-  const gridSum = document.querySelector('[data-dock-middle] tr[data-lv-grid-row="summe"] td[data-lv-grid-cell="gp"]')?.textContent ?? '';
-  const sum = document.querySelector('[data-status-part="summe"]')?.textContent ?? '';
-  expect(sum).toContain(gridSum === 'noch keine Preise' ? 'noch keine Preise' : gridSum);
-  expect(document.querySelector('[data-status-part="offen"]')?.textContent).toMatch(/^offen: /);
+  // The sum stands in the table's sum row with the LV's name; the status line has no sum and no counter.
+  expect(document.querySelector('[data-dock-middle] tr[data-lv-grid-row="summe"] td[data-lv-grid-cell="summe"]')?.textContent).toMatch(/^Summe LV /);
+  expect(document.querySelector('[data-status-part="summe"], [data-status-part="offen"]')).toBeNull();
   // Prüfmarken by hand: the switch names both; „!“ on the current cell (Kurztext) sets one there,
-  // the sign stands in the cell, the status line and „Hinweise“ count it, „Eigenschaften“ lists it.
+  // the sign stands in the cell, „Hinweise“ counts it, „Eigenschaften“ lists it.
   expect(bar.querySelector('[data-lv-grid-marks-button]')?.getAttribute('title')).toBe('Fehlende Werte und Prüfmarken hervorheben');
   const table = document.querySelector('[data-dock-middle] [data-lv-grid-table]') as HTMLElement;
   act(() => void fireEvent.keyDown(table, { key: '!' }));
@@ -241,31 +267,40 @@ it('the station of the main LV shows the LV grid; a missing quantity is the dash
   expect(markSign?.textContent).toBe('!');
   expect(markSign?.getAttribute('aria-label')).toBe('Prüfmarke');
   expect(rowOf(missing.key)?.querySelector('td[data-lv-grid-cell="short"]')?.hasAttribute('data-check-marked')).toBe(true);
-  expect(document.querySelector('[data-status-part="offen"]')?.textContent).toMatch(/· 1 Prüfmarke$/);
   await waitFor(() => expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-lv-part="pruefmarken"] [data-check-mark-item="m1"]')).toBeTruthy(), T_OUT);
   act(() => void fireEvent.click(document.querySelector('[data-notices-button]') as HTMLElement, { detail: 1 }));
   expect(document.querySelector('[data-notices-list] [data-notice][data-kind="pruefmarken"]')?.textContent).toContain('1 Prüfmarke erledigen');
 }, 150000);
 
-it('the top bar (A): „LV-Studio ▾“, the LV and the Workflow tabs left; Hinweise, the search, the four switches, light/dark and full screen right; no project name', async () => {
+it('the top bar: ☰, the name and the Workflow tabs left; Fahrplan, Baukasten | undo, redo, save | light/dark, full screen right; no project name', async () => {
   await demo();
   const top = document.querySelector('[data-dock-top]') as HTMLElement;
   expect(top.textContent).not.toContain(useStack.getState().stack?.name ?? '§');
   expect(top.textContent).not.toMatch(/Fenster/);
   const NAME: Record<string, string> = {
-    'data-notices-button': 'hinweise',
-    'data-frame-search': 'suche',
+    'data-frame-name': 'name',
+    'data-frame-action': '',
     'data-frame-theme-button': 'hell-dunkel',
     'data-dock-fullscreen': 'vollbild',
-    'data-frame-lv-button': 'lv',
     'data-top-tab': 'tab',
     'data-frame-add-workflow-button': 'plus',
   };
   const order = [
-    ...top.querySelectorAll('[data-frame-menu] > button, [data-frame-lv-button], [data-top-tab], [data-frame-add-workflow-button], [data-notices-button], [data-frame-search], [data-dock-toggle], [data-frame-theme-button], [data-dock-fullscreen]'),
-  ].map((b) => b.getAttribute('data-dock-toggle') ?? Object.entries(NAME).find(([a]) => b.hasAttribute(a))?.[1] ?? 'menue');
-  expect(order).toEqual(['menue', 'lv', 'tab', 'tab', 'tab', 'plus', 'hinweise', 'suche', 'stationen', 'fahrplan', 'baukasten', 'eigenschaften', 'hell-dunkel', 'vollbild']);
-  for (const id of [STATIONS_WINDOW_ID, TRANSIT_WINDOW_ID, KIT_WINDOW_ID, PROPERTIES_WINDOW_ID]) expect(top.querySelector(`[data-dock-toggle="${id}"]`)?.hasAttribute('aria-pressed')).toBe(true);
+    ...top.querySelectorAll('[data-frame-menu] > button, [data-frame-name], [data-top-tab], [data-frame-add-workflow-button], [data-dock-toggle], [data-frame-action], [data-frame-theme-button], [data-dock-fullscreen]'),
+  ].map((b) => b.getAttribute('data-dock-toggle') ?? b.getAttribute('data-frame-action') ?? Object.entries(NAME).find(([a]) => b.hasAttribute(a))?.[1] ?? 'menue');
+  expect(order).toEqual(['menue', 'name', 'tab', 'plus', 'fahrplan', 'baukasten', 'rueckgaengig', 'wiederholen', 'speichern', 'hell-dunkel', 'vollbild']);
+  // No path, no search, no notices in the bar: they stand in the rails.
+  expect(top.querySelector('[data-notices-button], [data-frame-search], [data-frame-lv-button]')).toBeNull();
+  // The program's name; ☰ is a sign with its name.
+  expect(top.querySelector('[data-frame-name]')?.textContent).toBe('LV-Studio');
+  expect(top.querySelector('[data-frame-menu] > button')?.getAttribute('aria-label')).toBe('Menü');
+  for (const id of [TRANSIT_WINDOW_ID, KIT_WINDOW_ID]) {
+    const sw = top.querySelector(`[data-dock-toggle="${id}"]`) as HTMLElement;
+    expect(sw.hasAttribute('aria-pressed')).toBe(true);
+    // Labelled: a sign and the word.
+    expect(sw.querySelector('svg')).not.toBeNull();
+    expect(sw.textContent).toBe(id === KIT_WINDOW_ID ? 'Baukasten' : 'Fahrplan');
+  }
   // The Workflow: the open track's tab, by its name from the model; the plus has no visible word.
   const trackName = useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack)?.name;
   expect(trackName).toBe('LV-Erstellung');
@@ -273,52 +308,126 @@ it('the top bar (A): „LV-Studio ▾“, the LV and the Workflow tabs left; Hin
   expect(workflow.textContent?.replace(TOP_TABS_WORDS.work.sign, '')).toBe(trackName);
   expect(workflow.getAttribute('aria-current')).toBe('true');
   expect(top.textContent).not.toMatch(/hinzufügen/);
-  // A switch says its word; its short form (the narrow bar) is hidden from a screen reader.
-  const stationsSwitch = top.querySelector('[data-dock-toggle="stationen"]') as HTMLElement;
-  expect(stationsSwitch.querySelector('[data-dock-toggle-word]')?.textContent).toBe('Stationen');
-  expect(stationsSwitch.querySelector('[data-dock-toggle-short]')?.getAttribute('aria-hidden')).toBe('true');
-  // „Hinweise“: Lindenhof has notices — the sign and the count; the list opens under the button.
-  const notices = top.querySelector('[data-notices-button]') as HTMLElement;
+  // The slim menu: Neues Projekt, Projekt öffnen …, Zuletzt geöffnet | Speichern unter …, Ablage verknüpfen … | Einstellungen | Über LV-Studio — no examples.
+  act(() => void fireEvent.click(top.querySelector('[data-frame-menu] > button') as HTMLElement));
+  const items = [...document.querySelectorAll('[data-frame-menu] [role="menuitem"]:not([data-frame-menu-item="zuletzt"])')].map((b) => b.textContent);
+  expect(items).toEqual(['Neues Projekt', 'Projekt öffnen …', 'Speichern unter …', 'Ablage verknüpfen …', 'Einstellungen', 'Über LV-Studio']);
+  act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
+  expect(document.querySelector('[data-frame-menu] [role="menu"]')).toBeNull();
+}, 90000);
+
+it('the two rails: Projekte, Projekt, Workflow, Dateien, Offene Punkte left; Eigenschaften, Gliederung, Hinweise, Verlauf | PDF-Werkzeug, Wandler at the top and Einstellungen, Suche, Info at the foot right; marked only while seen', async () => {
+  await demo();
+  const items = (side: string) =>
+    [...document.querySelectorAll(`[data-rail="${side}"] [data-rail-item], [data-rail="${side}"] [data-rail-slot]`)].map(
+      (b) => b.getAttribute('data-rail-item') ?? b.getAttribute('data-rail-slot'),
+    );
+  expect(items('left')).toEqual(['projekte', 'projekt', STATIONS_WINDOW_ID, 'dateien', 'offene-punkte']);
+  expect(items('right')).toEqual([PROPERTIES_WINDOW_ID, OUTLINE_WINDOW_ID, 'hinweise', HISTORY_WINDOW_ID, 'pdf-werkzeug', 'wandler', 'einstellungen', 'suche', 'info']);
+  const item = (id: string) => document.querySelector(`[data-rail-item="${id}"]`) as HTMLElement;
+  // A window's item is its switch (data-dock-toggle), named and marked while it is seen.
+  expect(item(STATIONS_WINDOW_ID).getAttribute('data-dock-toggle')).toBe(STATIONS_WINDOW_ID);
+  expect(item(STATIONS_WINDOW_ID).getAttribute('aria-label')).toBe('Workflow');
+  expect(item(STATIONS_WINDOW_ID).getAttribute('aria-pressed')).toBe('true');
+  expect(item(HISTORY_WINDOW_ID).getAttribute('aria-pressed')).toBe('false');
+  act(() => void fireEvent.click(item(HISTORY_WINDOW_ID)));
+  expect(win(HISTORY_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('right');
+  expect(win(HISTORY_WINDOW_ID)?.querySelector('[data-seite="verlauf"]')).not.toBeNull();
+  expect(item(HISTORY_WINDOW_ID).getAttribute('aria-pressed')).toBe('true');
+  // Opened from the rail it took the place of „Eigenschaften“ (not locked): one window per side.
+  expect(win(PROPERTIES_WINDOW_ID)).toBeNull();
+  expect(item(PROPERTIES_WINDOW_ID).getAttribute('aria-pressed')).toBe('false');
+  act(() => void fireEvent.click(item(HISTORY_WINDOW_ID)));
+  expect(win(HISTORY_WINDOW_ID)).toBeNull();
+  act(() => void fireEvent.click(item(PROPERTIES_WINDOW_ID)));
+  expect(win(PROPERTIES_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('right');
+  // Dateien: a window at the left with the Ablage, one list (KA3: „Im Projekt“ went); it takes the Workflow's place (not locked).
+  expect(item('dateien').getAttribute('aria-pressed')).toBe('false');
+  act(() => void fireEvent.click(item('dateien')));
+  expect(win('dateien')?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('left');
+  expect(win(STATIONS_WINDOW_ID)).toBeNull();
+  expect(item('dateien').getAttribute('aria-pressed')).toBe('true');
+  expect(item(STATIONS_WINDOW_ID).getAttribute('aria-pressed')).toBe('false');
+  expect(win('dateien')?.querySelector('[data-loaded-stands]')).not.toBeNull();
+  expect(win('dateien')?.querySelector('[data-frame-files-tab]')).toBeNull();
+  expect(document.querySelector('[data-frame-files] [data-loaded-stands]')).not.toBeNull();
+  expect(document.querySelector('[data-frame-files] [data-ablage]')).not.toBeNull();
+  // Locked, the next one stacks below it.
+  act(() => void fireEvent.click(win('dateien')?.querySelector('[data-dock-lock]') as HTMLElement));
+  act(() => void fireEvent.click(item('offene-punkte')));
+  expect([...document.querySelectorAll('[data-dock-zone="left"] [data-window]')].map((w) => w.getAttribute('data-window'))).toEqual(['dateien', 'offene-punkte']);
+  expect(win('offene-punkte')?.querySelector('[data-item-panel]')).not.toBeNull();
+  // „als Tabelle“: the Workflow „Offene Punkte“ in the middle.
+  await act(async () => void fireEvent.click(win('offene-punkte')?.querySelector('[data-item-panel-table]') as HTMLElement));
+  await waitFor(() => expect(useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack)?.phase).toBe('offen'), T_OUT);
+  await act(async () => void fireEvent.click(document.querySelector('[data-top-tabs-list] [data-top-tab="lv-erstellung"]') as HTMLElement));
+  await waitFor(() => expect(useStack.getState().activeTrack).toContain('lv-erstellung'), T_OUT);
+  act(() => void fireEvent.click(item('offene-punkte')));
+  act(() => void fireEvent.click(item('dateien')));
+  expect(win('dateien')).toBeNull();
+  act(() => void fireEvent.click(item(STATIONS_WINDOW_ID)));
+  expect(win(STATIONS_WINDOW_ID)).not.toBeNull();
+  // Suche: the palette (Strg+K too), marked while it is open.
+  act(() => void fireEvent.click(item('suche')));
+  expect(document.querySelector('[data-frame-palette] [data-befehlspalette]')).not.toBeNull();
+  expect(item('suche').getAttribute('aria-expanded')).toBe('true');
+  act(() => void fireEvent.keyDown(document.querySelector('[data-befehlspalette]') as HTMLElement, { key: 'Escape' }));
+  expect(document.querySelector('[data-frame-palette]')).toBeNull();
+  act(() => void fireEvent.keyDown(document, { key: 'k', ctrlKey: true }));
+  expect(document.querySelector('[data-frame-palette]')).not.toBeNull();
+  act(() => void fireEvent.keyDown(document.querySelector('[data-befehlspalette]') as HTMLElement, { key: 'Escape' }));
+  // „Hinweise“: Lindenhof has notices — the sign, the words and the count; the list opens beside the rail.
+  const notices = document.querySelector('[data-rail="right"] [data-notices-button]') as HTMLElement;
+  expect(notices.querySelector('svg')).not.toBeNull();
   expect(notices.querySelector('[data-notices-word]')?.textContent).toMatch(/^\d+ Hinweise?$/);
-  expect(notices.querySelector('[data-notices-sign]')?.textContent).toBe('!');
+  expect(notices.querySelector('[data-notices-count]')?.textContent).toMatch(/^\d+$/);
   act(() => void fireEvent.click(notices, { detail: 1 }));
   expect(document.querySelectorAll('[data-notices-list] [data-notice]').length).toBeGreaterThan(0);
   act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
   expect(document.querySelector('[data-notices-list]')).toBeNull();
-  // The menu: Neues Projekt, Projekt öffnen …, Speichern | Rückgängig, Wiederholen | Projektordner …, Gliederung und Nummerierung … | Über LV-Studio — no examples.
-  act(() => void fireEvent.click(top.querySelector('[data-frame-menu] > button') as HTMLElement));
-  const items = [...document.querySelectorAll('[data-frame-menu] [role="menuitem"]')].map((b) => b.textContent);
-  expect(items).toEqual(['Neues Projekt', 'Projekt öffnen …', 'Speichern', 'Rückgängig', 'Wiederholen', 'Projektordner …', 'Gliederung und Nummerierung …', 'Über LV-Studio']);
-  act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
-  expect(document.querySelector('[data-frame-menu] [role="menu"]')).toBeNull();
-  // „Offene Punkte“ is a tab, not a button at the right.
-  expect(top.querySelector('[data-frame-open-items]')).toBeNull();
-  // Strg+K opens the shared command palette, Escape inside closes it.
-  act(() => void fireEvent.keyDown(document, { key: 'k', ctrlKey: true }));
-  expect(document.querySelector('[data-frame-palette] [data-befehlspalette]')).not.toBeNull();
-  act(() => void fireEvent.keyDown(document.querySelector('[data-befehlspalette]') as HTMLElement, { key: 'Escape' }));
-  expect(document.querySelector('[data-frame-palette]')).toBeNull();
-  act(() => void fireEvent.click(top.querySelector('[data-frame-search]') as HTMLElement));
-  expect(document.querySelector('[data-frame-palette]')).not.toBeNull();
+  // Info: the window „Über LV-Studio“.
+  act(() => void fireEvent.click(item('info')));
+  expect(document.querySelector('[data-frame-menu-window="ueber"]')).not.toBeNull();
+  expect(item('info').getAttribute('aria-pressed')).toBe('true');
+  act(() => void fireEvent.click(item('info')));
+  expect(document.querySelector('[data-frame-menu-window="ueber"]')).toBeNull();
+  // The rail opens to show the names and remembers it.
+  const expand = document.querySelector('[data-rail="left"] [data-rail-expand]') as HTMLElement;
+  expect(expand.getAttribute('aria-expanded')).toBe('false');
+  act(() => void fireEvent.click(expand));
+  expect(document.querySelector('[data-rail="left"]')?.hasAttribute('data-rail-open')).toBe(true);
+  expect(document.querySelector('[data-rail="right"]')?.hasAttribute('data-rail-open')).toBe(false);
+  expect(JSON.parse(localStorage.getItem(`${DOCK_KEY}.rails`) ?? '{}')).toEqual({ left: true, right: false });
 }, 90000);
 
-it('the four windows carry the shared contents and dock where each may', async () => {
+it('the windows carry the shared contents and dock at the sides the design allows; every side window has the lock', async () => {
   await demo();
-  // Start (A): Stationen left, Fahrplan at the bottom, Eigenschaften right, the Baukasten closed.
-  expect(win(STATIONS_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('left');
-  expect(win(TRANSIT_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('bottom');
-  expect(win(PROPERTIES_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('right');
+  // Start: Workflow („Stationen“) left, Fahrplan at the bottom, Eigenschaften right with Gliederung below it; Verlauf closed.
+  const zone = (id: string) => win(id)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone');
+  expect(zone(STATIONS_WINDOW_ID)).toBe('left');
+  expect(zone(TRANSIT_WINDOW_ID)).toBe('bottom');
+  expect(zone(PROPERTIES_WINDOW_ID)).toBe('right');
+  expect(zone(OUTLINE_WINDOW_ID)).toBe('right');
+  expect(win(HISTORY_WINDOW_ID)).toBeNull();
   expect(win(KIT_WINDOW_ID)).toBeNull();
-  // Each window's title line offers the places it may have (A2).
+  // Each title line offers the sides of the design's table, then schwebend; the lock on side windows only.
   const offered = (id: string) => [...(win(id)?.querySelectorAll('[data-dock-to]') ?? [])].map((b) => b.getAttribute('data-dock-to'));
-  expect(offered(STATIONS_WINDOW_ID)).toEqual(['top', 'left', 'bottom', 'right', 'float']);
-  expect(offered(PROPERTIES_WINDOW_ID)).toEqual(['left', 'bottom', 'right', 'float']);
-  expect(offered(TRANSIT_WINDOW_ID)).toEqual(['left', 'bottom', 'right', 'float']);
+  expect(offered(STATIONS_WINDOW_ID)).toEqual(['left', 'float']);
+  expect(offered(PROPERTIES_WINDOW_ID)).toEqual(['right', 'bottom', 'float']);
+  expect(offered(TRANSIT_WINDOW_ID)).toEqual(['bottom', 'float']);
+  expect(win(STATIONS_WINDOW_ID)?.querySelector('[data-window-buttons] > [data-dock-lock]')).toBeTruthy();
+  expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-window-buttons] > [data-dock-lock]')).toBeTruthy();
+  expect(win(TRANSIT_WINDOW_ID)?.querySelector('[data-dock-lock]')).toBeNull();
+  // The Fahrplan: Vollbild after ⧉, before ×.
+  const group = [...(win(TRANSIT_WINDOW_ID)?.querySelectorAll('[data-window-buttons] > button') ?? [])].map((b) =>
+    b.hasAttribute('data-dock-large') ? 'vollbild' : b.hasAttribute('data-window-popout') ? 'popout' : b.hasAttribute('data-window-close') ? 'close' : b.getAttribute('data-dock-to'),
+  );
+  expect(group).toEqual(['bottom', 'float', 'popout', 'vollbild', 'close']);
   expect(win(TRANSIT_WINDOW_ID)?.querySelector('[data-transit-map]')).toBeTruthy();
   expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties]')).toBeTruthy();
-  // The Fahrplan's legend: closed at the start, opened by „Legende“ in its title line, remembered, Escape closes.
+  // The Fahrplan's legend: a tool in its title line, left of the group; closed at the start, remembered, Escape closes.
   expect(win(TRANSIT_WINDOW_ID)?.querySelector('[data-transit-legend]')).toBeNull();
-  const legend = () => win(TRANSIT_WINDOW_ID)?.querySelector('[data-window-buttons] [data-frame-legend-button]') as HTMLElement;
+  const legend = () => win(TRANSIT_WINDOW_ID)?.querySelector('[data-window-tools] [data-frame-legend-button]') as HTMLElement;
   expect(legend().getAttribute('aria-pressed')).toBe('false');
   act(() => void fireEvent.click(legend()));
   expect(win(TRANSIT_WINDOW_ID)?.querySelector('[data-transit-legend]')).toBeTruthy();
@@ -326,58 +435,167 @@ it('the four windows carry the shared contents and dock where each may', async (
   act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
   expect(win(TRANSIT_WINDOW_ID)?.querySelector('[data-transit-legend]')).toBeNull();
   expect(localStorage.getItem('lvs.frame.legend')).toBe('closed');
-  toggle(KIT_WINDOW_ID);
-  // The Baukasten opens at the bottom, beside the Fahrplan.
-  expect(win(KIT_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('bottom');
-  expect([...document.querySelectorAll('[data-dock-zone="bottom"] [data-window]')].map((w) => w.getAttribute('data-window'))).toEqual([TRANSIT_WINDOW_ID, KIT_WINDOW_ID]);
-  await waitFor(() => expect(win(KIT_WINDOW_ID)?.querySelector('[data-bk-graph]')).toBeTruthy(), T_OUT);
-  for (const id of [STATIONS_WINDOW_ID, TRANSIT_WINDOW_ID, KIT_WINDOW_ID, PROPERTIES_WINDOW_ID]) {
-    for (const to of id === STATIONS_WINDOW_ID ? (['top', 'left', 'bottom', 'right'] as const) : (['left', 'bottom', 'right'] as const)) {
+  // „Einpassen“ beside the legend: off at the start, a press fits the whole plan, a second leaves it.
+  const fit = () => win(TRANSIT_WINDOW_ID)?.querySelector('[data-window-tools] [data-frame-fit-button]') as HTMLElement;
+  expect(fit().textContent).toBe(T.fit.label);
+  expect(fit().getAttribute('aria-pressed')).toBe('false');
+  expect(fit().getAttribute('title')).toBe(T.fit.on);
+  act(() => void fireEvent.click(fit()));
+  expect(fit().getAttribute('aria-pressed')).toBe('true');
+  expect(useFrame.getState().fahrplanWhole).toBe(true);
+  act(() => void fireEvent.click(fit()));
+  expect(useFrame.getState().fahrplanWhole).toBe(false);
+  // Gliederung stands below Eigenschaften from the start (they share the right column).
+  expect([...document.querySelectorAll('[data-dock-zone="right"] [data-window]')].map((w) => w.getAttribute('data-window'))).toEqual([PROPERTIES_WINDOW_ID, OUTLINE_WINDOW_ID]);
+  for (const id of [STATIONS_WINDOW_ID, TRANSIT_WINDOW_ID, PROPERTIES_WINDOW_ID, OUTLINE_WINDOW_ID]) {
+    for (const to of offered(id).filter((x) => x !== 'float')) {
       act(() => void fireEvent.click(win(id)?.querySelector(`[data-dock-to="${to}"]`) as HTMLElement));
-      expect(win(id)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe(to);
+      expect(zone(id)).toBe(to);
     }
     act(() => void fireEvent.click(win(id)?.querySelector('[data-dock-to="float"]') as HTMLElement));
     expect(win(id)?.getAttribute('data-window-mode')).toBe('float');
   }
-  // Remembered under the frame's key.
-  expect(JSON.parse(localStorage.getItem(DOCK_KEY) ?? '{}').windows[KIT_WINDOW_ID].place).toBe('float');
+  // The lock is remembered under the frame's key.
+  act(() => void fireEvent.click(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-dock-lock]') as HTMLElement));
+  expect(JSON.parse(localStorage.getItem(DOCK_KEY) ?? '{}').windows[PROPERTIES_WINDOW_ID]).toEqual(expect.objectContaining({ place: 'float', locked: true }));
 }, 90000);
 
-it('an arrangement remembered by an older version still loads as it was (the Fahrplan stays left), nothing is reset; „Stationen“ gets its start place', async () => {
+it('the Baukasten stands in the middle: „Baukasten“ switches the middle, a jump to a position brings the table back; the middle’s Vollbild hides the side windows', async () => {
+  await demo();
+  const kitButton = () => document.querySelector(`[data-dock-top] [data-dock-toggle="${KIT_WINDOW_ID}"]`) as HTMLElement;
+  expect(kitButton().getAttribute('aria-pressed')).toBe('false');
+  toggle(KIT_WINDOW_ID);
+  await waitFor(() => expect(document.querySelector('[data-dock-middle] [data-frame-kit] [data-bk-graph]')).toBeTruthy(), T_OUT);
+  expect(kitButton().getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[data-dock-middle] [data-lv-grid]')).toBeNull();
+  // The Baukasten has no title line of a window of its own; the middle's head carries its Vollbild.
+  expect(win(KIT_WINDOW_ID)).toBeNull();
+  const full = document.querySelector('[data-dock-middle-head] [data-dock-middle-full]') as HTMLElement;
+  act(() => void fireEvent.click(full));
+  expect(win(STATIONS_WINDOW_ID)).toBeNull();
+  expect(win(PROPERTIES_WINDOW_ID)).toBeNull();
+  expect(document.querySelector('[data-dock-middle] [data-frame-kit]')).toBeTruthy();
+  act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
+  expect(win(STATIONS_WINDOW_ID)).toBeTruthy();
+  // Pressed again: the work comes back.
+  toggle(KIT_WINDOW_ID);
+  expect(document.querySelector('[data-dock-middle] [data-frame-kit]')).toBeNull();
+  // A jump anywhere shows the work again.
+  toggle(KIT_WINDOW_ID);
+  const key = useStore.getState().project?.positions[0]?.key as string;
+  await act(async () => void (await frameNavigator({ kind: 'position', key })));
+  expect(document.querySelector('[data-dock-middle] [data-frame-kit]')).toBeNull();
+  expect(useFrame.getState().middle).toBe('werk');
+}, 90000);
+
+it('„Gliederung“: the LV’s titles while the table is in the middle, a click shows the position; else a sentence', async () => {
+  await demo();
+  await act(async () => void showLvGrid());
+  await waitFor(() => expect(document.querySelector('[data-dock-middle] tr[data-lv-grid-row="position"]')).toBeTruthy(), { timeout: 70000 });
+  // „Gliederung“ is open from the start, below „Eigenschaften“.
+  const outline = () => win(OUTLINE_WINDOW_ID) as HTMLElement;
+  await waitFor(() => expect(outline().querySelector('[data-lv-outline] [data-lv-outline-title]')).toBeTruthy(), T_OUT);
+  const titles = [...outline().querySelectorAll('[data-lv-outline-title] [data-lv-outline-name]')].map((t) => t.textContent);
+  expect(titles).toEqual(useStore.getState().project?.titles.map((t) => t.name));
+  // A title opens to its positions; a click on one shows it in the table.
+  const first = outline().querySelector('[data-lv-outline-title] [data-lv-outline-toggle]') as HTMLElement;
+  act(() => void fireEvent.click(first));
+  const pos = outline().querySelector('[data-lv-outline-position]') as HTMLElement;
+  expect(pos).toBeTruthy();
+  act(() => void fireEvent.click(pos));
+  // The Baukasten in the middle: no structure, said in words.
+  toggle(KIT_WINDOW_ID);
+  await waitFor(() => expect(outline().querySelector('[data-frame-outline-none]')?.textContent).toBe(T.outline.kit), T_OUT);
+}, 90000);
+
+it('the Projekt-Browser: by AVA (projektweit, Ausschreibung, Vergabe, Abrechnung) or by VE; a VE opens, a Workflow opens; only Workflows, no way to move one into another phase', async () => {
+  await demo();
+  act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
+  const browser = () => win('projekt') as HTMLElement;
+  const stack = () => useStack.getState().stack;
+  // The head says what the window is; the project's name stands above the tree.
+  expect(browser().querySelector('[data-window-title]')?.textContent).toBe('Projekt-Browser');
+  expect(browser().querySelector('[data-browser-project-name]')?.textContent).toBe(stack()?.name);
+  // By AVA: the phases in their order, projektweit first.
+  const phases = () => [...browser().querySelectorAll('[data-browser-tree] > [data-browser-node="phase"] > [data-browser-row] [data-browser-name]')].map((n) => n.textContent);
+  expect(phases()).toEqual(['projektweit', 'Ausschreibung', 'Vergabe', 'Abrechnung']);
+  // The open Workflow is marked.
+  expect(browser().querySelector(`[data-browser-workflow="${useStack.getState().activeTrack}"]`)?.getAttribute('aria-current')).toBe('true');
+  // By VE: the project-wide ones first, then each VE; remembered.
+  act(() => void fireEvent.click(browser().querySelectorAll('[data-browser-order-switch] > button')[1] as HTMLElement));
+  expect(browser().querySelector('[data-project-browser]')?.getAttribute('data-browser-order')).toBe('ve');
+  expect(localStorage.getItem('lvs.frame.browserOrder')).toBe('ve');
+  const ves = [...browser().querySelectorAll('[data-browser-ve]')].map((b) => b.getAttribute('data-browser-ve'));
+  expect(ves).toEqual(stack()?.trades.map((g) => g.id));
+  // „+ VE“ asks for a name and creates the VE; a click on a VE opens it like the LV switch.
+  const first = useStack.getState().activeTrade as string;
+  act(() => void fireEvent.click(browser().querySelector('[data-browser-add-ve]') as HTMLElement));
+  const field = browser().querySelector('[data-frame-new-ve] input') as HTMLInputElement;
+  act(() => void fireEvent.change(field, { target: { value: 'Fliesen' } }));
+  await act(async () => void fireEvent.keyDown(field, { key: 'Enter' }));
+  expect(stack()?.trades.map((g) => g.name)).toContain('Fliesen');
+  expect(browser().querySelector('[data-frame-new-ve]')).toBeNull();
+  await act(async () => void fireEvent.click(browser().querySelector(`[data-browser-ve="${first}"]`) as HTMLElement));
+  await waitFor(() => expect(useStack.getState().activeTrade).toBe(first), T_OUT);
+  // Workflows only: a Workflow's row has no button beside its name, and no block is listed under it (its
+  // phase is set in „Eigenschaften“).
+  act(() => void fireEvent.click(browser().querySelectorAll('[data-browser-order-switch] > button')[0] as HTMLElement));
+  const rows = [...browser().querySelectorAll('[data-browser-node="workflow"]')];
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.querySelectorAll('button').length, row.textContent ?? '').toBe(1);
+    expect(row.querySelector('ul')).toBeNull();
+  }
+}, 90000);
+
+it('the window „Projekte“: the projects this browser knows, and the facts of the open project only here', async () => {
+  await demo();
+  act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekte"]') as HTMLElement));
+  const w = win('projekte') as HTMLElement;
+  expect(w.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('left');
+  expect(w.querySelector('[data-projects-list]')).not.toBeNull();
+  expect(w.querySelector('[data-project-fact="name"]')?.textContent).toBe(useStack.getState().stack?.name);
+  expect(w.querySelector('[data-project-fact="phases"]')?.textContent).toBe('Ausschreibung, Vergabe, Abrechnung, projektweit');
+  expect(w.querySelector('[data-project-fact="folder"]')?.textContent).toBe('nicht verknüpft');
+}, 90000);
+
+it('an arrangement remembered by an older version still loads: a window at a side it may no longer have goes back to its start (said), the Baukasten window is dropped without a word', async () => {
   localStorage.setItem(
     DOCK_KEY,
     JSON.stringify({
-      zones: { left: { size: 320, windows: [TRANSIT_WINDOW_ID] }, right: { size: 380, windows: [PROPERTIES_WINDOW_ID] }, bottom: { size: 300, windows: [] } },
+      zones: { left: { size: 320, windows: [TRANSIT_WINDOW_ID] }, right: { size: 380, windows: [PROPERTIES_WINDOW_ID] }, bottom: { size: 300, windows: [KIT_WINDOW_ID] } },
       windows: {
         [TRANSIT_WINDOW_ID]: { place: 'left', share: 1, rect: { x: 100, y: 100, w: 600, h: 400 }, back: 'left' },
-        [KIT_WINDOW_ID]: { place: 'closed', share: 1, rect: { x: 100, y: 100, w: 600, h: 400 }, back: 'bottom' },
+        [KIT_WINDOW_ID]: { place: 'bottom', share: 1, rect: { x: 100, y: 100, w: 600, h: 400 }, back: 'bottom' },
         [PROPERTIES_WINDOW_ID]: { place: 'right', share: 1, rect: { x: 100, y: 100, w: 600, h: 400 }, back: 'right' },
       },
     }),
   );
   await demo();
-  expect(win(TRANSIT_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('left');
+  expect(win(TRANSIT_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('bottom');
   expect(win(PROPERTIES_WINDOW_ID)?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('right');
-  // The window that arrangement did not know: at its start place, sharing the left zone (A2).
-  expect([...document.querySelectorAll('[data-dock-zone="left"] [data-window]')].map((w) => w.getAttribute('data-window'))).toEqual([TRANSIT_WINDOW_ID, STATIONS_WINDOW_ID]);
+  expect(win(KIT_WINDOW_ID)).toBeNull();
+  // The window that arrangement did not know: at its start place.
+  expect([...document.querySelectorAll('[data-dock-zone="left"] [data-window]')].map((w) => w.getAttribute('data-window'))).toEqual([STATIONS_WINDOW_ID]);
   expect(win(STATIONS_WINDOW_ID)?.querySelector('[data-workflow-tab]')).toBeTruthy();
+  // Said once: the Fahrplan's place, never the Baukasten.
+  const said = useFrame.getState().said ?? '';
+  expect(said).toContain('„Fahrplan“');
+  expect(said).not.toContain('Baukasten');
 }, 90000);
 
-it('„Stationen“ (A1): at the left a vertical list under the Workflow’s name, the open Station unfolded; at the top two rows; a click on a Station shows it in „Eigenschaften“', async () => {
+it('„Stationen“ (A1): at the left a vertical list under the Workflow’s name, the open Station unfolded; a click on a Station shows it in „Eigenschaften“', async () => {
   await demo();
   const stations = () => win(STATIONS_WINDOW_ID) as HTMLElement;
-  expect(stations().querySelector('[data-window-title]')?.textContent).toBe('LV-Erstellung');
+  // The head says, small, the kind of view: „Workflow“, never which one.
+  expect(stations().querySelector('[data-window-name]')?.textContent).toBe('Workflow');
+  expect(stations().querySelector('[data-window-subject]')).toBeNull();
   expect(stations().querySelector('[data-tab-strip]')?.getAttribute('data-tab-orientation')).toBe('column');
   const open = stations().querySelector('[data-workflow-item][data-open]') as HTMLElement;
   expect(open.querySelector('[data-workflow-tab]')?.getAttribute('aria-current')).toBe('true');
   expect(open.querySelectorAll('[data-lv-station]').length).toBeGreaterThan(0);
   expect(stations().querySelectorAll('[data-workflow-item]:not([data-open]) [data-lv-station]').length).toBe(0);
-  // Docked at the top: the two rows, Stationen as tabs.
-  act(() => void fireEvent.click(stations().querySelector('[data-dock-to="top"]') as HTMLElement));
-  expect(stations().closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('top');
-  expect(stations().querySelector('[data-tab-strip]')?.getAttribute('data-tab-orientation')).toBe('row');
-  expect(stations().querySelector('[data-tab-row="workflows"] [data-workflow-tab][aria-selected="true"]')).toBeTruthy();
-  // Floating: the list again.
+  // Floating: the list too.
   act(() => void fireEvent.click(stations().querySelector('[data-dock-to="float"]') as HTMLElement));
   expect(stations().querySelector('[data-tab-strip]')?.getAttribute('data-tab-orientation')).toBe('column');
   act(() => void fireEvent.click(stations().querySelector('[data-dock-to="left"]') as HTMLElement));
@@ -429,12 +647,14 @@ it('the words on screen (A5): Station, Baustein, input/data/work/output, LV inst
     noWorkflows: 'Kein LV geöffnet',
     noStations: 'Diese Station hat noch keine Bausteine.',
     workflowWithoutStations: 'Dieser Workflow hat keine Stationen.',
-    categories: 'Bausteine nach Kategorie',
+    categories: 'Bausteine nach Bausteinart',
     noneInGroup: { sign: '–', name: 'kein Baustein' },
+    dataKinds: 'Bausteine nach Datenart',
+    noFamily: 'ohne Datenart',
   });
-  // The two views of „Stationen“; T1: the short forms of the narrow top bar; T3: the status line's word.
-  expect(T.stationsView).toEqual({ group: 'Ansicht', stationen: 'Stationen', kategorie: 'Kategorie' });
-  expect(T.windowsShort).toEqual({ stationen: 'S', fahrplan: 'F', baukasten: 'B', eigenschaften: 'E' });
+  // The two views of „Stationen“; the rails' words; T3: the status line's word.
+  expect(T.stationsView).toEqual({ group: 'Sortierung', stationen: 'Reihenfolge', kategorie: 'Bausteinart', datenart: 'Datenart' });
+  expect([T.rails.workflow, T.rails.files, T.rails.openItems, T.rails.search, T.rails.info, T.rails.collapse]).toEqual(['Workflow', 'Dateien', 'Offene Punkte', 'Suche', 'Info', 'Einklappen']);
   expect(NOTICES_WORDS.short?.(0)).toBe('!');
   expect(NOTICES_WORDS.short?.(3)).toBe('3');
   expect(T.example).toEqual({ long: 'Beispiel-Oberfläche', short: 'Beispiel' });
@@ -442,8 +662,9 @@ it('the words on screen (A5): Station, Baustein, input/data/work/output, LV inst
   expect(NOTICES_WORDS.tip(2)).toBe('2 Hinweise zum offenen Workflow zeigen');
   expect(T.back).toBe('← zurück zum Baustein');
   expect(T.windows.stationen).toBe('Stationen');
-  expect(DOCK_WORDS.to.top.label).toBe('oben andocken');
-  // Step 2: the LV with its list, the Workflow tabs, the plus, the line of a Workflow the other LV lacks.
+  expect(DOCK_WORDS.to.left.label).toBe('andocken links');
+  expect(DOCK_WORDS.lock.off).toMatch(/^Andocken sperren/);
+  // The LV with its list, the Workflow tabs, the plus, the line of a Workflow the other LV lacks.
   expect(T.lv.tip('Maler')).toBe('LV „Maler“: anderes LV wählen');
   expect([T.lv.list, T.lv.search, T.lv.none, T.lv.newLv, T.lv.newName]).toEqual(['LVs des Projekts', 'LV suchen', 'Kein LV gefunden', 'Neues LV', 'Name des neuen LV']);
   expect([T.lv.work(1), T.lv.work(2)]).toEqual(['1 Workflow braucht Arbeit', '2 Workflows brauchen Arbeit']);
@@ -464,6 +685,7 @@ it('light and dark: light at the first start; the sign switches, sets the attrib
   const html = document.documentElement;
   const sign = document.querySelector('[data-dock-top] [data-frame-theme-button]') as HTMLElement;
   expect(html.getAttribute(THEME_ATTR)).toBe('hell');
+  expect(html.getAttribute(SKIN_ATTR)).toBe('standard');
   expect(sign.getAttribute('aria-pressed')).toBe('false');
   expect(sign.getAttribute('aria-label')).toBe('Dunkel');
   expect(sign.getAttribute('title')).toBe('Dunkel');
@@ -478,10 +700,12 @@ it('light and dark: light at the first start; the sign switches, sets the attrib
   // The host's answer goes the same way (the first-start question, a choice made in another layout).
   act(() => frameLayout.lightDark('dark'));
   expect(html.getAttribute(THEME_ATTR)).toBe('dunkel');
+  expect(html.getAttribute(SKIN_ATTR)).toBe('standard');
   expect(localStorage.getItem(THEME_KEY)).toBe('dunkel');
   cleanup();
   // Leaving the frame takes the attribute away.
   expect(html.hasAttribute(THEME_ATTR)).toBe(false);
+  expect(html.hasAttribute(SKIN_ATTR)).toBe(false);
 }, 90000);
 
 it('a review link starts dark without remembering it (?theme=dark)', async () => {
@@ -490,17 +714,24 @@ it('a review link starts dark without remembering it (?theme=dark)', async () =>
   expect(localStorage.getItem(THEME_KEY)).toBeNull();
 });
 
-it('„Stationen | Kategorie“: two buttons in the title line of „Stationen“; „Kategorie“ lists every Baustein under input, data, work, output; the choice is remembered', async () => {
+it('the sorting of the Workflow-Gliederung: Reihenfolge, Bausteinart (every Baustein under input, data, work, output), Datenart; the choice is remembered', async () => {
   await demo();
   const stations = () => win(STATIONS_WINDOW_ID) as HTMLElement;
-  const views = () => [...stations().querySelectorAll('[data-window-buttons] [data-frame-stations-view] > button')] as HTMLElement[];
+  const views = () => [...stations().querySelectorAll('[data-frame-stations-view] > button')] as HTMLElement[];
   expect(views().map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
-    ['Stationen', 'true'],
-    ['Kategorie', 'false'],
+    ['Reihenfolge', 'true'],
+    ['Bausteinart', 'false'],
+    ['Datenart', 'false'],
   ]);
-  expect(stations().querySelector('[data-frame-stations-view]')?.getAttribute('aria-label')).toBe('Ansicht');
+  expect(stations().querySelector('[data-frame-stations-view]')?.getAttribute('aria-label')).toBe('Sortierung');
+  // Datenart: every Baustein under its family, by the family's name (no Kürzel outside the Baukasten, 07.12.2026).
+  act(() => void fireEvent.click(views()[2] as HTMLElement));
+  const kinds = [...stations().querySelectorAll('[data-tab-view="datenart"] [data-category-group] > [data-station-group-name]')].map((n) => n.textContent);
+  expect(kinds.length).toBeGreaterThan(1);
+  const names = new Set([...FAMILIES.map((f) => f.name), 'ohne Datenart']);
+  for (const k of kinds) expect(names.has(k ?? '')).toBe(true);
   act(() => void fireEvent.click(views()[1] as HTMLElement));
-  expect(views().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  expect(views().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
   expect(localStorage.getItem(STATIONS_VIEW_KEY)).toBe('kategorie');
   const strip = stations().querySelector('[data-tab-strip]') as HTMLElement;
   expect(strip.getAttribute('data-tab-view')).toBe('kategorie');
@@ -523,16 +754,9 @@ it('„Stationen | Kategorie“: two buttons in the title line of „Stationen�
     fireEvent.click(other);
   });
   await waitFor(() => expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties-name]')?.textContent).toBe(label), T_OUT);
-  expect(useStack.getState().activeNode).not.toBe(activeNode);
+  // The Workflow opens through the one navigation, which may finish after „Eigenschaften“ shows the Baustein.
+  await waitFor(() => expect(useStack.getState().activeNode).not.toBe(activeNode), T_OUT);
   await waitFor(() => expect(stations().querySelector('[data-lv-station][aria-current="true"] [data-tab-label]')?.textContent).toBe(label), T_OUT);
-  // Docked at the top: the four words as the first row, the chosen word's Bausteine as the second.
-  act(() => void fireEvent.click(stations().querySelector('[data-dock-to="top"]') as HTMLElement));
-  const row = stations().querySelector('[data-tab-strip]') as HTMLElement;
-  expect(row.getAttribute('data-tab-orientation')).toBe('row');
-  expect([...row.querySelectorAll('[data-tab-row="categories"] > [data-category-tab]')].map((b) => b.textContent).slice(0, 4)).toEqual(['input', 'data', 'work', 'output']);
-  const chosen = row.querySelector('[data-category-tab][aria-selected="true"]')?.getAttribute('data-category-tab');
-  expect(row.querySelector('[data-tab-row="stations"]')?.getAttribute('data-category-group')).toBe(chosen);
-  expect(row.querySelector('[data-tab-row="stations"] [data-lv-station][aria-current="true"] [data-tab-label]')?.textContent).toBe(label);
   // Remembered in this browser: a new start shows „Kategorie“ again; nothing goes into the project.
   cleanup();
   expect(rememberedStationsView()).toBe('kategorie');
@@ -560,7 +784,8 @@ it('„Beispiel-Oberfläche“ stands at the right end of the status line, with 
 
 const tabNames = () => [...document.querySelectorAll('[data-top-tabs-list] [data-top-tab]')].map((b) => b.querySelector('[data-top-tab-label]')?.textContent);
 const openTab = () => document.querySelector('[data-top-tabs-list] [data-top-tab][aria-selected="true"]')?.querySelector('[data-top-tab-label]')?.textContent ?? null;
-const lvName = () => document.querySelector('[data-frame-lv-name]')?.textContent ?? null;
+/** The LV the bar's Workflows belong to: the VE in the status line. */
+const lvName = () => document.querySelector('[data-status-line] [data-status-place="ve"]')?.textContent?.replace(/^VE /, '') ?? null;
 
 /** A further LV in the open project, through the session's one way (the list's „Neues LV“ uses it too). */
 function addLv(name: string): string {
@@ -577,13 +802,12 @@ function kindOf(track: string | null, node: string | null): unknown {
   return (t?.workflow.blocks.find((b) => b.id === node)?.config as { kind?: unknown } | undefined)?.kind;
 }
 
-it('the Workflow tabs: Lindenhof shows Unterlagen, Offene Punkte, then the LV-Erstellung; the Stationen are no tabs; Vergabe and Abrechnung are in the plus', async () => {
+it('the Workflow tabs: Lindenhof shows the LV-Erstellung (Dateien and Offene Punkte are in the left rail); the Stationen are no tabs; Vergabe and Abrechnung are in the plus', async () => {
   await demo();
-  expect(tabNames()).toEqual(['Unterlagen', 'Offene Punkte', 'LV-Erstellung']);
+  expect(tabNames()).toEqual(['LV-Erstellung']);
   expect(openTab()).toBe('LV-Erstellung');
   const tabs = [...document.querySelectorAll('[data-top-tabs-list] [data-top-tab]')];
-  // The project's tabs first, then a gap, then the Workflows (drawn as index cards).
-  expect(tabs.map((t) => t.hasAttribute('data-group-start'))).toEqual([false, false, true]);
+  expect(tabs.map((t) => t.hasAttribute('data-group-start'))).toEqual([false]);
   // The sign of a Workflow that needs work comes from the model, with words in the tab's name.
   const nav = navigationNow();
   for (const t of tabs) {
@@ -603,32 +827,35 @@ it('the Workflow tabs: Lindenhof shows Unterlagen, Offene Punkte, then the LV-Er
   act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
   expect(document.querySelector('[data-frame-add-workflow] [role="menu"]')).toBeNull();
   expect(document.activeElement).toBe(plus);
-  // A click on Unterlagen (the Grundlagen) opens it through the navigation; back on LV-Erstellung, the node open last.
+  // Grundlagen from the Projekt-Browser opens it through the navigation; back on LV-Erstellung, the node open last.
   const lvTrack = useStack.getState().activeTrack;
   const second = navigationNow()?.workflows.filter((w) => w.track === lvTrack)[1];
   if (!second) throw new Error('zweite Station fehlt');
   await act(async () => void navigate(second.target));
   await waitFor(() => expect(useStack.getState().activeNode).toBe(second.node), T_OUT);
   const node = second.node;
-  await act(async () => void fireEvent.click(tabs[0] as HTMLElement));
+  act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
+  await act(async () => void fireEvent.click(document.querySelector('[data-browser-workflow="grundlagen"]') as HTMLElement));
   await waitFor(() => expect(useStack.getState().activeTrack).toBe('grundlagen'), T_OUT);
-  expect(openTab()).toBe('Unterlagen');
-  await act(async () => void fireEvent.click(document.querySelectorAll('[data-top-tabs-list] [data-top-tab]')[2] as HTMLElement));
+  expect(openTab()).toBeNull();
+  expect(document.querySelector('[data-browser-workflow="grundlagen"]')?.getAttribute('aria-current')).toBe('true');
+  await act(async () => void fireEvent.click(document.querySelectorAll('[data-top-tabs-list] [data-top-tab]')[0] as HTMLElement));
   await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack), T_OUT);
   await waitFor(() => expect(useStack.getState().activeNode).toBe(node), T_OUT);
   // The plus creates: Vergabe of Bodenbelag becomes a tab, and is open.
   act(() => void fireEvent.click(plus));
   await act(async () => void fireEvent.click(document.querySelector('[data-frame-add-workflow-item="vergabe"]') as HTMLElement));
   await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
-  expect(tabNames()).toEqual(['Unterlagen', 'Offene Punkte', 'LV-Erstellung', 'Vergabe']);
+  expect(tabNames()).toEqual(['LV-Erstellung', 'Vergabe']);
 }, 90000);
 
-it('the LV list: the open LV by name, a search field focused, every LV in the order of the project, the open one marked; it filters as typed; arrows, Enter, Escape', async () => {
+it('the LV list from the lens in the head of the Projekt-Browser: the open LV by name, a search field focused, every LV in the order of the project, the open one marked; it filters as typed; arrows, Enter, Escape', async () => {
   await demo();
-  const button = document.querySelector('[data-frame-lv-button]') as HTMLElement;
+  const openList = () => {
+    if (!document.querySelector('[data-window="projekt"]')) act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
+    act(() => void fireEvent.click(document.querySelector('[data-window="projekt"] [data-frame-lv-search-open]') as HTMLElement));
+  };
   expect(lvName()).toBe('Bodenbelag');
-  expect(button.getAttribute('aria-haspopup')).toBe('listbox');
-  expect(button.getAttribute('aria-expanded')).toBe('false');
   act(() => {
     addLv('Malerarbeiten');
     addLv('Fliesen- und Plattenarbeiten');
@@ -636,8 +863,8 @@ it('the LV list: the open LV by name, a search field focused, every LV in the or
   });
   // The open Workflow has an LV of its own: the button keeps showing it.
   expect(lvName()).toBe('Bodenbelag');
-  act(() => void fireEvent.click(button));
-  expect(button.getAttribute('aria-expanded')).toBe('true');
+  openList();
+  expect(document.querySelector('[data-frame-lv-list]')?.getAttribute('aria-label')).toBe('LV „Bodenbelag“: anderes LV wählen');
   const search = document.querySelector('[data-frame-lv-search]') as HTMLInputElement;
   expect(document.activeElement).toBe(search);
   const options = () => [...document.querySelectorAll('[data-frame-lv-option]')];
@@ -660,12 +887,12 @@ it('the LV list: the open LV by name, a search field focused, every LV in the or
   expect(document.querySelector('[data-frame-lv-none]')?.textContent).toBe('Kein LV gefunden');
   act(() => void fireEvent.change(search, { target: { value: 'bau' } }));
   expect(names()).toEqual(['Trockenbau']);
-  // Escape closes and gives the focus back.
+  // Escape closes and gives the focus back to the lens.
   act(() => void fireEvent.keyDown(search, { key: 'Escape' }));
   expect(document.querySelector('[data-frame-lv-list]')).toBeNull();
-  expect(document.activeElement).toBe(button);
+  expect(document.activeElement).toBe(document.querySelector('[data-frame-lv-search-open]'));
   // Arrows and Enter: the second LV opens, on its LV-Erstellung (the Workflow kept).
-  act(() => void fireEvent.click(button));
+  openList();
   const again = document.querySelector('[data-frame-lv-search]') as HTMLInputElement;
   act(() => void fireEvent.keyDown(again, { key: 'ArrowDown' }));
   expect(again.getAttribute('aria-activedescendant')).toBe('fr-lv-1');
@@ -673,7 +900,7 @@ it('the LV list: the open LV by name, a search field focused, every LV in the or
   await waitFor(() => expect(lvName()).toBe('Malerarbeiten'), T_OUT);
   expect(useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack)).toMatchObject({ phase: 'lv-erstellung', trade: 'malerarbeiten' });
   expect(openTab()).toBe('LV-Erstellung');
-  expect(document.activeElement).toBe(document.querySelector('[data-frame-lv-button]'));
+  expect(document.activeElement).toBe(document.querySelector('[data-frame-lv-search-open]'));
 }, 90000);
 
 it('changing the LV keeps the Workflow: the same node by kind; without the Workflow one line and a button, nothing created before the click', async () => {
@@ -706,7 +933,7 @@ it('changing the LV keeps the Workflow: the same node by kind; without the Workf
   expect(useStack.getState().activeTrack).toBe(openBefore);
   // The bar shows Maler and its Workflows, none of them open; Abrechnung is in its plus.
   expect(lvName()).toBe('Maler');
-  expect(tabNames()).toEqual(['Unterlagen', 'Offene Punkte', 'LV-Erstellung']);
+  expect(tabNames()).toEqual(['LV-Erstellung']);
   expect(openTab()).toBeNull();
   act(() => void fireEvent.click(document.querySelector('[data-frame-add-workflow-button]') as HTMLElement));
   expect([...document.querySelectorAll('[data-frame-add-workflow-item]')].map((b) => b.textContent)).toEqual(['Vergabe', 'Abrechnung']);

@@ -32,7 +32,7 @@ import { quantityFrom, assign } from './comparison.js';
 export const NO_RATING =
   'Rangfolge nach Wertungssumme: Mengen des LV × EP, abzüglich eingetragener Nachlässe; Skonto und Nebenangebote nicht eingerechnet. Keine Vergabeempfehlung: Wertung und Zuschlag sind Sache des Auftraggebers.';
 
-/** The median of the office's earlier prices for a position (Preisdatenbank, 0051). */
+/** The median of the office's earlier prices for a position (Preisdatenbank). */
 export interface ReferencePrice {
   median: number;
   min: number;
@@ -63,7 +63,7 @@ export const REFERENCE_NAME: Record<PriceReference, string> = {
 
 /** One bidder in the Rangfolge. */
 /**
- * A bidder's discount and cash discount (0063): typed by the planner per offer, or — once the GAEB
+ * A bidder's discount and cash discount: typed by the planner per offer, or — once the GAEB
  * elements are checked against the XSD — read from the offer file. `null` = not stated, never 0.
  */
 export interface Discount {
@@ -110,15 +110,15 @@ export interface Bid {
   /** Name of the bidder, as the planner enters it. No GAEB element for it is read. */
   bieter: string;
   datei: AvaFile;
-  /** Discount and cash discount of this offer, where stated (0063). */
+  /** Discount and cash discount of this offer, where stated. */
   nachlass?: Discount;
-  /** Pairs the planner confirmed for this bidder earlier (0064 B). */
+  /** Pairs the planner confirmed for this bidder earlier. */
   zuordnungen?: readonly StoredAssignment[];
 }
 
 /**
- * A file position matched only over its short text, or under the same OZ with a rewritten text
- * (0064): its price is shown here and counts only once the planner confirmed the pair.
+ * A file position matched only over its short text, or under the same OZ with a rewritten
+ * text: its price is shown here and counts only once the planner confirmed the pair.
  */
 export interface AssignmentProposal {
   bieter: string;
@@ -144,8 +144,7 @@ export interface ComparisonRow {
   median: number | null;
   max: number | null;
   mittelwert: number | null;
-  /** Per bidder: outside the plausibility band around the median, or 
-ull (0051). */
+  /** Per bidder: outside the plausibility band around the median, or `null`. */
   auffaellig: (Outlier | null)[];
   /** Number of comparable prices. */
   anzahl: number;
@@ -194,9 +193,9 @@ export interface BidComparison {
   /** Prices outside the band around a reference, per kind. */
   bezugAuffaellig: Record<PriceReference, number>;
   wertung: Rating;
-  /** Discount per bidder as stated (0063), in bidder order; `null` = none. */
+  /** Discount per bidder as stated, in bidder order; `null` = none. */
   nachlaesse: (Discount | null)[];
-  /** Pairs waiting for the planner's confirmation (0064); their prices do not count yet. */
+  /** Pairs waiting for the planner's confirmation; their prices do not count yet. */
   zuordnungsVorschlaege: AssignmentProposal[];
 }
 
@@ -277,7 +276,7 @@ export function bidComparison(
         return;
       }
       if (!found.zuordnung.bestaetigt) {
-        // Shown, not counted: a price on a position nobody confirmed is not compared (0064).
+        // Shown, not counted: a price on a position nobody confirmed is not compared.
         proposed += 1;
         assignmentProposals.push({ bieter: bid.bieter, oz: hits.oz, positionKey: found.position.key, kurztext: hits.kurztext, ep: dp.ep, zuordnung: found.zuordnung });
         hits.hinweise.push(`${bid.bieter}: Datei ${dp.oz} vorgeschlagen (${found.zuordnung.grund}) — EP ${dp.ep ?? 'fehlt'} zählt erst nach Bestätigung.`);
@@ -432,7 +431,7 @@ export function rating(
             : null,
     };
   });
-  // The Rangfolge compares the sum after discount (0063); without one it is the recalculated sum.
+  // The Rangfolge compares the sum after discount; without one it is the recalculated sum.
   const full = rawValue
     .filter((w) => w.grund === null)
     .sort((a, b) => (a.wertungssumme as number) - (b.wertungssumme as number) || a.index - b.index);
@@ -495,7 +494,7 @@ export function bidComparisonAsTable(mirror: BidComparison, name = 'Preisspiegel
   return { name, spalten: columns, zeilen: lines, hinweise: [mirror.hinweis, mirror.entwurf] };
 }
 
-/* ---------------- Ersatzpreise: only to test the order (0063) ---------------- */
+/* ---------------- Ersatzpreise: only to test the order ---------------- */
 
 /**
  * How a missing price is replaced for the test, chosen by the planner when asked:

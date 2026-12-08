@@ -1,5 +1,5 @@
 /**
- * The commands of `cli.ts` (decision 0043, „Teilen in drei Stufen"): neu,
+ * The commands of `cli.ts`: neu,
  * pruefen, vorschau, teilen — each with --hilfe. German output; exit code 0
  * ok, 1 refused (definition or check failed), 2 usage error. Reads and writes
  * only the files named on the command line; no network. Not exported from

@@ -19,23 +19,23 @@ import { add, insertWorkflow, kindAt, workflowEntry } from './insert.js';
 const NOW = '2026-11-23T10:00:00.000Z';
 const noOwn = () => undefined;
 
-/** Raumliste → Flächengewerke → Ausgang (plug Positionen). */
+/** Liste → Flächengewerke → Ausgang (plug Positionen). */
 function rooms(): Workflow {
   return {
     ...emptyWorkflow('Flächen'),
     blocks: [
-      { id: 'raumliste', definition: 'raumliste', config: {} },
+      { id: 'liste', definition: 'liste', config: { listType: 'raeume' } },
       { id: 'flaechengewerke', definition: 'flaechengewerke', config: {} },
       { id: OUTPUT_NODE_ID, definition: OUTPUT_NODE_ID, config: { plugs: [{ kind: 'positions' }] } },
     ],
     connections: [
-      { from: 'raumliste', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+      { from: 'liste', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
       { from: 'flaechengewerke', to: OUTPUT_NODE_ID, fromPort: 'positions', toPort: 'positions' },
     ],
   };
 }
 
-/** A track graph whose one Workflow node already holds `raumliste`. */
+/** A track graph whose one Workflow node already holds `liste`. */
 function graphWithRooms(): Workflow {
   return { ...emptyWorkflow('LV-Erstellung'), blocks: [{ id: 'wf-a', definition: WORKFLOW_NODE_ID, label: 'A', config: { workflow: defaultWorkflow() } }] };
 }
@@ -57,13 +57,13 @@ describe('1 · Kennungen frei auf jeder Ebene', () => {
     expect(new Set(all).size).toBe(all.length);
     const node = r.workflow.blocks.find((b) => b.id === r.knotenId) as BlockInstance;
     const inside = innerWorkflow(node) as Workflow;
-    const room = inside.blocks.find((b) => b.definition === 'raumliste') as BlockInstance;
+    const room = inside.blocks.find((b) => b.definition === 'liste') as BlockInstance;
     const trades = inside.blocks.find((b) => b.definition === 'flaechengewerke') as BlockInstance;
-    expect(room.id).not.toBe('raumliste');
+    expect(room.id).not.toBe('liste');
     // The wires follow the new ids.
     const output = inside.blocks.find((b) => b.definition === OUTPUT_NODE_ID) as BlockInstance;
     expect(inside.connections).toEqual([
-      { from: room.id, to: trades.id, fromPort: 'rooms', toPort: 'rooms' },
+      { from: room.id, to: trades.id, fromPort: 'list', toPort: 'list' },
       { from: trades.id, to: output.id, fromPort: 'positions', toPort: 'positions' },
     ]);
   });
@@ -107,12 +107,12 @@ describe('3 · Alte Palettendateien werden gehoben wie eine .lvstudio-Datei', ()
     const inner: Workflow = {
       ...emptyWorkflow('innen'),
       blocks: [
-        { id: INPUT_NODE_ID, definition: INPUT_NODE_ID, config: { kinds: ['rooms', 'lv'] } },
+        { id: INPUT_NODE_ID, definition: INPUT_NODE_ID, config: { kinds: ['list', 'lv'] } },
         { id: 'flaechengewerke', definition: 'flaechengewerke', config: {} },
         { id: OUTPUT_NODE_ID, definition: OUTPUT_NODE_ID, config: { kinds: ['positions', 'text'] } },
       ],
       connections: [
-        { from: INPUT_NODE_ID, to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+        { from: INPUT_NODE_ID, to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
         { from: 'flaechengewerke', to: OUTPUT_NODE_ID, fromPort: 'positions', toPort: 'positions' },
       ],
     };
@@ -127,7 +127,7 @@ describe('3 · Alte Palettendateien werden gehoben wie eine .lvstudio-Datei', ()
     if (e?.art !== 'workflow') throw new Error('Art');
     const input = e.inhalt.workflow.blocks.find((b) => b.id === INPUT_NODE_ID);
     const output = e.inhalt.workflow.blocks.find((b) => b.id === OUTPUT_NODE_ID);
-    expect(input?.config).toEqual({ plugs: [{ kind: 'rooms' }] });
+    expect(input?.config).toEqual({ plugs: [{ kind: 'list' }] });
     expect(output?.config).toEqual({ plugs: [{ kind: 'positions' }] });
   });
 

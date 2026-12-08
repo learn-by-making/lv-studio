@@ -1,0 +1,166 @@
+/*
+ * Skin „probe“: a test skin that proves the seam between frame.css and its skin. It sets every token
+ * of skin-standard.css's day block (and the evening tokens) to plainly different values, so a picture of
+ * the frame in this skin shows at once what follows the tokens and what does not. Sizes, line heights
+ * and weights keep Standard's values, so the arrangement stays where it is.
+ *
+ * Not imported by any source file and so never in lv-studio.html: scripts/skin-probe.mjs injects it
+ * (`--skin apps/frame/src/test/skin-probe.css`). skin.test.ts keeps its token names in step with
+ * skin-standard.css. Fonts are ones installed with the system: no web font.
+ */
+
+:root[data-skin='probe'] {
+  --fr-grund: #b8f0ec;
+  --fr-blatt: #fff0fb;
+  --fr-titel: #ffd6f3;
+  --fr-kopf-grund: #ffc2ec;
+  --fr-tinte: #3a0040;
+  --fr-leise: #00706a;
+  --fr-linie: #ff9ce6;
+  --fr-kante: #d1009a;
+  --fr-wahl: #9ff5e9;
+  --fr-wahl-linie: #00a896;
+  --fr-fokus: #006b60;
+  --fr-feld: #fffde0;
+  --fr-feld-linie: #c45000;
+  --fr-gesetzt: #d8f7d0;
+  --fr-gesetzt-linie: #00a896;
+  --fr-gedrueckt: #ffb0e8;
+  --fr-gedrueckt-linie: #8a2a9a;
+  --fr-primaer: #006b60;
+  --fr-primaer-text: #fffbe0;
+  --fr-aus-grund: #f0f0d0;
+  --fr-aus-linie: #ff9ce6;
+  --fr-aus-text: #8a2a9a;
+  --fr-gruppe: #6a0070;
+  --fr-trenn: #00a896;
+  --fr-fehlt: #c45000;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 15%, var(--fr-blatt));
+
+  --fr-rahmen: #4b0057;
+  --fr-rahmen-linie: #8a2a9a;
+  --fr-rahmen-text: #b8f0ec;
+  --fr-rahmen-leise: #ff9ce6;
+  --fr-rahmen-hell: #fffbe0;
+  --fr-rahmen-grenze: #00a896;
+  --fr-rahmen-knopf: #00a896;
+  --fr-rahmen-fuge: #d1009a;
+
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-kante);
+  --line-strong: var(--fr-leise);
+  --head: var(--fr-grund);
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  --fr-r: 14px;
+  --fr-r-klein: 8px;
+  --fr-r-schwebe: 18px;
+  --fr-r-reiter: 12px;
+  --fr-r-knoten: 10px;
+  --fr-r-fein: 6px;
+  --fr-r-code: 5px;
+  --fr-r-strich: 3px;
+  --fr-blatt-schatten: 0 0 0 2px #d1009a, 4px 4px 0 #00a89680;
+  --fr-schwebe-schatten: 0 0 0 3px #d1009a, 10px 10px 0 #00a896a0;
+  --fr-pop-schatten: 0 0 0 2px #00a896, 6px 6px 0 #d1009a80;
+  --fr-schwebe-kante: #00ffee;
+  --fr-schleier: color-mix(in srgb, #d1009a 30%, transparent);
+  --fr-kabel: #d1009a;
+  --fr-knoten-kante: #00a896;
+  --fr-knoten-schatten: 3px 3px 0 #d1009a66;
+  --fr-knoten-grund: #f4ffe0;
+  --fr-reiter-farbe: #e000b0;
+  --fr-reiter-schatten: 0 -3px 0 #00a896;
+  --fr-vorschau-grund: #fffbe0;
+  --fr-dokument: #fffff0;
+  --fr-dokument-tinte: #2a0030;
+  --fr-dokument-leise: #6a4a00;
+  --fr-dokument-linie: #e0b0ff;
+  --fr-dokument-kopf: #f0e0ff;
+  --fr-plakette: #fff0fb;
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  --fr-schrift: Georgia, serif;
+  --fr-schrift-code: 'Courier New', monospace;
+  --fr-gewicht-normal: 400;
+  --fr-gewicht-mittel: 600;
+  --fr-gewicht-fett: 700;
+  --fr-groesse-text: 11.5px;
+  --fr-groesse-schalter: 11.5px;
+  --fr-groesse-klein: 10.5px;
+  --fr-groesse-kopf: 11px;
+  --fr-groesse-titel: 13px;
+  --fr-groesse-vorschau: 10.5px;
+  --fr-groesse-marke: 10.5px;
+  --fr-groesse-code: 9px;
+  --fr-zeile-text: 1.4;
+  --fr-zeile-schalter: 1.4;
+  --fr-zeile-kopf: 14px;
+  --fr-zeile-marke: 14px;
+  --fr-zeile-code: 12px;
+
+  --fr-fam-l: 0.45;
+  --fr-fam-c: 0.25;
+  --fr-fam-ink: #fff0fb;
+  color-scheme: light;
+}
+
+:root[data-skin='probe'][data-frame-theme='dunkel'] {
+  --fr-grund: #00201e;
+  --fr-blatt: #2a0026;
+  --fr-titel: #220020;
+  --fr-kopf-grund: #2e002c;
+  --fr-tinte: #c8fff8;
+  --fr-leise: #ff9ce6;
+  --fr-linie: #4a1044;
+  --fr-kante: #00a896;
+  --fr-wahl: #005a52;
+  --fr-wahl-linie: #ff5cd6;
+  --fr-fokus: var(--fr-wahl-linie);
+  --fr-feld: #001412;
+  --fr-feld-linie: #ff9ce6;
+  --fr-gesetzt: #2a0028;
+  --fr-gesetzt-linie: #00a896;
+  --fr-gedrueckt: #4b0057;
+  --fr-gedrueckt-linie: #00a896;
+  --fr-primaer: #00a896;
+  --fr-primaer-text: #001412;
+  --fr-aus-grund: #101010;
+  --fr-aus-linie: #4b0057;
+  --fr-aus-text: #8a2a9a;
+  --fr-gruppe: #b8f0ec;
+  --fr-trenn: #4b0057;
+  --fr-fehlt: #ffb020;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 20%, var(--fr-blatt));
+
+  --fr-rahmen: #001a18;
+  --fr-rahmen-linie: #00706a;
+  --fr-rahmen-knopf: #ff5cd6;
+  --fr-rahmen-fuge: #4a1044;
+
+  --fr-blatt-schatten: 0 0 0 2px #00d6c0, 4px 4px 0 #ff5cd680;
+  --fr-schwebe-schatten: 0 0 0 3px #00d6c0, 10px 10px 0 #ff5cd6a0;
+  --fr-pop-schatten: 0 0 0 2px #ff5cd6, 6px 6px 0 #00d6c080;
+  --fr-schleier: #00201ecc;
+  --fr-kabel: #ff5cd6;
+  --fr-knoten-kante: #00d6c0;
+  --fr-knoten-grund: #1a3040;
+  --fr-knoten-schatten: 3px 3px 0 #00d6c066;
+  --fr-reiter-farbe: #ff5cd6;
+  --fr-plakette: #00201e;
+  --fr-fam-l: 0.8;
+  --fr-fam-c: 0.2;
+  --fr-fam-ink: #00201e;
+  color-scheme: dark;
+}

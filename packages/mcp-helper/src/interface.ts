@@ -1,11 +1,9 @@
 /**
  * ADAPTER — the shape the helper expects from `@lv-studio/befehle`.
  *
- * The command layer (0013, built as 0038) was being written in parallel. Its
- * types (`typen.ts`: Klasse, KiRegel, Aufrufer, Vorschlag) had landed when
- * this was written, its registry and dispatcher had not. These local types
- * mirror the landed ones field for field, plus what a helper working on a
- * whole project stack needs (marked „Erweiterung"). `befehle-quelle.ts` is
+ * These local types mirror the command layer's types (`types.ts` of
+ * `@lv-studio/befehle`) field for field, plus what a helper working on a
+ * whole project stack needs (marked „Erweiterung"). `commands-source.ts` is
  * the one place that decides where the registry comes from.
  */
 import type { AiPath } from '@lv-studio/lv-model';

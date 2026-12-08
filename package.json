@@ -7,7 +7,7 @@
     "url": "git+https://github.com/learn-by-making/lv-studio.git"
   },
   "bugs": "https://github.com/learn-by-making/lv-studio/issues",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "workspaces": [
@@ -27,9 +27,10 @@
     "build:single": "npm run build:single --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build",
+    "typecheck": "tsc --build && tsc -p tsconfig.apps.json",
     "lint": "biome lint .",
     "lint:fix": "biome check --write .",
+    "abhaengigkeiten": "node scripts/abhaengigkeiten.mjs",
     "beispiele": "node packages/app-state/scripts/beispiele-bundle.mjs",
     "postinstall": "npm run beispiele",
     "pretypecheck": "npm run beispiele"

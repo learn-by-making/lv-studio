@@ -1,8 +1,8 @@
 /**
  * Result files of a run: what each
  * block put on its outputs, as files a person can download, preview and keep — made from the run
- * data (`RunReport.outputs`), not from the Ausgabe blocks, and with the writers the rest of the app
- * uses: the LV through the Export-Station (`stationsFile`, GAEB X81/X82/X83 and PDF) or the Excel export
+ * data (`RunReport.outputs`), and with the writers the rest of the app uses. „LV ausgeben“ gives one
+ * file per ticked format (`lvFormatFile`, the dispatcher its „Schreiben“ uses). Otherwise: the LV through the Export-Station (`stationsFile`, GAEB X81/X82/X83 and PDF) or the Excel export
  * (`excelLv`), tables through `packages/datei` (xlsx, csv), text as UTF-8, files a block holds (model,
  * PDF, GAEB, Termine) passed through as they are.
  *
@@ -18,9 +18,10 @@
  */
 import { pathPart, RESULT_NAME_MAX, resultFileName, dayOf, uniqueResultNames } from '@lv-studio/ablage';
 import { csvBytes, type XlsxCell, writeXlsx, type ZipEntry, writeZip } from '@lv-studio/datei';
-import type { Position, Project, Title } from '@lv-studio/lv-model';
+import type { OzMask, Position, Project, Title } from '@lv-studio/lv-model';
 import { quantityMissing, quantityOf, shortTextOf } from '@lv-studio/lv-model';
 import { excelLv } from '@lv-studio/qualitaet';
+import { isListe } from '@lv-studio/wandler';
 import {
   type BlockInstance,
   type Bundle,
@@ -37,6 +38,10 @@ import {
 import { fileNamePatternFor, useFileNames } from './file-names.js';
 import { isGaebFormat, type MissingQuantity, missingQuantities, missingQuantityList, missingQuantityNote } from './gaeb-gate.js';
 import { sumsRuleNow } from './lv-actions.js';
+import { excelLvFile, wordLvFile } from './areas/quality-run.js';
+import { listeTable } from './liste-read.js';
+import { OUTPUT_FORMATE, type OutputPrepared } from './output.js';
+import { lvFormatFile, type LvFileEnv, type OutputWriters } from './procedures/write-output.js';
 import { columnLabel } from './result-columns.js';
 import { useStack } from './stack-store.js';
 import { stationsFile, useStore } from './store.js';
@@ -49,19 +54,14 @@ export type ResultFormat = 'x81' | 'x82' | 'x83' | 'pdf' | 'xlsx' | 'csv' | 'txt
 
 export const RESULT_FORMATS: Readonly<Record<PortKind, readonly ResultFormat[]>> = {
   lv: ['x81', 'x82', 'x83', 'pdf', 'xlsx'],
-  rooms: ['xlsx', 'csv'],
   list: ['xlsx', 'csv'],
   positions: ['xlsx', 'csv'],
   prices: ['xlsx', 'csv'],
-  costs: ['xlsx', 'csv'],
   notes: ['xlsx', 'csv'],
-  products: ['xlsx', 'csv'],
-  register: ['xlsx', 'csv'],
   findings: ['xlsx', 'csv'],
   text: ['txt'],
   model: ['held'],
   pdf: ['held'],
-  gaeb: ['held'],
   termine: ['held'],
 };
 
@@ -117,6 +117,10 @@ export interface ResultContext {
   /** The track's name in a file name: the Gewerk of an LV track. */
   track: string;
   summenRegel: ReturnType<typeof sumsRuleNow>;
+  /** The project's OZ mask, for the GAEB files of „LV ausgeben“. */
+  mask?: OzMask;
+  /** For lvstudio-lv/1 of „LV ausgeben“: the open project and its track; without it that file is a note. */
+  exchange?: LvFileEnv['exchange'];
 }
 
 const MIME: Readonly<Record<string, string>> = {
@@ -244,6 +248,11 @@ export function tableOf(value: unknown, port?: PortKind): { table: ResultTable; 
   }
   if (!isRecord(value)) return null;
   const v = value;
+  // A Liste (KA2): its columns under their own headings, the cells as the file had them.
+  if (isListe(v)) {
+    const t = listeTable(v);
+    return { table: { header: t.header, rows: t.rows.map((r) => r.map((c) => (c === '' ? null : c))) }, single: false };
+  }
   const table = v.table;
   if (isRecord(table) && Array.isArray(table.header) && Array.isArray(table.rows)) {
     return { table: { header: table.header.map(String), rows: (table.rows as unknown[][]).map((r) => r.map((c) => (isPrimitive(c) ? c : c == null ? null : String(c)))) }, single: false };
@@ -335,11 +344,13 @@ const WORKFLOW_NODE = 'Ein Workflow-Knoten hat keine eigene Tabelle; die Tabelle
 const NO_VALUE = 'Der Baustein ist gelaufen, hat aber an keinem Ausgang einen Wert gegeben.';
 const NO_TABLE = 'Der Baustein hat Werte gegeben, aber keiner lässt sich als Tabelle zeigen.';
 
-function portTables(port: PortKind, values: readonly unknown[]): PortTables {
+function portTables(port: PortKind, all: readonly unknown[]): PortTables {
   const name = PORT_NAME[port];
-  if (values.length === 0) return { port, tables: [], reasons: [`Am Ausgang ${name} liegt kein Wert.`] };
+  if (all.length === 0) return { port, tables: [], reasons: [`Am Ausgang ${name} liegt kein Wert.`] };
   if (port === 'text') return { port, tables: [], reasons: [`Am Ausgang ${name} liegt Text, keine Tabelle.`] };
-  if (RESULT_FORMATS[port][0] === 'held') return { port, tables: [], reasons: [`Am Ausgang ${name} liegt eine Datei, keine Tabelle.`] };
+  // A file port: its files are no table; the register of plans beside them on the Dokument wire is (KA3).
+  const values = port === 'pdf' ? all.filter((v) => !heldFile(v)) : RESULT_FORMATS[port][0] === 'held' ? [] : all;
+  if (values.length === 0) return { port, tables: [], reasons: [`Am Ausgang ${name} liegt eine Datei, keine Tabelle.`] };
   const singles: Table[] = [];
   const tables: Table[] = [];
   let prepared = 0;
@@ -411,6 +422,8 @@ interface Draft {
   data?: ResultData;
   /** Keep this name (a held file passed through). */
   keepName?: string;
+  /** The writer's mime type, where the extension does not say it (docx). */
+  mime?: string;
   missingQuantity?: MissingQuantity[];
 }
 
@@ -507,7 +520,8 @@ function lvDrafts(values: readonly unknown[], chosen: ResultFormat | null, ctx: 
   });
 }
 
-function draftsOf(port: PortKind, values: readonly unknown[], format: ResultFormat | null, ctx: ResultContext, lvName: string): Draft[] {
+function draftsOf(port: PortKind, given: readonly unknown[], format: ResultFormat | null, ctx: ResultContext, lvName: string): Draft[] {
+  let values = given;
   if (values.length === 0) return [];
   if (port === 'lv') return lvDrafts(values, format, ctx, lvName);
   if (port === 'text') {
@@ -522,8 +536,11 @@ function draftsOf(port: PortKind, values: readonly unknown[], format: ResultForm
     if (left > 0) out.push(noteDraft(port, `${left} Wert(e) am Ausgang Text sind kein Text und wurden nicht als Datei geschrieben.`));
     return out;
   }
+  const held: Draft[] = [];
   if (RESULT_FORMATS[port][0] === 'held') {
-    return values.map((v) => {
+    // The register of plans travels on the Dokument wire beside the PDFs (KA3): it is written as a table below.
+    const rest = port === 'pdf' ? values.filter((v) => !heldFile(v) && tableOf(v, port) !== null) : [];
+    held.push(...values.filter((v) => !rest.includes(v)).map((v) => {
       const f = heldFile(v);
       if (!f) return noteDraft(port, `Ein Wert am Ausgang ${PORT_NAME[port]} trägt keine Datei und wurde nicht geschrieben.`);
       const ext = /\.([A-Za-z0-9]{1,8})$/.exec(f.name)?.[1]?.toLowerCase() ?? 'dat';
@@ -536,21 +553,17 @@ function draftsOf(port: PortKind, values: readonly unknown[], format: ResultForm
         keepName: f.name,
         ...(textual && f.bytes.byteLength < 2_000_000 ? { data: { kind: 'text' as const, text: new TextDecoder().decode(f.bytes) } } : {}),
       };
-    });
+    }));
+    if (rest.length === 0) return held;
+    values = rest;
   }
-  // A table port. An Ausgabe block's prepared file goes through as it is (`OutputPrepared.file`).
-  const out: Draft[] = [];
+  // A table port. „LV ausgeben“ prepared its LV once per ticked format: one file each.
+  const out: Draft[] = [...held];
   const singles: Table[] = [];
   const tables: Table[] = [];
   for (const v of values) {
     if (isPrepared(v)) {
-      const file = isRecord(v.file) ? heldFile(v.file) : null;
-      if (file) {
-        const ext = /\.([A-Za-z0-9]{1,8})$/.exec(file.name)?.[1]?.toLowerCase() ?? 'dat';
-        out.push({ port, kind: PORT_NAME[port], ext, bytes: file.bytes, keepName: file.name });
-      } else {
-        out.push(noteDraft(port, 'Ein Ausgabe-Baustein schreibt seine Datei erst mit „Schreiben“; das Ergebnis davor steht am Baustein, der ihn speist.'));
-      }
+      out.push(preparedDraft(port, v as unknown as OutputPrepared, ctx));
       continue;
     }
     const t = tableOf(v, port);
@@ -560,9 +573,53 @@ function draftsOf(port: PortKind, values: readonly unknown[], format: ResultForm
   }
   const all = joinedTables(singles, tables);
   all.forEach((t, i) => {
-    out.push(tableDraft(port, t, format, all.length > 1 ? `${PORT_NAME[port]} ${i + 1}` : PORT_NAME[port]));
+    out.push(tableDraft(port, t, format === 'held' ? 'xlsx' : format, all.length > 1 ? `${PORT_NAME[port]} ${i + 1}` : PORT_NAME[port]));
   });
   return out;
+}
+
+/** The writers of the result files: the same as „Schreiben“ has, without the store. */
+const RESULT_WRITERS: OutputWriters = {
+  stationsFile,
+  exportWordLv: (o, lv) => (lv ? wordLvFile(lv, o) : null),
+  exportExcelLv: (o, lv) => (lv ? excelLvFile(lv, o) : null),
+};
+
+/**
+ * The file of one prepared format of „LV ausgeben“ (`lvFormatFile`). A planned format, a refusal of
+ * the writer and every other Ausgabe's payload (written only with „Schreiben“) become a note. A GAEB
+ * file is written as the other LV results are: without `<Qty>` where a quantity is missing, and it
+ * carries those positions.
+ */
+function preparedDraft(port: PortKind, p: OutputPrepared, ctx: ResultContext): Draft {
+  if (p.outputBlock !== 'lv-ausgeben' || !p.lv) {
+    return noteDraft(port, 'Ein Ausgabe-Baustein schreibt seine Datei erst mit „Schreiben“; das Ergebnis davor steht am Baustein, der ihn speist.');
+  }
+  if (p.lock) return noteDraft(port, `${p.formatLabel}: ${p.lock}`);
+  const format = OUTPUT_FORMATE['lv-ausgeben'].formate.find((f) => f.id === p.format);
+  const env: LvFileEnv = {
+    project: ctx.project,
+    exchange: ctx.exchange ?? null,
+    stamp: ctx.date,
+    sumRule: ctx.summenRegel,
+    ...(ctx.mask ? { mask: ctx.mask } : {}),
+    allowMissingQuantity: true,
+  };
+  const r = lvFormatFile(p.format, p.lv, env, RESULT_WRITERS, 'LV ausgeben');
+  if (!r.ok) return noteDraft(port, `${p.formatLabel} nicht geschrieben: ${r.reason}`);
+  const f = r.file;
+  const missing = isGaebFormat(p.format) ? missingQuantities(p.lv.positions) : [];
+  const notes = [...(missing.length > 0 ? [`${missingQuantityList(missing)} – ohne <Qty> geschrieben`] : []), ...(f.note ? [f.note] : [])];
+  return {
+    port,
+    kind: format?.art ?? p.formatLabel,
+    ext: /\.([A-Za-z0-9]{1,8})$/.exec(f.fileName)?.[1]?.toLowerCase() ?? 'dat',
+    bytes: typeof f.content === 'string' ? encoder.encode(f.content) : f.content,
+    mime: f.mime,
+    data: { kind: 'lv', name: p.lv.name, titles: p.lv.titles, positions: p.lv.positions },
+    ...(notes.length > 0 ? { note: notes.join(' · ') } : {}),
+    ...(missing.length > 0 ? { missingQuantity: missing } : {}),
+  };
 }
 
 /** The LV's name in its files: the block's name, with the Gewerk in front where it does not say it. */
@@ -642,7 +699,7 @@ function writeFiles(bundle: Bundle, id: string, label: string, ctx: ResultContex
     port: d.port,
     name: unique[i] as string,
     kind: d.ext,
-    mime: mimeOf(d.ext),
+    mime: d.mime ?? mimeOf(d.ext),
     bytes: d.bytes,
     ...(d.note ? { note: d.note } : {}),
     ...(d.data ? { data: d.data } : {}),
@@ -693,6 +750,8 @@ export function resultContextNow(date: Date = new Date()): ResultContext {
     projectName: stack?.name ?? project.name,
     track: s.trackContext?.trade ?? s.trackContext?.name ?? '',
     summenRegel: sumsRuleNow(s),
+    mask: s.lvOptions.mask,
+    exchange: s.project ? { project: s.project, trackContext: s.trackContext } : null,
   };
 }
 

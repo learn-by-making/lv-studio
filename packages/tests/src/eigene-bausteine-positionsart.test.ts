@@ -12,7 +12,7 @@ import { kindOf, kindSetByPlanner, countConflicts, hasAnyOpenConflict } from '@l
 import { describe, expect, it } from 'vitest';
 
 /**
- * Positionsart from an own block reaches the LV (0043, gbn/10): the rule's
+ * Positionsart from an own block reaches the LV (gbn/10): the rule's
  * word travels on the proposal, core's merge puts it on the position, and a
  * Positionsart the planner set wins and survives every regeneration. A
  * changed generator word under the planner's choice is a visible conflict.
@@ -151,7 +151,7 @@ describe('Positionsart aus einem eigenen Baustein', () => {
   });
 });
 
-/** The kinds an AVA knows (0047, gbn/11) through a rule. */
+/** The kinds an AVA knows (gbn/11) through a rule. */
 function mitDann(dann: Record<string, unknown>): OwnBlock {
   const b = block('bedarf');
   const regeln = b.teile[1] as unknown as { art: 'regeln'; regeln: { dann: Record<string, unknown> }[] };

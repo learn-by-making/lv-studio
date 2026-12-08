@@ -1,10 +1,9 @@
 /**
- * The AI side of the app (decisions 0038, 0039, 0049) — one logic for every layout.
+ * The AI side of the app — one logic for every layout.
  *
- * Both layouts used to keep their own copy of this, and they had drifted: the
- * chat, the choice between mock and Ollama, the MCP helper's proposal file and
- * live connection, and when a proposal counts as veraltet. Here is the union of
- * both, and the layouts only draw it:
+ * One copy for every layout, so the layouts cannot drift apart on the chat, the
+ * choice between mock and Ollama, the MCP helper's proposal file and live
+ * connection, or when a proposal counts as veraltet. The layouts only draw it:
  *
  * - The chat exists only while an AI block sits in a workflow (`kiZustand`). It
  *   runs `chatSchleife` with the deterministic mock unless the KI-lokal block has
@@ -246,7 +245,7 @@ export async function aiFileNewRead(): Promise<ReadReport | null> {
   return d ? aiFileRead(d) : null;
 }
 
-/** `<projekt>.mcp-verbindung.json` (0039 §9): address and token, or null when it is not one. */
+/** `<projekt>.mcp-verbindung.json`: address and token, or null when it is not one. */
 export function connectionFileRead(text: string): { url: string; token: string } | null {
   try {
     const d = JSON.parse(text) as { url?: unknown; adresse?: unknown; token?: unknown };

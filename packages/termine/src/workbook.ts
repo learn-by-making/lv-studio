@@ -1,5 +1,5 @@
 /**
- * The Terminplan as an Excel workbook (0041): Vergabeterminplan, To-do,
+ * The Terminplan as an Excel workbook: Vergabeterminplan, To-do,
  * Gantt, LV-Terminplan, Kalender and Info, linked by formulas, readable back
  * by `terminplanAusWorkbook()` through the marker line in A1.
  *
@@ -1179,7 +1179,7 @@ export function scheduleWorkbookCompressed(
 }
 
 /**
- * Three separate files instead of one workbook (0041 §5): each is
+ * Three separate files instead of one workbook: each is
  * self-contained — formulas only within the file, values from the other
  * files as of the Stand, hyperlinks to the sibling files by relative path.
  */

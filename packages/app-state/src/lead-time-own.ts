@@ -1,7 +1,7 @@
 /**
- * The own settings' Vorlauf je Gewerk (0062), outside every project: one table the planner fills once
+ * The own settings' Vorlauf je Gewerk, outside every project: one table the planner fills once
  * and every project reads, under its own storage key like the Vorlagenbibliothek. A project that
- * takes a value over keeps that state (0058: a link to own settings holds its state); a later
+ * takes a value over keeps that state (a link to own settings holds its state); a later
  * change here is reported there, never applied silently.
  */
 import {

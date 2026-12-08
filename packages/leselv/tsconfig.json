@@ -6,7 +6,6 @@
     { "path": "../lv-model" },
     { "path": "../gaeb" },
     { "path": "../datei" },
-    { "path": "../wandler" },
-    { "path": "../import" }
+    { "path": "../wandler" }
   ]
 }

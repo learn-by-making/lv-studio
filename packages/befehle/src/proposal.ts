@@ -89,7 +89,7 @@ function short(value: unknown): string {
   return t.length > 60 ? `${t.slice(0, 59)}…` : t;
 }
 
-/** „KI lokal (llama3.2) hat vorgeschlagen: Kurztext 01.0010 → „…"" — the log line of 0013. */
+/** „KI lokal (llama3.2) hat vorgeschlagen: Kurztext 01.0010 → „…"" — the log line of a proposal. */
 export function proposalProtocol(v: CommandProposal): string {
   return `${proposalOf(v)} hat vorgeschlagen: ${TARGET_WORD[v.ziel.art]} ${v.ziel.ref} → „${short(v.wert)}"`;
 }

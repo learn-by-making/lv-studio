@@ -92,7 +92,7 @@ export interface RoomParameter {
 
 export interface ConsistencyParameter {
   doppelteGlobalId?: boolean;
-  /** GlobalIds that are not 22 characters long (default on, decision 0024). */
+  /** GlobalIds that are not 22 characters long (default on). */
   ungueltigeGlobalId?: boolean;
   ohneGeschoss?: boolean;
   ohneName?: boolean;

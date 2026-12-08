@@ -4,7 +4,7 @@ import { headingOf } from './table.js';
 import type { Message, ConvertedTable, ConverterResult } from './types.js';
 
 /**
- * Tabelle → PDF (0042): any table as a clean A4 table, through the generic
+ * Tabelle → PDF: any table as a clean A4 table, through the generic
  * table writer in `packages/pdf` (Helvetica metrics, no embedded font).
  *
  * A PDF is something people read, but we are asked to read PDFs back, and a

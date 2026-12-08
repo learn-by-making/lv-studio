@@ -194,7 +194,7 @@ export function apply(input: ApplyInput): Application {
     }
 
     if (line.zuordnung?.bestaetigt === false) {
-      // A proposed pair is never applied, not even when ticked: confirming it is its own act (0064).
+      // A proposed pair is never applied, not even when ticked: confirming it is its own act.
       notMatching(line, `Zuordnung nur vorgeschlagen (${line.zuordnung.grund}) — erst bestätigen.`);
       continue;
     }

@@ -132,7 +132,7 @@ export function generate(input: GenerateInput): ProposalResult {
     // 1 whether or not its rooms could be measured.
     if (contributions.length === 0 && !(measure === 'pauschal' && matched.length > 0)) continue;
 
-    // `templates` and `prices` now span the relation keys too, so a lookup by
+    // `templates` and `prices` span the relation keys too, so a lookup by
     // a surface key can be undefined to the type system. It never is — the
     // defaults cover every key — but asserting that beats casting it away.
     const template = templates[definition.key];

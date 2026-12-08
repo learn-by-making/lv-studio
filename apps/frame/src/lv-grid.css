@@ -1,29 +1,38 @@
 /*
- * The LV grid of the frame in the look of a spreadsheet (after the Referenz-LV in Excel,
- * `beispiele/lindenhof/16_Referenz-LV_Bodenbelag_Lindenhof.xlsx`):
- * compact and plain, narrow rows, square corners, a grey head, a full grid of hairlines, Titel bold
- * without a ground, one text size in the bar, the table, the tree and the position window, the current
- * cell in a frame with the small square at its corner. It selects
- * only by the grid's data-* attributes (the contract at the top of apps/gemeinsam/src/lv-grid.tsx).
- * Colours come from custom properties the skin sets; the fallbacks are ink, greys and one pastel
- * highlight. Status is never colour alone: „fehlt“, „Konflikt“, ✎ are words and signs, colour repeats them.
- * Row height and text size come from the grid itself (--lv-grid-row, --lv-grid-text). No motion but the
- * small press of a bar button.
+ * The LV grid of the frame as the design's table (the design system's view „Tabelle und
+ * Fahrplan“, the middle window): compact and plain, 20 px rows, square
+ * corners, a grey column head in the small size, fine lines under and between the cells, every
+ * heading row (Titel, Untertitel, each level) on the plain grey of a title row and semibold, the
+ * cursor row filled with the selection, the current cell in a thin frame (cells are edited in place).
+ * One step: each level of the Gliederung stands a little further right (the maintainer's decision of
+ * 7 Dec 2026; the design's table is flat). It selects only by the grid's data-* attributes (the
+ * contract at the top of apps/gemeinsam/src/lv/lv-grid.tsx). Colours come from the skin's tokens: the
+ * aliases below (each skin sets them) and the frame's own `--fr-*`. Status is never colour alone:
+ * „fehlt“, „Konflikt“, ✎ are words and signs, a pressed button has a line or the weight as well.
+ * Row height and text size come from the grid itself (--lv-grid-row, --lv-grid-text). No motion but
+ * the small press of a bar button.
  */
 
-[data-lv-grid] {
-  --lvg-ink: var(--ink, #1f1f29);
-  --lvg-quiet: var(--quiet, #6b6b76);
-  --lvg-paper: var(--paper, #ffffff);
-  --lvg-line: var(--line, #d9d9df);
-  --lvg-line-strong: var(--line-strong, #b9b9c3);
-  --lvg-head: var(--head, #f0f0f2);
-  --lvg-title: var(--title-row, #f6f6f7);
-  --lvg-mark: var(--mark, #dce6f8);
-  --lvg-mark-edge: var(--mark-edge, #8ea5d6);
+/* the bar too: in the frame it stands in the middle's head, outside the grid (a portal) */
+[data-lv-grid],
+[data-lv-grid-bar] {
+  --lvg-ink: var(--ink);
+  --lvg-quiet: var(--quiet);
+  --lvg-paper: var(--paper);
+  --lvg-line: var(--line);
+  --lvg-line-strong: var(--line-strong);
+  --lvg-head: var(--head);
+  --lvg-title: var(--title-row);
+  --lvg-mark: var(--mark);
+  --lvg-mark-edge: var(--mark-edge);
+  /* the kit's quiet controls: a field's line, a pressed button's ground and line, the ink of a column head */
+  --lvg-field-line: var(--fr-feld-linie);
+  --lvg-pressed: var(--fr-gedrueckt);
+  --lvg-pressed-line: var(--fr-gedrueckt-linie);
+  --lvg-head-ink: var(--fr-gruppe);
   /* keyboard focus: at least 3 : 1 against the sheet (the skin sets --focus) */
-  --lvg-focus: var(--focus, var(--lvg-mark-edge));
-  --lvg-pop-shadow: var(--pop-shadow, 0 4px 14px rgb(0 0 0 / 0.12));
+  --lvg-focus: var(--focus);
+  --lvg-pop-shadow: var(--pop-shadow);
   --lvg-row: var(--lv-grid-row, 22px);
   --lvg-text: var(--lv-grid-text, 14px);
   color: var(--lvg-ink);
@@ -74,9 +83,11 @@
 [data-lv-grid-bar] button:not(:disabled):active {
   transform: scale(0.97);
 }
+/* pressed: the ground of a pressed control and its fine line (not colour alone), a word also in the weight */
 [data-lv-grid-bar] button[aria-pressed='true'] {
-  border-color: var(--lvg-mark-edge);
-  background: var(--lvg-mark);
+  background: var(--lvg-pressed);
+  box-shadow: inset 0 0 0 1px var(--lvg-pressed-line);
+  color: var(--lvg-ink);
   font-weight: 600;
 }
 [data-lv-grid-bar] button:disabled {
@@ -90,14 +101,11 @@
 }
 @media (hover: hover) and (pointer: fine) {
   [data-lv-grid-bar] button:not(:disabled):hover {
-    border-color: var(--lvg-line-strong);
+    background: var(--lvg-title);
   }
-}
-[data-lv-grid-size] output {
-  min-width: 3.4em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  color: var(--lvg-quiet);
+  [data-lv-grid-bar] button[aria-pressed='true']:not(:disabled):hover {
+    background: var(--lvg-pressed);
+  }
 }
 [data-lv-grid-sign] {
   flex: none;
@@ -123,16 +131,20 @@
   line-height: calc(var(--lvg-row) - 5px);
   font-size: var(--lvg-text);
 }
+/* fine lines under and between the cells, none around the table; one row high, the text cut with „…“ */
 [data-lv-grid-table] th,
 [data-lv-grid-table] td {
-  border: 1px solid var(--lvg-line);
-  padding: 1px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--lvg-line);
+  border-right: 1px solid var(--lvg-line);
+  padding: 0 6px;
   height: var(--lvg-row);
   box-sizing: border-box;
-  vertical-align: top;
+  vertical-align: middle;
   text-align: left;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 [data-lv-grid-table] [data-n] {
   text-align: right;
@@ -145,8 +157,11 @@
   top: 0;
   z-index: 2;
   background: var(--lvg-head);
-  font-weight: 500;
-  border-bottom-color: var(--lvg-line-strong);
+  color: var(--lvg-head-ink);
+  font-size: calc(var(--lvg-text) - 1px);
+  font-weight: 600;
+  border-bottom-color: var(--fr-kante);
+  border-right-color: var(--fr-trenn);
   white-space: nowrap;
   overflow: visible;
 }
@@ -164,13 +179,13 @@
 [data-lv-grid-unshow] {
   margin-left: 6px;
   padding: 0 6px;
-  border: 1px solid var(--lvg-line-strong);
-  border-radius: 3px;
+  border: 1px solid var(--lvg-field-line);
+  border-radius: 0;
   background: var(--lvg-paper);
-  color: var(--lvg-ink);
+  color: var(--lvg-quiet);
   font: inherit;
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: 400;
   line-height: calc(var(--lvg-row) - 8px);
   cursor: pointer;
 }
@@ -214,47 +229,38 @@
 
 /* ---------- rows ---------- */
 
-/* a Titel: bold, one row high, no ground (as in the Referenz-LV) */
+/* every heading row (Titel, Untertitel, each level): the plain grey of a title row, semibold, one row high */
 [data-lv-grid-row='titel'] td {
-  font-weight: 700;
+  background: var(--lvg-title);
+  font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* the fold ▸/▾ stays a button, but quiet */
 [data-lv-grid-toggle] {
   border: 0;
   background: none;
   padding: 0 2px;
-  color: var(--lvg-ink);
+  color: var(--lvg-quiet);
   font: inherit;
+  font-weight: 400;
   cursor: pointer;
 }
+/* the sum: a plain title row */
 [data-lv-grid-row='summe'] td {
-  border-top: 3px double var(--lvg-ink);
+  background: var(--lvg-title);
   font-weight: 600;
 }
+/* the cursor row and the marked rows filled with the selection, as in the design */
+[data-lv-grid-row='position'][data-cur] td,
 [data-lv-grid-row='position'][aria-selected='true'] td,
 [data-lv-grid-row='dokument'][aria-selected='true'] td {
   background: var(--lvg-mark);
 }
-/* the cursor row: a line at its left edge (not colour alone: the current cell carries a frame) */
-[data-lv-grid-row='position'][data-cur] td:first-child {
-  box-shadow: inset 3px 0 0 var(--lvg-mark-edge);
-}
-/* the current cell: a frame and the small square of a spreadsheet at its lower right corner */
+/* the current cell: a thin frame, where typing goes (not colour alone: a line) */
 [data-lv-grid-cell][data-cur] {
   position: relative;
-  background: var(--lvg-paper);
-  box-shadow: inset 0 0 0 2px var(--lvg-ink);
-}
-[data-lv-grid-cell][data-cur]::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 6px;
-  height: 6px;
-  background: var(--lvg-ink);
-  box-shadow: -1px -1px 0 var(--lvg-paper);
+  box-shadow: inset 0 0 0 1px var(--lvg-mark-edge);
 }
 [data-lv-grid-row][data-drop='before'] td {
   box-shadow: inset 0 2px 0 var(--lvg-ink);
@@ -316,7 +322,6 @@
 }
 [data-lv-grid-marks-button] {
   margin-left: 4px;
-  padding: 0 8px !important;
 }
 [data-lv-grid-in-sum='nein'] {
   text-decoration: line-through;
@@ -327,6 +332,7 @@
 }
 [data-lv-grid-unlock] {
   display: block;
+  line-height: 1.3;
   font-size: 0.9em;
   white-space: normal;
   text-align: left;
@@ -468,19 +474,21 @@
 
 /* ---------- the two views, the long text without its column ---------- */
 
-[data-lv-grid-views] button,
+/* the word buttons (Langtext, Langtexte auf, Eingabemodus, Prüfmarken, entfallene): quiet framed toggles */
 [data-lv-grid-long-texts] button,
 [data-lv-grid-typing-button],
+[data-lv-grid-marks-button],
 [data-lv-grid-gone] {
-  border-color: var(--lvg-line-strong) !important;
-}
-[data-lv-grid-views] button + button {
-  margin-left: -1px;
+  border-color: var(--lvg-field-line);
+  color: var(--lvg-quiet);
 }
 /* an open long text without the column Langtext: a row of its own under the position */
 [data-lv-grid-row='langtext'] td {
   height: auto;
+  padding-top: 2px;
+  padding-bottom: 2px;
   color: var(--lvg-ink);
+  line-height: 1.35;
   white-space: pre-wrap;
   border-top-color: transparent;
 }
@@ -493,9 +501,6 @@
 [data-lv-grid-view='baum'] [data-lv-grid-table] td {
   border-left-color: transparent;
   border-right-color: transparent;
-}
-[data-lv-grid-view='baum'] tr[data-lv-grid-row='position'][data-cur] td {
-  background: var(--lvg-mark);
 }
 
 /* ---------- the Eingabemodus, the question before „entfallene entfernen“ ---------- */
@@ -656,6 +661,8 @@
 
 [data-lv-row-details] {
   display: grid;
+  /* one column as wide as the window: a long line in it wraps or is cut, never widens the window */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 [data-lv-row-details] dl {
@@ -691,10 +698,10 @@
 }
 [data-lv-part='pruefmarken'] li {
   padding-top: 6px;
-  border-top: 1px solid var(--line, #d9d9df);
+  border-top: 1px solid var(--line);
 }
 [data-lv-part='pruefmarken'] li[data-done] {
-  color: var(--quiet, #6b6b76);
+  color: var(--quiet);
 }
 [data-lv-part='pruefmarken'] label {
   display: grid;
@@ -702,21 +709,21 @@
   margin: 4px 0;
 }
 [data-lv-part='pruefmarken'] label > span {
-  color: var(--quiet, #6b6b76);
+  color: var(--quiet);
   font-size: 0.92em;
 }
 [data-lv-part='pruefmarken'] input {
   box-sizing: border-box;
   width: 100%;
   padding: 3px 6px;
-  border: 1px solid var(--line-strong, #b9b9c3);
+  border: 1px solid var(--line-strong);
   border-radius: 3px;
-  background: var(--paper, #ffffff);
-  color: var(--ink, #1f1f29);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
 }
 [data-lv-part='pruefmarken'] input:focus-visible {
-  outline: 2px solid var(--focus, var(--mark-edge, #8ea5d6));
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 [data-lv-part='pruefmarken'] [data-check-mark-new] {
@@ -781,7 +788,7 @@
   padding-left: calc(2px + var(--lvg-indent) * var(--lvg-level, 0));
 }
 [data-lv-grid-table] tr[data-lv-grid-row='titel'] td {
-  font-weight: 700;
+  font-weight: 600;
 }
 [data-lv-grid-grip] {
   left: calc(var(--lvg-indent) * var(--lvg-level, 0));
@@ -792,10 +799,6 @@
   padding: 0;
   text-align: center;
 }
-/* a Titel with Untertitel: a line under it, so the level reads without colour */
-[data-lv-grid-table] tr[data-lv-grid-row='titel'][data-nested] td {
-  border-bottom-color: var(--lvg-line-strong);
-}
 
 /* ---------- Baum: the LV row on top, the sign of a position's kind ---------- */
 
@@ -803,7 +806,7 @@
   display: inline-block;
   min-width: 1.3em;
   margin-right: 5px;
-  border: 1px solid var(--lvg-line-strong);
+  border: 1px solid var(--lvg-field-line);
   color: var(--lvg-quiet);
   font-size: 0.85em;
   font-weight: 600;
@@ -813,7 +816,8 @@
 /* in a position row the sign stands where Tabelle has the grip, so the OZ keeps its place */
 [data-lv-grid-table] tr[data-lv-grid-row='position'] td[data-lv-grid-cell='oz'] [data-lv-grid-kind-sign] {
   position: absolute;
-  top: 3px;
+  top: 50%;
+  transform: translateY(-50%);
   left: calc(2px + var(--lvg-indent) * var(--lvg-level, 0));
   min-width: 14px;
   margin: 0;
@@ -821,6 +825,9 @@
 }
 [data-lv-grid-row='lv'] td {
   height: auto;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  vertical-align: top;
   background: var(--lvg-title);
   border-bottom: 3px double var(--lvg-ink);
   font-variant-numeric: tabular-nums;
@@ -843,7 +850,7 @@
 
 [data-lv-grid-insert] button,
 [data-lv-grid-outline-button] {
-  border-color: var(--lvg-line-strong) !important;
+  border-color: var(--lvg-field-line);
 }
 [data-lv-grid-insert] button + button {
   margin-left: -1px;
@@ -852,8 +859,8 @@
   display: inline-flex;
 }
 [data-lv-grid-outline-button][aria-expanded='true'] {
-  border-color: var(--lvg-mark-edge) !important;
-  background: var(--lvg-mark);
+  background: var(--lvg-pressed);
+  box-shadow: inset 0 0 0 1px var(--lvg-pressed-line);
 }
 [data-lv-grid-outline-panel] {
   position: fixed;
@@ -998,4 +1005,102 @@
   [data-lv-grid-resize] {
     display: none;
   }
+}
+
+/* ---------- the table's head in the head of the middle (the frame's work window) ---------- */
+
+/* it fills the slot of the middle's head and never shrinks below its own width: the slot scrolls (frame.css) */
+[data-lv-grid-bar][data-lv-grid-head] {
+  --lvg-text: var(--fr-groesse-schalter, 12px);
+  --lvg-row: 18px;
+  position: static;
+  flex: 1 0 auto;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 0;
+  background: none;
+  overflow: visible;
+}
+/* the signs: 20 × 20, no frame, as the design's head */
+[data-lv-grid-head] button {
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+/* the views side by side, touching; a fine upright line after them */
+[data-lv-grid-head] [data-lv-grid-views] {
+  gap: 0;
+}
+[data-lv-grid-head] [data-lv-grid-views]::after {
+  content: '';
+  width: 1px;
+  height: 14px;
+  margin: 0 4px 0 6px;
+  background: var(--lvg-field-line);
+}
+[data-lv-grid-head] [data-lv-grid-views] [data-lv-grid-view-word] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* the words: quiet framed toggles, 18 px high, in the small size; hovering does not darken the frame */
+[data-lv-grid-head] [data-lv-grid-long-texts] {
+  gap: 4px;
+  margin-right: 4px;
+}
+[data-lv-grid-head] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button], [data-lv-grid-gone]) {
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--lvg-field-line);
+  font-size: var(--fr-groesse-klein);
+}
+[data-lv-grid-head] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button], [data-lv-grid-gone])[aria-pressed='true'] {
+  box-shadow: none;
+  border-color: var(--lvg-pressed-line);
+}
+[data-lv-grid-bar-space] {
+  flex: 1 1 auto;
+}
+[data-lv-grid-plus] {
+  position: relative;
+  display: inline-flex;
+}
+[data-lv-grid-plus-menu] {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 70;
+  display: grid;
+  min-width: 180px;
+  padding: 3px 0;
+  border: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
+  box-shadow: var(--lvg-pop-shadow);
+}
+/*
+ * In the middle's head the slot scrolls and would cut the menu off: there it stands on the screen,
+ * under its button, where the button stood when it was opened.
+ */
+[data-lv-grid-head] [data-lv-grid-plus-menu] {
+  position: fixed;
+  top: calc(var(--lv-grid-plus-y) + 2px);
+  left: var(--lv-grid-plus-x);
+}
+[data-lv-grid-plus-menu] [data-lv-grid-insert] {
+  display: grid;
+}
+[data-lv-grid-plus-menu] button {
+  justify-content: start;
+  place-items: center start;
+  height: auto;
+  padding: 3px 12px;
+  border: 0;
+  text-align: left;
+}
+[data-lv-grid-head-row] {
+  cursor: pointer;
 }

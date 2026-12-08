@@ -14,19 +14,19 @@ import { type BlockInstance, connect, definitionOf, disconnect, innerWorkflow, t
 
 const blk = (id: string, definition: string, config: Record<string, unknown> = {}): BlockInstance => ({ id, definition, config });
 
-/** Top level: Raumliste → node „N“ (inside: Eingang → Flächengewerke → Ausgang) → LV. */
+/** Top level: Liste → node „N“ (inside: Eingang → Flächengewerke → Ausgang) → LV. */
 function graph(): Workflow {
   const inside: Workflow = {
     id: 'innen',
     name: 'N',
-    blocks: [blk('eingang', 'eingang', { plugs: [{ kind: 'rooms' }, {}] }), blk('fg', 'flaechengewerke'), blk('ausgang', 'ausgang', { plugs: [{}] })],
-    connections: [{ from: 'eingang', to: 'fg', fromPort: 'rooms', toPort: 'rooms' }],
+    blocks: [blk('eingang', 'eingang', { plugs: [{ kind: 'list' }, {}] }), blk('fg', 'flaechengewerke'), blk('ausgang', 'ausgang', { plugs: [{}] })],
+    connections: [{ from: 'eingang', to: 'fg', fromPort: 'list', toPort: 'list' }],
   };
   return {
     id: 'w',
     name: 'w',
-    blocks: [blk('raumliste', 'raumliste'), { id: 'n', definition: 'workflow', label: 'N', config: { workflow: inside } }, blk('lv', 'lv')],
-    connections: [{ from: 'raumliste', to: 'n', fromPort: 'rooms', toPort: 'rooms' }],
+    blocks: [blk('liste', 'liste'), { id: 'n', definition: 'workflow', label: 'N', config: { workflow: inside } }, blk('lv', 'lv')],
+    connections: [{ from: 'liste', to: 'n', fromPort: 'list', toPort: 'list' }],
   };
 }
 const insideOf = (w: Workflow, id = 'n') => innerWorkflow(w.blocks.find((b) => b.id === id) as BlockInstance) as Workflow;
@@ -41,7 +41,7 @@ describe('plugs of Eingang and Ausgang', () => {
     expect(plugsAt(wired, 'ausgang')).toEqual([{ kind: 'positions' }]);
     // A port with a name of its own does not give it: the Preise block's „LV mit Preisen“ is „LV“.
     const priced: Workflow = { ...wired, blocks: [...wired.blocks, blk('sp', 'schaetzpreise')], connections: wired.connections };
-    expect(editPlugs(graph(), [], 'raumliste', { op: 'add' })).toMatchObject({ ok: false });
+    expect(editPlugs(graph(), [], 'liste', { op: 'add' })).toMatchObject({ ok: false });
     const withFree = { ...priced, blocks: priced.blocks.map((b) => (b.id === 'ausgang' ? { ...b, config: { plugs: [{ kind: 'positions' }, {}] } } : b)) };
     const named = plugConnection(withFree, 'sp', 'ausgang', 'lv', { block: 'ausgang', side: 'in', plug: 1 });
     if (!named.ok) throw new Error(named.reason);
@@ -52,33 +52,32 @@ describe('plugs of Eingang and Ausgang', () => {
     const root = graph();
     const node = root.blocks.find((b) => b.id === 'n') as BlockInstance;
     expect(portSlots(node, 'in')).toEqual([
-      { kind: 'rooms', label: 'Räume', plug: 0 },
+      { kind: 'list', label: 'Liste', plug: 0 },
       { kind: null, label: null, plug: 1 },
     ]);
-    // A Raumliste has no Liste: refused with the reason. A Türliste plugs in.
-    expect(plugConnection(root, 'raumliste', 'n', 'list', { block: 'n', side: 'in', plug: 1 })).toMatchObject({ ok: false, reason: expect.stringMatching(/keinen Ausgang Liste/) });
-    const withDoors = { ...root, blocks: [...root.blocks, blk('tl', 'tuerliste')] };
-    const outer = plugConnection(withDoors, 'tl', 'n', 'list', { block: 'n', side: 'in', plug: 1 });
+    // A Liste has no LV: refused with the reason. The LV block plugs in.
+    expect(plugConnection(root, 'liste', 'n', 'lv', { block: 'n', side: 'in', plug: 1 })).toMatchObject({ ok: false, reason: expect.stringMatching(/keinen Ausgang LV/) });
+    const outer = plugConnection(root, 'lv', 'n', 'lv', { block: 'n', side: 'in', plug: 1 });
     if (!outer.ok) throw new Error(outer.reason);
-    expect(plugsAt(insideOf(outer.workflow), 'eingang')[1]).toEqual({ kind: 'list' });
-    expect(definitionOf(outer.workflow.blocks.find((b) => b.id === 'n') as BlockInstance)?.inputs).toEqual(['rooms', 'list']);
+    expect(plugsAt(insideOf(outer.workflow), 'eingang')[1]).toEqual({ kind: 'lv' });
+    expect(definitionOf(outer.workflow.blocks.find((b) => b.id === 'n') as BlockInstance)?.inputs).toEqual(['list', 'lv']);
   });
 
   it('refuses a second plug of a kind, and a plug that carries another kind', () => {
     const inside = insideOf(graph());
-    const r = adoptPlug(inside, 'eingang', 'out', 1, 'rooms');
-    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/schon einen Stecker für Räume/) });
-    expect(adoptPlug(inside, 'eingang', 'out', 0, 'list')).toMatchObject({ ok: false, reason: expect.stringMatching(/trägt schon Räume/) });
+    const r = adoptPlug(inside, 'eingang', 'out', 1, 'list');
+    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/schon einen Stecker für Liste/) });
+    expect(adoptPlug(inside, 'eingang', 'out', 0, 'lv')).toMatchObject({ ok: false, reason: expect.stringMatching(/trägt schon Liste/) });
   });
 
   it('renames a plug; the name outside follows; an empty name gives the kind name back', () => {
     const r = editPlugs(graph(), ['n'], 'eingang', { op: 'rename', index: 0, name: 'Raumbuch' });
     if (!r.ok) throw new Error(r.reason);
-    expect(plugsAt(insideOf(r.workflow), 'eingang')[0]).toEqual({ kind: 'rooms', name: 'Raumbuch', renamed: true });
+    expect(plugsAt(insideOf(r.workflow), 'eingang')[0]).toEqual({ kind: 'list', name: 'Raumbuch', renamed: true });
     expect(portSlots(r.workflow.blocks.find((b) => b.id === 'n') as BlockInstance, 'in')[0]?.label).toBe('Raumbuch');
     const back = editPlugs(r.workflow, ['n'], 'eingang', { op: 'rename', index: 0, name: ' ' });
     if (!back.ok) throw new Error(back.reason);
-    expect(plugsAt(insideOf(back.workflow), 'eingang')[0]).toEqual({ kind: 'rooms' });
+    expect(plugsAt(insideOf(back.workflow), 'eingang')[0]).toEqual({ kind: 'list' });
   });
 
   it('without its last cable a plug is free again: a given name stays', () => {
@@ -87,11 +86,11 @@ describe('plugs of Eingang and Ausgang', () => {
     if (!named.ok) throw new Error(named.reason);
     w = named.workflow;
     // Cable outside gone, inside still there: the plug keeps its kind.
-    const outsideGone = settlePlugs(disconnect(w, 'raumliste', 'n', 'rooms'));
-    expect(plugsAt(insideOf(outsideGone), 'eingang')[0]?.kind).toBe('rooms');
+    const outsideGone = settlePlugs(disconnect(w, 'liste', 'n', 'list'));
+    expect(plugsAt(insideOf(outsideGone), 'eingang')[0]?.kind).toBe('list');
     // And the inside one too: free, the given name stays.
     const inner = insideOf(outsideGone);
-    const both = settlePlugs({ ...outsideGone, blocks: outsideGone.blocks.map((b) => (b.id === 'n' ? { ...b, config: { ...b.config, workflow: disconnect(inner, 'eingang', 'fg', 'rooms') } } : b)) });
+    const both = settlePlugs({ ...outsideGone, blocks: outsideGone.blocks.map((b) => (b.id === 'n' ? { ...b, config: { ...b.config, workflow: disconnect(inner, 'eingang', 'fg', 'list') } } : b)) });
     expect(plugsAt(insideOf(both), 'eingang')[0]).toEqual({ name: 'Raumbuch', renamed: true });
     // Nothing to settle: the same object.
     const untouched = graph();
@@ -112,30 +111,30 @@ describe('plugs of Eingang and Ausgang', () => {
     expect(editPlugs(w, ['n'], 'eingang', { op: 'remove', index: 0 })).toMatchObject({ ok: false, reason: expect.stringMatching(/Kabel/) });
     const removed = editPlugs(w, ['n'], 'eingang', { op: 'remove', index: 1 });
     if (!removed.ok) throw new Error(removed.reason);
-    expect(plugsAt(insideOf(removed.workflow), 'eingang')).toEqual([{ kind: 'rooms' }]);
+    expect(plugsAt(insideOf(removed.workflow), 'eingang')).toEqual([{ kind: 'list' }]);
   });
 
   it('a run passes the data through the plugs', async () => {
     const inside: Workflow = {
       id: 'i',
       name: 'i',
-      blocks: [blk('eingang', 'eingang', { plugs: [{ kind: 'rooms', name: 'Raumbuch', renamed: true }] }), blk('ausgang', 'ausgang', { plugs: [{ kind: 'rooms' }] })],
-      connections: [{ from: 'eingang', to: 'ausgang', fromPort: 'rooms', toPort: 'rooms' }],
+      blocks: [blk('eingang', 'eingang', { plugs: [{ kind: 'list', name: 'Raumbuch', renamed: true }] }), blk('ausgang', 'ausgang', { plugs: [{ kind: 'list' }] })],
+      connections: [{ from: 'eingang', to: 'ausgang', fromPort: 'list', toPort: 'list' }],
     };
     const w: Workflow = {
       id: 'w',
       name: 'w',
-      blocks: [blk('raumliste', 'raumliste'), { id: 'n', definition: 'workflow', config: { workflow: inside } }, blk('fg', 'flaechengewerke')],
+      blocks: [blk('liste', 'liste'), { id: 'n', definition: 'workflow', config: { workflow: inside } }, blk('fg', 'flaechengewerke')],
       connections: [
-        { from: 'raumliste', to: 'n', fromPort: 'rooms', toPort: 'rooms' },
-        { from: 'n', to: 'fg', fromPort: 'rooms', toPort: 'rooms' },
+        { from: 'liste', to: 'n', fromPort: 'list', toPort: 'list' },
+        { from: 'n', to: 'fg', fromPort: 'list', toPort: 'list' },
       ],
     };
     const got: unknown[] = [];
     const runners: Runners = {
-      raumliste: () => ({ rooms: ['R1'] }),
+      liste: () => ({ list: ['R1'] }),
       flaechengewerke: ({ inputs }) => {
-        got.push(...valuesOf<string>(inputs, 'rooms'));
+        got.push(...valuesOf<string>(inputs, 'list'));
         return { positions: [] };
       },
     };
@@ -147,8 +146,8 @@ describe('plugs of Eingang and Ausgang', () => {
 
 describe('plug names before 768', () => {
   it('a name taken from the other end reads as the kind name; a name given by hand stays', () => {
-    const config = { plugs: [{ kind: 'lv', name: 'LV mit Preisen' }, { kind: 'rooms', name: 'Raumbuch', renamed: true }, { name: 'alt' }] };
-    expect(readPlugs(config)).toEqual([{ kind: 'lv' }, { kind: 'rooms', name: 'Raumbuch', renamed: true }, {}]);
+    const config = { plugs: [{ kind: 'lv', name: 'LV mit Preisen' }, { kind: 'list', name: 'Raumbuch', renamed: true }, { name: 'alt' }] };
+    expect(readPlugs(config)).toEqual([{ kind: 'lv' }, { kind: 'list', name: 'Raumbuch', renamed: true }, {}]);
     const holder = blk('ausgang', 'ausgang', config);
     expect(portSlots(holder, 'in').map((s) => s.label)).toEqual(['LV', 'Raumbuch', null]);
   });
@@ -180,8 +179,9 @@ describe('plugs from the kinds of a file before lvstudio/5', () => {
     };
     const read = plugsFromKinds(old);
     const now = insideOf(read, 'wf-q');
-    // rooms and list are wired inside; lv only outside, from „LV mit Preisen“ and still „LV“.
-    expect(plugsAt(now, 'eingang')).toEqual([{ kind: 'rooms' }, { kind: 'list' }, { kind: 'lv' }]);
+    // list is wired inside (the kind „rooms“ such a file named is gone since KA2, so dropped);
+    // lv only outside, from „LV mit Preisen“ and still „LV“.
+    expect(plugsAt(now, 'eingang')).toEqual([{ kind: 'list' }, { kind: 'lv' }]);
     expect(plugsAt(now, 'ausgang')).toEqual([{ kind: 'positions' }]);
     // Idempotent.
     expect(plugsFromKinds(read)).toBe(read);
@@ -191,16 +191,16 @@ describe('plugs from the kinds of a file before lvstudio/5', () => {
     const w: Workflow = {
       id: 'w',
       name: 'w',
-      blocks: [blk('raumliste', 'raumliste'), blk('fg', 'flaechengewerke'), blk('lv', 'lv')],
+      blocks: [blk('liste', 'liste'), blk('fg', 'flaechengewerke'), blk('lv', 'lv')],
       connections: [
-        { from: 'raumliste', to: 'fg', fromPort: 'rooms', toPort: 'rooms' },
+        { from: 'liste', to: 'fg', fromPort: 'list', toPort: 'list' },
         { from: 'fg', to: 'lv', fromPort: 'positions', toPort: 'positions' },
       ],
     };
     const r = collapse(w, ['fg']);
     if (!r.ok) throw new Error(r.reason);
     const inside = insideOf(r.workflow, r.id);
-    expect(plugsAt(inside, 'eingang')).toEqual([{ kind: 'rooms' }]);
+    expect(plugsAt(inside, 'eingang')).toEqual([{ kind: 'list' }]);
     expect(plugsAt(inside, 'ausgang')).toEqual([{ kind: 'positions' }]);
   });
 });

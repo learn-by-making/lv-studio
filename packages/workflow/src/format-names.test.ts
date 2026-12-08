@@ -40,7 +40,7 @@ function asBefore(w: Workflow): Record<string, unknown> {
 }
 
 function nested(): Workflow {
-  let w = setPosition(defaultWorkflow(), 'raumliste', { x: 0, y: 0 });
+  let w = setPosition(defaultWorkflow(), 'liste', { x: 0, y: 0 });
   w = setPosition(w, 'flaechengewerke', { x: 200, y: 50 });
   w = setPosition(w, 'lv', { x: 400, y: 80 });
   const r = collapse(w, ['flaechengewerke', 'lv']);
@@ -59,15 +59,15 @@ describe('workflow under its old field names (format step)', () => {
     expect(plugsFromKinds(read)).toEqual(readWorkflow(now));
     expect(JSON.stringify(read)).not.toMatch(/"arten"|"positionen"/);
     const node = read.blocks.find((b) => b.definition === 'workflow');
-    expect(node ? definitionOf(node)?.inputs : null).toEqual(['rooms']);
+    expect(node ? definitionOf(node)?.inputs : null).toEqual(['list']);
   });
 
   it('readConnections finds the ports of an Eingang that still says arten', () => {
     const blocks = [
-      { id: 'e', definition: INPUT_NODE_ID, config: { arten: ['rooms'] } },
+      { id: 'e', definition: INPUT_NODE_ID, config: { arten: ['list'] } },
       { id: 'f', definition: 'flaechengewerke', config: {} },
     ];
-    expect(readConnections(blocks, [{ from: 'e', to: 'f' }])).toEqual([{ from: 'e', to: 'f', fromPort: 'rooms', toPort: 'rooms' }]);
+    expect(readConnections(blocks, [{ from: 'e', to: 'f' }])).toEqual([{ from: 'e', to: 'f', fromPort: 'list', toPort: 'list' }]);
   });
 
   it('renames only where the old name is there and the new one is not; other blocks keep their keys', () => {
@@ -79,7 +79,7 @@ describe('workflow under its old field names (format step)', () => {
     const both = { ...now, positionen: { lv: { x: 1, y: 1 } } };
     expect(workflowNamesToEnglish(both).positions).toEqual(now.positions);
     // `arten` of any other block is that block's own setting.
-    const other = { id: 'x', name: 'x', blocks: [{ id: 'r', definition: 'raumliste', config: { arten: ['a'] } }], connections: [] };
+    const other = { id: 'x', name: 'x', blocks: [{ id: 'r', definition: 'liste', config: { arten: ['a'] } }], connections: [] };
     expect(workflowNamesToEnglish(other)).toEqual(other);
     expect(workflowNamesToEnglish(null)).toBe(null);
   });
@@ -87,7 +87,7 @@ describe('workflow under its old field names (format step)', () => {
   it('a module memory with bruecken switches back on as one with bridges', () => {
     let wf = addBlock(defaultWorkflow(), 'leistungsfaecher').workflow;
     wf = { ...wf, connections: [] };
-    wf = connect(wf, 'raumliste', 'flaechengewerke', 'rooms');
+    wf = connect(wf, 'liste', 'flaechengewerke', 'list');
     wf = connect(wf, 'flaechengewerke', 'leistungsfaecher', 'positions');
     wf = connect(wf, 'leistungsfaecher', 'lv', 'positions');
     const off = switchModules(wf, 'leistungsfaecher', false);

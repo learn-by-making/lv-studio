@@ -1,9 +1,9 @@
 /**
- * LV-Studio, Beta: the app is the frame (`apps/frame`), nothing else.
+ * LV-Studio: the app is the frame (`apps/frame`), nothing else.
  *
- * The frame draws full screen, with light/dark in its own top bar. An address that names a layout
- * of the time before the Beta (`?layout=stapel`, …) opens the frame too and says, politely, that this
- * layout is not part of the Beta. The rest of the address (demo, Spur, theme …) goes to the frame.
+ * The frame draws full screen, with light/dark in its own top bar. An address that names another
+ * layout (`?layout=stapel`, …) opens the frame too and says, politely, that this layout is not part
+ * of the Beta. The rest of the address (demo, Spur, theme …) goes to the frame.
  */
 
 import { frameLayout } from '@lv-studio/layout-frame/layout';
@@ -12,7 +12,7 @@ import { FRAME_LAYOUT, type LayoutKey } from './choice.js';
 import { DemoHint } from './demo.js';
 import { T } from './strings.js';
 
-/** Names of the layouts before the Beta, for the note on an address that asks for one. */
+/** Names of the layouts the studio does not host, for the note on an address that asks for one. */
 const OLD_LAYOUTS: Record<string, string> = {
   stapel: T.old.stapel,
   reiter: T.old.reiter,

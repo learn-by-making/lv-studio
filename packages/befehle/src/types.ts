@@ -2,7 +2,7 @@ import type { AiProvenance, AiPath } from '@lv-studio/lv-model';
 import type { JsonSchema } from './schema.js';
 
 /**
- * The command layer (decision 0013, built in 0038).
+ * The command layer.
  *
  * Every function of the app is a named command. The menu, the keyboard, a
  * local model and Claude via MCP all call the same list, through one
@@ -87,9 +87,9 @@ export interface CommandProposal {
   hinweise?: string[];
   /** The command's inputs, so an open proposal can be written to a proposal file and read back. */
   eingaben?: Record<string, unknown>;
-  /** The value when proposed, so the row can say „veraltet" once it has moved on (0039). */
+  /** The value when proposed, so the row can say „veraltet" once it has moved on. */
   bisher?: string;
-  /** The project state the proposal was made against (`LeseKontext.stand()`), 0039. */
+  /** The project state the proposal was made against (`LeseKontext.stand()`). */
   projektStand?: string;
 }
 
@@ -97,7 +97,7 @@ export interface ProposalTarget {
   art: ProposalTargetKind;
   /** OZ, rule key, point id, … */
   ref: string;
-  /** The Spur the target belongs to — a stack has one LV per Spur, so an OZ alone is ambiguous (0039). */
+  /** The Spur the target belongs to — a stack has one LV per Spur, so an OZ alone is ambiguous. */
   spur?: string | null;
 }
 

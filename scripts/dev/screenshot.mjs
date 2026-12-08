@@ -1,8 +1,8 @@
 // Drive headless Chrome over CDP: open a URL, run click steps, take a screenshot.
 // Usage: node scripts/dev/screenshot.mjs <url> <out.png> <step>...
 //   step = "click:<text>" | "sel:<css selector>" | "eval:<js>" | "wait:<ms>"
-// The Chrome profile folder is deleted at the end: every run used to leave a Temp\cdp-* folder behind
-// (300 runs = 43 GB, 08.11.2026).
+// The Chrome profile folder is deleted at the end: otherwise every run leaves a Temp\cdp-* folder behind,
+// and a few hundred runs fill tens of gigabytes.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

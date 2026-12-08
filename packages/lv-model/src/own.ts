@@ -1,6 +1,6 @@
 /**
- * The three levels of settings are called `default · eigene · projekt` (since
- * 05.11.2026). Before, the middle one was „Büro“ and files wrote `'buero'`. Old files must
+ * The three levels of settings are called `default · eigene · projekt`. Older files
+ * call the middle one „Büro“ and write `'buero'`. Those files must
  * open unchanged, so every reader passes what it parsed through here once: the old word
  * becomes the new one, nothing else is touched.
  */

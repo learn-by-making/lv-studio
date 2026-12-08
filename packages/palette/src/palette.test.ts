@@ -67,16 +67,16 @@ const find = (id: string) => (id === FLOORING_ID ? FLOORING : undefined);
 
 afterEach(() => setExtraCatalogue(null));
 
-/** Raumliste → Flächengewerke → Ausgang (positions), plus the own block on rooms. */
+/** Liste → Flächengewerke → Ausgang (positions), plus the own block on the Liste. */
 function withOutput(): Workflow {
   let w = emptyWorkflow('Flächen');
-  w = addBlock(w, 'raumliste').workflow;
+  w = addBlock(w, 'liste').workflow;
   w = addBlock(w, 'flaechengewerke').workflow;
   w = addBlock(w, OUTPUT_NODE_ID, { plugs: [{ kind: 'positions' }] }).workflow;
   w = addBlock(w, FLOORING_ID).workflow;
-  w = connect(w, 'raumliste', 'flaechengewerke');
+  w = connect(w, 'liste', 'flaechengewerke');
   w = connect(w, 'flaechengewerke', OUTPUT_NODE_ID);
-  w = connect(w, 'raumliste', FLOORING_ID, 'rooms');
+  w = connect(w, 'liste', FLOORING_ID, 'list');
   return w;
 }
 
@@ -108,8 +108,8 @@ describe('Format lvstudio-palette/1', () => {
 
   it('a setting locked in the Baukasten travels with the workflow (3b-2), without a format step', () => {
     const w = withOutput();
-    const room = w.blocks.find((b) => b.id === 'raumliste');
-    if (!room) throw new Error('keine Raumliste');
+    const room = w.blocks.find((b) => b.id === 'liste');
+    if (!room) throw new Error('keine Liste');
     room.lockedSettings = ['files', 'name'];
     const e = workflowEntry(emptyPalette(), w, { name: 'Gesperrt', datum: NOW }, find);
     if (!e.ok) throw new Error('nicht in die Palette gelegt');
@@ -118,7 +118,7 @@ describe('Format lvstudio-palette/1', () => {
     const r = readPalette(text);
     if (!r.ok) throw new Error(r.fehler);
     const readResult = r.palette.eintraege[0];
-    const block = readResult?.art === 'workflow' ? readResult.inhalt.workflow.blocks.find((b) => b.id === 'raumliste') : undefined;
+    const block = readResult?.art === 'workflow' ? readResult.inhalt.workflow.blocks.find((b) => b.id === 'liste') : undefined;
     expect(block?.lockedSettings).toEqual(['files', 'name']);
     // A block without a lock is written without the field.
     expect(text.match(/lockedSettings/g)?.length).toBe(1);
@@ -126,7 +126,7 @@ describe('Format lvstudio-palette/1', () => {
 
   it('liest einen Eintrag von vor dem Formatschritt: positionen und die arten des Ausgangs unter den neuen Namen', () => {
     registerOwn([FLOORING]);
-    const w = setPosition(withOutput(), 'raumliste', { x: 10, y: 20 });
+    const w = setPosition(withOutput(), 'liste', { x: 10, y: 20 });
     const e = workflowEntry(emptyPalette(), w, { name: 'Alt', datum: NOW }, find);
     if (!e.ok) throw new Error('kein Eintrag');
     const p = add(emptyPalette(), e.eintrag);
@@ -229,7 +229,7 @@ describe('In die Palette legen', () => {
     const stack = createStack({ name: 'P', template: '2d', trades: ['Bodenbelag', 'Maler'], now: NOW });
     const e = phaseEntry(emptyPalette(), stack, 'lv-erstellung', 'bodenbelag', { name: '', datum: NOW }, find);
     if (!e.ok) throw new Error(e.grund);
-    expect(e.eintrag.name).toBe('LV-Erstellung');
+    expect(e.eintrag.name).toBe('Ausschreibung');
     if (e.eintrag.art !== 'phase') throw new Error('Art');
     const { workflows } = e.eintrag.inhalt;
     const tracks = stack.tracks.filter((s) => s.trade === 'bodenbelag' && workflows.some((w) => w.art === s.phase));
@@ -288,12 +288,12 @@ describe('Aus der Palette einsetzen', () => {
       return out;
     };
     const report = await runWorkflow(r.workflow, {
-      raumliste: on('raumliste', { rooms: [{}] }),
+      liste: on('liste', { list: [{}] }),
       flaechengewerke: on('flaechengewerke', { positions: [{}] }),
       lv: on('lv', { lv: ['LV'] }),
     });
-    expect(ran).toEqual(['raumliste', 'flaechengewerke', 'lv']);
-    expect(report.ran).toEqual(['workflow/raumliste', 'workflow/flaechengewerke', 'workflow/lv']);
+    expect(ran).toEqual(['liste', 'flaechengewerke', 'lv']);
+    expect(report.ran).toEqual(['workflow/liste', 'workflow/flaechengewerke', 'workflow/lv']);
   });
 
   it('vergibt Kennungen neu und benennt, was beim Empfänger nicht passt', () => {
@@ -301,30 +301,30 @@ describe('Aus der Palette einsetzen', () => {
       id: 'x',
       name: 'Fremd',
       blocks: [
-        { id: 'A1', definition: 'raumliste', config: {} },
+        { id: 'A1', definition: 'liste', config: {} },
         { id: 'B7', definition: 'lv', config: {} },
         { id: 'C', definition: 'gibt-es-hier-nicht', config: {} },
       ],
       connections: [
-        { from: 'A1', to: 'B7', fromPort: 'rooms', toPort: 'rooms' },
-        { from: 'A1', to: 'C', fromPort: 'rooms', toPort: 'rooms' },
+        { from: 'A1', to: 'B7', fromPort: 'list', toPort: 'list' },
+        { from: 'A1', to: 'C', fromPort: 'list', toPort: 'list' },
       ],
       positions: { A1: { x: 10, y: 20 }, weg: { x: 1, y: 1 } },
     };
     const r = fitWorkflow(foreign);
-    expect(r.workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'lv', 'gibt-es-hier-nicht']);
+    expect(r.workflow.blocks.map((b) => b.id)).toEqual(['liste', 'lv', 'gibt-es-hier-nicht']);
     expect(r.workflow.connections).toEqual([]);
-    expect(r.workflow.positions).toEqual({ raumliste: { x: 10, y: 20 } });
+    expect(r.workflow.positions).toEqual({ liste: { x: 10, y: 20 } });
     expect(r.meldungen).toHaveLength(3);
     expect(r.meldungen[0]).toContain('„gibt-es-hier-nicht“ (gibt-es-hier-nicht) ist hier nicht im Baukasten');
-    expect(r.meldungen[1]).toContain('Kabel „Raumliste“ → „Leistungsverzeichnis“ (Räume) nicht gelegt');
+    expect(r.meldungen[1]).toContain('Kabel „Liste“ → „Leistungsverzeichnis“ (Liste) nicht gelegt');
     expect(r.meldungen[2]).toContain('Baustein ist im Baukasten nicht bekannt');
   });
 
   it('ein Kabel älterer Dateien ohne Datenart bekommt sie beim Empfänger', () => {
-    const old = { ...defaultWorkflow(), connections: [{ from: 'raumliste', to: 'flaechengewerke' }] } as unknown as Workflow;
+    const old = { ...defaultWorkflow(), connections: [{ from: 'liste', to: 'flaechengewerke' }] } as unknown as Workflow;
     const r = fitWorkflow(old);
-    expect(r.workflow.connections).toEqual([{ from: 'raumliste', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' }]);
+    expect(r.workflow.connections).toEqual([{ from: 'liste', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' }]);
   });
 
   it('ein Workflow mit eigenem Baustein, dessen Definition fehlt: der Baustein bleibt, das Kabel wird benannt', () => {

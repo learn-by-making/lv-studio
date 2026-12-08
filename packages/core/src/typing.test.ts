@@ -130,7 +130,7 @@ describe('typing mode: each value through the single manual-value path', () => {
       date: '2026-11-20T08:00:09.000Z',
       reason,
     });
-    // „Grund / Quelle“ may be empty (2026-11-22): the price is written, it keeps its original.
+    // „Grund / Quelle“ may be empty: the price is written, it keeps its original.
     expect(setPrice(generated(), 14.5, '', 'T')).toHaveProperty('position.manualPrice.original', 9.8);
   });
 });

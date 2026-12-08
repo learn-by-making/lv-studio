@@ -28,13 +28,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asBlockFile } from './block-file.js';
-import { type Design, DesignFrame } from './design.js';
-import { FilingTool } from './filing.js';
+import { type Design, DesignFrame } from './controls/design.js';
+import { FilingTool } from './pages/filing.js';
 import { importFile, type MotorServices, setMotor } from './motor.js';
 import { FolderConnect, FolderLine } from './project-folder.js';
-import { StandSections } from './properties-stands.js';
+import { StandSections } from './dock/properties-stands.js';
 import { saveProject, saveSentence } from './session.js';
-import { BARE } from './test-design.js';
+import { BARE } from './controls/test-design.js';
 import { TEXTS } from './texts.js';
 
 const t = TEXTS.filing.folder;
@@ -106,10 +106,11 @@ async function connectAndLoad(): Promise<SourceStand> {
   return stand;
 }
 
-describe('„Projektordner verbinden“ with the Hinweis', () => {
-  it('names Chrome, Edge and the app; one click connects the open project to the picked folder', async () => {
+describe('„Projektordner verbinden“', () => {
+  it('without a folder shows its sign and „…“ (no paragraph, KB5); one click connects the open project to the picked folder', async () => {
     draw(<FolderConnect />);
-    expect(screen.getByText(t.hint).textContent).toContain('Chrome, Edge und in der App');
+    expect(screen.getByRole('status', { name: t.none }).textContent).toContain('…');
+    expect(screen.queryByText(t.none)).toBeNull();
     expect(document.querySelector('[data-project-folder]')?.getAttribute('data-project-folder')).toBe('kein');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: t.connectLabel }));
@@ -120,11 +121,10 @@ describe('„Projektordner verbinden“ with the Hinweis', () => {
     expect(screen.getByRole('button', { name: t.disconnect })).toBeTruthy();
   });
 
-  it('a browser without the folder picker says so and offers no button, the Hinweis stays', () => {
+  it('a browser without the folder picker says so and offers no button', () => {
     picker(false);
     draw(<FolderConnect />);
     expect(screen.getByText(t.unsupported)).toBeTruthy();
-    expect(screen.getByText(t.hint)).toBeTruthy();
     expect(screen.queryByRole('button', { name: t.connectLabel })).toBeNull();
   });
 });
@@ -254,7 +254,7 @@ describe('the page „Ablage“ shows the folder', () => {
       fireEvent.click(screen.getByRole('button', { name: TEXTS.filing.inProjectFolder }));
     });
     await waitFor(() => expect(messages.some((m) => /in den Ordner geschrieben/.test(m))).toBe(true));
-    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/5');
+    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/7');
     const kept = [...disk.files.keys()].filter((p) => p.startsWith('90_Sicherungen/') && disk.text(p) === 'von Hand hineingelegt');
     expect(kept).toHaveLength(1);
     expect(disk.text('01_Grundlagen/Sonstiges/notiz.txt')).toBe('fremd');
@@ -417,7 +417,7 @@ describe('the one save (session.ts over saveProjectFile)', () => {
     await connectAndLoad();
     const r = await saveProject();
     expect(r).toMatchObject({ where: 'ordner', path: '00_Projekt/projekt.lvstudio' });
-    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/5');
+    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/7');
     expect(saveSentence(r as NonNullable<typeof r>, TEXTS.filing.save)).toMatch(/^Gespeichert im Projektordner „Haus am See“: 00_Projekt\/projekt\.lvstudio/);
   });
 

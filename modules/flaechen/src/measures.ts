@@ -14,11 +14,11 @@
  */
 
 /**
- * `stueck` arrived with the relation positions, and only then.
+ * `stueck` is for the relation positions only.
  *
  * Nothing in the plain surface trades is counted — „Teppich, 12 Stk" is not a
- * thing anyone bills, and the measure would have been an empty option in a
- * dropdown. Working to a door frame is counted, so now it has a subject.
+ * thing anyone bills, and the measure would be an empty option in a
+ * dropdown. Working to a door frame is counted, so there it has a subject.
  */
 export const MEASURE_KEYS = ['flaeche', 'laenge', 'volumen', 'stueck', 'pauschal'] as const;
 export type MeasureKey = (typeof MEASURE_KEYS)[number];

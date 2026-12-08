@@ -10,7 +10,7 @@ import {
   assign,
 } from './index.js';
 
-/** Item 5 of the night run (03.11.2026): the Leitmenge as an own setting per KG. */
+/** The Leitmenge as an own setting per KG. */
 
 function kb() {
   const r = sheetToTable([['KG', 'Bezeichnung', 'Menge', 'Einheit', 'EP', 'Betrag netto [€]'], ['352', 'Beläge', '100', 'm²', '80', '8000']], 'KB', { kopfzeile: 0 });

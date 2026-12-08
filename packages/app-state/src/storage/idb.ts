@@ -7,7 +7,7 @@
  * some browsers) must degrade to "no autosave, no recent list", never crash.
  */
 
-// Kept from growbyneed on purpose: the autosave and the recent list of every
+// The name stays `growbyneed` on purpose: the autosave and the recent list of every
 // existing installation live in this database. A new name would start empty and
 // silently lose them; renaming needs a migration that copies the old one first.
 const DB_NAME = 'growbyneed';

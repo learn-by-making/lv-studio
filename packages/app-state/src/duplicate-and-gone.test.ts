@@ -9,7 +9,7 @@ import { openMarks } from './check-marks.js';
 import { useStore } from './store.js';
 
 /**
- * Package E in the store (2026-11-22): the Prüfmarke „Duplikat“ on a copy goes with the
+ * Duplicates and gone positions in the store: the Prüfmarke „Duplikat“ on a copy goes with the
  * first change through any edit path, and comes back with its undo; „Alle entfallenen Positionen
  * entfernen“ is one undo step with one log line per position, a planner-only command that can
  * first be asked for the count.

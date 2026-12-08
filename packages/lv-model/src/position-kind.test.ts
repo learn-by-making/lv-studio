@@ -32,7 +32,7 @@ import {
 } from './position-kind.js';
 import { type Position, positionKinds } from './schema.js';
 
-/** Positionsarten as an AVA knows them (decision 0047, gbn/11). */
+/** Positionsarten as an AVA knows them. */
 
 function pos(key: string, oz: string, extra: Partial<Position> = {}): Position {
   return {

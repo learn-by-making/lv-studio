@@ -4,7 +4,7 @@ Reihenfolge, keine Termine. Was oben steht, kommt zuerst. Vorschläge und Mitarb
 willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md). Was sich je Version geändert hat, steht in
 [CHANGELOG.md](CHANGELOG.md), warum es so gebaut ist, in [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md).
 
-## Jetzt: Beta 0.1.0
+## Jetzt: Beta 0.2.0
 
 - Eine Offline-Datei `lv-studio.html`, dazu die Helfer `lv-studio-wandler.html` und
   `lv-studio-pdf.html`. Frei unter AGPL-3.0-or-later, eine Fassung für alle.
@@ -12,28 +12,30 @@ willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md). Was sich je Version geänd
 - Mengen aus Raumliste, Tür- und Fensterlisten, Einbauten, Excel-Tabellen und vorhandenen LVs;
   jede Menge bis zum Raum zurückverfolgbar. Prüfungen melden nur, sie ändern nichts.
 - Laden rechnet nicht von selbst; das LV zeigt „nicht aktuell“, bis man aktualisiert.
+- Dateien werden am Eingang eines Workflows geladen und liegen in der Ablage des Projekts.
+- Ein gedrucktes LV aus einer PDF lesen („LV aus PDF lesen“).
+- Vier Skins zur Wahl (Standard, System OS, System MS, Architekt), alle außer System MS mit
+  dunkler Ansicht.
 - Der verknüpfte Projektordner.
 - GAEB X81, X82 und X83 (gegen XSD 3.3 geprüft, in einem AVA-Programm ohne Fehler eingelesen, der
   Rückweg über die OZ geprüft), PDF, Excel, CSV.
-- Bürohaus Lindenhof als Beispiel.
+- Kita Lerchenbühl als Beispiel.
 
-## Als Nächstes: Beta 2
+## Als Nächstes
 
-1. **Alle Bausteine, die in 0.1.0 „in Vorbereitung“ sind:**
-   - Modell: IFC-Ansicht, Modell lesen
-   - Elementlisten: BIM-/IFC-Raumdaten, IFC → Tabelle, Informationsauswertung
-   - Positionen und Texte: Positionen aus Datei, Übernehmen und bewerten, Neutralisieren
+1. **Alle Bausteine, die in 0.2.0 „in Vorbereitung“ sind:**
+   - BIM-Modell: IFC-Ansicht
+   - Listen: Modell → Liste (Räume, Türen oder Bauteile aus dem IFC-Modell)
+   - Positionen und Texte: Übernehmen
    - LV: AVA-Datenaustausch, LV-Morph
    - KI: KI lokal, KI im Browser, Claude über MCP, Langdock. KI schlägt immer nur vor.
    - Preise und Kosten: Preise lesen, In Preisdatenbank übernehmen, Kostengruppen DIN 276
-   - Termine: Termine lesen, Vergabeterminplan
+   - Termine: Vergabeterminplan
    - Prüfen: BIM-Prüfung, LV-Vergleich, Modellvergleich, Normverweise
    - dazu Vergabe und Abrechnung, die Preisdatenbank des Büros, Formblätter und die Palette
 2. **Online-Demo**: LV-Studio im Browser ausprobieren, ohne etwas herunterzuladen.
 3. **Windows-App**: LV-Studio in einem eigenen Fenster.
-4. **Weitere Ansichten**: LV-Studio wahlweise in anderer Gestaltung, umschaltbar; Funktionen bleiben
-   gleich.
-5. **Klarerer Datenfluss**: deutlicher zeigen, welcher Ausgang in welchen Eingang fließt.
+4. **Klarerer Datenfluss**: deutlicher zeigen, welcher Ausgang in welchen Eingang fließt.
 
 ## Danach
 

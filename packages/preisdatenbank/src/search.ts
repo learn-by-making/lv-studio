@@ -14,7 +14,7 @@ import { normalUnit, isIdentifier, searchWords } from './text.js';
 import type { PriceEntry, PriceDatabaseData, PriceSource } from './types.js';
 
 /**
- * Search by logic (0051): words, codes, unit, filters — no AI needed.
+ * Search by logic: words, codes, unit, filters — no AI needed.
  *
  * - Every word of the query must be found (as a word start — from four letters
  *   also inside a compound — in the short or long text, or through one of the

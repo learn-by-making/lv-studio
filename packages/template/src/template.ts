@@ -24,8 +24,8 @@ export const TEMPLATE_VERSION = 'gbn-vorlage/1' as const;
 export const TEMPLATE_MARKER = '# lv-studio-Vorlage';
 
 /**
- * The marker written before LV-Studio was renamed (`# growbyneed-Vorlage · gbn-vorlage/1 · …`).
- * Never written any more; still read, because filled-in templates come back weeks later.
+ * The marker of older templates (`# growbyneed-Vorlage · gbn-vorlage/1 · …`).
+ * Never written; still read, because filled-in templates come back weeks later.
  */
 export const LEGACY_TEMPLATE_MARKER = '# growbyneed-Vorlage';
 

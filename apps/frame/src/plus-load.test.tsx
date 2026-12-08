@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The plus of the top bar loads whole Workflows (step 3 of 23 Nov 2026): from the palette (entries of
- * kind `phase`) and from a palette file. An entry of kind `workflow` (one Station) is not inserted by
- * the plus. A file with an LV-Erstellung into an LV that already has one is refused whole (Q1 a).
+ * The plus of the top bar loads whole Workflows: from the palette (entries of kind `phase`) and
+ * from a palette file. An entry of kind `workflow` (one Station) is not inserted by the plus. A file
+ * with an LV-Erstellung into an LV that already has one is refused whole.
  */
 import { usePalette, useStack } from '@lv-studio/app-state';
-import { closeProject, createTrade, navigate } from '@lv-studio/gemeinsam';
+import { closeProject, createTrade } from '@lv-studio/gemeinsam/app';
+import { navigate } from '@lv-studio/gemeinsam/dock';
 import type { PaletteEntry } from '@lv-studio/palette';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -14,7 +15,7 @@ import { FRAME_START, useFrame } from './design.js';
 import { chooseTrade, FrameLayout } from './layout.js';
 import { T } from './strings.js';
 
-// Written before the Beta's cut: Vergabe, Abrechnung and the palette in the plus. The cut is lifted
+// These tests need Vergabe, Abrechnung and the palette in the plus, so the Beta's cut is lifted
 // here; `beta.test.tsx` checks it on.
 beforeAll(() => setBetaCut(false));
 afterAll(() => setBetaCut(true));
@@ -44,7 +45,8 @@ async function demo() {
 
 const tabNames = () => [...document.querySelectorAll('[data-top-tabs-list] [data-top-tab]')].map((b) => b.querySelector('[data-top-tab-label]')?.textContent);
 const openTab = () => document.querySelector('[data-top-tabs-list] [data-top-tab][aria-selected="true"]')?.querySelector('[data-top-tab-label]')?.textContent ?? null;
-const lvName = () => document.querySelector('[data-frame-lv-name]')?.textContent ?? null;
+/** The LV the bar's Workflows belong to: the VE in the status line. */
+const lvName = () => document.querySelector('[data-status-line] [data-status-place="ve"]')?.textContent?.replace(/^VE /, '') ?? null;
 const tracks = () => useStack.getState().stack?.tracks ?? [];
 const plus = () => document.querySelector('[data-frame-add-workflow-button]') as HTMLElement;
 const notes = () => useFrame.getState().messages.map((m) => m.text).join(' ');
@@ -184,10 +186,11 @@ it('Q1 (a): an LV-Erstellung into an LV that has one is refused whole — said, 
   expect(useStack.getState().stack?.tracks).toBe(stack?.tracks);
 }, 90000);
 
-it('Q2: the button „Offene Punkte“ at the right is gone; the tab „Offene Punkte“ stays', async () => {
+it('Q2: the button „Offene Punkte“ at the right is gone; „Offene Punkte“ stands in the left rail', async () => {
   await demo();
   expect(document.querySelector('[data-frame-open-items]')).toBeNull();
-  expect(tabNames()).toContain('Offene Punkte');
+  expect(tabNames()).not.toContain('Offene Punkte');
+  expect(document.querySelector('[data-rail="left"] [data-rail-item="offene-punkte"]')?.getAttribute('aria-label')).toBe('Offene Punkte');
   expect('openItems' in T.top).toBe(false);
 }, 90000);
 

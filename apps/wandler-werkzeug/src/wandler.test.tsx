@@ -9,7 +9,7 @@ import { App } from './App.js';
 afterEach(cleanup);
 
 /** The files the standalone Wandler loads from `gemeinsam`, and what they import. */
-const TEILE = ['converter-core.tsx', 'design-plain.tsx', 'design-core.tsx', 'download.ts', 'about.tsx', 'error-boundary.tsx'];
+const TEILE = ['pages/converter-core.tsx', 'controls/design-plain.tsx', 'controls/design-core.tsx', 'controls/download.ts', 'controls/about.tsx', 'controls/error-boundary.tsx'];
 const quelle = (datei: string) => readFileSync(join(__dirname, '..', '..', 'gemeinsam', 'src', datei), 'utf8');
 
 describe('eigenständiger Wandler', () => {
@@ -18,7 +18,7 @@ describe('eigenständiger Wandler', () => {
       const s = quelle(datei);
       expect(s, datei).not.toMatch(/from '@lv-studio\/app-state'/);
       // `import type` from design.js is erased; a value import would pull the engine services in.
-      expect(s, datei).not.toMatch(/^import \{[^}]*\} from '\.\/design\.js'/m);
+      expect(s, datei).not.toMatch(/^import \{[^}]*\} from '(?:\.\/|\.\.\/controls\/)design\.js'/m);
     }
   });
 

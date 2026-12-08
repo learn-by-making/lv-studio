@@ -2,7 +2,7 @@ import { ozKey } from './oz-mask.js';
 import { similarity } from './text.js';
 
 /**
- * Pairing two lists of positions (0048 Nr. 5, shared since 0064): the three-way comparison of a
+ * Pairing two lists of positions: the three-way comparison of a
  * returned LV and the Rückimport of offers and orders ask the same question — which position of
  * the file is which of ours — and must not answer it two ways.
  */
@@ -39,7 +39,7 @@ function sim(a: PairSide, b: PairSide): number {
   return similarity(a.kurztext ?? '', b.kurztext ?? '');
 }
 
-/** A side without a short text has said nothing about it — not „a different text“ (0048 Nr. 6). */
+/** A side without a short text has said nothing about it — not „a different text“. */
 function withoutText(a: PairSide): boolean {
   return (a.kurztext ?? '').trim() === '';
 }

@@ -121,7 +121,7 @@ body {
   color: var(--muted);
 }
 
-/* Gemeinsamer Plan-Viewer (0055): Leisten, Fläche, Markups in der Farbe dieses Werkzeugs. */
+/* Gemeinsamer Plan-Viewer: Leisten, Fläche, Markups in der Farbe dieses Werkzeugs. */
 .pw-flaeche { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .pw-flaeche > .pw-leer { margin: 20vh 16px 0; }
 .pw-flaeche > [data-planviewer] { flex: 1 1 0; min-height: 0; }
@@ -195,7 +195,7 @@ main [data-pv-flaeche][data-pv-flaeche='zaehlen'] { cursor: none; }
 [data-pv-flaeche]:focus-visible,
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Die Fehlergrenze (apps/gemeinsam/src/error-boundary.tsx): statt der App nach einem Renderfehler. */
+/* Die Fehlergrenze (apps/gemeinsam/src/controls/error-boundary.tsx): statt der App nach einem Renderfehler. */
 [data-fehlergrenze] { box-sizing: border-box; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; background: var(--bg); color: var(--fg); }
 [data-fehlergrenze-blatt] { box-sizing: border-box; width: 100%; max-width: 560px; padding: 20px 24px; background: var(--kopf); border-radius: 10px; border-left: 3px solid var(--rot); box-shadow: var(--blatt-schatten); }
 [data-fehlergrenze] h1 { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }

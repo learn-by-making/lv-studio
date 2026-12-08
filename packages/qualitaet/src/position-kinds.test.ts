@@ -12,7 +12,7 @@ import {
 } from './index.js';
 import { pos } from './test-helpers.js';
 
-/** The checks and exports of the Positionsarten as an AVA knows them (0047). */
+/** The checks and exports of the Positionsarten as an AVA knows them. */
 
 const choice = (oz: string, group: string, role?: 'grund' | 'alternativ'): Position =>
   pos(oz, `Unterdecke ${oz}`, 'Wahlweise Ausführung.', {

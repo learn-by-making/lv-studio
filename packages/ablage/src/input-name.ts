@@ -1,5 +1,5 @@
 /**
- * The name of a loaded file in the project folder (2026-11-19):
+ * The name of a loaded file in the project folder:
  * a pattern with German placeholders, like the names of result files (`result-name.ts`) and with
  * the same mechanism — an empty placeholder drops out with one separator beside it, the result goes
  * through `pathPart` (ASCII, umlauts transcribed), an unknown placeholder is refused with its reason.

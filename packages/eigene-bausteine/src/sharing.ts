@@ -20,7 +20,7 @@ import {
 } from './format.js';
 import { ingestStatus } from './register.js';
 
-/* ---------------- sharing level in words (0043, „Teilen in drei Stufen") ---------------- */
+/* ---------------- sharing level in words ---------------- */
 
 /** The short label of a level. */
 export const VISIBILITY_TEXT: Readonly<Record<Visibility, string>> = {

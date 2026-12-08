@@ -1,5 +1,5 @@
 /**
- * Die Seiten der App als Katalog (0055): welche Seiten es gibt, welche schon aus
+ * Die Seiten der App als Katalog: welche Seiten es gibt, welche schon aus
  * gemeinsamen Teilen bestehen und wo eine Station des Workflows hinführt — und für Layouts ohne
  * eigene Seiten eine Anordnung der gemeinsamen Teile je Seite (`SharedPage`).
  *
@@ -8,15 +8,15 @@
  * nicht und sagt das, statt sie still wegzulassen; sein Test führt sie als bekannte Lücke.
  *
  * Wo eine Seite liegt (Menüband, Menü, Reiter) und wie sie heißt, ist Sache des Layouts. Gesperrte
- * Seiten gibt es seit Entscheidung 0065 (06.11.2026, ein Build) nicht mehr.
+ * Seiten gibt es nicht: es gibt eine Fassung für alle.
  */
-import { useStack, useStore } from '@lv-studio/app-state';
+import { stationFormatOf, tickedFormats, useStore } from '@lv-studio/app-state';
 import { blockAt } from '@lv-studio/workflow';
 import { type ReactNode, useState } from 'react';
-import { FilingTool } from './filing.js';
-import { KitOverview } from './kit-overview.js';
-import { KitGraph } from './graph.js';
-import { AVA_PARTS, AvaHeader, type AvaPart, AvaPartView } from './ava.js';
+import { FilingTool } from './pages/filing.js';
+import { KitOverview } from './dock/kit-overview.js';
+import { KitGraph } from './dock/graph.js';
+import { AVA_PARTS, AvaHeader, type AvaPart, AvaPartView } from './pages/ava.js';
 import {
   Billing,
   ConstructionMeasurements,
@@ -32,27 +32,29 @@ import {
   BidComparisonMoveHint,
   AwardContract,
   InflowAdoption,
-} from './construction.js';
-import { BimCheck } from './bim.js';
-import { FormSheets } from './form-sheets.js';
-import { useDesign } from './design.js';
-import { AiChat, ProposalList } from './ai.js';
-import type { LvTable } from './lv-table.js';
-import { PositionParts } from './lv-table-parts.js';
+} from './pages/construction.js';
+import { BimCheck } from './pages/bim.js';
+import { FormSheets } from './pages/form-sheets.js';
+import { useDesign } from './controls/design.js';
+import { AiChat, ProposalList } from './pages/ai.js';
+import type { LvTable } from './lv/lv-table.js';
+import { PositionParts } from './lv/lv-table-parts.js';
 import { ensureBlock, inputLoaded } from './motor.js';
-import { AssumptionPage } from './assumptions.js';
-import { PalettePage } from './palette.js';
-import { PlanToolPage } from './plan-page.js';
-import { PositionWindow } from './position-window.js';
-import { EditPhases } from './phases.js';
-import { PostTool } from './post.js';
-import { KeyFigureTable, PriceFanTable } from './costs.js';
-import { EstimateConfirm } from './estimates.js';
-import { PriceDatabase } from './price-database.js';
-import { TemplateLibrary } from './library.js';
-import { AssignQuantitiesPage } from './assign-quantities.js';
-import { ListToLvPage } from './list-to-lv.js';
-import { FoundationsRegisterPage } from './register.js';
+import { AssumptionPage } from './pages/assumptions.js';
+import { PalettePage } from './pages/palette.js';
+import { PlanToolPage } from './pages/plan-page.js';
+import { PositionWindow } from './lv/position-window.js';
+import { EditPhases } from './pages/phases.js';
+import { PostTool } from './pages/post.js';
+import { KeyFigureTable, PriceFanTable } from './pages/costs.js';
+import { EstimateConfirm } from './dock/estimates.js';
+import { PriceDatabase } from './pages/price-database.js';
+import { TemplateLibrary } from './pages/library.js';
+import { AssignQuantitiesPage } from './pages/assign-quantities.js';
+import { ListToLvPage } from './pages/list-to-lv.js';
+import { ListePage } from './pages/liste.js';
+import { PdfLvPage } from './pages/pdf-lv.js';
+import { FoundationsRegisterPage } from './pages/register.js';
 import {
   BidComparisonBids,
   BidComparisonOutput,
@@ -65,7 +67,7 @@ import {
   BidComparisonSums,
   BidComparisonTable,
   BidComparisonRating,
-} from './bid-comparison.js';
+} from './pages/bid-comparison.js';
 import {
   Components,
   CheckRules,
@@ -77,17 +79,18 @@ import {
   SourcesView,
   Services,
   PresetsView,
-} from './project-pages.js';
-import { ItemAnswers, IncorporateItem, ItemList, ItemSnapshots } from './items.js';
-import { SourceValueComparison } from './source-values.js';
-import { navigate } from './frame.js';
-import { ExecutionPart, OutputDispatch, TitleNull, SupportingDocumentPart } from './track-pages.js';
-import { ScheduleTool } from './dates.js';
-import { UndoHistory } from './history.js';
-import { StructureEditor } from './structure.js';
-import { LeadTimePerTrade } from './lead-time.js';
-import { AboutLvStudio } from './about.js';
-import { SingleConverter, ConverterHub } from './converter.js';
+} from './pages/project-pages.js';
+import { goToItem, ItemAnswers, IncorporateItem, ItemList, ItemSnapshots } from './pages/items.js';
+import { SourceValueComparison } from './pages/source-values.js';
+import { navigate } from './dock/frame.js';
+import { ExecutionPart, OutputDispatch, TitleNull, SupportingDocumentPart } from './pages/track-pages.js';
+import { ScheduleTool } from './pages/dates.js';
+import { UndoHistory } from './pages/history.js';
+import { StructureEditor } from './lv/structure.js';
+import { LeadTimePerTrade } from './pages/lead-time.js';
+import { OwnSettings } from './own-settings/own-settings.js';
+import { AboutLvStudio } from './controls/about.js';
+import { SingleConverter, ConverterHub } from './pages/converter.js';
 import { isLvKind, OLD_LV_KINDS } from '@lv-studio/stapel';
 
 export type PageGroup = 'projekt' | 'lv' | 'texte' | 'pruefen' | 'export' | 'vergabe' | 'bau' | 'werkzeug';
@@ -100,8 +103,7 @@ export interface PageEntry {
   /** Aus gemeinsamen Teilen: jedes Layout kann sie zeigen. `false`: noch je Layout. */
   shared: boolean;
   /**
-   * Built after the older layouts were frozen (20 Nov 2026): only the frame offers it. Stapel, Reiter,
-   * Tabelle, Klassisch and Explorer stay as they were, so their page check (`checkPages`) leaves it out.
+   * Only the frame offers it. Stapel and Reiter are frozen and do not offer it.
    */
   frameOnly?: true;
   /**
@@ -113,7 +115,8 @@ export interface PageEntry {
   beta?: false;
 }
 
-export const PAGES: readonly PageEntry[] = [
+// Kept `as const` so the ids stay literals for `PageId`; everyone else reads it as `PAGES`.
+const PAGE_LIST = [
   { id: 'projekt', text: 'Projektdaten', group: 'projekt', shared: true },
   { id: 'phasen', text: 'Phasen bearbeiten: anlegen, umbenennen, umsortieren, entfernen', group: 'projekt', shared: true },
   { id: 'quellen', text: 'Quellen: Raumliste, Türliste, Einbauten, IFC', group: 'lv', shared: true },
@@ -140,12 +143,17 @@ export const PAGES: readonly PageEntry[] = [
   { id: 'bau-rechnungen', text: 'Abrechnung: Rechnungen, Leistungsstand, Kosten', group: 'bau', shared: true, beta: false },
   { id: 'abrechnung', text: 'Werkzeug Abrechnung', group: 'bau', shared: true, beta: false },
   { id: 'preisdatenbank', text: 'Preisdatenbank des Büros', group: 'werkzeug', shared: true, beta: false },
-  // Vorlagenbibliothek and Grundlagenregister, before only on Stapel's pages.
+  // KA2.7: what holds for every project (Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben,
+  // Preisdatenbank), out of the catalogue; each opens its page from here.
+  { id: 'eigene-einstellungen', text: 'Eigene Einstellungen: Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben, Preisdatenbank', group: 'werkzeug', shared: true, frameOnly: true },
+  // Vorlagenbibliothek and Grundlagenregister as shared pages, offered by the frame only.
   { id: 'bibliothek', text: 'Vorlagenbibliothek: Standard-LVs, Positionen und Textbausteine', group: 'texte', shared: true, frameOnly: true },
   { id: 'register', text: 'Grundlagenregister: Pläne und Dokumente mit Plannummer, Index und Prüfvermerk', group: 'projekt', shared: true, frameOnly: true },
-  // Mengen zuordnen and Listen → LV, before without a surface in any layout.
+  // Mengen zuordnen and Listen → LV as shared pages, offered by the frame only.
   { id: 'mengen-zuordnen', text: 'Mengen zuordnen: gerechnete Mengen auf die Positionsliste legen', group: 'lv', shared: true, frameOnly: true },
   { id: 'liste', text: 'Listen → LV: Liste, Zuordnung, Gruppierung, Vorschau', group: 'lv', shared: true, frameOnly: true },
+  { id: 'liste-spalten', text: 'Liste: Listenart, Überschrift und Spalten mit Art und Einheit', group: 'lv', shared: true, frameOnly: true },
+  { id: 'lv-aus-pdf', text: 'LV aus PDF lesen: das gelesene LV und der Bericht des Lesers', group: 'lv', shared: true, frameOnly: true },
   { id: 'auffaecherung', text: 'Preisauffächerung: Referenzpreise je Position', group: 'lv', shared: true },
   { id: 'kennwerte', text: 'Kostenberechnung: Mengen und Preise gegenübergestellt', group: 'pruefen', shared: true },
   { id: 'formblaetter', text: 'Formblätter und Prüfliste', group: 'werkzeug', shared: true, beta: false },
@@ -165,7 +173,7 @@ export const PAGES: readonly PageEntry[] = [
   // The Baukasten: the workflow as a graph (shared part, a click on a node opens
   // its parameters) above the Übersicht, every block by family, added through the one path.
   { id: 'baukasten', text: 'Baukasten: Workflow als Graph mit Parametern je Knoten, alle Bausteine nach Familie (Übersicht)', group: 'projekt', shared: true },
-  // Die Info-Ansicht (0065): Version, Copyright, Lizenz, Quellcode und der Hinweis nach § 7 AGPL.
+  // Die Info-Ansicht: Version, Copyright, Lizenz, Quellcode und der Hinweis nach § 7 AGPL.
   { id: 'ueber', text: 'Über LV-Studio: Version, Lizenz, Quellcode', group: 'projekt', shared: true },
   // Noch je Layout: ein schlankes Layout erreicht sie noch nicht.
   { id: 'eigene-bausteine', text: 'Eigene Bausteine', group: 'projekt', shared: false, beta: false },
@@ -175,7 +183,12 @@ export const PAGES: readonly PageEntry[] = [
   { id: 'gliederung', text: 'Gliederung und LV-Morph', group: 'lv', shared: false },
   { id: 'modulseiten', text: 'Modulseiten des Workflows: Schätzpreise, Rückimport, Abgleich KB, Produkte, Vorlagen, Lese-LV', group: 'lv', shared: false },
   { id: 'm3', text: 'Vergabeterminplan, übergeordnete Bausteine, Register, Formate, Normverweise, Qualität', group: 'projekt', shared: false },
-];
+] as const satisfies readonly PageEntry[];
+
+/** The id of a page in `PAGES`. A surface record's `page` has this type, so a wrong id fails the typecheck. */
+export type PageId = (typeof PAGE_LIST)[number]['id'];
+
+export const PAGES: readonly PageEntry[] = PAGE_LIST;
 
 /** Die Seiten aus gemeinsamen Teilen. */
 export const SHARED_PAGES: readonly PageEntry[] = PAGES.filter((s) => s.shared);
@@ -245,15 +258,6 @@ export interface PageBinding {
 }
 
 /** Eine Position anspringen: über die gemeinsame Navigation, im gezeigten Layout. */
-function toOz(oz: string | undefined, toLv: () => void): boolean {
-  if (!oz) return false;
-  const p = useStore.getState().project?.positions.find((x) => x.oz === oz || x.oz.endsWith(oz));
-  if (!p) return false;
-  toLv();
-  navigate({ kind: 'position', key: p.key });
-  return true;
-}
-
 function AvaPage({ toLv }: { toLv: () => void }) {
   const { ui, texts } = useDesign();
   const [part, setPart] = useState<AvaPart>('versand');
@@ -326,12 +330,7 @@ function contentOf(
     case 'titel':
       return <TitleNull toLv={a.toLv} />;
     case 'punkte': {
-      const to = (p: { oz?: string; track: string | null }) => {
-        if (toOz(p.oz, a.toLv)) return;
-        if (p.oz) services.reportMessage(ozMissing(p.oz));
-        const track = useStack.getState().stack?.tracks.find((x) => x.id === p.track);
-        if (track) navigate({ kind: 'workflow', phase: track.phase, track: track.id, trade: track.trade ?? null, station: null });
-      };
+      const to = (p: { oz?: string; track: string | null }) => goToItem(p, a.toLv, (oz) => services.reportMessage(ozMissing(oz)));
       return (
         <>
           <ItemList toItem={to} />
@@ -344,8 +343,8 @@ function contentOf(
     case 'export':
       return (
         <>
-          {/* The station „PDF schreiben“ starts on PDF, „GAEB schreiben“ on X83. */}
-          <ExportView key={a.block ?? ''} initial={a.block && blockAt(useStore.getState().workflow, a.block)?.definition === 'pdf-schreiben' ? 'pdf' : undefined} />
+          {/* The station of „LV ausgeben“ starts on its first ticked format the station writes. */}
+          <ExportView key={a.block ?? ''} initial={exportStart(a.block)} />
           <OutputDispatch />
         </>
       );
@@ -414,6 +413,8 @@ function contentOf(
       return <Billing />;
     case 'preisdatenbank':
       return <PriceDatabase />;
+    case 'eigene-einstellungen':
+      return <OwnSettings />;
     case 'bibliothek':
       return <TemplateLibrary {...(a.block ? { block: a.block } : {})} />;
     case 'register':
@@ -422,6 +423,10 @@ function contentOf(
       return <AssignQuantitiesPage {...(a.block ? { block: a.block } : {})} />;
     case 'liste':
       return <ListToLvPage {...(a.block ? { block: a.block } : {})} />;
+    case 'liste-spalten':
+      return <ListePage {...(a.block ? { block: a.block } : {})} />;
+    case 'lv-aus-pdf':
+      return <PdfLvPage {...(a.block ? { block: a.block } : {})} />;
     case 'auffaecherung':
       return (
         <>
@@ -505,4 +510,11 @@ export function SharedPage(a: PageBinding) {
   };
   const content = contentOf(a, changeLongText, services, project, texts.lvTable.parts.ozNotInLv);
   return <div data-seite={a.id}>{content}</div>;
+}
+
+/** The format the Export-Station starts on when „LV ausgeben“ opened it: its first ticked one the station writes. */
+function exportStart(blockId: string | undefined): ReturnType<typeof stationFormatOf> {
+  const block = blockId ? blockAt(useStore.getState().workflow, blockId) : undefined;
+  if (block?.definition !== 'lv-ausgeben') return undefined;
+  return tickedFormats(block.config).map(stationFormatOf).find((f) => f !== undefined);
 }

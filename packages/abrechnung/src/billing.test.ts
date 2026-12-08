@@ -141,7 +141,7 @@ describe('Aufmaßprüfung, Nachtrag, Rechnung, Kostenverfolgung', () => {
   });
 
   it('reports Mehrmengen outside the band, unmeasured and foreign positions — and changes nothing', () => {
-    // The planner's value (empty in the default settings, 0063).
+    // The planner's value (empty in the default settings).
     const p = checkMeasurement(AGREEMENT, [measurement], { value: 10, source: 'planer', confirmed: false });
     expect(p.zeilen.map((z) => [z.oz, z.befund])).toEqual([
       ['1.01.0010', 'mehrmenge'],

@@ -22,7 +22,7 @@ import type {
 import { type Section, isForward, splitQuote } from './quote.js';
 
 /**
- * The sorting: one mail → proposals (decision 0036).
+ * The sorting: one mail → proposals.
  *
  * Order of precedence inside the new text of a mail, per block (paragraph or
  * list item): an answer to a point wins over everything; otherwise, per

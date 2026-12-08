@@ -18,7 +18,8 @@
  *
  * `packages/gaeb`'s reader does not keep these elements, and `Position` has no
  * field for them, so references live beside the LV, keyed by position key
- * (`StlbVerweise`). Both are listed in decision 0033 as „should move".
+ * (`StlbVerweise`). Both belong elsewhere: a `Position.stlb` field (with a format bump
+ * and migration) and reading in `packages/gaeb`.
  */
 
 import type { ImportedLv } from '@lv-studio/gaeb';

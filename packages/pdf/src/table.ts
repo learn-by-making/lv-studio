@@ -2,7 +2,7 @@ import { type DocumentInfo, PAGE_HEIGHT, PAGE_WIDTH, Page, render } from './docu
 import { textWidth, toWinAnsi, wrap } from './metrics.js';
 
 /**
- * Any table as a clean A4 PDF (0042) — the generic sibling of the LV writer.
+ * Any table as a clean A4 PDF — the generic sibling of the LV writer.
  *
  * Portrait or landscape, the header row repeated on every page, „Seite n von
  * m" in the footer. Column widths are measured with the Helvetica metrics

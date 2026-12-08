@@ -3,9 +3,9 @@ import { lvStale, refreshAll, useStore } from '@lv-studio/app-state';
 import { cleanup, render } from '@testing-library/react';
 import { defaultWorkflow, setPosition, collapse } from '@lv-studio/workflow';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DesignFrame } from './design.js';
+import { DesignFrame } from './controls/design.js';
 import { importFile, loadIntoBlock, loadWorkflowFile, type MotorServices, setMotor, setRoomMapping, workflowFile } from './motor.js';
-import { BARE } from './test-design.js';
+import { BARE } from './controls/test-design.js';
 
 afterEach(() => cleanup());
 
@@ -47,7 +47,7 @@ describe('the workflow file (0058)', () => {
     expect(await loadWorkflowFile(file)).toBeNull();
     const w = useStore.getState().workflow;
     expect(w.positions).toEqual({ lv: { x: 500, y: 60 } });
-    expect(w.blocks.map((b) => b.id)).toEqual(['raumliste', 'workflow', 'lv']);
+    expect(w.blocks.map((b) => b.id)).toEqual(['liste', 'workflow', 'lv']);
     expect(w.connections).toEqual(r.workflow.connections);
     expect(w.blocks[1]?.config).toEqual(r.workflow.blocks[1]?.config);
   });
@@ -65,9 +65,9 @@ describe('loading does not recalculate', () => {
     });
     st().newProject();
     await importFile(new File([ROOMS], 'Raumliste.csv'), 'raumliste');
-    // The first room list of an empty project makes no LV.
+    // The first room list of an empty project makes no LV; the „Liste“ of Räume that reads it runs.
     expect(st().project?.positions).toEqual([]);
-    expect(st().runReport?.ran).toEqual(['raumliste']);
+    expect(st().runReport?.ran).toEqual(['liste']);
     await refreshAll();
     const lv = structuredClone(st().project?.positions);
     expect(lv?.length).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ describe('loading does not recalculate', () => {
     await refreshAll();
     const lv2 = structuredClone(st().project?.positions);
 
-    const id = await loadIntoBlock('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung A' });
+    const id = await loadIntoBlock('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung A' });
     expect(st().runReport?.ran.filter((rid) => !st().runReport?.reused?.includes(rid))).toEqual([id]);
     expect(st().project?.positions).toEqual(lv2);
     expect(recalculated).toBe(0);

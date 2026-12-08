@@ -7,6 +7,7 @@
     { "path": "../core" },
     { "path": "../stapel" },
     { "path": "../kosten" },
-    { "path": "../rueckimport" }
+    { "path": "../rueckimport" },
+    { "path": "../gaeb" }
   ]
 }

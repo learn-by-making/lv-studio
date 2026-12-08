@@ -1,6 +1,6 @@
 # Was geprüft ist
 
-Stand 0.1.0.
+Stand 0.2.0.
 
 ## Mengen
 
@@ -38,5 +38,7 @@ Grenzen:
 - Der Rückweg: aus der AVA exportierte LVs mit Preisen (X82, X84) liest LV-Studio wieder ein und
   ordnet die Positionen über die OZ zu.
 - Eine fehlende Menge geht ohne `<Qty>` hinaus, nie als 0; die App warnt vorher.
+- Ein LV aus „LV aus PDF lesen“ mit einer Position ohne Menge und Einheit geht mit leerer Einheit
+  hinaus. Geprüft ist es gegen die Strukturprüfung der App, nicht gegen das XSD.
 
 Offene Fachfragen stehen in [open-questions-gaeb.md](open-questions-gaeb.md).

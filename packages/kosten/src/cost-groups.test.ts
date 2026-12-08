@@ -232,6 +232,9 @@ describe('Kostengruppen DIN 276', () => {
     expect(r.bericht.some((m) => m.text.includes('2 Position(en) ohne Kostengruppe'))).toBe(true);
     const column = costGroupColumnTable(r);
     expect(column.zeilen[1]).toMatchObject({ kg: null, herkunft: null, quelle: null });
+    // GP is Menge × EP; without a quantity it stays empty, never 0.
+    expect(column.zeilen[0]).toMatchObject({ oz: '01.0010', gp: 4000 });
+    expect(column.zeilen[1]?.gp).toBeNull();
     const sums = costGroupSumTable(r);
     expect(sums.zeilen).toEqual([]);
     expect(sums.hinweise[0]).toBe('2 Position(en) ohne KG — in keiner Summe.');

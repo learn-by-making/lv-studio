@@ -3,7 +3,7 @@
  * Regenerate THIRD-PARTY-LICENSES.md from node_modules: every package that ends
  * up in the app build, with version and licence; and THIRD-PARTY-NOTICES.txt, the full
  * licence text of each of them (shipped in every release ZIP and shown in „Über“,
- * apps/gemeinsam/src/about.tsx).
+ * apps/gemeinsam/src/controls/about.tsx).
  *
  *   node scripts/lizenzen.mjs            write both files
  *   node scripts/lizenzen.mjs --pruefen  only check: exit 1 if a file is out of date,
@@ -60,7 +60,7 @@ SOFTWARE.
 `;
 
 /**
- * Licences that may be combined with LV-Studio's licence, AGPL-3.0-or-later (decision 0065),
+ * Licences that may be combined with LV-Studio's licence, AGPL-3.0-or-later,
  * and shipped in one file. Apache-2.0, MIT, BSD and ISC are compatible with (A)GPL-3.0. Anything
  * else is listed as „prüfen" and makes --pruefen fail: a new dependency under an unknown or
  * other copyleft licence (GPL-2.0-only, for one, is not compatible) needs a person's look,
@@ -191,8 +191,9 @@ const zeilen = [
     ? `${liste.length} Pakete, alle mit einer Lizenz, die mit ${PROJEKTLIZENZ} verträglich ist.`
     : `${liste.length} Pakete; **${problem.length} mit einer Lizenz, die eine Person prüfen muss**: ${problem.map((p) => p.name).join(', ')}.`,
   '',
-  'Die Schriften Inter und Inter Tight (`@fontsource/inter`, `@fontsource/inter-tight`) stehen unter',
-  'der SIL Open Font License 1.1. Sie werden in die App-Datei eingebettet; die OFL erlaubt das,',
+  'Die Schriften Inter, Inter Tight, IBM Plex Sans Condensed und IBM Plex Mono (`@fontsource/inter`,',
+  '`@fontsource/inter-tight`, `@fontsource/ibm-plex-sans-condensed`, `@fontsource/ibm-plex-mono`) stehen',
+  'unter der SIL Open Font License 1.1. Sie werden in die App-Datei eingebettet; die OFL erlaubt das,',
   'solange die Schriften nicht allein verkauft werden und Copyright-Hinweis und Lizenztext jeder',
   'Kopie beiliegen.',
   '',

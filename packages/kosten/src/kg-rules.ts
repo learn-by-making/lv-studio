@@ -1,13 +1,12 @@
 import { readCostGroups } from './cost-calculation.js';
 
 /**
- * Kostengruppen rules per model component (0054, J 28 Oct: „Die Tabelle lernt Bedingungen
- * (Bauteiltyp, außen/innen, tragend), und die Regeln aus bauablauf-4d kommen als gekennzeichnete
- * Beispieldatei dazu").
+ * Kostengruppen rules per model component. The rules of bauablauf-4d come as an example file
+ * that is marked as such.
  *
- * The planner's IFC class → KG table (0034) gains three optional conditions: the
+ * The planner's IFC class → KG table has three optional conditions: the
  * `PredefinedType`, outside/inside (`Pset_*Common.IsExternal`) and load-bearing
- * (`Pset_*Common.LoadBearing`). The table still ships **empty**: whether a wall is 331 or 341 is
+ * (`Pset_*Common.LoadBearing`). The table ships **empty**: whether a wall is 331 or 341 is
  * the office's call, not a fact of the class.
  *
  * Matching one component:

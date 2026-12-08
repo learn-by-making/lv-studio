@@ -4,6 +4,7 @@ export * from './catalogue.js';
 export * from './pdf-lv.js';
 export * from './check-report.js';
 export * from './table.js';
+export * from './liste.js';
 export * from './table-pdf.js';
 export * from './number-text.js';
 export * from './types.js';

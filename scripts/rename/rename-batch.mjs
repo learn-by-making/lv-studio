@@ -4,9 +4,9 @@
 //
 // The map: package, names, members, membersIn, typeMembers, keysIn, files (see docs/renaming.md).
 // `typeMembers` also names Zod schemas: the keys of a `z.object({ … })` assigned to that variable.
-// Why a batch: the first tool (rename.mjs, removed) renamed one declaration at a time, which rewrote files under
-// the language service; positions went stale and large packages got wrong identifiers renamed
-// (getState → loadedProject, Map → input). Here every rename location is asked of the language
+// Why a batch: renaming one declaration at a time rewrites files under the language service;
+// positions go stale and in large packages wrong identifiers get renamed (getState → loadedProject,
+// Map → input). Here every rename location is asked of the language
 // service on the UNTOUCHED project first, every location is checked to still read the old name,
 // and then each file is edited once, from its end to its start. Nothing can shift.
 //

@@ -90,7 +90,7 @@ const TYPE_ATTRIBUTES: Record<string, AttributeField[]> = {
   IFCPIPESEGMENT: [ELEMENT_TAG_AT_7, PREDEFINED_TYPE_AT_8],
   IFCCABLECARRIERSEGMENT: [ELEMENT_TAG_AT_7, PREDEFINED_TYPE_AT_8],
   IFCFIRESUPPRESSIONTERMINAL: [ELEMENT_TAG_AT_7, PREDEFINED_TYPE_AT_8],
-  // Walls, slabs, beams and columns (0054, for the KG rules): IFC4 has `PredefinedType` at 8. In
+  // Walls, slabs, beams and columns (for the KG rules): IFC4 has `PredefinedType` at 8. In
   // IFC2x3 IfcSlab has it at 8 too; IfcWall, IfcWallStandardCase, IfcBeam and IfcColumn have no
   // attribute 8, so nothing is read there — the rule then says „Bauteiltyp fehlt".
   IFCWALL: [ELEMENT_TAG_AT_7, PREDEFINED_TYPE_AT_8],
@@ -214,8 +214,8 @@ export function elementTypes(
   model: SpfModel,
   options: {
     /**
-     * Also list objects whose GlobalId is not 22 characters long (decision
-     * 0024). Off by default so existing callers keep their answer; such
+     * Also list objects whose GlobalId is not 22 characters long. Off by
+     * default so existing callers keep their answer; such
      * objects are named by `globalIdIssues()` either way.
      */
     acceptInvalidGlobalId?: boolean;
@@ -255,7 +255,7 @@ export interface ElementRead {
   values: Map<string, string>;
   /**
    * Set when the element's GlobalId is not a valid IFC GUID: „GlobalId
-   * ungültig (23 statt 22 Zeichen)". The element is still read (decision 0024).
+   * ungültig (23 statt 22 Zeichen)". The element is still read.
    */
   globalIdIssue?: string;
 }

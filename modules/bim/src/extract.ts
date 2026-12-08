@@ -504,7 +504,7 @@ export function extractRoomData(ifcText: string, fileName: string): RoomDataFile
 
 /**
  * Warnings about the model itself rather than its rooms: GlobalIds that are
- * not 22 characters long (the objects are still read, decision 0024) and
+ * not 22 characters long (the objects are still read) and
  * properties of a kind this reader does not read. Both are named, never
  * silently dropped or turned into a value.
  */
@@ -533,7 +533,7 @@ export function modelWarnings(
     warnings.push({
       kind: 'unreadProperty',
       text: `${keys.length} Eigenschaft(en) nicht gelesen`,
-      hint: `${keys.slice(0, 6).join(', ')}${keys.length > 6 ? ' …' : ''}. Diese Werte fehlen in Raum- und Elementlisten; sie werden nicht geraten.`,
+      hint: `${keys.slice(0, 6).join(', ')}${keys.length > 6 ? ' …' : ''}. Diese Werte fehlen in den Listen der Räume und Bauteile; sie werden nicht geraten.`,
     });
   }
   return warnings;

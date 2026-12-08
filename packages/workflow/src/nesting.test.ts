@@ -31,11 +31,11 @@ import {
   readWorkflow,
 } from './workflow.js';
 
-/** Nesting (0058): a Workflow node with an Eingang and an Ausgang inside. */
+/** Nesting: a Workflow node with an Eingang and an Ausgang inside. */
 
 const RUNNERS: Runners = {
-  raumliste: ({ instance }) => ({ rooms: [`${instance.id}`] }),
-  flaechengewerke: ({ inputs }) => ({ positions: [`aus(${valuesOf<string>(inputs, 'rooms').join('+')})`] }),
+  liste: ({ instance }) => ({ list: [`${instance.id}`] }),
+  flaechengewerke: ({ inputs }) => ({ positions: [`aus(${valuesOf<string>(inputs, 'list').join('+')})`] }),
   lv: ({ inputs }) => ({ lv: [`lv(${valuesOf<string>(inputs, 'positions').join('+')})`] }),
 };
 
@@ -63,14 +63,14 @@ describe('zusammenklappen', () => {
   it('puts the selection into one node; wires crossing the edge go through Eingang and Ausgang', () => {
     const { workflow, id } = collapsed(defaultWorkflow(), ['flaechengewerke'], 'Flächen');
     expect(id).toBe('workflow');
-    expect(workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'workflow', 'lv']);
-    expect(sorted(workflow).connections).toEqual(['raumliste>workflow:rooms', 'workflow>lv:positions']);
+    expect(workflow.blocks.map((b) => b.id)).toEqual(['liste', 'workflow', 'lv']);
+    expect(sorted(workflow).connections).toEqual(['liste>workflow:list', 'workflow>lv:positions']);
     const node = workflow.blocks[1];
     expect(node?.label).toBe('Flächen');
     const inside = node ? innerWorkflow(node) : null;
     expect(sorted(inside as Workflow)).toEqual({
       blocks: ['ausgang', 'eingang', 'flaechengewerke'],
-      connections: ['eingang>flaechengewerke:rooms', 'flaechengewerke>ausgang:positions'],
+      connections: ['eingang>flaechengewerke:list', 'flaechengewerke>ausgang:positions'],
     });
   });
 
@@ -78,44 +78,44 @@ describe('zusammenklappen', () => {
     const { workflow } = collapsed(defaultWorkflow(), ['flaechengewerke']);
     const node = workflow.blocks.find((b) => b.id === 'workflow');
     const def = node ? definitionOf(node) : undefined;
-    expect(def?.inputs).toEqual(['rooms']);
+    expect(def?.inputs).toEqual(['list']);
     expect(def?.outputs).toEqual(['positions']);
-    expect(connectionProblem(workflow, 'raumliste', 'workflow')).toBe('Diese Verbindung besteht bereits.');
-    expect(connectionProblem(workflow, 'lv', 'workflow')).toBe('„Leistungsverzeichnis“ liefert LV, „Workflow“ erwartet Räume.');
+    expect(connectionProblem(workflow, 'liste', 'workflow')).toBe('Diese Verbindung besteht bereits.');
+    expect(connectionProblem(workflow, 'lv', 'workflow')).toBe('„Leistungsverzeichnis“ liefert LV, „Workflow“ erwartet Liste.');
   });
 
   it('is refused with a reason: empty, unknown block, a loop through a block left outside', () => {
     const w = defaultWorkflow();
     expect(collapse(w, [])).toEqual({ ok: false, reason: 'Keine Bausteine ausgewählt.' });
     expect(collapse(w, ['gibtsnicht'])).toMatchObject({ ok: false });
-    const cycle = collapse(w, ['raumliste', 'lv']);
+    const cycle = collapse(w, ['liste', 'lv']);
     expect(cycle.ok).toBe(false);
     if (!cycle.ok) expect(cycle.reason).toMatch(/Kreis/);
   });
 
   it('refuses where one port would merge what two blocks received apart', () => {
     // Two room lists feed two generators, each its own: as one node both would get both lists.
-    const w = build(['raumliste', 'raumliste', 'flaechengewerke', 'flaechengewerke'], [
-      ['raumliste', 'flaechengewerke'],
-      ['raumliste-2', 'flaechengewerke-2'],
+    const w = build(['liste', 'liste', 'flaechengewerke', 'flaechengewerke'], [
+      ['liste', 'flaechengewerke'],
+      ['liste-2', 'flaechengewerke-2'],
     ]);
     const r = collapse(w, ['flaechengewerke', 'flaechengewerke-2']);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/Räume aus verschiedenen Bausteinen/);
+    if (!r.ok) expect(r.reason).toMatch(/Liste aus verschiedenen Bausteinen/);
     // The same two lists into both: nothing would change, so it is allowed.
-    const both = connect(connect(w, 'raumliste', 'flaechengewerke-2'), 'raumliste-2', 'flaechengewerke');
+    const both = connect(connect(w, 'liste', 'flaechengewerke-2'), 'liste-2', 'flaechengewerke');
     expect(collapse(both, ['flaechengewerke', 'flaechengewerke-2']).ok).toBe(true);
   });
 });
 
 describe('aufklappen', () => {
   it('undoes zusammenklappen', () => {
-    const before = build(['raumliste', 'raumliste', 'flaechengewerke', 'lv'], [
-      ['raumliste', 'flaechengewerke'],
-      ['raumliste-2', 'flaechengewerke'],
+    const before = build(['liste', 'liste', 'flaechengewerke', 'lv'], [
+      ['liste', 'flaechengewerke'],
+      ['liste-2', 'flaechengewerke'],
       ['flaechengewerke', 'lv'],
     ]);
-    for (const selection of [['flaechengewerke'], ['raumliste', 'raumliste-2'], ['flaechengewerke', 'lv'], ['raumliste', 'flaechengewerke', 'lv']]) {
+    for (const selection of [['flaechengewerke'], ['liste', 'liste-2'], ['flaechengewerke', 'lv'], ['liste', 'flaechengewerke', 'lv']]) {
       const { workflow, id } = collapsed(before, selection);
       const r = expand(workflow, id);
       expect(r.ok).toBe(true);
@@ -129,8 +129,8 @@ describe('aufklappen', () => {
     const r = expand(withSecond, 'workflow');
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.workflow.blocks.map((b) => b.id).sort()).toEqual(['flaechengewerke', 'flaechengewerke-2', 'lv', 'raumliste']);
-      expect(r.workflow.connections.map((c) => `${c.from}>${c.to}`).sort()).toEqual(['flaechengewerke-2>lv', 'raumliste>flaechengewerke-2']);
+      expect(r.workflow.blocks.map((b) => b.id).sort()).toEqual(['flaechengewerke', 'flaechengewerke-2', 'liste', 'lv']);
+      expect(r.workflow.connections.map((c) => `${c.from}>${c.to}`).sort()).toEqual(['flaechengewerke-2>lv', 'liste>flaechengewerke-2']);
     }
   });
 
@@ -145,17 +145,17 @@ describe('running a nested workflow', () => {
     const { workflow } = collapsed(defaultWorkflow(), ['flaechengewerke'], 'Flächen');
     const report = await runWorkflow(workflow, RUNNERS);
     expect(collect(report, 'lv')).toEqual(collect(flat, 'lv'));
-    expect(report.ran).toEqual(['raumliste', 'workflow/flaechengewerke', 'lv']);
+    expect(report.ran).toEqual(['liste', 'workflow/flaechengewerke', 'lv']);
     expect(runSummary(report)).toBe('3 Bausteine ausgeführt');
   });
 
   it('runs two levels deep', async () => {
     const one = collapsed(defaultWorkflow(), ['flaechengewerke', 'lv'], 'Innen');
-    const two = collapsed(one.workflow, ['raumliste', 'workflow'], 'Außen');
+    const two = collapsed(one.workflow, ['liste', 'workflow'], 'Außen');
     const report = await runWorkflow(two.workflow, RUNNERS);
     // A runner inside sees the block under its own id, so what it holds stays with it.
-    expect(collect(report, 'lv')).toEqual(['lv(aus(raumliste))']);
-    expect(report.ran).toEqual(['workflow/raumliste', 'workflow/workflow/flaechengewerke', 'workflow/workflow/lv']);
+    expect(collect(report, 'lv')).toEqual(['lv(aus(liste))']);
+    expect(report.ran).toEqual(['workflow/liste', 'workflow/workflow/flaechengewerke', 'workflow/workflow/lv']);
   });
 
   it('a block inside that fails is named with the path, and what waits on the node is blocked by it', async () => {
@@ -176,12 +176,12 @@ describe('running a nested workflow', () => {
     const { workflow } = collapsed(defaultWorkflow(), ['flaechengewerke'], 'Flächen');
     const report = await runWorkflow(workflow, {
       ...RUNNERS,
-      raumliste: () => {
+      liste: () => {
         throw new Error('Datei fehlt.');
       },
     });
     expect(report.skipped.map((s) => [s.id, s.upstream])).toEqual([
-      ['raumliste', false],
+      ['liste', false],
       ['workflow/flaechengewerke', true],
       ['lv', true],
     ]);
@@ -191,7 +191,7 @@ describe('running a nested workflow', () => {
 describe('levels', () => {
   it('follows a path into nodes, cuts a stale one, and changes one level without touching the others', () => {
     const one = collapsed(defaultWorkflow(), ['flaechengewerke', 'lv'], 'Innen');
-    const two = collapsed(one.workflow, ['raumliste', 'workflow'], 'Außen');
+    const two = collapsed(one.workflow, ['liste', 'workflow'], 'Außen');
     const w = two.workflow;
     expect(validPath(w, ['workflow', 'workflow', 'lv'])).toEqual(['workflow', 'workflow']);
     expect(validPath(w, ['weg'])).toEqual([]);
@@ -210,24 +210,24 @@ describe('positions', () => {
     let w = setPosition(defaultWorkflow(), 'lv', { x: 400.4, y: -20 });
     expect(w.positions).toEqual({ lv: { x: 400, y: 0 } });
     expect(setPosition(w, 'gibtsnicht', { x: 1, y: 1 })).toBe(w);
-    w = setPosition(w, 'raumliste', { x: 10, y: 20 });
-    expect(removeBlock(w, 'lv').positions).toEqual({ raumliste: { x: 10, y: 20 } });
-    const parsed = readWorkflow({ ...w, positions: { lv: { x: 1, y: 2 }, weg: { x: 1, y: 1 }, raumliste: { x: 'a', y: 1 } } });
+    w = setPosition(w, 'liste', { x: 10, y: 20 });
+    expect(removeBlock(w, 'lv').positions).toEqual({ liste: { x: 10, y: 20 } });
+    const parsed = readWorkflow({ ...w, positions: { lv: { x: 1, y: 2 }, weg: { x: 1, y: 1 }, liste: { x: 'a', y: 1 } } });
     expect(parsed.positions).toEqual({ lv: { x: 1, y: 2 } });
     expect('positions' in readWorkflow({ ...w, positions: 'kaputt' })).toBe(false);
   });
 
   it('collapsing keeps the arrangement inside; expanding puts it back where the node sits', () => {
-    let w = setPosition(defaultWorkflow(), 'raumliste', { x: 0, y: 0 });
+    let w = setPosition(defaultWorkflow(), 'liste', { x: 0, y: 0 });
     w = setPosition(w, 'flaechengewerke', { x: 200, y: 50 });
     w = setPosition(w, 'lv', { x: 400, y: 80 });
     const { workflow, id } = collapsed(w, ['flaechengewerke', 'lv']);
-    expect(workflow.positions).toEqual({ raumliste: { x: 0, y: 0 }, workflow: { x: 200, y: 50 } });
+    expect(workflow.positions).toEqual({ liste: { x: 0, y: 0 }, workflow: { x: 200, y: 50 } });
     const node = workflow.blocks.find((b) => b.id === id);
     expect(node ? innerWorkflow(node)?.positions : null).toEqual({ flaechengewerke: { x: 200, y: 50 }, lv: { x: 400, y: 80 } });
     const shifted = setPosition(workflow, id, { x: 300, y: 300 });
     const r = expand(shifted, id);
-    expect(r.ok && r.workflow.positions).toEqual({ raumliste: { x: 0, y: 0 }, flaechengewerke: { x: 300, y: 300 }, lv: { x: 500, y: 330 } });
+    expect(r.ok && r.workflow.positions).toEqual({ liste: { x: 0, y: 0 }, flaechengewerke: { x: 300, y: 300 }, lv: { x: 500, y: 330 } });
   });
 });
 
@@ -248,16 +248,16 @@ describe('reading, issues and families', () => {
   });
 
   it('issues inside a node carry the path', () => {
-    const { workflow } = collapsed(build(['raumliste', 'mengencheck', 'lv'], [['raumliste', 'lv']]), ['mengencheck']);
+    const { workflow } = collapsed(build(['liste', 'mengencheck', 'lv'], [['liste', 'lv']]), ['mengencheck']);
     const inside = workflowIssues(workflow).filter((i) => i.blockId?.startsWith('workflow/'));
     expect(inside.map((i) => i.blockId)).toContain('workflow/mengencheck');
     expect(inside[0]?.text).toMatch(/^In „Workflow“: /);
   });
 
-  it('the node and its Eingang and Ausgang are in family WFL, outside the catalogue to pick from', () => {
-    expect(classificationOf('workflow')).toEqual({ family: 'WFL', role: 'behaelter' });
-    expect(classificationOf('eingang')?.family).toBe('WFL');
-    expect(classificationOf('ausgang')?.family).toBe('WFL');
+  it('the node and its Eingang and Ausgang are Strukturbausteine of no family, outside the catalogue to pick from', () => {
+    expect(classificationOf('workflow')).toEqual({ family: null, role: 'struktur' });
+    expect(classificationOf('eingang')?.family).toBeNull();
+    expect(classificationOf('ausgang')?.family).toBeNull();
   });
 });
 
@@ -271,7 +271,7 @@ describe('Anschlüsse von innen ergänzen (D3 Rest)', () => {
     expect(r.id).toBe('eingang');
     const w = changeWorkflowAtPath(start, ['workflow'], () => r.workflow);
     const node = w.blocks.find((b) => b.id === 'workflow');
-    expect(node && definitionOf(node)?.inputs).toEqual(['rooms', 'text']);
+    expect(node && definitionOf(node)?.inputs).toEqual(['list', 'text']);
     expect(connectionProblem(w, 'vorbemerkungen', 'workflow', 'text')).toBeNull();
     // An Ausgang kind, too; the same kind twice is refused with the reason.
     const r2 = addPorts(r.workflow, 'ausgang', 'findings');
@@ -284,8 +284,8 @@ describe('Anschlüsse von innen ergänzen (D3 Rest)', () => {
 
   it('adds an Eingang where there is none; an Ausgang placed by hand takes every kind and is left alone', () => {
     const empty = emptyWorkflow('innen');
-    const r = addPorts(empty, 'eingang', 'rooms');
-    expect(r.ok && r.workflow.blocks).toEqual([{ id: 'eingang', definition: 'eingang', config: { plugs: [{ kind: 'rooms' }] } }]);
+    const r = addPorts(empty, 'eingang', 'list');
+    expect(r.ok && r.workflow.blocks).toEqual([{ id: 'eingang', definition: 'eingang', config: { plugs: [{ kind: 'list' }] } }]);
     const byHand = addBlock(empty, 'ausgang').workflow;
     expect(addPorts(byHand, 'ausgang', 'lv')).toMatchObject({ ok: false, reason: expect.stringMatching(/nimmt jede Art/) });
   });
@@ -299,7 +299,7 @@ describe('Bausteine auf jeder Ebene finden (D3 Rest)', () => {
     expect(blockOf(w, 'lv')?.id).toBe('lv');
     expect(blockWithId(w, 'lv')?.path).toEqual(['workflow']);
     expect(allBlocks(w).map((f) => [...f.path, f.block.id].join('/'))).toEqual([
-      'raumliste',
+      'liste',
       'workflow',
       'workflow/eingang',
       'workflow/flaechengewerke',

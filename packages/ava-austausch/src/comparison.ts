@@ -22,8 +22,8 @@ import {
 } from './types.js';
 
 /**
- * The three-way comparison of an LV that comes back from the AVA (decision
- * 0048): BASE = what LV-Studio last exchanged with the AVA (the content of the
+ * The three-way comparison of an LV that comes back from the AVA:
+ * BASE = what LV-Studio last exchanged with the AVA (the content of the
  * dispatch, or of the last returned LV the planner worked through), THEIRS =
  * the file, MINE = the LV in LV-Studio now.
  *
@@ -264,13 +264,13 @@ export interface ComparisonInput {
   fuehrend: { einstellung: LeadingSystem; versandtVorher: boolean };
   importId?: string | null;
   /**
-   * Pairs the planner confirmed earlier (0064 B): a „bitte prüfen“ match of the same file position
+   * Pairs the planner confirmed earlier: a „bitte prüfen“ match of the same file position
    * to the same LV position is then certain, as long as OZ and short text in the file stay.
    */
   bestaetigt?: readonly StoredAssignment[];
 }
 
-/** The source under which confirmed pairs of a returned LV are stored (0064 B). */
+/** The source under which confirmed pairs of a returned LV are stored. */
 export const AVA_ASSIGNMENT_SOURCE = 'AVA-Rücklauf';
 
 export interface AvaComparison {
@@ -483,7 +483,7 @@ export function outputOf(
 
 /* ---------------------------------------------------------- the matching */
 
-// The pairing itself lives in `@lv-studio/lv-vergleich` (0064), shared with the Rückimport.
+// The pairing itself lives in `@lv-studio/lv-vergleich`, shared with the Rückimport.
 function pairUp(as: readonly Side[], bs: readonly Side[], withKey: boolean) {
   return pairPositions(as, bs, withKey);
 }

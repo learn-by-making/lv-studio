@@ -1,8 +1,7 @@
 /**
  * The app's state and actions, shared by every LV-Studio surface.
  *
- * Moved out of the old `apps/web` (growbyneed v0.4) unchanged in behaviour, so
- * that several UIs can run on one engine. It holds no React components; the
+ * Kept outside the apps, so that several UIs can run on one engine. It holds no React components; the
  * store is a zustand store, usable from React as a hook and from anywhere via
  * `useStore.getState()`.
  */
@@ -26,6 +25,7 @@ export {
   bytesToBase64,
   columnsProposal,
 } from './kette.js';
+export * from './procedures/route-file.js';
 export * from './lv-actions.js';
 export * from './lv-table.js';
 export * from './typing-mode.js';
@@ -33,12 +33,12 @@ export * from './check-marks.js';
 export * from './navigation.js';
 export * from './live-stack.js';
 export * from './stations.js';
-export * from './m3/index.js';
-export * from './m4/own-blocks.js';
-export * from './m4/own-oz-preview.js';
-export * from './m5/ava-comparison.js';
-export * from './m5/ava-exchange.js';
-export * from './m5/index.js';
+export * from './areas/index.js';
+export * from './own-blocks/own-blocks.js';
+export * from './own-blocks/own-oz-preview.js';
+export * from './ava/ava-comparison.js';
+export * from './ava/ava-exchange.js';
+export * from './ava/index.js';
 export * from './module-actions.js';
 export * from './items-from-lv.js';
 export {
@@ -49,6 +49,7 @@ export {
   bimReportsOf,
   buildRunners,
   checkResultsOf,
+  type ReadLv,
   type ReadPrice,
   type IfcModelSource,
   type ModelReadPayload,
@@ -58,10 +59,10 @@ export {
   tableToSource,
   countText,
 } from './runners.js';
-export * from './m6/form-sheets.js';
-export * from './m6/price-database.js';
-export * from './m7/construction.js';
-export * from './runners-module.js';
+export * from './own-settings/form-sheets.js';
+export * from './own-settings/price-database.js';
+export * from './construction/construction.js';
+export * from './module-results.js';
 export * from './stack-store.js';
 export * from './palette-store.js';
 export * from './zweites-lv.js';
@@ -81,7 +82,6 @@ export * from './frozen-output.js';
 export * from './result-files.js';
 export * from './gaeb-gate.js';
 export * from './result-preview.js';
-export * from './tips-store.js';
 export { APP_VERSION } from './version.js';
 export * from './stands.js';
 export * from './loaded-stands.js';
@@ -97,3 +97,8 @@ export {
   projectFolder,
 } from './storage/folder.js';
 export { type MemoryFolder, memoryFolder, memoryHandles } from './storage/memory-folder.js';
+export * from './project-browser.js';
+export * from './liste-read.js';
+// KA3: IN loads everything; the Ablage is the files held at the INs.
+export { type AblageEntry, ablageFileIn, ablageOf, inAt, inEnsure, inFilesInto, inFileWire, inOfBlock, plugWireFirst } from './ablage.js';
+export type { InFileLoaded } from './module-actions.js';

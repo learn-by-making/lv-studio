@@ -1,5 +1,5 @@
 /**
- * lv-studio-mcp — Claude connects to an LV-Studio project (decisions 0038, 0039).
+ * lv-studio-mcp — Claude connects to an LV-Studio project.
  *
  *   node packages/mcp-helper/bin/lv-studio-mcp.mjs --projekt <datei.lvstudio> [--live] [--origin <url>]
  *   node --import tsx packages/mcp-helper/src/cli.ts --projekt <datei.lvstudio>

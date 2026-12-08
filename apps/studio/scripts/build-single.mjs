@@ -1,5 +1,5 @@
 /**
- * Build LV-Studio (both layouts, decision 0030) as ONE self-contained HTML file.
+ * Build LV-Studio as ONE self-contained HTML file.
  *
  * Why: the normal build is a folder of files that needs a web server, because
  * a browser refuses to load a module script from `file://`. Inlined into a
@@ -12,7 +12,7 @@
  * resulting file makes no network request of any kind, which the check at the
  * end of this script enforces rather than assumes.
  *
- * One file, everything in it (decision 0065, 06.11.2026: no Plus build any more):
+ * One file, everything in it, the same for everyone with nothing locked:
  * lv-studio.html.
  *
  * With `--demo` it writes the same app with the demo note as dist-demo/index.html

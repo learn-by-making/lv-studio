@@ -68,7 +68,7 @@
       "path": "./packages/wandler"
     },
     {
-      "path": "./packages/wandler/drehscheibe"
+      "path": "./packages/drehscheibe"
     },
     {
       "path": "./packages/termine"
@@ -135,9 +135,6 @@
     },
     {
       "path": "./packages/palette"
-    },
-    {
-      "path": "./packages/tipps"
     },
     {
       "path": "./packages/eigene-bausteine"

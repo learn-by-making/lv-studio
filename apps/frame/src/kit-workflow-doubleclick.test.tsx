@@ -2,12 +2,13 @@
 /**
  * A double-click on a Workflow node on the top level of the LV-Erstellung
  * in the Baukasten opens that Workflow, as its tab does, and „Eigenschaften“ never says „Dieser
- * Baustein ist im offenen Workflow nicht zu finden.“ Before, the first click of the double-click chose
- * the node for „Eigenschaften“, the double-click stepped into it, and the node chosen was no longer on
- * the level shown.
+ * Baustein ist im offenen Workflow nicht zu finden.“ The trap: the first click of the double-click
+ * chooses the node for „Eigenschaften“, the double-click steps into it, and the node chosen is then
+ * not on the level shown.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
-import { closeProject, KIT_WINDOW_ID, loadExampleFiles, PROPERTIES_WINDOW_ID } from '@lv-studio/gemeinsam';
+import { closeProject, loadExampleFiles } from '@lv-studio/gemeinsam/app';
+import { KIT_WINDOW_ID, PROPERTIES_WINDOW_ID } from '@lv-studio/gemeinsam/dock';
 import { clickNode } from '@lv-studio/gemeinsam/node-check';
 import { WORKFLOW_NODE_ID, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -49,11 +50,11 @@ it('a double-click on a Workflow node opens that Workflow, without „nicht zu f
   // A Workflow node other than the open one, so opening it shows.
   const node = top.blocks.find((b) => b.definition === WORKFLOW_NODE_ID && b.id !== before)?.id;
   if (!node) throw new Error('kein zweiter Workflow-Knoten in Lindenhof');
-  await waitFor(() => expect(win(KIT_WINDOW_ID)?.querySelector(`[data-node="${node}"]`)).toBeTruthy(), T_OUT);
+  await waitFor(() => expect(document.querySelector<HTMLElement>("[data-frame-kit]")?.querySelector(`[data-node="${node}"]`)).toBeTruthy(), T_OUT);
   // A double-click is two clicks first: the node is chosen, then opened.
   clickNode(node);
   await pause();
-  act(() => void fireEvent.doubleClick(win(KIT_WINDOW_ID)?.querySelector(`[data-node="${node}"]`) as HTMLElement));
+  act(() => void fireEvent.doubleClick(document.querySelector<HTMLElement>("[data-frame-kit]")?.querySelector(`[data-node="${node}"]`) as HTMLElement));
   await pause();
   await waitFor(() => expect(useStack.getState().activeNode).toBe(node), T_OUT);
   expect(useStore.getState().kitPath).toEqual([node]);

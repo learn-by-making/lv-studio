@@ -26,7 +26,7 @@ const CRLF = '\r\n';
 /** Lets Excel and Windows Notepad recognise UTF-8. */
 export const BOM = '﻿';
 
-/** The top-level folders before the Gewerk folders, and after them (Gewerk first, 2026-11-19). */
+/** The top-level folders before the Gewerk folders, and after them (Gewerk first). */
 const BEFORE_TRADES: ProjectFilingKind[] = ['projekt', 'grundlage'];
 const AFTER_TRADES: ProjectFilingKind[] = [
   'termine',

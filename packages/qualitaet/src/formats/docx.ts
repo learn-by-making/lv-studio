@@ -155,7 +155,7 @@ export function lvAsDocxBlocks(lv: LvData, options: LvExportOptions = {}): DocxB
     }
     if (longTexts) {
       for (const p of pos) {
-        // A Dokument (Vortext) is a text block: no OZ, no quantity line (0047).
+        // A Dokument (Vortext) is a text block: no OZ, no quantity line.
         const headerRow = p.dokument
           ? p.kurztext
           : [p.oz, p.kurztext, kindAndReference(p) ? `(${kindAndReference(p)})` : '']

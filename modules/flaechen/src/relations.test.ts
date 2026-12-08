@@ -14,8 +14,8 @@ import { defaultUnits } from './units.js';
  *
  * The case the planner raised: a room book says how much opening a room has, a
  * door list says which door goes where, and only the second makes „working to
- * a frame" or „transition profile" possible. §6.7 set the bar — the breakdown
- * „per door" has to stand as cleanly as „per room" does today.
+ * a frame" or „transition profile" possible. The bar: the breakdown
+ * „per door" has to stand as cleanly as „per room" does.
  */
 
 const RULES = defaultRules();
@@ -324,9 +324,9 @@ describe('the skirting deduction follows the door width', () => {
     })
       .proposals.find((p) => p.key === 'flaechen:woodSkirting')
       ?.contributions.find((entry) => entry.roomId === '1.01');
-    // 0,89 clear width + 0,12 reveal — which happens to be the old flat 1,01,
-    // and that is exactly why deriving the allowance from it would have been
-    // circular rather than a finding.
+    // 0,89 clear width + 0,12 reveal — which happens to equal the flat 1,01 of
+    // a room without a door list, and that is exactly why deriving the allowance
+    // from the flat value would be circular rather than a finding.
     expect(row?.deduction).toBeCloseTo(1.01, 2);
   });
 

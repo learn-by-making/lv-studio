@@ -1,5 +1,5 @@
 /**
- * Teilen in drei Stufen (decision 0043, section „Teilen in drei Stufen").
+ * Teilen in drei Stufen: the three sharing levels of an own block.
  *
  * - **privat** („nur für mich, nur in diesem Browser"): the block lives in this browser's own
  *   library. Exporting stays possible, but the review page of whoever receives
@@ -17,7 +17,7 @@
  *
  * Old level names (`buero`, `intern`, `gemeinschaft`) are read for one more
  * release, see `SICHTBARKEIT_ALT`. Public ids still suggest the namespace
- * `gemeinschaft.` (decision 0043, 22.10.).
+ * `gemeinschaft.`.
  *
  * The check is a reporter, not a guarantee: the patterns for personal data
  * catch the usual slips (an e-mail address in a template, a client's name in
@@ -53,8 +53,8 @@ import {
 export const TEAM_FOLDER = '12_Bausteine';
 
 /**
- * The namespace suggested for a public block: `gemeinschaft.<kurzname>`. Kept
- * when the level was renamed to `oeffentlich` — an id is permanent, and it
+ * The namespace suggested for a public block: `gemeinschaft.<kurzname>`. It differs
+ * from the level's name `oeffentlich` on purpose — an id is permanent, and it
  * names who maintains the block, not how it travels.
  */
 export const COMMUNITY_NAMESPACE = 'gemeinschaft';

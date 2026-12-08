@@ -1,9 +1,9 @@
-import { PROCESS_PHASE_OF, phaseIdOfTrack, phasesOf } from './phases.js';
+import { PROCESS_PHASE_OF, phaseIdOfTrack, phaseLockOf, phasesOf, processPhaseById } from './phases.js';
 import { freeId, withLog, StackError, slug, trackTitle } from './stack.js';
 import type { ProcessPhase, Result, ProjectStack, Track, When } from './types.js';
 
 /**
- * Editing the phases of a project (0058):
+ * Editing the phases of a project:
  * anlegen, umbenennen, verschieben, entfernen. The list stays in `ProjectStack.phases`
  * (`lvprojekt/2`, `{ id, name, order }`), so no new file format is needed.
  *
@@ -13,7 +13,9 @@ import type { ProcessPhase, Result, ProjectStack, Track, When } from './types.js
  * Only an empty phase can be removed: a workflow is never left without its phase.
  *
  * A workflow can be put into any phase of the project (`setWorkflowPhase`,
- * `Track.phaseId`); without that it stays in its kind's phase.
+ * `Track.phaseId`); without that it stays in its kind's phase. A locked phase (`phaseLockOf`: the
+ * LV-Erstellung and the old LV kinds by their kind, any other workflow when the planner locked it, `setWorkflowPhaseLock`)
+ * does not move.
  */
 
 /** The result of `createPhase`: the new phase's id, so a caller (the Palette) can go on with it. */
@@ -44,19 +46,43 @@ export function workflowsOfPhase(stack: ProjectStack, id: string): Track[] {
   return stack.tracks.filter((s) => phaseIdOfTrack(s) === id);
 }
 
+function trackById(stack: ProjectStack, trackId: string): Track {
+  const track = stack.tracks.find((s) => s.id === trackId);
+  if (!track) throw new StackError(`Workflow „${trackId}“ ist nicht im Projekt.`);
+  return track;
+}
+
+/**
+ * Why a workflow's phase cannot be changed now, in German, or `null`: the LV-Erstellung and a
+ * workflow of an old LV kind (part of the LV-Erstellung) belong to the Ausschreibung always (named
+ * as the project names that phase), a locked one until it is unlocked.
+ */
+export function phaseLockReason(stack: ProjectStack, trackId: string): string | null {
+  const track = trackById(stack, trackId);
+  const lock = phaseLockOf(track);
+  if (lock === 'kind') {
+    const what = track.phase === 'lv-erstellung' ? 'eine LV-Erstellung' : 'ein Workflow der LV-Erstellung';
+    return `„${trackTitle(stack, track)}“ ist ${what} und gehört immer zur Phase „${processPhaseById(stack, PROCESS_PHASE_OF[track.phase]).name}“.`;
+  }
+  if (lock === 'set') return `Die Phase von „${trackTitle(stack, track)}“ ist gesperrt. Zum Ändern zuerst entsperren.`;
+  return null;
+}
+
 /**
  * Put a workflow (Spur) into a phase of the project. The phase of its kind is the default and
  * is not written down (`phaseId` is dropped), any other is. Same phase: nothing changes and nothing
- * is logged. A phase not in the project is refused; an unknown Spur throws `StapelFehler`.
+ * is logged. A phase not in the project is refused, so is a locked workflow (`phaseLockReason`);
+ * an unknown Spur throws `StapelFehler`.
  */
 export function setWorkflowPhase(stack: ProjectStack, trackId: string, phaseId: string, when: When): Result {
-  const track = stack.tracks.find((s) => s.id === trackId);
-  if (!track) throw new StackError(`Workflow „${trackId}“ ist nicht im Projekt.`);
+  const track = trackById(stack, trackId);
   const phaseList = phasesOf(stack);
   const target = phaseList.find((p) => p.id === phaseId);
   if (!target) return { ok: false, reason: 'Diese Phase ist nicht im Projekt.' };
   const previous = phaseIdOfTrack(track);
   if (previous === phaseId) return { ok: true, stack: stack };
+  const locked = phaseLockReason(stack, trackId);
+  if (locked) return { ok: false, reason: locked };
   const old = phaseList.find((p) => p.id === previous);
   const { phaseId: _weg, ...without } = track;
   const created: Track = PROCESS_PHASE_OF[track.phase] === phaseId ? without : { ...without, phaseId };
@@ -72,6 +98,27 @@ export function setWorkflowPhase(stack: ProjectStack, trackId: string, phaseId: 
       `Workflow „${trackTitle(stack, track)}“ der Phase „${target.name}“ zugeordnet${old ? ` (vorher „${old.name}“)` : ''}`,
       trackId,
     ),
+  };
+}
+
+/**
+ * Lock or unlock a workflow's phase. Locked, `setWorkflowPhase` refuses to move it; the flag is
+ * written only while locked (`phaseLocked: true`). The LV-Erstellung (and an old LV kind) is locked by its kind: locking it
+ * changes nothing, unlocking it is refused. Same state: nothing changes and nothing is logged. An
+ * unknown Spur throws `StapelFehler`.
+ */
+export function setWorkflowPhaseLock(stack: ProjectStack, trackId: string, locked: boolean, when: When): Result {
+  const track = trackById(stack, trackId);
+  const lock = phaseLockOf(track);
+  if (lock === 'kind') return locked ? { ok: true, stack } : { ok: false, reason: phaseLockReason(stack, trackId) as string };
+  if ((lock === 'set') === locked) return { ok: true, stack };
+  const { phaseLocked: _weg, ...without } = track;
+  const created: Track = locked ? { ...without, phaseLocked: true } : without;
+  const tracks = stack.tracks.map((s) => (s.id === trackId ? { ...created, changed: when.now } : s));
+  const phase = processPhaseById(stack, phaseIdOfTrack(track)).name;
+  return {
+    ok: true,
+    stack: withLog({ ...stack, tracks }, when, `Phase von Workflow „${trackTitle(stack, track)}“ ${locked ? 'gesperrt' : 'entsperrt'} („${phase}“)`, trackId),
   };
 }
 

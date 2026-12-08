@@ -5,7 +5,7 @@ import { blockInsert } from './kette.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store.js';
 
-/** Stepping into Workflow nodes in the Baukasten (0058): every edit lands on the level shown. */
+/** Stepping into Workflow nodes in the Baukasten: every edit lands on the level shown. */
 
 const s = () => useStore.getState();
 
@@ -21,32 +21,33 @@ describe('plugs of Eingang and Ausgang in the store', () => {
     expect(s().kitPlugs('eingang', { op: 'add' })).toBeNull();
     expect(s().kitPlugs('eingang', { op: 'rename', index: 0, name: 'Raumbuch' })).toBeNull();
     expect(readPlugs(workflowAtPath(s().workflow, ['workflow']).blocks.find((b) => b.id === 'eingang')?.config ?? {})).toEqual([
-      { kind: 'rooms', name: 'Raumbuch', renamed: true },
+      { kind: 'list', name: 'Raumbuch', renamed: true },
       {},
     ]);
     expect(s().kitPlugs('eingang', { op: 'remove', index: 0 })).toMatch(/Kabel/);
     s().kitOut(0);
-    s().addBlockToWorkflow('tuerliste');
-    // A Türliste wired onto the free plug: it takes Liste.
-    expect(s().kitPlugTake('tuerliste', 'workflow', 'list', { block: 'workflow', side: 'in', plug: 1 })).toBeNull();
-    s().startConnection('tuerliste');
-    s().finishConnection('workflow', 'list');
+    s().addBlockToWorkflow('vorbemerkungen');
+    // The Vorbemerkungen wired onto the free plug: it takes Text (one plug per kind, and the first
+    // plug carries Liste already). KA3: „Termine lesen“ went.
+    expect(s().kitPlugTake('vorbemerkungen', 'workflow', 'text', { block: 'workflow', side: 'in', plug: 1 })).toBeNull();
+    s().startConnection('vorbemerkungen');
+    s().finishConnection('workflow', 'text');
     const plugs = () => readPlugs(workflowAtPath(s().workflow, ['workflow']).blocks.find((b) => b.id === 'eingang')?.config ?? {});
-    expect(plugs()[1]).toEqual({ kind: 'list' });
-    expect(s().workflow.connections).toContainEqual({ from: 'tuerliste', to: 'workflow', fromPort: 'list', toPort: 'list' });
-    // Loosened: nothing inside takes the Liste either, so the plug is free again.
-    s().disconnectBlocks('tuerliste', 'workflow', 'list');
+    expect(plugs()[1]).toEqual({ kind: 'text' });
+    expect(s().workflow.connections).toContainEqual({ from: 'vorbemerkungen', to: 'workflow', fromPort: 'text', toPort: 'text' });
+    // Loosened: nothing inside takes the Termine either, so the plug is free again.
+    s().disconnectBlocks('vorbemerkungen', 'workflow', 'text');
     expect(plugs()[1]).toEqual({});
     // The renamed one is still cabled inside and keeps its kind when its outside cable goes.
-    s().disconnectBlocks('raumliste', 'workflow', 'rooms');
-    expect(plugs()[0]).toEqual({ kind: 'rooms', name: 'Raumbuch', renamed: true });
+    s().disconnectBlocks('liste', 'workflow', 'list');
+    expect(plugs()[0]).toEqual({ kind: 'list', name: 'Raumbuch', renamed: true });
   });
 });
 
 describe('levels of the Baukasten', () => {
   it('collapses, steps in, edits inside, steps out and opens the node again — all in the log', () => {
     expect(s().kitCollapse(['flaechengewerke', 'lv'], 'Flächen')).toBeNull();
-    expect(s().workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'workflow']);
+    expect(s().workflow.blocks.map((b) => b.id)).toEqual(['liste', 'workflow']);
     s().kitIn('workflow');
     expect(s().kitPath).toEqual(['workflow']);
 
@@ -76,7 +77,7 @@ describe('levels of the Baukasten', () => {
 
   it('a refused collapse says why and changes nothing; a block that is no node cannot be entered', () => {
     const before = s().workflow;
-    expect(s().kitCollapse(['raumliste', 'lv'], 'X')).toMatch(/Kreis/);
+    expect(s().kitCollapse(['liste', 'lv'], 'X')).toMatch(/Kreis/);
     expect(s().workflow).toBe(before);
     s().kitIn('lv');
     expect(s().kitPath).toEqual([]);

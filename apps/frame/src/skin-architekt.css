@@ -1,0 +1,308 @@
+/*
+ * Skin „Architekt“ of the layout "frame": the frame in the manner of a drawing's title block. A near
+ * black frame, windows of warm white drawn by a fine black line, square corners, heads and the status
+ * line in a monospace in capitals, a grey selection with a black bar instead of blue, figures in the
+ * monospace, wires that run square. The arrangement, the sizes and every word are the frame's: only
+ * the look changes.
+ *
+ * Type: IBM Plex Sans Condensed and IBM Plex Mono (both OFL), bundled from @fontsource (latin and
+ * latin-ext, imported by the app's entry), never loaded from the network.
+ *
+ * Its evening (june, 08.12.2026) has the colours june accepted in the prototype; the variables the
+ * prototype did not name are derived in their character.
+ *
+ * Contrast (WCAG AA for text), by day: ink on the window 16.8 : 1, quiet on the window 5.8, on the
+ * ground 5.5, on the selection 4.7, on a head 5.1; red on the window 6.3 and on its own ground 5.5; a
+ * quiet sign on the frame 6.5. In the evening: ink on the window 15.5, quiet on the window 8.2, on a
+ * head 7.3, on the selection 5.5; red on the window 6.7 and on its own ground 5.6; the main button's
+ * word 17.3; a family's code on its colour at least 7.5 (skin.test.ts measures it).
+ */
+
+:root[data-skin='architekt'] {
+  /* the ground between the windows, a window, a title row, a window's head */
+  --fr-grund: #f4f4f2;
+  --fr-blatt: #fbfbfa;
+  --fr-titel: #fbfbfa;
+  --fr-kopf-grund: #ececea;
+  --fr-tinte: #1a1a1a;
+  --fr-leise: #636363;
+  --fr-linie: #cfcfcf;
+  --fr-kante: #222222;
+  --fr-wahl: #e4e4e2;
+  --fr-wahl-linie: #111111;
+  --fr-fokus: #111111;
+  /* the kit's controls */
+  --fr-feld: #ffffff;
+  --fr-feld-linie: #999999;
+  --fr-gesetzt: #ececea;
+  --fr-gesetzt-linie: #d6d6d4;
+  --fr-gedrueckt: #e4e4e2;
+  --fr-gedrueckt-linie: #222222;
+  --fr-primaer: #141414;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #f4f4f2;
+  --fr-aus-linie: #cfcfcf;
+  --fr-aus-text: #9a9a98;
+  --fr-gruppe: #111111;
+  --fr-trenn: #cfcfcf;
+  --fr-fehlt: #b3261e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
+
+  /* the frame: near black, its signs a warm light grey */
+  --fr-rahmen: #141414;
+  --fr-rahmen-linie: #3a3a3a;
+  --fr-rahmen-text: #d4d4d2;
+  --fr-rahmen-leise: #9a9a98;
+  --fr-rahmen-hell: #ffffff;
+  --fr-rahmen-grenze: #000000;
+  --fr-rahmen-knopf: #4a4a4a;
+  --fr-rahmen-fuge: #3a3a3a;
+
+  /* what the shared LV grid reads: hairlines in grey, the head's line black */
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-linie);
+  --line-strong: var(--fr-kante);
+  --head: var(--fr-blatt);
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  /* Square, like a drawing: only a Baustein keeps 2 px. */
+  --fr-r: 0;
+  --fr-r-klein: 0;
+  --fr-r-schwebe: 0;
+  --fr-r-reiter: 0;
+  --fr-r-knoten: 2px;
+  --fr-r-fein: 0;
+  --fr-r-code: 0;
+  --fr-r-strich: 0;
+  /* a window drawn by its black line; a floating one with a hard offset shadow under a soft one */
+  --fr-blatt-schatten: 0 0 0 1px #222222;
+  --fr-schwebe-schatten: 0 0 0 1px #111111, 6px 6px 0 rgba(0, 0, 0, 0.12), 0 10px 30px rgba(0, 0, 0, 0.14);
+  --fr-pop-schatten: 0 0 0 1px #111111, 4px 4px 0 rgba(0, 0, 0, 0.12);
+  --fr-schwebe-kante: transparent;
+  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the Baukasten: dark grey wires that run square, white Bausteine */
+  --fr-kabel: #555555;
+  --fr-knoten-grund: #ffffff;
+  --fr-knoten-kante: #b9bdc2;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --fr-reiter-farbe: #111111;
+  --fr-reiter-schatten: none;
+  /* a document in a file preview: light, like the paper it shows */
+  --fr-vorschau-grund: #ffffff;
+  --fr-dokument: #ffffff;
+  --fr-dokument-tinte: #1a1a1a;
+  --fr-dokument-leise: #666666;
+  --fr-dokument-linie: #cfcfcf;
+  --fr-dokument-kopf: #ececea;
+  --fr-plakette: #ffffff;
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  /* Plex Sans Condensed for the words, one step larger as it is narrow; Plex Mono for heads and figures */
+  --fr-schrift: 'IBM Plex Sans Condensed', 'Arial Narrow', Inter, sans-serif;
+  --fr-schrift-code: 'IBM Plex Mono', ui-monospace, monospace;
+  --fr-gewicht-normal: 400;
+  --fr-gewicht-mittel: 600;
+  --fr-gewicht-fett: 700;
+  --fr-groesse-text: 12px;
+  --fr-groesse-schalter: 12px;
+  --fr-groesse-klein: 10.5px;
+  --fr-groesse-kopf: 11px;
+  --fr-groesse-titel: 13px;
+  --fr-groesse-vorschau: 10.5px;
+  --fr-groesse-marke: 10.5px;
+  --fr-groesse-code: 9px;
+  --fr-zeile-text: 1.4;
+  --fr-zeile-schalter: 1.4;
+  --fr-zeile-kopf: 14px;
+  --fr-zeile-marke: 14px;
+  --fr-zeile-code: 12px;
+
+  /* the families as in Standard: their colours are the design's, the same in every skin */
+  --fr-fam-l: 0.555;
+  --fr-fam-c: 0.07;
+  --fr-fam-ink: #ffffff;
+  color-scheme: light;
+}
+
+/*
+ * Architekt in the evening: the drawing turned over. Near black windows on a black ground, drawn by a
+ * strong light line where the day has its black one; the selection a dark grey with a white bar; the
+ * main button light with a dark word. The frame black; documents stay light; the families lighter, as
+ * in Standard's evening.
+ */
+:root[data-skin='architekt'][data-frame-theme='dunkel'] {
+  --fr-grund: #101010;
+  --fr-blatt: #1c1c1c;
+  --fr-titel: #1c1c1c;
+  --fr-kopf-grund: #262626;
+  --fr-tinte: #f4f4f2;
+  --fr-leise: #b4b4b2;
+  --fr-linie: #3e3e3e;
+  --fr-kante: #d4d4d2;
+  --fr-wahl: #3a3a3a;
+  --fr-wahl-linie: #ffffff;
+  --fr-fokus: #ffffff;
+  --fr-fehlt: #ff7a70;
+  --fr-feld: #141414;
+  --fr-feld-linie: #6a6a68;
+  --fr-gesetzt: #262626;
+  --fr-gesetzt-linie: #333333;
+  --fr-gedrueckt: #3a3a3a;
+  --fr-gedrueckt-linie: #d4d4d2;
+  --fr-primaer: #f4f4f2;
+  --fr-primaer-text: #101010;
+  --fr-aus-grund: #161616;
+  --fr-aus-linie: #2e2e2e;
+  --fr-aus-text: #767674;
+  --fr-gruppe: #f4f4f2;
+  --fr-trenn: #3e3e3e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 12%, var(--fr-blatt));
+
+  --fr-rahmen: #080808;
+  --fr-rahmen-linie: #2a2a2a;
+  --fr-rahmen-knopf: #3a3a3a;
+  --fr-rahmen-fuge: #2a2a2a;
+
+  --fr-blatt-schatten: 0 0 0 1px #d4d4d2;
+  --fr-schwebe-schatten: 0 0 0 1px #d4d4d2, 6px 6px 0 rgba(0, 0, 0, 0.6), 0 10px 30px rgba(0, 0, 0, 0.6);
+  --fr-pop-schatten: 0 0 0 1px #d4d4d2, 4px 4px 0 rgba(0, 0, 0, 0.6);
+  --fr-schleier: rgba(0, 0, 0, 0.6);
+  --fr-kabel: #8a8a88;
+  --fr-knoten-grund: #1c1c1c;
+  --fr-knoten-kante: #5a5a58;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --fr-reiter-farbe: #ffffff;
+  --fr-plakette: #101010;
+  /* the families lighter in the evening, as in Standard */
+  --fr-fam-l: 0.72;
+  --fr-fam-c: 0.065;
+  --fr-fam-ink: #101010;
+  color-scheme: dark;
+}
+
+/* ---------- look rules: shapes a token cannot say ---------- */
+
+/* The signs of the frame in the warm light grey; what a rail opens has a fine light frame, no ground. */
+:root[data-skin='architekt'] [data-rail-expand],
+:root[data-skin='architekt'] [data-rail-item],
+:root[data-skin='architekt'] [data-rail-slot] [data-notices-button] {
+  color: var(--fr-rahmen-text);
+}
+
+:root[data-skin='architekt'] [data-rail-item][data-rail-marked],
+:root[data-skin='architekt'] [data-rail-slot] [data-notices-button][aria-expanded='true'],
+:root[data-skin='architekt'] [data-rail='right'] [data-rail-item][data-rail-marked],
+:root[data-skin='architekt'] [data-rail='right'] [data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  background: transparent;
+  color: var(--fr-rahmen-hell);
+  box-shadow: inset 0 0 0 1px #f4f4f2;
+}
+
+/* A window's name and what it shows: monospace capitals, spaced, like the field of a title block. */
+:root[data-skin='architekt'] [data-window-title] {
+  font-family: var(--fr-schrift-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A floating window: a black head with light words over its hard shadow. */
+:root[data-skin='architekt'] [data-window-mode='float'] > [data-window-bar],
+:root[data-skin='architekt'] [data-frame-menu-window] > [data-window] > [data-window-bar] {
+  --fr-kopf-grund: #222222;
+  --fr-kante: #222222;
+  --fr-linie: #444444;
+  --fr-leise: #d4d4d2;
+  --fr-tinte: #ffffff;
+  --fr-grund: #3a3a3a;
+  --fr-wahl: #3a3a3a;
+  --fr-wahl-linie: #f4f4f2;
+  color: #ffffff;
+}
+
+/* The status line as the fields of a title block: monospace capitals; its light sheet keeps the words. */
+:root[data-skin='architekt'] [data-status-line] {
+  font-family: var(--fr-schrift-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-skin='architekt'] [data-status-more] {
+  font-family: var(--fr-schrift);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Tabs as the index tabs of a folder: the open one white, framed in black on three sides, bold. */
+:root[data-skin='architekt'] [data-kit-tabs] {
+  border-bottom-color: #222222;
+  background: #ececea;
+}
+
+:root[data-skin='architekt'] button[data-kit-tab] {
+  border-right-color: #bbbbbb;
+  color: #555555;
+}
+
+:root[data-skin='architekt'] [data-kit-tab][aria-selected='true'] {
+  background: #ffffff;
+  color: #111111;
+  box-shadow:
+    inset 1px 0 0 #222222,
+    inset -1px 0 0 #222222,
+    inset 0 1px 0 #222222;
+}
+
+/* Figures in the monospace: a tree's counts, the table's quantities and prices. */
+:root[data-skin='architekt'] [data-kit-tree-meta],
+:root[data-skin='architekt'] [data-lv-grid-table] td[data-lv-grid-cell='qty'],
+:root[data-skin='architekt'] [data-lv-grid-table] td[data-lv-grid-cell='ep'],
+:root[data-skin='architekt'] [data-lv-grid-table] td[data-lv-grid-cell='gp'],
+:root[data-skin='architekt'] [data-lv-grid-table] td[data-lv-grid-cell='summe'] {
+  font-family: var(--fr-schrift-code);
+}
+
+/* „Oberfläche öffnen“: monospace capitals in a black line. */
+:root[data-skin='architekt'] button[data-work-open] {
+  border-color: #222222;
+  font-family: var(--fr-schrift-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/*
+ * In the evening the same shapes turned over: the index tabs on the head's grey, the open one on the
+ * window's black framed in the light line; „Oberfläche öffnen“ in the light line.
+ */
+:root[data-skin='architekt'][data-frame-theme='dunkel'] [data-kit-tabs] {
+  border-bottom-color: var(--fr-kante);
+  background: var(--fr-kopf-grund);
+}
+
+:root[data-skin='architekt'][data-frame-theme='dunkel'] button[data-kit-tab] {
+  border-right-color: #4a4a4a;
+  color: var(--fr-leise);
+}
+
+:root[data-skin='architekt'][data-frame-theme='dunkel'] [data-kit-tab][aria-selected='true'] {
+  background: var(--fr-blatt);
+  color: var(--fr-tinte);
+  box-shadow:
+    inset 1px 0 0 var(--fr-kante),
+    inset -1px 0 0 var(--fr-kante),
+    inset 0 1px 0 var(--fr-kante);
+}
+
+:root[data-skin='architekt'][data-frame-theme='dunkel'] button[data-work-open] {
+  border-color: var(--fr-kante);
+}

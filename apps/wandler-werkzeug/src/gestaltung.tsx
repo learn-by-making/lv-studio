@@ -1,5 +1,5 @@
 /**
- * Die Gestaltung des eigenständigen Wandlers (0055): die schlichten Bedienelemente aus `gemeinsam`
+ * Die Gestaltung des eigenständigen Wandlers: die schlichten Bedienelemente aus `gemeinsam`
  * mit den Klassen dieses Werkzeugs (`ww-…`, styles.css). Drehscheibe und einzelne Wandler sind
  * dieselben gemeinsamen Teile wie in LV-Studio; nur so sehen sie hier aus.
  */

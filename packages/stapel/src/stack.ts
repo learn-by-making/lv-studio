@@ -268,7 +268,7 @@ export interface TrackInput {
 
 /**
  * Add a Spur (a phase the template left out, a second Vergabe). It is wired by the template's rules.
- * The old LV kinds are not offered any more (`lvprojekt/4`): they are Workflow nodes in the LV
+ * The old LV kinds are not offered (`lvprojekt/4`): they are Workflow nodes in the LV
  * track; and a Gewerk has one LV track.
  */
 export function addTrack(stack: ProjectStack, input: TrackInput, when: When): Result {

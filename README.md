@@ -1,21 +1,22 @@
 # LV-Studio
 
-**Ein offener Baukasten für Leistungsverzeichnisse mit nachvollziehbaren Mengen. Im Browser, ohne
-Installation, ohne Cloud.**
+**Ein modularer Baukasten mit Werkzeugen für die ganze AVA: Ausschreibung, Vergabe und Abrechnung.
+Offen, im Browser, ohne Installation, ohne Cloud.**
 
-**Beta 0.1.0** · herunterladen: [Releases](https://github.com/learn-by-making/lv-studio/releases) ·
+**Beta 0.2.0** · herunterladen: [Releases](https://github.com/learn-by-making/lv-studio/releases) ·
 mehr: [lv-studio.de](https://lv-studio.de) · *English summary [below](#english).*
 
-LV-Studio macht aus Raumbuch, Tür- und Fensterlisten, Excel-Tabellen und vorhandenen LVs ein
-Leistungsverzeichnis, dessen Mengen sich bis zum einzelnen Raum zurückverfolgen lassen, und gibt es
-als GAEB, PDF und Excel aus. Die App ist **eine einzige HTML-Datei**: herunterladen, doppelklicken,
+Die Werkzeuge sind Bausteine, die man zu Workflows verbindet. Zum Beispiel macht LV-Studio aus Raum-,
+Tür- und Bauteillisten, Plänen und vorhandenen LVs ein Leistungsverzeichnis, dessen Mengen sich bis
+zum einzelnen Raum zurückverfolgen lassen, und gibt es als GAEB, PDF und Excel aus. Diese Beta enthält
+die Ausschreibung; Vergabe und Abrechnung sind in Vorbereitung. Die App ist **eine einzige HTML-Datei**: herunterladen, doppelklicken,
 arbeiten. Nichts wird installiert, nichts wird hochgeladen, die App **sendet nichts**: kein Server,
 keine Konten, keine Statistik. LV-Studio ist frei und offen (AGPL-3.0-or-later).
 
 - **Projekt → Gewerk → Workflows.** Die LV-Erstellung eines Gewerks besteht aus Workflows (Planung
   auswerten, Positionen, Mengen, Texte, LV zusammenstellen, Preise, Ausgabe …). Jeder Workflow hat
-  oben seine Karteikarte; davor stehen „Unterlagen“ (was geladen ist, und der Projektordner) und
-  „Offene Punkte“.
+  oben seine Karteikarte; „Dateien“ (die Ablage und der Projektordner) und „Offene Punkte“ stehen
+  in der Leiste links.
 - **Baukasten.** Die Arbeitsschritte sind Bausteine mit Ein- und Ausgängen, die sich zu einem
   Ablauf verbinden. Bausteine gehören zu Familien nach dem, was sie ausgeben, und tragen deren
   Farbe. Jeder Knoten zeigt seinen Zustand (⊗ Fehler, ! zu prüfen, ↻ nicht aktuell) und hat seine
@@ -28,14 +29,17 @@ keine Konten, keine Statistik. LV-Studio ist frei und offen (AGPL-3.0-or-later).
 - **Laden rechnet nicht von selbst.** Nach dem Laden einer Datei steht „nicht aktuell“ an allem,
   was davon abhängt, bis man aktualisiert. Eigene Eingaben im LV bleiben bei jedem Neuberechnen
   erhalten; ändert sich ein Quellwert darunter, wird das als Konflikt gemeldet.
+- **Ablage.** Dateien werden am Eingang (IN) eines Workflows geladen, liegen in der Ablage des
+  Projekts und werden in der Projektdatei mitgespeichert. Die Datei bestimmt, was sie ist: eine
+  Tabelle eine Liste, eine IFC-Datei ein Modell, eine GAEB-Datei ein LV, eine PDF ein Dokument.
 - **Projektordner.** Geladene Dateien werden in den Projektordner kopiert und mit ihrem Stand
   verknüpft, Ausgaben landen im Ordner des Gewerks, mit einer `herkunft.json` daneben.
 
 <!-- Bilder folgen mit den finalen Screenshots der Beta. -->
 
-## Stand: Beta 0.1.0
+## Stand: Beta 0.2.0
 
-Die erste öffentliche Fassung. Sie ist umfangreich getestet, aber jung. Bitte beachten:
+Immer noch eine Beta. Fehler sind zu erwarten. Bitte beachten:
 
 - **GAEB DA XML (X81, X82, X83)** wird gegen das offizielle XSD 3.3 geprüft und wurde mehrfach in
   eine AVA eingelesen. Auch der Rückweg ist geprüft: ein LV, das in der AVA war, kommt mit denselben
@@ -48,7 +52,12 @@ Die erste öffentliche Fassung. Sie ist umfangreich getestet, aber jung. Bitte b
   AVA-Datenaustausch, die KI-Bausteine, die Palette und das Erstellen eigener Bausteine in der App. Bausteine, die noch
   nicht dabei sind, stehen im Baukasten grau mit „in Vorbereitung“. Ein Projekt, das sie schon
   enthält, rechnet sie weiter.
-- Als Beispiel liegt das **Bürohaus Lindenhof** bei (alle Daten erfunden).
+- Hinter „Beispiel laden“ liegt die **Kita Lerchenbühl** (alle Daten erfunden).
+- Projektdateien aus Beta 0.1.0 lassen sich nicht öffnen; die App sagt das in einem Satz.
+- Neu laden oder Schließen des Tabs verwirft, was nicht gesichert ist; der Browser fragt vorher.
+  Erst speichern.
+- Ein LV aus „LV aus PDF lesen“ mit einer Position ohne Menge geht mit leerer Einheit nach GAEB;
+  dieser Fall ist nicht gegen das XSD geprüft.
 - Der Projektordner braucht einen Browser mit Dateisystem-Zugriff (Chrome, Edge). In Firefox und
   Safari sagt die App das und bietet Herunterladen an.
 - Die Oberfläche ist deutsch.
@@ -67,8 +76,7 @@ Was als Nächstes kommt: [ROADMAP.md](ROADMAP.md). Was sich geändert hat: [CHAN
 | `lv-studio-wandler.html` | kleiner Helfer: Excel, CSV, PDF, Word, GAEB umwandeln |
 | `lv-studio-pdf.html` | kleiner Helfer: Pläne als PDF ansehen, messen, markieren |
 
-Alle laufen offline und senden nichts. Eine Online-Demo und die Windows-App kommen mit der
-nächsten Beta.
+Alle laufen offline und senden nichts. Eine Online-Demo und die Windows-App sind in Vorbereitung.
 
 **Aus dem Quellcode** (Node.js ≥ 22.18):
 
@@ -90,8 +98,8 @@ enthält.
 
 ```
 apps/studio        die App und ihr Single-File-Build (@lv-studio/studio)
-apps/frame         die Oberfläche der Beta: Kopfleiste mit LVs und Workflows, Fenster für
-                   Stationen, Fahrplan, Baukasten und Eigenschaften, das LV-Raster
+apps/frame         die Oberfläche: Kopfleiste mit den Workflows, Leisten links und rechts, Fenster
+                   für Stationen, Fahrplan, Baukasten und Eigenschaften, das LV-Raster, die Skins
 apps/gemeinsam     gemeinsame Teile der Oberfläche (Seiten, LV-Raster, Baukasten-Graph, …)
 apps/wandler-werkzeug, apps/pdf-werkzeug   die beiden Helfer als eigene Dateien
 packages/          die Engine, rein und getestet: lv-model, core, workflow, gaeb, import, pdf,
@@ -107,6 +115,7 @@ docs/              Anleitungen, offene Fachfragen, Entscheidungen
 - [docs/ENTSCHEIDUNGEN.md](docs/ENTSCHEIDUNGEN.md) — was entschieden wurde und warum, die Hauptentscheidungen zuerst
 - [ROADMAP.md](ROADMAP.md) — was als Nächstes kommt
 - [CHANGELOG.md](CHANGELOG.md) — was sich je Version geändert hat
+- [docs/architecture.md](docs/architecture.md) — wie der Code aufgebaut ist (englisch)
 - [docs/module-bauen.md](docs/module-bauen.md) — einen Baustein mit Code beitragen
 - [docs/was-geprueft-ist.md](docs/was-geprueft-ist.md) — was an Mengen und GAEB geprüft ist
 - [MITWIRKENDE.md](MITWIRKENDE.md) — wie man mitmacht und wo die Mitwirkenden genannt werden
@@ -120,7 +129,8 @@ LV-Studio steht auf den Schultern freier Software. Danke an alle, die diese Proj
   [pdf.js](https://mozilla.github.io/pdf.js/) von Mozilla,
   [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser),
   [fflate](https://github.com/101arrowz/fflate) und die Schriften
-  [Inter und Inter Tight](https://rsms.me/inter/) von Rasmus Andersson über
+  [Inter und Inter Tight](https://rsms.me/inter/) von Rasmus Andersson und
+  [IBM Plex Sans Condensed und IBM Plex Mono](https://github.com/IBM/plex) von IBM über
   [Fontsource](https://fontsource.org). Jedes Paket mit Version und Lizenz:
   [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 - **Zum Bauen und Prüfen:** [TypeScript](https://www.typescriptlang.org), [Vite](https://vite.dev),
@@ -181,17 +191,19 @@ unter SIL OFL 1.1 — alle mit der AGPL verträglich).
 
 ## English
 
-**LV-Studio** is an open toolkit for German bills of quantities (*Leistungsverzeichnis*, LV) with
-traceable quantities. It turns room books, door and window lists, Excel tables and existing LVs into
+**LV-Studio** is an open, modular kit of tools for the whole German AVA process: tendering, awarding
+and billing (*Ausschreibung, Vergabe, Abrechnung*). This beta covers tendering. For example, it turns
+room, door and component lists, plans and existing bills of quantities (*Leistungsverzeichnis*, LV) into
 an LV whose every quantity names its rooms and a formula in words, and exports it as GAEB DA XML,
 PDF and Excel. It is a single HTML file that runs in the browser: no install, no cloud, it sends
 nothing. The work is composed from blocks (*Baukasten*) wired into workflows; loading a file never
 silently recalculates, missing input never becomes 0, and a check never changes anything.
 
-**Status: Beta 0.1.0**, the first public version. GAEB X81/X82/X83 validates against the official
+**Status: Beta 0.2.0**, still a beta: expect errors. Project files from Beta 0.1.0 cannot be
+opened. GAEB X81/X82/X83 validates against the official
 XSD 3.3 and has been imported into an AVA program several times; the way back (an LV that was in
 the AVA comes back with the same positions, matched by OZ) is tested with one AVA program. IFC models, award and billing, AVA data exchange, the AI blocks, the palette and creating own
-blocks in the app are *in preparation* and not offered in this Beta. The UI is German only. An online demo and the Windows app come with the next Beta.
+blocks in the app are *in preparation* and not offered in this Beta. The UI is German only. An online demo and the Windows app are in preparation.
 
 **Run:** download `lv-studio.html` from the
 [Releases](https://github.com/learn-by-making/lv-studio/releases) and open it, or `npm install`,

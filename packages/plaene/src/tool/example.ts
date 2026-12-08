@@ -3,7 +3,7 @@ import type { Point, Frame, PageModel, PlanTextRun } from '../view/types.js';
 import type { SymbolCandidate } from '../quantities/symbols.js';
 
 /**
- * „Beispiel zeigen", step A (concept of 02.11.2026): the planner draws a
+ * „Beispiel zeigen": the planner draws a
  * frame around **one** window dimension of their office's plans; LV-Studio reads the text runs in
  * it, proposes their roles and makes a **pattern** of how they sit to each other. The pattern then
  * finds every equal group on the page. Exact, from the vector text — no image recognition.

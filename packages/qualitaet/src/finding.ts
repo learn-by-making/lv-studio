@@ -35,7 +35,6 @@ export const textCheckIds = [
 export type TextCheckId = (typeof textCheckIds)[number];
 
 export const standardCheckIds = [
-  'normOhneAusgabe',
   'normAusgabeAelter',
   'normAusgabeNeuer',
   'normErsetzt',
@@ -93,7 +92,6 @@ export const QUALITY_LABEL: Record<QualityCheckId, string> = {
   ausfuehrungWieOhneAb: '„Ausführung wie" ohne Ausführungsbeschreibung',
   bedarfOhneGp: 'Bedarfsposition ohne GP (nicht in der Summe)',
   nebenleistungFehlt: 'Thema der Nebenleistungsliste nicht erwähnt',
-  normOhneAusgabe: 'Normverweis ohne Ausgabe',
   normAusgabeAelter: 'Normverweis mit älterer Ausgabe',
   normAusgabeNeuer: 'Normverweis neuer als die eigene Normenliste',
   normErsetzt: 'Norm laut eigener Normenliste ersetzt',

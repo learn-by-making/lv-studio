@@ -32,21 +32,13 @@ jobs:
       - name: Lizenzen
         run: node scripts/lizenzen.mjs --pruefen
 
-      - name: Typecheck (Pakete)
-        run: npm run typecheck
+      # Every workspace declares the @lv-studio/* workspaces it imports, and only those; tsconfig references match.
+      - name: Abhängigkeiten der Workspaces
+        run: node scripts/abhaengigkeiten.mjs --pruefen
 
-      # Every app with its own tsconfig, read from the folder, so the list holds in the internal and the
-      # public repository alike.
-      # apps/gemeinsam has no build of its own; it is checked through the apps that use it.
-      - name: Typecheck (Apps)
-        run: |
-          for d in apps/*/; do
-            d="${d%/}"
-            if [ -f "$d/tsconfig.json" ] && [ "$d" != "apps/gemeinsam" ]; then
-              echo "tsc -p $d"
-              npx tsc -p "$d"
-            fi
-          done
+      # Packages in build mode, then every app in one program (tsconfig.apps.json).
+      - name: Typecheck (Pakete und Apps)
+        run: npm run typecheck
 
       - name: Tests
         run: npx vitest run

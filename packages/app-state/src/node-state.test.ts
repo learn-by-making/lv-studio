@@ -27,28 +27,41 @@ function makeReport(r: Partial<RunReport> & { outputs?: Map<string, Bundle> }): 
 
 describe('knotenZustand (Zustand am Knoten)', () => {
   it('before any run: an input not wired is an error, a source is open', () => {
-    const workflow = construction(['raumliste', 'lv']);
+    const workflow = construction(['liste', 'lv']);
     const e = { workflow, report: null, path: [] };
     const lv = nodeState(e, 'lv');
     expect(lv.stage).toBe('fehler');
     expect(lv.error?.kind).toBe('eingangFehlt');
     expect(lv.run).toBe(false);
-    expect(nodeState(e, 'raumliste').stage).toBe('offen');
+    expect(nodeState(e, 'liste').stage).toBe('offen');
   });
 
   it('a block skipped for a reason of its own is an error with that reason', () => {
-    const workflow = construction(['raumliste', 'flaechengewerke'], [['raumliste', 'flaechengewerke']]);
-    const report = makeReport({ skipped: [{ id: 'raumliste', label: 'Raumliste', reason: 'Keine Raumliste geladen.', upstream: false }] });
-    const z = nodeState({ workflow, report, path: [] }, 'raumliste');
+    const workflow = construction(['liste', 'flaechengewerke'], [['liste', 'flaechengewerke']]);
+    const report = makeReport({ skipped: [{ id: 'liste', label: 'Raumliste', reason: 'Keine Raumliste geladen.', upstream: false }] });
+    const z = nodeState({ workflow, report, path: [] }, 'liste');
     expect(z.stage).toBe('fehler');
     expect(z.error).toEqual({ kind: 'nichtGelaufen', text: 'Keine Raumliste geladen.' });
   });
 
+  it('a door list with nothing to read while the project has no doors is a Hinweis, not an error (KB6.4)', () => {
+    const workflow = construction(['liste', 'flaechengewerke'], [['liste', 'flaechengewerke']]);
+    const reason = 'Keine Türliste geladen.';
+    const report = makeReport({ skipped: [{ id: 'liste', label: 'Liste', reason, upstream: false, hint: true }] });
+    const z = nodeState({ workflow, report, path: [] }, 'liste');
+    expect(z.stage).toBe('warnung');
+    expect(z.error).toBeNull();
+    expect(z.warnings).toEqual([{ kind: 'pruefen', count: 1, texts: [reason], items: [{ text: reason, role: 'information' }] }]);
+    // It gave nothing: missing stays missing.
+    expect(z.results).toEqual([]);
+    expect(z.ran).toBe(false);
+  });
+
   it('a block that waits on one before it waits (◌), not a second error or warning (the cause is there)', () => {
-    const workflow = construction(['raumliste', 'flaechengewerke'], [['raumliste', 'flaechengewerke']]);
+    const workflow = construction(['liste', 'flaechengewerke'], [['liste', 'flaechengewerke']]);
     const report = makeReport({
       skipped: [
-        { id: 'raumliste', label: 'Raumliste', reason: 'Keine Raumliste geladen.', upstream: false },
+        { id: 'liste', label: 'Raumliste', reason: 'Keine Raumliste geladen.', upstream: false },
         { id: 'flaechengewerke', label: 'Flächengewerke', reason: 'Raumliste lief nicht.', upstream: true },
       ],
     });
@@ -59,23 +72,23 @@ describe('knotenZustand (Zustand am Knoten)', () => {
   });
 
   it('ran: counts what a planner counts, and the findings, warnings and conflicts make a warning', () => {
-    const workflow = construction(['raumliste', 'flaechengewerke', 'lv', 'mengencheck'], [
-      ['raumliste', 'flaechengewerke'],
+    const workflow = construction(['liste', 'flaechengewerke', 'lv', 'mengencheck'], [
+      ['liste', 'flaechengewerke'],
       ['flaechengewerke', 'lv'],
       ['lv', 'mengencheck'],
     ]);
     const conflict = { conflicts: { quantity: {} } };
     const outputs = new Map<string, Bundle>([
-      ['raumliste', { rooms: [{}, {}, {}] }],
+      ['liste', { list: [{}] }],
       ['flaechengewerke', { positions: [{ titles: [], proposals: [{}, {}], warnings: [{ kind: 'hoehe', text: 'Raum 1.02 ohne Höhe', hint: '' }] }] }],
       ['lv', { lv: [{ titles: [], positions: [conflict, { conflicts: {} }] }] }],
       ['mengencheck', { findings: [{ findings: [{ text: 'Wand auffällig' }], ran: [], notRun: [{ check: 'x', reason: 'Schwelle leer' }] }] }],
     ]);
-    const report = makeReport({ ran: ['raumliste', 'flaechengewerke', 'lv', 'mengencheck'], outputs });
+    const report = makeReport({ ran: ['liste', 'flaechengewerke', 'lv', 'mengencheck'], outputs });
     const e = { workflow, report, path: [] };
-    const room = nodeState(e, 'raumliste');
+    const room = nodeState(e, 'liste');
     expect(room.stage).toBe('gut');
-    expect(room.results).toEqual([{ port: 'rooms', count: 3 }]);
+    expect(room.results).toEqual([{ port: 'list', count: 1 }]);
     const gen = nodeState(e, 'flaechengewerke');
     expect(gen.stage).toBe('warnung');
     expect(gen.results).toEqual([{ port: 'positions', count: 2 }]);
@@ -98,14 +111,14 @@ describe('knotenZustand (Zustand am Knoten)', () => {
   });
 
   it('inside a Workflow node the report is read by path', () => {
-    const workflow = construction(['raumliste']);
-    const report = makeReport({ skipped: [{ id: 'knoten1/raumliste', label: 'Raumliste', reason: 'Keine Datei.', upstream: false }] });
-    expect(nodeState({ workflow, report, path: ['knoten1'] }, 'raumliste').error?.text).toBe('Keine Datei.');
-    expect(nodeState({ workflow, report, path: [] }, 'raumliste').stage).toBe('offen');
+    const workflow = construction(['liste']);
+    const report = makeReport({ skipped: [{ id: 'knoten1/liste', label: 'Raumliste', reason: 'Keine Datei.', upstream: false }] });
+    expect(nodeState({ workflow, report, path: ['knoten1'] }, 'liste').error?.text).toBe('Keine Datei.');
+    expect(nodeState({ workflow, report, path: [] }, 'liste').stage).toBe('offen');
   });
 
   it('before any run: behind a block with an error a block waits, and says on whom', () => {
-    const workflow = construction(['raumliste', 'lv', 'mengencheck'], [['lv', 'mengencheck']]);
+    const workflow = construction(['liste', 'lv', 'mengencheck'], [['lv', 'mengencheck']]);
     const e = { workflow, report: null, path: [] };
     expect(nodeState(e, 'lv').stage).toBe('fehler');
     const check = nodeState(e, 'mengencheck');
@@ -115,16 +128,16 @@ describe('knotenZustand (Zustand am Knoten)', () => {
   });
 
   it('ran, then changed: the block and every block behind it are out of date (↻)', () => {
-    const workflow = construction(['raumliste', 'flaechengewerke', 'lv'], [
-      ['raumliste', 'flaechengewerke'],
+    const workflow = construction(['liste', 'flaechengewerke', 'lv'], [
+      ['liste', 'flaechengewerke'],
       ['flaechengewerke', 'lv'],
     ]);
     const outputs = new Map<string, Bundle>([
-      ['raumliste', { rooms: [{}] }],
+      ['liste', { list: [{}] }],
       ['flaechengewerke', { positions: [{ titles: [], proposals: [{}], warnings: [] }] }],
       ['lv', { lv: [{ titles: [], positions: [{ conflicts: {} }] }] }],
     ]);
-    const report = makeReport({ ran: ['raumliste', 'flaechengewerke', 'lv'], outputs });
+    const report = makeReport({ ran: ['liste', 'flaechengewerke', 'lv'], outputs });
     const run = blockFingerprints(workflow);
     expect(nodeState({ workflow, report, path: [], state: { run } }, 'lv').stage).toBe('gut');
 
@@ -133,7 +146,7 @@ describe('knotenZustand (Zustand am Knoten)', () => {
       blocks: workflow.blocks.map((b) => (b.id === 'flaechengewerke' ? { ...b, config: { ...b.config, x: 1 } } : b)),
     };
     const e = { workflow: geaendert, report, path: [], state: { run } };
-    expect(nodeState(e, 'raumliste').stage).toBe('gut');
+    expect(nodeState(e, 'liste').stage).toBe('gut');
     const gen = nodeState(e, 'flaechengewerke');
     expect(gen.stage).toBe('veraltet');
     expect(gen.warnings[0]?.kind).toBe('geaendert');
@@ -143,24 +156,24 @@ describe('knotenZustand (Zustand am Knoten)', () => {
   });
 
   it('a new file on a block makes it out of date; without a stand nothing is', () => {
-    const workflow = construction(['raumliste']);
-    const report = makeReport({ ran: ['raumliste'], outputs: new Map([['raumliste', { rooms: [{}] }]]) });
+    const workflow = construction(['liste']);
+    const report = makeReport({ ran: ['liste'], outputs: new Map([['liste', { list: [{}] }]]) });
     const old = [{ name: 'raeume.xlsx', inhalt: new Uint8Array(10) }];
     const run = blockFingerprints(workflow, () => old);
     const created = [{ name: 'raeume.xlsx', inhalt: new Uint8Array(12) }];
-    expect(nodeState({ workflow, report, path: [], state: { run, files: () => old } }, 'raumliste').stage).toBe('gut');
-    expect(nodeState({ workflow, report, path: [], state: { run, files: () => created } }, 'raumliste').stage).toBe('veraltet');
-    expect(nodeState({ workflow, report, path: [] }, 'raumliste').stage).toBe('gut');
+    expect(nodeState({ workflow, report, path: [], state: { run, files: () => old } }, 'liste').stage).toBe('gut');
+    expect(nodeState({ workflow, report, path: [], state: { run, files: () => created } }, 'liste').stage).toBe('veraltet');
+    expect(nodeState({ workflow, report, path: [] }, 'liste').stage).toBe('gut');
   });
 
   it('same name and size, different stamp (checksum): out of date', () => {
-    const workflow = construction(['raumliste']);
-    const report = makeReport({ ran: ['raumliste'], outputs: new Map([['raumliste', { rooms: [{}] }]]) });
+    const workflow = construction(['liste']);
+    const report = makeReport({ ran: ['liste'], outputs: new Map([['liste', { list: [{}] }]]) });
     const old = [{ name: 'raeume.xlsx', inhalt: new Uint8Array(10), stamp: 'sha-alt' }];
     const run = blockFingerprints(workflow, () => old);
     const next = [{ name: 'raeume.xlsx', inhalt: new Uint8Array(10), stamp: 'sha-neu' }];
-    expect(nodeState({ workflow, report, path: [], state: { run, files: () => old } }, 'raumliste').stage).toBe('gut');
-    expect(nodeState({ workflow, report, path: [], state: { run, files: () => next } }, 'raumliste').stage).toBe('veraltet');
+    expect(nodeState({ workflow, report, path: [], state: { run, files: () => old } }, 'liste').stage).toBe('gut');
+    expect(nodeState({ workflow, report, path: [], state: { run, files: () => next } }, 'liste').stage).toBe('veraltet');
   });
 });
 
@@ -202,6 +215,6 @@ describe('Eingang and Ausgang inside a Workflow node pass through', () => {
     }
     expect(passThroughRan(other, [node.id], INPUT_NODE_ID)).toBe(false);
     expect(passThroughRan(other, [], INPUT_NODE_ID)).toBeUndefined();
-    expect(passThroughRan(other, [node.id], 'raumliste')).toBeUndefined();
+    expect(passThroughRan(other, [node.id], 'liste')).toBeUndefined();
   });
 });

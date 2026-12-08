@@ -3,8 +3,8 @@ import { effectiveReference } from './protocol.js';
 import type { ExchangeProcess, AvaProtocolData, LeadingSystem } from './types.js';
 
 /**
- * Where the base of a three-way comparison comes from, and who leads
- * (decision 0048). Both read the exchange log only.
+ * Where the base of a three-way comparison comes from, and who leads.
+ * Both read the exchange log only.
  */
 
 function sameTrade(a: ExchangeProcess, b: ExchangeProcess): boolean {
@@ -14,12 +14,12 @@ function sameTrade(a: ExchangeProcess, b: ExchangeProcess): boolean {
 /**
  * The base of a returned LV:
  *
- * 1. the Bezug (0046 §3, or the planner's assignment) names the dispatch it answers;
+ * 1. the Bezug (found by Gewerk, date and common OZ, or the planner's assignment) names the dispatch it answers;
  * 2. a returned LV of the same Gewerk that answers the same dispatch, came in
  *    between, carries its content and was **worked through** (it has an
  *    Anwendungsvermerk with decisions) is the newer common state — the AVA
  *    had that, and the planner decided on it;
- * 3. otherwise the dispatch's full content (from 0048 on), else its
+ * 3. otherwise the dispatch's full content, else its
  *    fingerprint (older dispatches: partial three-way), else none (two-way).
  */
 export function comparisonBase(p: AvaProtocolData, importId: string): ComparisonBase | null {

@@ -1,5 +1,7 @@
-import type { PortKind } from './catalogue.js';
+import { isBuilt } from './block-status.js';
+import type { BlockId, PortKind } from './catalogue.js';
 import { OUTPUT_NODE_ID, INPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
+import { filePlugs } from './plug.js';
 import { inputKinds } from './ports.js';
 import {
   type BlockInstance,
@@ -13,11 +15,9 @@ import {
 /**
  * Running a workflow.
  *
- * Until now the chain was a drawing: `executionOrder()` existed and nothing
- * called it, while the actual pipeline sat as a hardcoded sequence in the app.
- * That worked for exactly one shape — one room list, one generator, one LV —
- * and silently did nothing for any other, which is the worst way for a
- * composable tool to fail.
+ * The chain is executed, not drawn: a pipeline hardcoded in the app works for
+ * exactly one shape — one room list, one generator, one LV — and silently does
+ * nothing for any other, which is the worst way for a composable tool to fail.
  *
  * This file is the generic part: walk the graph, carry values along the wires,
  * and say precisely what did not run and why. It knows nothing about rooms or
@@ -38,6 +38,11 @@ export interface RunInput {
   instance: BlockInstance;
   /** Everything that arrived on this block's inputs, gathered per kind. */
   inputs: Bundle;
+  /**
+   * For the runner of the Eingang (`INPUT_NODE_ID`, KA3): the plug whose file of the Ablage is to be
+   * read. The runner gives that file's data on the plug's kind, or throws its German reason.
+   */
+  plug?: { index: number; kind: PortKind; file: string };
 }
 
 /** What a block actually does. Registered by the app, which owns the domain. */
@@ -46,6 +51,12 @@ export type BlockRunner = (input: RunInput) => Bundle | Promise<Bundle>;
 /** Runners by catalogue id. A definition without one can be drawn, not run. */
 export type Runners = Readonly<Record<string, BlockRunner>>;
 
+/**
+ * The runners of shipped blocks, for `satisfies`: a key that is no `BlockId` is a compile error,
+ * while the table stays `Runners`, so runners of own blocks (ids made at run time) join it.
+ */
+export type BuiltInRunners = { readonly [K in BlockId]?: BlockRunner };
+
 export interface SkippedBlock {
   id: string;
   label: string;
@@ -53,6 +64,22 @@ export interface SkippedBlock {
   reason: string;
   /** True when the cause is upstream rather than this block itself. */
   upstream: boolean;
+  /**
+   * Nothing is wrong: the block has nothing to read yet, and the planner may not need it (a door
+   * list while the project has no doors, KB6.4). A Hinweis, not an error; it still gave nothing.
+   */
+  hint?: true;
+}
+
+/**
+ * Thrown by a runner that has nothing to read yet and is not at fault for it: the run reports it as
+ * a Hinweis (`SkippedBlock.hint`), not as an error. What is missing stays missing; nothing is given.
+ */
+export class NothingToReadYet extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NothingToReadYet';
+  }
 }
 
 export interface RunReport {
@@ -64,7 +91,7 @@ export interface RunReport {
   /** True when the graph could not be ordered at all. */
   cyclic: boolean;
   /**
-   * What reached the workflow's Ausgänge on the top level (0058 4c): what the workflow gives out.
+   * What reached the workflow's Ausgänge on the top level: what the workflow gives out.
    * Empty without an Ausgang.
    */
   workflowOutput?: Bundle;
@@ -122,6 +149,8 @@ export function inputsFor(
   workflow: Workflow,
   instance: BlockInstance,
   outputs: ReadonlyMap<string, Bundle>,
+  /** What each plug of an Eingang that holds a file handed on, by the Eingang's id and the plug. */
+  plugOutputs?: ReadonlyMap<string, ReadonlyMap<number, Bundle>>,
 ): Bundle {
   const definition = definitionOf(instance);
   if (!definition) return {};
@@ -131,12 +160,14 @@ export function inputsFor(
     if (connection.to !== instance.id) continue;
     const produced = outputs.get(connection.from);
     if (!produced) continue;
-    // Only what this wire carries (0058), and only into a port the block has.
+    // Only what this wire carries, and only into a port the block has.
     // A block that emits `positions` and `lv` into something wired on
     // `positions` must not have the `lv` appear out of nowhere.
     if (connection.fromPort !== connection.toPort) continue;
     if (!inputKinds(definition).includes(connection.toPort)) continue;
-    const values = produced[connection.fromPort];
+    // A wire from a plug that holds a file carries that file's data only.
+    const plugs = connection.plug !== undefined ? plugOutputs?.get(connection.from) : undefined;
+    const values = plugs ? plugs.get(connection.plug as number)?.[connection.fromPort] : produced[connection.fromPort];
     if (values && values.length > 0) gathered = merge(gathered, { [connection.toPort]: values });
   }
   return gathered;
@@ -247,6 +278,7 @@ async function runLevel(
 
   // Keyed by the id on this level; the report carries path ids.
   const outputs = new Map<string, Bundle>();
+  const plugOutputs = new Map<string, Map<number, Bundle>>();
   const reported = new Map<string, Bundle>();
   const ran: string[] = [];
   const skipped: SkippedBlock[] = [];
@@ -258,9 +290,9 @@ async function runLevel(
     ctx.progress.done += 1;
     options.onProgress({ done: ctx.progress.done, total: ctx.progress.total, label: title + instanceLabel(block) });
   };
-  const skip = (block: BlockInstance, reason: string, upstream: boolean) => {
+  const skip = (block: BlockInstance, reason: string, upstream: boolean, hint = false) => {
     failed.add(block.id);
-    skipped.push({ id: path + block.id, label: title + instanceLabel(block), reason, upstream });
+    skipped.push({ id: path + block.id, label: title + instanceLabel(block), reason, upstream, ...(hint ? { hint: true as const } : {}) });
     step(block);
   };
   /** Pass a block's output on without running it: reused from the last run, or frozen. */
@@ -293,12 +325,35 @@ async function runLevel(
       continue;
     }
     if (block.definition === INPUT_NODE_ID) {
-      outputs.set(block.id, typed);
+      // What reached the node, and the files of the Ablage its plugs hold, read here (KA3).
+      let handed = typed;
+      const reader = runners[INPUT_NODE_ID];
+      const byPlug = new Map<number, Bundle>();
+      for (const plug of filePlugs(block.config)) {
+        if (!reader) continue;
+        try {
+          const read = await reader({ instance: block, inputs: {}, plug });
+          const only: Bundle = { [plug.kind]: read[plug.kind] ?? [] };
+          byPlug.set(plug.index, only);
+          handed = merge(handed, only);
+        } catch (error) {
+          // The wire from this plug carries nothing; the block behind says what it misses.
+          byPlug.set(plug.index, {});
+          skipped.push({
+            id: path + block.id,
+            label: `${title + instanceLabel(block)} · ${plug.file}`,
+            reason: error instanceof Error ? error.message : 'Unbekannter Fehler.',
+            upstream: false,
+          });
+        }
+      }
+      plugOutputs.set(block.id, byPlug);
+      outputs.set(block.id, handed);
       if (inputFailed) failed.add(block.id);
       continue;
     }
     if (block.definition === OUTPUT_NODE_ID) {
-      workflowOutput = merge(workflowOutput, inputsFor(workflow, block, outputs));
+      workflowOutput = merge(workflowOutput, inputsFor(workflow, block, outputs, plugOutputs));
       continue;
     }
 
@@ -309,12 +364,12 @@ async function runLevel(
       continue;
     }
 
-    if (!definition.available) {
+    if (!isBuilt(definition)) {
       skip(block, `„${definition.name}“ ist noch nicht verfügbar.`, false);
       continue;
     }
 
-    const inputs = inputsFor(workflow, block, outputs);
+    const inputs = inputsFor(workflow, block, outputs, plugOutputs);
 
     if (block.definition === WORKFLOW_NODE_ID) {
       const inside = innerWorkflow(block);
@@ -362,7 +417,7 @@ async function runLevel(
       continue;
     }
     if (!runner) {
-      // Different from "not available": the catalogue says it works, but this
+      // Different from "not built": the catalogue says it works, but this
       // build has nothing wired up for it. Saying so beats doing nothing.
       skip(block, `Für „${definition.name}“ ist keine Ausführung hinterlegt.`, false);
       continue;
@@ -384,7 +439,7 @@ async function runLevel(
             const feeder = workflow.blocks.find((entry) => entry.id === connection.from);
             return feeder ? instanceLabel(feeder) : connection.from;
           });
-        // A block that holds its own files (`files.inputs`, 0024/0029) is asked
+        // A block that holds its own files (`files.inputs`) is asked
         // anyway: a LV-Vergleich of two held files does not need the LV wire.
         const holds = (definition.files?.inputs.length ?? 0) > 0;
         if (blockedBy.length > 0 && !holds) {
@@ -409,7 +464,7 @@ async function runLevel(
       ran.push(rid);
       step(block);
     } catch (error) {
-      skip(block, error instanceof Error ? error.message : 'Unbekannter Fehler.', false);
+      skip(block, error instanceof Error ? error.message : 'Unbekannter Fehler.', false, error instanceof NothingToReadYet);
     }
   }
 

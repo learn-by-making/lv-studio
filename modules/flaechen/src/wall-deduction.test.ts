@@ -10,7 +10,7 @@ import { defaultPrices, defaultTemplates } from './templates.js';
 import { defaultUnits } from './units.js';
 
 /**
- * Item 3 of the night run (03.11.2026): the painter's wall deduction takes the door list's doors
+ * The painter's wall deduction takes the door list's doors
  * where the list covers the room — measured beats flat, as for the skirting — and the formula
  * says which path each room took.
  */

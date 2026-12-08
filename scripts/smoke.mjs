@@ -9,7 +9,6 @@
  *
  *   npm run dev:studio                 (in a second terminal)
  *   npm run smoke                      the frame, example Lindenhof (the studio shows only the frame)
- *   npm run smoke -- --layout stapel --url <address>   Stapel from its own dev server (npm run dev --workspace @lv-studio/layout-stapel; Reiter the same): LV-Erstellung, Baukasten, chain, export, Stapel-Schalter, tools
  *   npm run smoke -- --layout frame    the new frame (A, T): the window „Stationen“ (docked left and top, both views „Stationen“ and „Kategorie“), stations in their groups, the LV grid (Tabelle and Baum with its position window), a Prüfmarke set with „!“, the top bar with „Hinweise“ and light/dark, the LV list (search, „Neues LV“, a change of LV that keeps the Workflow or says it is missing), every Workflow tab and the plus (its list with „Aus der Palette“, a palette file loaded, a palette entry put into the LV shown), a Baukasten node shown in „Eigenschaften“, the four windows docked where each may, and the top bar measured at four widths: no two of its pieces overlap
  *   npm run smoke -- --beispiel kranhafen
  *   npm run smoke -- --file apps/studio/dist-single/lv-studio.html   (the built single file)
@@ -51,10 +50,9 @@ const opt = options(process.argv.slice(2));
 /** The Beta's cut is on in the app: read from the frame's top bar on the way. */
 let beta = false;
 const base = opt.file ? pathToFileURL(resolve(root, opt.file)).href : opt.url;
-// How a layout takes the example's name from the address: Reiter reads `beispiel`, Stapel `demo`
-// (its `startOptions`; `ohnePopup` keeps its first-visit tips away). The frame reads `beispiel` like Reiter.
-const EXAMPLE_PARAM = { reiter: (name) => `beispiel=${name}`, stapel: (name) => `demo=${name}&ohnePopup=1`, frame: (name) => `beispiel=${name}` };
-const startUrl = `${base}?layout=${opt.layout}&theme=light&${(EXAMPLE_PARAM[opt.layout] ?? EXAMPLE_PARAM.reiter)(opt.beispiel)}`;
+// How a layout takes the example's name from the address: the frame reads `beispiel`.
+const EXAMPLE_PARAM = { frame: (name) => `beispiel=${name}` };
+const startUrl = `${base}?layout=${opt.layout}&theme=light&${(EXAMPLE_PARAM[opt.layout] ?? EXAMPLE_PARAM.frame)(opt.beispiel)}`;
 const run = `${opt.layout}-${opt.beispiel}${opt.file ? '-file' : ''}`;
 const out = resolve(root, opt.out || `test-results/smoke/${run}`);
 rmSync(out, { recursive: true, force: true }); // a run's folder holds that run only
@@ -65,57 +63,6 @@ mkdirSync(resolve(out, 'downloads'), { recursive: true });
  * toggle) carry the same attributes in every layout and are not listed per layout.
  */
 const LAYOUT = {
-  reiter: {
-    ready: '[data-tab]',
-    main: '.sbody .main',
-    dismiss: ['.erstbesuch button.lk.m'],
-    phaseTabs: '[data-tab]',
-    phaseTabAttr: 'data-tab',
-    steps: '.stations [data-step]',
-    stepAttr: 'data-step',
-    panelButtons: '.topline button[aria-pressed]:not([data-view-toggle-to])',
-    panel: '.side-panel',
-    panelTabs: '.side-panel [role="tab"]',
-    // Words on buttons that carry no attribute of their own yet.
-    kitViews: ['graph', 'liste', 'übersicht'],
-    exportButton: 'Exportieren',
-    override: 'Trotzdem',
-    // An empty project: the start page without an example, „neues projekt“, then „anlegen“.
-    emptyUrl: '',
-    emptyOpen: ['.start button:has-text("neues projekt")', '.actions .btn'],
-    switchButton: '',
-    switchItems: '',
-    menuButton: '',
-    toolOpen: '',
-    toolTabs: '',
-    toolClose: '',
-  },
-  stapel: {
-    ready: '[data-workflow-tab], [data-view-toggle]',
-    main: 'main.sheet',
-    dismiss: [],
-    // The Stapel-Schalter (the other Spuren: Vergabe, Bau, project-wide) and the tools of the menu
-    // are walked at the end (7, 8); the phase map below stays empty: Stapel has no phase tabs.
-    phaseTabs: '',
-    phaseTabAttr: '',
-    steps: '',
-    stepAttr: '',
-    panelButtons: '',
-    panel: '',
-    panelTabs: '',
-    kitViews: ['graph', 'liste', 'übersicht'],
-    exportButton: 'Exportieren',
-    override: 'Trotzdem',
-    emptyUrl: 'neu=1&ohnePopup=1',
-    emptyOpen: ['section.sheetpanel form.page button[type="submit"]'],
-    switchButton: '.schalter-wrap > button.schalter',
-    switchItems: '.stack-menu [role="menuitem"]',
-    menuButton: '.menu-btn',
-    // The first tool's „öffnen“ in the menu (its row names it); then the tool panel's own tabs.
-    toolOpen: '.menu .mi:has-text("Terminplan") button',
-    toolTabs: 'section.sheetpanel.wz .sp-head .tabs button',
-    toolClose: 'section.sheetpanel.wz .sp-head > button.lk.m',
-  },
   // The new frame: no phase tabs, no panels; the menu „LV-Studio ▾“, the window switches at the
   // right of the top bar and the Fahrplan at the bottom; its windows are walked at the end (12).
   frame: {
@@ -134,12 +81,6 @@ const LAYOUT = {
     override: 'Trotzdem',
     emptyUrl: '',
     emptyOpen: [],
-    switchButton: '',
-    switchItems: '',
-    menuButton: '',
-    toolOpen: '',
-    toolTabs: '',
-    toolClose: '',
     windows: ['stationen', 'fahrplan', 'baukasten', 'eigenschaften'],
     // Where each window stands at the start and goes back to before the second screen (the Fahrplan at the bottom; „Stationen“ at the left).
     windowHome: { stationen: 'left', fahrplan: 'bottom', baukasten: 'bottom', eigenschaften: 'right' },
@@ -494,7 +435,7 @@ if (L.windowHome) {
   }
   await calm();
   if (await page.$('[data-frame-menu-window="ueber"]')) flag('Escape did not close „Über LV-Studio“');
-  // 2b''. The LV and its Workflows (step 2 of 23 Nov 2026): the LV list with its search, a new LV, a
+  // 2b''. The LV and its Workflows: the LV list with its search, a new LV, a
   // change of LV that keeps the Workflow, every Workflow tab, the plus's list, and the line of a Workflow
   // the other LV does not have (nothing created). All in this browser only; a fresh start puts it back.
   const lvNow = () => page.textContent('[data-frame-lv-name]').catch(() => null);
@@ -529,7 +470,7 @@ if (L.windowHome) {
   }
   await page.locator('[data-top-tabs-list] [data-top-tab]', { hasText: 'LV-Erstellung' }).first().click({ timeout: 4000 }).catch(() => {});
   await settle();
-  // In the Beta („Beta 0.1.0“ in the bar) the plus offers no Vergabe, no Abrechnung and nothing
+  // In the Beta („Beta 0.2.0“ in the bar) the plus offers no Vergabe, no Abrechnung and nothing
   // from the palette; the steps that need them are left out and the plus is checked for that instead.
   beta = (await page.$('[data-frame-beta]')) !== null;
   await visit('Plus › Liste der Workflows', () => click('[data-frame-add-workflow-button]'), { area: '[data-frame-add-workflow] [role="menu"]', need: true });
@@ -549,7 +490,7 @@ if (L.windowHome) {
   }
   await page.keyboard.press('Escape').catch(() => {});
   if (!beta) {
-  // 2b'''. The plus loads whole Workflows (step 3 of 23 Nov 2026): a palette file with one phase
+  // 2b'''. The plus loads whole Workflows: a palette file with one phase
   // („Vergabe (Probe)“) and one Station; the phase becomes Bodenbelag's Vergabe, the Station is named.
   const probe = {
     format: 'lvstudio-palette/1',
@@ -687,7 +628,7 @@ if (L.windowHome) {
   await calm();
   // 2c. „Hinweise“ and light/dark: the list opens under its button and names each notice
   // by its kind; Escape closes it. The sign switches the frame to dark (the attribute on <html>, the
-  // ground no longer light) and back.
+  // ground not light) and back.
   await visit('Hinweise', () => click('[data-notices-button]'), { area: '[data-notices-list]', need: true });
   const notices = await page.$$eval('[data-notices-list] [data-notice]', (list) => list.map((e) => e.getAttribute('data-kind'))).catch(() => []);
   const noticesWord = ((await page.textContent('[data-notices-button]').catch(() => '')) ?? '').trim();
@@ -1034,38 +975,6 @@ if (L.exportButton) {
       }
     }
   }
-}
-
-// 7. The Stapel-Schalter: every Spur it lists, opened once (Stapel).
-if (L.switchButton && (await page.$(L.switchButton))) {
-  await calm();
-  await page.click(L.switchButton, { timeout: 3000 }).catch(() => {});
-  await settle();
-  const items = await page.$$eval(L.switchItems, (list) => list.map((e) => (e.querySelector('.lab')?.textContent ?? e.textContent ?? '').trim().slice(0, 60)));
-  await page.click(L.switchButton, { timeout: 3000 }).catch(() => {});
-  await settle();
-  for (let i = 0; i < items.length; i += 1) {
-    if (!(await page.$(L.switchItems))) {
-      await page.click(L.switchButton, { timeout: 3000 }).catch(() => {});
-      await settle();
-    }
-    await visit(`Stapel-Schalter › „${items[i]}“`, () => page.locator(L.switchItems).nth(i).click({ timeout: 4000 }));
-  }
-  await start(false);
-}
-
-// 8. The tools of the menu, each tab of the tool panel once (Stapel).
-if (L.menuButton && L.toolOpen && (await page.$(L.menuButton))) {
-  await page.click(L.menuButton, { timeout: 3000 }).catch(() => {});
-  await settle();
-  const first = page.locator(L.toolOpen).first();
-  await visit('Werkzeuge: das erste aus dem Menü', () => first.click({ timeout: 4000 }), { area: 'section.sheetpanel.wz', need: true });
-  const tabs = await page.$$eval(L.toolTabs, (list) => list.map((e) => (e.textContent ?? '').trim()));
-  for (let t = 0; t < tabs.length; t += 1) {
-    await visit(`Werkzeug „${tabs[t]}“`, () => page.locator(L.toolTabs).nth(t).click({ timeout: 4000 }), { area: 'section.sheetpanel.wz', need: true });
-  }
-  await page.click(L.toolClose, { timeout: 3000 }).catch(() => {});
-  await calm();
 }
 
 // 9. Aktualisieren von Hand: load, see „nicht aktuell“, the export asks, ↻ updates.

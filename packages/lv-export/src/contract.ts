@@ -2,7 +2,7 @@ import { type AvaFile, ozKey } from '@lv-studio/rueckimport';
 import type { LvJsonContractPrice } from './format.js';
 
 /**
- * Awarded unit prices per OZ (handoff point 6): from the X86 (Auftrag), else from the X84
+ * Awarded unit prices per OZ: from the X86 (Auftrag), else from the X84
  * (Angebot) of the bidder the planner chose. Read by `leseAvaDatei` of `packages/rueckimport` —
  * no second GAEB reader.
  *

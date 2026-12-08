@@ -1,5 +1,5 @@
 /**
- * The optional VBA module for the Terminplan workbook (0041 §4).
+ * The optional VBA module for the Terminplan workbook.
  *
  * Delivered as a `.bas` text the planner imports, never as an `.xlsm` with an
  * embedded vbaProject.bin: a macro file from outside is blocked by Windows

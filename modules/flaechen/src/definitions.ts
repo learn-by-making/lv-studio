@@ -87,7 +87,7 @@ export interface PositionDefinition {
    * Only what the source data can actually support is listed. There is no
    * number for „m³ Sockelleiste", and an invented one would be worse than a
    * missing option. The two ways out are a manual position (everything free,
-   * because nothing is calculated) and the planned `eigene-regeln` block.
+   * because nothing is calculated) and the own rules of the Eigene Einstellungen (was the block „Eigene Regeln“).
    */
   measures: readonly MeasureKey[];
   trade: TradeKey;

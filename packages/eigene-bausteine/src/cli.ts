@@ -1,5 +1,5 @@
 /**
- * lv-baustein — own blocks on the command line (decision 0043, „Teilen in drei Stufen").
+ * lv-baustein — own blocks on the command line.
  *
  *   node --import ./packages/mcp-helper/bin/lader.mjs packages/eigene-bausteine/src/cli.ts <befehl> …
  *

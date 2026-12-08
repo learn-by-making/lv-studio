@@ -1,5 +1,5 @@
-// Schriften gebündelt (kein Netz), nur Latein und Latein-Erweiterung: Kyrillisch, Griechisch und
-// Vietnamesisch zeigt der Browser mit seiner Systemschrift, und die Datei bleibt unter 1 MB.
+// Fonts are bundled (no network), Latin and Latin Extended only: Cyrillic, Greek and Vietnamese
+// fall back to the browser's system font.
 import '@fontsource/inter-tight/latin-400.css';
 import '@fontsource/inter-tight/latin-ext-400.css';
 import '@fontsource/inter-tight/latin-600.css';

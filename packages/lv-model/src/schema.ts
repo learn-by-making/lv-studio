@@ -124,7 +124,7 @@ export const Room = z.object({
   usage: z.string(),
   note: z.string(),
   /**
-   * Construction section as the list names it, e.g. `BA2` (gbn/13, 0054). Absent when the list has
+   * Construction section as the list names it, e.g. `BA2` (gbn/13). Absent when the list has
    * no such column — never guessed from the note. Carried into the breakdown rows.
    */
   section: z.string().optional(),
@@ -134,11 +134,11 @@ export type Room = z.infer<typeof Room>;
 /**
  * What the subject of a breakdown row is.
  *
- * Everything was a room until relation quantities arrived. A row about a door
+ * A row about a door
  * in a column headed „Raum" is mislabelled, and the breakdown is the one
  * screen whose whole job is being checkable.
  *
- * `bauteil` (gbn/9, 0040) is a component that is neither room nor opening: a
+ * `bauteil` (gbn/9) is a component that is neither room nor opening: a
  * façade or a wall, e.g. one row per façade of a Gerüst quantity.
  */
 export const subjectKinds = ['raum', 'tuer', 'einbau', 'bauteil'] as const;
@@ -212,7 +212,7 @@ export const PositionSource = z.object({
 export type PositionSource = z.infer<typeof PositionSource>;
 
 /**
- * What kind of position this is (gbn/7, widened in gbn/11, decision 0047).
+ * What kind of position this is (gbn/7, widened in gbn/11).
  *
  * With quantity and price: `normal` (Grundposition), `bedarf` (+ `mitGp`),
  * `wahl` (+ `wahlGruppe`, `wahlRolle`), `zulage` (+ `zulageZu`). Stundenlohn
@@ -243,8 +243,8 @@ export type PositionKind = z.infer<typeof PositionKind>;
 /**
  * The role of a Wahlposition in its group (gbn/11): `grund` is the one priced
  * into the total, `alternativ` the one offered instead and kept out of it.
- * Absent: nobody said — the position counts like before gbn/11 and the
- * quality check reports the group (decision 0047).
+ * Absent: nobody said — the position counts in the total and the
+ * quality check reports the group.
  */
 export const alternativeRoles = ['grund', 'alternativ'] as const;
 export const AlternativeRole = z.enum(alternativeRoles);
@@ -629,7 +629,7 @@ export type SlotSourceKind = z.infer<typeof SlotSourceKind>;
 /**
  * Which source a Stand belongs to (gbn/19), addressed the way the project addresses the data today:
  * a slot kind, or a block's file (`workState.blockFiles`, keyed by block instance id, one file per
- * name in that block). A block that holds exactly one file (`SINGLE_FILE_BLOCKS` in
+ * name in that block). A block that holds exactly one file (`holdsOneFile` on its definition in
  * `@lv-studio/workflow`: a new file replaces the old one whatever its name) is one source: `file` is
  * absent, and the name is the Stand's `fileName` — a renamed new version is a new Stand, not a new
  * source.

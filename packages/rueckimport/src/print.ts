@@ -4,7 +4,7 @@ import type { PriceReference, BidComparison, ComparisonRow } from './bid-compari
 import type { Outlier } from './statistics.js';
 
 /**
- * The Preisspiegel for print (0051, refined 30 Oct 2026): a `Tabelle` laid out for `tabelleZuPdf`,
+ * The Preisspiegel for print: a `Tabelle` laid out for `tabelleZuPdf`,
  * `tabelleZuXlsx` or `tabelleZuCsv`.
  *
  * - `ava` — the arrangement AVA programs print: per bidder EP and GP side by side, the lowest EP

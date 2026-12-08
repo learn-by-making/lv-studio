@@ -28,7 +28,8 @@ describe('the Fahrplan of Lindenhof: node-aware, never one node per kind', () =>
     const s = lindenhof();
     const map = transitMap(s);
     const inside = map.transfers.filter((t) => t.from.includes('#') && t.to.includes('#'));
-    expect(inside.length).toBe(9);
+    // Planung auswerten → Mengen is one wire since KA2: the rooms travel on the one Datenart Liste.
+    expect(inside.length).toBe(8);
     expect(inside.find((t) => t.from.endsWith('#wf-part-doors') && t.to.endsWith('#wf-lv-assembly'))?.label).toBe('LV');
     expect(inside.find((t) => t.from.endsWith('#wf-texts'))?.output).toBe('text');
     const toAward = map.transfers.filter((t) => t.to === 'bodenbelag/vergabe');

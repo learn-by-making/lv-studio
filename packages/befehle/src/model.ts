@@ -4,8 +4,8 @@ import type { JsonSchema } from './schema.js';
 import type { Caller } from './types.js';
 
 /**
- * The model adapter: the one interface every model path is driven through
- * (decision 0038). A local model gets LV-Studio's commands as its tools; what it
+ * The model adapter: the one interface every model path is driven through.
+ * A local model gets LV-Studio's commands as its tools; what it
  * answers is a text and/or tool calls, nothing else. The adapter does not run
  * tools — the chat loop sends them through the dispatcher and its guard rails.
  */

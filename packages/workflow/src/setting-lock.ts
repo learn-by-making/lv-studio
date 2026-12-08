@@ -1,5 +1,5 @@
 /**
- * Locking a setting of a Baustein (3b-2).
+ * Locking a setting of a Baustein.
  *
  * A planner edits a Baustein's settings in the window „Eigenschaften“ (the normal view); the
  * Baukasten is for whoever edits the workflow. There a setting group can be locked: the window then

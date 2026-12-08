@@ -1,5 +1,5 @@
 /**
- * lv-export — the LV of a project as `lvstudio-lv/1` for outside tools (decision 0054).
+ * lv-export — the LV of a project as `lvstudio-lv/1` for outside tools.
  *
  *   node --import ./packages/mcp-helper/bin/lader.mjs packages/lv-export/src/cli.ts <projekt> …
  *

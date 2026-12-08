@@ -9,8 +9,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const norm = (p: string) => p.replace(/\\/g, '/');
 
 /**
- * The layout the studio hosts and the folder its global stylesheet lives in. In the Beta that is the
- * frame alone; the layouts before it build on their own.
+ * The layout the studio hosts and the folder its global stylesheet lives in. That is the frame
+ * alone; the other layouts build on their own.
  */
 const LAYOUT_DIRS: { key: 'frame'; dir: string }[] = [{ key: 'frame', dir: `${norm(resolve(here, '../frame/src'))}/` }];
 

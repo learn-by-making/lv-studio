@@ -40,7 +40,7 @@ export interface Publication {
  *
  * When a checksum is given and equals the latest revision's checksum, nothing
  * changed and the stack is returned as it was — the LV is recomputed on every
- * input change (0012), and a recompute that gives the same LV must not flag
+ * input change, and a recompute that gives the same LV must not flag
  * every consumer for nachziehen.
  */
 export function publish(stack: ProjectStack, v: Publication): ProjectStack {

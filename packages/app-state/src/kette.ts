@@ -3,13 +3,14 @@
  * block into a chain (wired by `connectionProblem()` only), proposing column
  * mappings from headings, and base64 for files kept in a project.
  */
-import type { ColumnMapping } from '@lv-studio/lv-model';
 import { OLD_LV_KINDS, type PhaseKey } from '@lv-studio/stapel';
 import {
   addBlock,
   addWorkflowKindWired,
   blockById,
+  type BlockInstance,
   blockOf,
+  changeBlockAt,
   changeWorkflowAtPath,
   connect,
   connectionProblem,
@@ -28,87 +29,78 @@ import {
   type WorkflowKind,
   workflowAtPath,
 } from '@lv-studio/workflow';
+import { behaviourOf } from './blocks/index.js';
+import { modelRowsOf } from './liste-read.js';
 
 /**
- * The first instance of `definition` on any level (a block inside a Workflow node counts, 0058
- * D3 rest), added and wired on the top level when the chain has none.
+ * The first instance of `definition` on any level (a block inside a Workflow node counts),
+ * added and wired on the top level when the chain has none.
  * The feeder is the last block that may connect into it, else it feeds the
  * first block that takes its output — never a wire `connectionProblem()` refuses.
  */
 export function blockInsert(
   workflow: Workflow,
   definition: string,
+  match?: (b: BlockInstance) => boolean,
 ): { workflow: Workflow; instanceId: string } {
-  const there = blockOf(workflow, definition);
+  const there = match ? workflow.blocks.find(match) : blockOf(workflow, definition);
   if (there) return { workflow, instanceId: there.id };
   const { workflow: mit, instance } = addBlock(workflow, definition);
   let next = mit;
-  if (definition in ONLY_FROM || definition in ONLY_AFTER || knownNeighbours(workflow, definition)) {
-    // The module blocks of 0029 carry tagged payloads that only some blocks
+  const own = behaviourOf(definition);
+  // Present, even as an empty list, the preferred neighbours replace the generic feeder.
+  const fixed = own?.wireFrom !== undefined || own?.wireTo !== undefined;
+  if (fixed || knownNeighbours(workflow, definition)) {
+    // The module blocks carry tagged payloads that only some blocks
     // read: wire them to those, in both directions, and to nothing else.
     for (const b of workflow.blocks) {
       if (
-        (ONLY_FROM[definition] ?? []).includes(b.definition) ||
-        (ONLY_AFTER[b.definition] ?? []).includes(definition)
+        onlyFrom(definition).includes(b.definition) ||
+        onlyAfter(b.definition).includes(definition)
       ) {
         next = connect(next, b.id, instance.id);
       }
       if (
-        (ONLY_AFTER[definition] ?? []).includes(b.definition) ||
-        (ONLY_FROM[b.definition] ?? []).includes(definition)
+        onlyAfter(definition).includes(b.definition) ||
+        onlyFrom(b.definition).includes(definition)
       ) {
         next = connect(next, instance.id, b.id);
       }
     }
-    if (definition in ONLY_FROM || definition in ONLY_AFTER) {
+    if (fixed) {
       return { workflow: next, instanceId: instance.id };
     }
   }
-  const feeder = [...workflow.blocks]
-    .reverse()
-    .find((b) => connectionProblem(next, b.id, instance.id) === null);
+  // A „Liste“ takes its table from IN on its file port (KA3), never from the list block before it:
+  // it is laid in as a source, wired to what reads it.
+  const feeder = tableOnly(definition)
+    ? undefined
+    : [...workflow.blocks].reverse().find((b) => connectionProblem(next, b.id, instance.id) === null);
   if (feeder) next = connect(next, feeder.id, instance.id);
   else {
     const consumer = workflow.blocks.find(
-      (b) => connectionProblem(next, instance.id, b.id) === null,
+      (b) => !tableOnly(b.definition) && connectionProblem(next, instance.id, b.id) === null,
     );
     if (consumer) next = connect(next, instance.id, consumer.id);
   }
   return { workflow: next, instanceId: instance.id };
 }
 
-/**
- * Blocks no template of a workflow kind holds, by the workflow Fassung 2 draws them in. Everything
- * else goes where its template is (`templateKindOf`), else where its catalogue phase went
- * (`OLD_LV_KINDS`), else into Mengen.
- */
-const KIND_OF_BLOCK: Readonly<Record<string, WorkflowKind>> = {
-  bim: 'planning',
-  einbauten: 'planning',
-  'excel-tabelle': 'planning',
-  'ifc-tabelle': 'planning',
-  wandler: 'planning',
-  'bim-pruefung': 'planning',
-  modellvergleich: 'planning',
-  informationsauswertung: 'planning',
-  'plan-ansicht-pdf': 'planning',
-  'ifc-ansicht': 'planning',
-  list2lv: 'quantities',
-  mengenfaecher: 'quantities',
-  mengencheck: 'quantities',
-  'mengen-aus-pdf': 'quantities',
-  'assign-quantities': 'quantities',
-  qualitaetspruefung: 'lv-assembly',
-  produktcheck: 'lv-assembly',
-  preisspiegel: 'output',
-  'preisdatenbank-uebernehmen': 'output',
-};
+/** A block that takes a Liste only on its file port, from IN (KA3: „Liste“): a source when laid in. */
+function tableOnly(definition: string): boolean {
+  const def = blockById(definition);
+  return def !== undefined && def.inputs.length === 0 && inputKinds(def).length > 0 && inputKinds(def).every((k) => k === 'list');
+}
 
-/** The workflow kind a block of `definition` belongs in, in the LV track's graph (`lvprojekt/4`). */
+/**
+ * The workflow kind a block of `definition` belongs in, in the LV track's graph (`lvprojekt/4`):
+ * the one its behaviour names (a block no template holds), else where its template is
+ * (`templateKindOf`), else where its catalogue phase went (`OLD_LV_KINDS`), else into Mengen.
+ */
 export function kindForBlock(definition: string): WorkflowKind {
   const phase = blockById(definition)?.phase as PhaseKey | undefined;
   return (
-    KIND_OF_BLOCK[definition] ??
+    behaviourOf(definition)?.kind ??
     templateKindOf(definition) ??
     (phase ? OLD_LV_KINDS[phase] : undefined) ??
     (phase === 'grundlagen' ? 'planning' : phase === 'vergabe' ? 'output' : 'quantities')
@@ -147,12 +139,11 @@ function wiredToBoundary(level: Workflow, id: string): Workflow {
 export function blockInsertIn(
   root: Workflow,
   definition: string,
-  options: { node?: string } = {},
+  options: { node?: string; match?: (b: BlockInstance) => boolean } = {},
 ): { workflow: Workflow; instanceId: string; node: string | null } {
-  if (!options.node && !isKindGraph(root)) return { ...blockInsert(root, definition), node: null };
-  const found = options.node
-    ? findBlock(workflowAtPath(root, [options.node]), (b) => b.definition === definition)
-    : findBlock(root, (b) => b.definition === definition);
+  if (!options.node && !isKindGraph(root)) return { ...blockInsert(root, definition, options.match), node: null };
+  const is = options.match ?? ((b: BlockInstance) => b.definition === definition);
+  const found = options.node ? findBlock(workflowAtPath(root, [options.node]), is) : findBlock(root, is);
   if (found) return { workflow: root, instanceId: found.block.id, node: options.node ?? found.path[0] ?? null };
   let workflow = root;
   let node = options.node ?? kindNodeOf(root, kindForBlock(definition))?.id;
@@ -160,62 +151,70 @@ export function blockInsertIn(
     const added = addWorkflowKindWired(workflow, kindForBlock(definition));
     workflow = added.workflow;
     node = added.id;
-    const inTemplate = blockOf(workflowAtPath(workflow, [node]), definition);
+    const inTemplate = workflowAtPath(workflow, [node]).blocks.find(is);
     if (inTemplate) return { workflow, instanceId: inTemplate.id, node };
   }
-  const r = blockInsert(workflowAtPath(workflow, [node]), definition);
+  const r = blockInsert(workflowAtPath(workflow, [node]), definition, is);
   const id = nextInstanceIdIn(workflow, definition);
   const inside = wiredToBoundary(renameBlockOnLevel(r.workflow, r.instanceId, id), id);
   return { workflow: changeWorkflowAtPath(workflow, [node], () => inside), instanceId: id, node };
 }
 
-/** Which blocks a module block of 0029 takes its input from … */
-const ONLY_FROM: Record<string, readonly string[]> = {
-  neutralisieren: ['herstellertexte', 'leitfabrikat-liste'],
-  produktcheck: ['lv', 'leitfabrikat-liste'],
-  'lv-vergleich': ['lv'],
-  schaetzpreise: ['lv'],
-  'preise-lesen': ['lv'],
-  // Kern als Baukasten: the Positionsliste and the calculated positions.
-  'assign-quantities': ['lv', 'flaechengewerke', 'list2lv', 'mengenfaecher'],
-  kostenabgleich: ['lv', 'kostenberechnung-lesen'],
-  'ava-rueckimport': ['lv'],
-  preisspiegel: ['lv'],
-  hinweistabelle: ['pdf-kommentare'],
-  einarbeiten: ['hinweistabelle', 'lv'],
-  // Round 3 (0040).
-  'ifc-ansicht': ['bim-pruefung', 'informationsauswertung'],
-  'lv-morph': ['lv'],
-  'kostengruppen-din276': ['lv', 'kostenberechnung-lesen'],
-  normverweise: ['lv'],
-  'lv-qualitaet': ['lv', 'leitfabrikat-liste'],
-  'weitere-formate': ['lv'],
-};
-/** … and which blocks its output goes to. */
-const ONLY_AFTER: Record<string, readonly string[]> = {
-  'kostenberechnung-lesen': ['kostenabgleich', 'kostengruppen-din276'],
-  herstellertexte: ['neutralisieren'],
-  'leitfabrikat-liste': ['neutralisieren', 'produktcheck', 'lv-qualitaet'],
-  'uebernehmen-bewerten': ['lv'],
-  'positionen-aus-datei': ['lv'],
-  'pdf-kommentare': ['hinweistabelle'],
-  // Round 3 (0040): proposals into the LV; files held, nothing wired.
-  vorlagenbibliothek: ['lv'],
-  baustelleneinrichtung: ['lv'],
-  geruest: ['lv'],
-  stundenlohn: ['lv'],
-  'mengen-aus-pdf': ['list2lv'],
-  grundlagenregister: [],
-  'plan-ansicht-pdf': [],
-  vergabeterminplan: [],
-};
+/**
+ * The „Liste“ of one Listenart (KA2): the one there is, else a new one put in like `blockInsertIn`
+ * puts any block, with the Listenart in its config. Loading a room list, door list or fixtures
+ * through the page Quellen puts it in, so the chain reads what was loaded.
+ */
+export function listInsertIn(root: Workflow, listType: string): { workflow: Workflow; instanceId: string; node: string | null } {
+  return insertWithChoice(root, 'liste', 'listType', listType);
+}
+
+/**
+ * The „Modell → Liste“ of one choice of rows (KA2.3: Räume, Türen, Bauteile): the one there is,
+ * else a new one put in like `blockInsertIn` puts any block, with the rows in its config. Taking
+ * the rooms or an element list of the loaded model into the chain puts it in.
+ */
+export function modelListInsertIn(root: Workflow, rows: string): { workflow: Workflow; instanceId: string; node: string | null } {
+  // A block without `rows` reads Räume (`modelRowsOf`), so it is the one for Räume.
+  return insertWithChoice(root, 'modell-liste', 'rows', rows, (config) => modelRowsOf(config));
+}
+
+/**
+ * The block of `definition` whose choice (`read`, else config `key`) is `value`, else a new one
+ * with it (`blockInsertIn`); the choice is written into the config where it was not.
+ */
+function insertWithChoice(
+  root: Workflow,
+  definition: string,
+  key: string,
+  value: string,
+  read: (config: Readonly<Record<string, unknown>>) => unknown = (config) => config[key],
+): { workflow: Workflow; instanceId: string; node: string | null } {
+  const match = (b: BlockInstance) => b.definition === definition && read(b.config) === value;
+  const r = blockInsertIn(root, definition, { match });
+  const rid = r.node ? `${r.node}/${r.instanceId}` : r.instanceId;
+  const workflow = changeBlockAt(r.workflow, rid, (b) =>
+    b.config[key] === value ? b : { ...b, config: { ...b.config, [key]: value } },
+  );
+  return { ...r, workflow };
+}
+
+/** The blocks a block of `definition` (any stored id) takes its input from, by its `wireFrom`. */
+function onlyFrom(definition: string): readonly string[] {
+  return behaviourOf(definition)?.wireFrom ?? [];
+}
+
+/** The blocks a block of `definition` (any stored id) hands its output to, by its `wireTo`. */
+function onlyAfter(definition: string): readonly string[] {
+  return behaviourOf(definition)?.wireTo ?? [];
+}
 
 /** A block (e.g. `lv`) that a module block already in the chain wants as a neighbour. */
 function knownNeighbours(workflow: Workflow, definition: string): boolean {
   return workflow.blocks.some(
     (b) =>
-      (ONLY_FROM[b.definition] ?? []).includes(definition) ||
-      (ONLY_AFTER[b.definition] ?? []).includes(definition),
+      onlyFrom(b.definition).includes(definition) ||
+      onlyAfter(b.definition).includes(definition),
   );
 }
 
@@ -228,44 +227,7 @@ export function connectBlocks(workflow: Workflow, from: string, to: string): Wor
   return connectionProblem(workflow, from, to) === null ? connect(workflow, from, to) : workflow;
 }
 
-export const DOOR_WORDS: Record<string, RegExp> = {
-  id: /t(ü|ue)r.?(nr|nummer)|^nr\.?$|nummer|^id$/i,
-  width: /breite|width/i,
-  height: /h(ö|oe)he|height/i,
-  roomFrom: /^von|from/i,
-  roomTo: /^nach|^to\b|zu raum/i,
-  type: /^typ|t(ü|ue)rtyp|^type/i,
-  kind: /^art|kind/i,
-  wallThickness: /wand(st(ä|ae)rke|dicke)/i,
-  frame: /zarge/i,
-};
-
-export const FIXTURE_WORDS: Record<string, RegExp> = {
-  id: /nr|nummer|^id$/i,
-  kind: /^art|bezeichnung|kind/i,
-  room: /raum|room/i,
-  component: /bauteil|component/i,
-  count: /anzahl|stk|count/i,
-  area: /fl(ä|ae)che|area/i,
-  note: /bemerkung|hinweis|note/i,
-};
-
-/**
- * A proposal from the headings, every match marked `low`: the planner confirms.
- * Only the room list has a real detector in `@lv-studio/import`.
- */
-export function columnsProposal(
-  header: readonly string[],
-  fields: readonly string[],
-  words: Record<string, RegExp>,
-): ColumnMapping[] {
-  const taken = new Set<string>();
-  return header.map((column) => {
-    const field = fields.find((f) => !taken.has(f) && words[f]?.test(column.trim()));
-    if (field) taken.add(field);
-    return { column, field: field ?? '', confidence: field ? ('low' as const) : ('none' as const) };
-  });
-}
+export { columnsProposal, DOOR_WORDS, FIXTURE_WORDS } from './column-words.js';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const B64_VALUE = new Map([...B64].map((c, i) => [c, i]));

@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { readBlock, blockIdOf } from '@lv-studio/eigene-bausteine';
 import { emptyPalette, readPalette, writePalette } from '@lv-studio/palette';
 import { phasesOf, workflowsOfPhase } from '@lv-studio/stapel';
-import { addBlock, definitionOf, innerWorkflow, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
+import { addBlock, definitionOf, innerWorkflow, isBuilt, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ownBlocksSave, ownLibraryForget } from './m4/own-blocks.js';
+import { ownBlocksSave, ownLibraryForget } from './own-blocks/own-blocks.js';
 import { PALETTE_KEY, paletteFromStorage, paletteForget, usePalette } from './palette-store.js';
 import { useStack } from './stack-store.js';
 import { useStore } from './store.js';
@@ -106,7 +106,8 @@ describe('Palette im Browser', () => {
     const node = engine().workflow.blocks.at(-1);
     const inside = node ? innerWorkflow(node) : null;
     const own = inside?.blocks.find((b) => b.definition === blockIdOf(COVERING));
-    expect(own && definitionOf(own)?.available).toBe(true);
+    const ownDef = own ? definitionOf(own) : undefined;
+    expect(ownDef && isBuilt(ownDef)).toBe(true);
     expect(ownBlocksSave(engine())?.map((b) => b.id)).toEqual([COVERING.id]);
   });
 
@@ -124,7 +125,7 @@ describe('Palette im Browser', () => {
     // lvprojekt/4: one LV-Erstellung per Gewerk; the palette's LV workflow joins it as a node.
     expect(stack?.tracks.filter((t) => t.trade === 'maler' && t.phase === 'lv-erstellung')).toHaveLength(1);
     expect(stack?.tracks.find((t) => t.id === 'maler/lv-erstellung')?.workflow.blocks.length).toBe(before + 1);
-    expect(stack?.log.at(-1)?.what).toContain('Aus der Palette eingesetzt: Phase „LV-Erstellung“');
+    expect(stack?.log.at(-1)?.what).toContain('Aus der Palette eingesetzt: Phase „Ausschreibung“');
     expect(phasesOf(stack ?? { phases: [] }).map((p) => p.id)).toContain('lv-erstellung');
     expect(a.messages.some((m) => m.includes('steht als Workflow in der LV-Erstellung'))).toBe(true);
   });

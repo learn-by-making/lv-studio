@@ -23,7 +23,7 @@ Der Bereich, in dem die meisten Fehler saßen: nicht in einem Modul, sondern
 zwischen zweien.
 
 - [ ] **Hat der Baustein einen Runner?** `packages/app-state/src/runners.ts`. Ein Block
-      mit `available: true` und ohne Runner läuft aus seinem eigenen Screen und
+      mit fertigem Code (`isBuilt`) und ohne Runner läuft aus seinem eigenen Screen und
       meldet in der Kette „keine Ausführung hinterlegt". Genau das war bei
       `list2lv` über Wochen so.
 - [ ] **Läuft er in einer echten Kette?** Nicht nur „der Runner existiert" —

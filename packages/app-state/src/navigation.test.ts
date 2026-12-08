@@ -25,13 +25,18 @@ describe('Navigationsmodell', () => {
     if (!a.ok) throw new Error(a.reason);
     const empty = navigationModel(a.stack, quantities.id).phases.find((p) => p.id === 'kostenschaetzung');
     expect(empty).toMatchObject({ name: 'Kostenschätzung', empty: true, target: null, active: false, workflows: [] });
-    const z = setWorkflowPhase(a.stack, quantities.id, 'kostenschaetzung', W);
+    // A Vergabe of the Gewerk moves (the LV-Erstellung stays in the Ausschreibung always).
+    const b = addTrack(a.stack, { phase: 'vergabe', trade: quantities.trade }, W);
+    if (!b.ok) throw new Error(b.reason);
+    const awarding = b.stack.tracks.find((s) => s.phase === 'vergabe' && s.trade === quantities.trade);
+    if (!awarding) throw new Error('keine Vergabe');
+    const z = setWorkflowPhase(b.stack, awarding.id, 'kostenschaetzung', W);
     if (!z.ok) throw new Error(z.reason);
-    const n = navigationModel(z.stack, quantities.id);
+    const n = navigationModel(z.stack, awarding.id);
     const voll = n.phases.find((p) => p.id === 'kostenschaetzung');
     expect(voll).toMatchObject({ empty: false, active: true });
-    expect(new Set(voll?.workflows.map((w) => w.track))).toEqual(new Set([quantities.id]));
-    expect(voll?.target).toMatchObject({ kind: 'workflow', track: quantities.id });
+    expect(new Set(voll?.workflows.map((w) => w.track))).toEqual(new Set([awarding.id]));
+    expect(voll?.target).toMatchObject({ kind: 'workflow', track: awarding.id });
     expect(n.active).toMatchObject({ ablaufphaseId: 'kostenschaetzung', ablaufphase: 'Kostenschätzung' });
   });
 
@@ -110,20 +115,20 @@ describe('the workflows of the LV track', () => {
     if (!planning) throw new Error('keine Planung');
     const ran = setLastRun(stack, lv.id, {
       at: W,
-      nodes: { [`${planning.id}/raumliste`]: { state: 'gut' }, [`${planning.id}/tuerliste`]: { state: 'fehler', reason: 'Keine Datei.' } },
+      nodes: { [`${planning.id}/liste-raeume`]: { state: 'gut' }, [`${planning.id}/liste-tueren`]: { state: 'fehler', reason: 'Keine Datei.' } },
       fingerprints: {},
     });
     const withSteps = { ...ran, tracks: ran.tracks.map((t) => (t.id === lv.id ? { ...t, steps: [{ id: 'mengen', label: 'mengen', state: 'offen' as const, count: '2 Konflikte' }] } : t)) };
     const nav = navigationModel(withSteps, lv.id, null, planning.id);
     const p = nav.workflows.find((w) => w.node === planning.id);
-    expect(p?.stations.find((s) => s.id === 'raumliste')?.state).toBe('erledigt');
-    expect(p?.stations.find((s) => s.id === 'tuerliste')).toMatchObject({ state: 'fehlt', needsWork: true });
-    expect(p).toMatchObject({ state: 'fehlt', needsWork: true, arbeitsStation: 'tuerliste' });
+    expect(p?.stations.find((s) => s.id === 'liste-raeume')?.state).toBe('erledigt');
+    expect(p?.stations.find((s) => s.id === 'liste-tueren')).toMatchObject({ state: 'fehlt', needsWork: true });
+    expect(p).toMatchObject({ state: 'fehlt', needsWork: true, arbeitsStation: 'liste-tueren' });
     const lvz = nav.workflows.find((w) => w.label === 'LV zusammenstellen')?.stations.find((s) => s.id === 'lv');
     expect(lvz).toMatchObject({ state: 'offen', count: '2 Konflikte' });
     // without a remembered run a station waits
     expect(nav.workflows.find((w) => w.label === 'Texte')?.stations.every((s) => s.state === 'wartet')).toBe(true);
-    expect(nav.work.some((a) => a.station?.id === 'tuerliste')).toBe(true);
+    expect(nav.work.some((a) => a.station?.id === 'liste-tueren')).toBe(true);
   });
 });
 

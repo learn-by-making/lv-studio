@@ -50,7 +50,7 @@ export interface PositionProposal {
   positionNumber: string;
   /**
    * Lot part of the OZ (`6` for `6.01.0010`). Absent: the run's lot, which is 1. An outside tool
-   * that writes positions for one Los says which (0054); a module working on rooms does not know.
+   * that writes positions for one Los says which; a module working on rooms does not know.
    */
   lot?: string;
   unit: string;
@@ -63,7 +63,7 @@ export interface PositionProposal {
    * „Menge fehlt", sums count it as „ohne Menge", and nothing reads the 0.
    */
   quantity: number;
-  /** The source has no quantity (decision 0029). `quantity` is then a 0 placeholder. */
+  /** The source has no quantity. `quantity` is then a 0 placeholder. */
   mengeFehlt?: boolean;
   /** € per unit, or `null` when unknown. An estimate must be marked, never implied. */
   unitPrice: number | null;
@@ -119,7 +119,7 @@ export type ValueSource =
   /** Entered here by the planner. */
   | 'planer'
   /**
-   * Proposed by an AI path and taken in by a person (decisions 0013, 0038).
+   * Proposed by an AI path and taken in by a person.
    * `ki` then says which path and model, and when. A proposal never reaches a
    * rule value on its own: it waits in the review list until the planner
    * accepts it with the human-only command `vorschlag_annehmen`.

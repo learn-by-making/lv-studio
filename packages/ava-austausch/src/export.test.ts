@@ -157,8 +157,8 @@ describe('Rundreise-Test', () => {
     const kinds = r.verluste.map((v) => v.art);
     expect(kinds).toContain('Positionsart');
     expect(kinds).toContain('Wahlgruppe');
-    // Since the schema-checked export (28.10.2026) a missing quantity goes out
-    // without <Qty> and comes back as missing — no loss any more.
+    // The export writes a missing quantity without <Qty>, and it comes back as
+    // missing — no loss.
     expect(r.verluste.find((v) => v.art === 'Menge')).toBeUndefined();
     expect(r.verluste.find((v) => v.art === 'Los')?.text).toContain('Los 2');
     expect(r.ohneVerlust).toBe(2);

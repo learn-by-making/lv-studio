@@ -2,11 +2,10 @@
  * The working state of a Spur that is not the LV, folded into the project
  * (`Project.arbeitsstand`, gbn/7) and back.
  *
- * Both apps lost notes, services, catalogue, check rules, list tables, door
- * and fixture lists on every Spur switch, because `useStore` held them beside
- * the project and `oeffneSpur` carried only project and workflow. Each app
- * then folded them into its own key (`settings.stapel`, `settings.reiter`).
- * This is the one place now: `projektMitArbeitsstand` before a project leaves
+ * Notes, services, catalogue, check rules, list tables, door and fixture
+ * lists sit in `useStore` beside the project, and `oeffneSpur` carries only
+ * project and workflow, so a Spur switch would lose them unless they are folded
+ * in here. This is the one place: `projektMitArbeitsstand` before a project leaves
  * the store (Spur switch, `.gbn` save, autosave), `arbeitsstandFelder` when one
  * comes in (`loadProject`). A missing entry resets the field — a Spur that had
  * no notes must not show the previous Spur's.
@@ -26,16 +25,16 @@ import { normalizeOzMask, type OzMask, type Project, type SourceRef, type SumRul
 import { asBlockDefinition } from '@lv-studio/eigene-bausteine';
 import { blockById, type Workflow, readWorkflow } from '@lv-studio/workflow';
 import { base64ToBytes, bytesToBase64 } from './kette.js';
-import { type M3WorkState, m3Load, m3Save, overarchingPer } from './m3/index.js';
-import { ownBlocksLoad, ownBlocksSave } from './m4/own-blocks.js';
+import { type M3WorkState, m3Load, m3Save, overarchingPer } from './areas/index.js';
+import { ownBlocksLoad, ownBlocksSave } from './own-blocks/own-blocks.js';
 import {
   type FormSheetsWorkState,
   formSheetsLoad,
   formSheetsSave,
-} from './m6/form-sheets.js';
-import { type ConstructionWorkState, constructionLoad, constructionSave } from './m7/construction.js';
+} from './own-settings/form-sheets.js';
+import { type ConstructionWorkState, constructionLoad, constructionSave } from './construction/construction.js';
 import type { BlockFile } from './runners.js';
-import { EMPTY_MODULE_RESULTS, type ModuleResults } from './runners-module.js';
+import { EMPTY_MODULE_RESULTS, type ModuleResults } from './module-results.js';
 import { staleNow } from './source-loaded.js';
 import type { StoreState } from './store.js';
 
@@ -49,7 +48,7 @@ export interface SavedFile {
 
 /**
  * Counts of the module results, kept with the Spur so the Fahrplan of a Spur
- * that is not open still says what was done (decision 0029). Recomputed on
+ * that is not open still says what was done. Recomputed on
  * every fold from the last run; a count nobody ran is left out.
  */
 export interface ModuleFacts {
@@ -57,9 +56,9 @@ export interface ModuleFacts {
   productNamesOpen?: number;
   comparisons?: number;
   costCheck?: { state: 'erledigt' | 'offen'; count?: string };
-  /** Übergeordnet (0040): positions with a quantity per step (BE, Gerüst, Planung/Stundenlohn). */
+  /** Übergeordnet: positions with a quantity per step (BE, Gerüst, Planung/Stundenlohn). */
   overarchingPer?: Partial<Record<'baustelleneinrichtung' | 'geruest' | 'planung', number>>;
-  /** Vergabe (0058): bidders in the last Preisspiegel. */
+  /** Vergabe: bidders in the last Preisspiegel. */
   bidComparisonBidders?: number;
 }
 
@@ -120,7 +119,7 @@ export interface LvOptions {
   mask: OzMask;
   autoNumber: boolean;
   /**
-   * Which kinds enter the net total and the title subtotals (0047). Absent
+   * Which kinds enter the net total and the title subtotals. Absent
    * keys take `STANDARD_SUMMENREGEL` (Zulage in, Bedarf mit GP out);
    * Bedarf ohne GP and Wahl alternativ are never in.
    */
@@ -161,28 +160,28 @@ export interface WorkState {
   };
   sourceValues?: SourceValuesState;
   lvOptions?: LvOptions;
-  /** Files per block instance (0029). */
+  /** Files per block instance. */
   blockFiles?: Record<string, SavedFile[]>;
   hints?: StoreState['hints'];
   equivalent?: string;
   costAssignment?: StoreState['costsAssignment'];
-  /** How estimated EPs came about (0063); the planner's own record, never exported. */
+  /** How estimated EPs came about; the planner's own record, never exported. */
   priceDetermination?: StoreState['priceDetermination'];
-  /** Confirmed or turned-down pairs of returned files (0064 B). */
+  /** Confirmed or turned-down pairs of returned files. */
   assignments?: StoreState['assignments'];
   moduleFacts?: ModuleFacts;
-  /** The round-3 areas' working state (0040), one entry per area. */
+  /** The areas' working state, one entry per area. */
   m3?: M3WorkState;
-  /** Own blocks the workflow uses (0043): definitions, so a shared project still runs. */
+  /** Own blocks the workflow uses: definitions, so a shared project still runs. */
   ownBlocks?: unknown[];
-  /** Formblätter (0053): own fields' values and the award's check list. */
+  /** Formblätter: own fields' values and the award's check list. */
   formSheets?: FormSheetsWorkState;
   /**
-   * Abrechnung of this Vergabe (the tool of phase „Bau“, 0058): Auftrags-LV, Aufmaße, Nachträge,
+   * Abrechnung of this Vergabe (the tool of phase „Bau“): Auftrags-LV, Aufmaße, Nachträge,
    * Rechnungen. Called `bau` until gbn/16; the migration and the `.lvprojekt` reader rename it.
    */
   billing?: ConstructionWorkState;
-  /** The Auftrags-LV a Vergabe Spur chose (0058), handed on as `auftrag`. */
+  /** The Auftrags-LV a Vergabe Spur chose, handed on as `auftrag`. */
   contract?: Agreement;
   /** Inputs loaded since the LV was last brought up to date; optional, no format bump. */
   pendingSources?: SourceRef[];
@@ -309,7 +308,7 @@ export function workStateFields(
 ): Partial<StoreState> {
   const a = (project.workState ?? {}) as WorkState;
   const own = ownBlocksLoad(a.ownBlocks);
-  // Ports on wires a gbn/14 migration left alone because they touch an own block (0058):
+  // Ports on wires a gbn/14 migration left alone because they touch an own block:
   // the project brings its copies, so they are looked up there before they are registered.
   const finde = (id: string) =>
     blockById(id) ??

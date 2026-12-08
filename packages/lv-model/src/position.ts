@@ -113,7 +113,7 @@ export function arithmeticAmount(position: Position): number | null {
 
 /**
  * Line total (GP), or `null` when there is no unit price or no quantity, the
- * kind has none, or it is a Bedarfsposition ohne GP (0047: no GP is formed —
+ * kind has none, or it is a Bedarfsposition ohne GP (no GP is formed —
  * show „ohne GP", never 0). Never 0 as a stand-in.
  */
 export function totalOf(position: Position): number | null {
@@ -179,7 +179,7 @@ export function hasManualPrice(position: Position): boolean {
 
 /**
  * Net total of a set of positions. Positions without a price contribute
- * nothing; which kinds count is the sum rule's (0047): never a Bedarfsposition
+ * nothing; which kinds count is the sum rule's: never a Bedarfsposition
  * ohne GP or a Wahlposition `alternativ`, the rest per project (default: in).
  * A title subtotal is this over the title's positions.
  */

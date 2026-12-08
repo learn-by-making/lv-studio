@@ -4,7 +4,7 @@ Alle Dateien in diesem Ordner sind **frei erfunden**. Kein Gebäude, kein Raum,
 keine Tür, kein Bauherr und kein Regelwert stammt aus einem echten Projekt. Die
 Regelwerte sind Platzhalter und **nicht normativ**.
 
-## Sechs Demoprojekte
+## Sieben Demoprojekte
 
 Das planende Büro ist überall das erfundene „Büro Muster Architekten". Jeder
 Unterordner hat eine `LIESMICH.md` mit Geschichte, Gewerken, eingebauten Fehlern
@@ -12,6 +12,7 @@ und einem Vorschlag zum Ausprobieren. Entscheidung 0020 in [docs/ENTSCHEIDUNGEN.
 
 | Projekt | Ordner | Projektvorlage | In einem Satz |
 |---|---|---|---|
+| **Kita Lerchenbühl** | `kita-lerchenbuehl/` | 2d | „Beispiel laden“ in der Beta: Raumliste, Türliste und Grundriss an IN geladen, über „Liste“, „Flächengewerke“ und „Listen → LV“ zum LV und „LV ausgeben“; das gedruckte LV liegt in der Ablage |
 | **Bürohaus Lindenhof** | `lindenhof/` (Satz 01–07) und die älteren Dateien hier | 2d (+ IFC) | Durchgangsdemo: Raumliste, Folgestand, Fensterliste, IFC, Preise, Fremd-LV |
 | **Kita Sonnenhof** | hier (`*Sonnenhof*`) | 2d | Test-Fixtures: 117 Räume, jede Raumliste mit genau einer Unordnung, Türen, Einbauten, Regelsatz |
 | **Kulturspeicher Kranhafen** | `kulturspeicher-kranhafen/` | bim | Getreidespeicher wird Bibliothek: IFC mit Prüffehlern, Folgemodell, Raumbuch mit 3 Abweichungen, IDS, Kosten, Termine |
@@ -34,6 +35,8 @@ Die Dateien direkt in diesem Ordner gehören zu Lindenhof (alt) und Sonnenhof; d
 | `_erzeugen_v2.py` | alle Sonnenhof-Dateien | `python beispiele/_erzeugen_v2.py` |
 | `_pdf_erzeugen.ts` | `LV_Lindenhof_*.pdf` | `npx vite-node beispiele/_pdf_erzeugen.ts` |
 | `_vorlage_erzeugen.ts` | `Aufmassvorlage_Lindenhof*` | `npx vite-node beispiele/_vorlage_erzeugen.ts` |
+| `packages/drehscheibe/src/test-data/printed-lv.ts` | `LV_Kita_Lerchenbuehl_gedruckt.pdf` | `DREHSCHEIBE_FIXTURE_SCHREIBEN=1 npx vitest run packages/drehscheibe/src/test-data` |
+| `_lerchenbuehl_erzeugen.ts` | `kita-lerchenbuehl/` (Raumliste, Türliste, Grundriss EG, gedrucktes LV kopiert) | `npx vite-node beispiele/_lerchenbuehl_erzeugen.ts` |
 | `_generator_v3/alle.py` | Kranhafen, Weidengrund, Glashütte, Nordtor | `python beispiele/_generator_v3/alle.py` |
 
 Die Python-Skripte brauchen `openpyxl` (ein echter Tabellen-Schreiber, damit
@@ -93,9 +96,10 @@ Ursache zeigt. Gelesen werden alle vom Block **Raumliste** (`packages/import`:
 | `Raumliste_Lindenhof_mit_vorspann.csv` / `.xlsx` | Vorspann über der Tabelle, abgekürzte Köpfe |
 | `Raumliste_Lindenhof_englisch.xlsx` | englische Köpfe |
 | `Aufmassvorlage_Lindenhof*.csv/.md/.txt` | eigene Messliste mit Markierungszeile (Baustein Messliste) |
-| `Elementliste_*.csv` | Elementlisten aus dem IFC-Demo |
+| `Elementliste_*.csv` | Listen aus dem IFC-Demo (Türen, Räume) |
 | `Mengenfaecher_Wandliste.csv` | Ergebnis des Mengenfächers auf der Demo-Wandliste |
 | `LV_Lindenhof_*.pdf`, `LV_mit_Deckblatt.pdf` | gedrucktes LV, blanko und bepreist |
+| `LV_Kita_Lerchenbuehl_gedruckt.pdf` | gedrucktes LV wie aus einem fremden Programm (Kita Lerchenbühl, Atelier Wendrich: erfunden), für den Baustein **LV aus PDF lesen**: 7 Positionen in 2 Titeln; Kopf- und Fußzeile auf beiden Seiten entfernt; die Hinweiszeile über Titel 01 (Zeile 4) wird nicht übernommen; GP von 01.0040 weicht von Menge × EP ab (gemeldet, nicht korrigiert); 02.0030 ohne Menge (leere Zelle) |
 | `Grundriss_EG.svg` | Grundriss aus dem IFC-Demo |
 
 ## Was die Tests damit machen

@@ -12,7 +12,8 @@ The ground rules of LV-Studio's code. Every change, by a person or an assistant,
   `grep -roh "https\?://[^\"']*" apps/<app>/dist | sort -u` — only XML namespaces and library
   error links may appear.
 - **Everything outside `apps/` and `packages/app-state` is pure**: no React, no DOM, unit-tested.
-  The browser storage adapter belongs in the app.
+  The browser storage adapter belongs in the app. The compiler (no DOM lib in
+  `tsconfig.base.json`) and a lint override in `biome.jsonc` enforce it.
 - **Modules never write the LV.** A module returns `PositionProposal[]`; `packages/core` merges and
   owns locks, manual values, conflicts and the log. Core modules take the same path
   (guard: `packages/tests/src/bim-bridge.test.ts`).
@@ -36,7 +37,10 @@ The ground rules of LV-Studio's code. Every change, by a person or an assistant,
 - **Fictional data only** in tests, examples and screenshots.
 - **Dependencies** only under licences compatible with AGPL-3.0-or-later (MIT, BSD, ISC,
   Apache-2.0 and the like). Then run `node scripts/lizenzen.mjs` (CI checks with `--pruefen`).
-- **The info view keeps its notice.** `apps/gemeinsam/src/about.tsx` holds the legal notice of
+- **A workspace declares the `@lv-studio/*` workspaces it imports, and only those** (imported only by
+  tests: `devDependencies` is enough), with a matching tsconfig `references` entry; CI checks with
+  `node scripts/abhaengigkeiten.mjs --pruefen`.
+- **The info view keeps its notice.** `apps/gemeinsam/src/controls/about.tsx` holds the legal notice of
   every app: copyright „© 2026 die Mitwirkenden von learnbymaking.com“, licence without warranty,
   source, and „Beruht auf LV-Studio von learnbymaking (learnbymaking.com)“ (§ 7 AGPL, `NOTICE`).
   Its wording is fixed.

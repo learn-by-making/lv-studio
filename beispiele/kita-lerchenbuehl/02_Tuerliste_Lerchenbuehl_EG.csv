@@ -1,0 +1,11 @@
+﻿Tür-Nr.;Geschoss;von Raum;nach Raum;Typ;Material;Breite [m];Höhe [m];Feuerschutz;Fabrikat;Bemerkung
+T0.01;EG;0.01;;Außentür;Aluminium;1,76;2,26;;;Haupteingang
+T0.02;EG;0.01;0.02;Innentür;Holz;1,51;2,135;;;zweiflügelig
+T0.03;EG;0.02;0.03;Innentür;Holz;1,01;2,135;;;
+T0.04;EG;0.02;0.04;Innentür;Holz;1,01;2,135;;;
+T0.05;EG;0.04;0.05;Innentür;Holz;0,885;2,135;;;
+T0.06;EG;0.02;0.06;Innentür;Holz;0,885;2,135;;;Feuchtraum
+T0.07;EG;0.02;0.07;Innentür;Holz;0,885;2,01;;;
+T0.08;EG;0.02;0.08;Innentür;Holz;1,01;2,135;T30;;Küche
+T0.09;EG;0.02;0.09;Innentür;Stahl;0,885;2,01;T30;;
+T0.10;EG;0.02;0.10;Innentür;Holz;0,885;2,135;;;

@@ -25,7 +25,7 @@ import { BEISPIELE, bytesOf, importRooms, tableOf } from './demo-helpers.js';
 
 /**
  * The three example own blocks in `beispiele/eigene-bausteine/` against the
- * demo files (decision 0043). They run through the interpreter the runner
+ * demo files. They run through the interpreter the runner
  * uses; their proposals become an LV only through core's `generateInto`.
  */
 

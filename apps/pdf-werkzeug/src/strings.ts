@@ -1,4 +1,4 @@
-/** Die Wörter des PDF-Werkzeugs. Unpersönlich (0014), deutsche Zahlen. */
+/** Die Wörter des PDF-Werkzeugs. Unpersönlich, deutsche Zahlen. */
 export const T = {
   name: 'LV-Studio PDF',
   zeile: 'Pläne ansehen, messen, markieren — offline, nichts verlässt den Rechner.',

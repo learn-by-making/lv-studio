@@ -239,7 +239,7 @@ describe('project file', () => {
     const old = asGbn17();
     old.schemaVersion = 'gbn/7';
     const positions = old.positions as Record<string, unknown>[];
-    // A GAEB position without <Qty> (0023) and a template position (0027) …
+    // A GAEB position without <Qty> and a template position …
     positions[0] = {
       ...positions[0],
       skipped: ['Menge fehlt in der GAEB-Datei (nicht gesetzt — keine 0)'],
@@ -362,11 +362,11 @@ describe('project file', () => {
         id: 'workflow',
         name: 'alt',
         blocks: [
-          { id: 'bim', definition: 'bim', config: {} },
+          { id: 'bim', definition: 'modell-liste', config: {} },
           { id: 'flaechengewerke', definition: 'flaechengewerke', config: {} },
-          { id: 'kb', definition: 'kostenberechnung-lesen', config: {} },
+          { id: 'kb', definition: 'liste', config: { listType: 'kosten' } },
           { id: 'abgleich', definition: 'kostenabgleich', config: {} },
-          { id: 'excel', definition: 'excel-tabelle', config: {} },
+          { id: 'excel', definition: 'liste', config: {} },
           { id: 'hinweise', definition: 'hinweistabelle', config: {} },
           { id: 'eigen', definition: 'eigen:buero.test@1.0.0', config: {} },
         ],
@@ -382,10 +382,10 @@ describe('project file', () => {
     expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     const wf = migrated.workState.workflow as { connections: unknown[] };
     expect(wf.connections).toEqual([
-      { from: 'bim', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+      // A model's Liste goes on the one Liste wire (KA2; „Modell → Liste“ since KA2.3).
       { from: 'bim', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
-      // `list` was split: a Kostenberechnung travels as costs now.
-      { from: 'kb', to: 'abgleich', fromPort: 'costs', toPort: 'costs' },
+      // A Kostenberechnung is a Liste of Kosten.
+      { from: 'kb', to: 'abgleich', fromPort: 'list', toPort: 'list' },
       // Fits no more: kept, so the workflow reports it.
       { from: 'excel', to: 'hinweise', fromPort: 'list', toPort: 'notes' },
       // An own block the catalogue does not know yet: left for the app, which has its copy.
@@ -825,10 +825,10 @@ describe('gbn/19: Stände of the imported inputs, Stand 1 from the data a gbn/18
   });
 
   it('a block that holds one file is one source, without the file name in the key', () => {
-    const workflow = { id: 'workflow', name: 'W', blocks: [{ id: 'kb-1', definition: 'kostenberechnung-lesen', config: {} }], connections: [] };
+    const workflow = { id: 'workflow', name: 'W', blocks: [{ id: 'kb-1', definition: 'liste', config: { listType: 'kosten' } }], connections: [] };
     const project: Project = {
       ...emptyProject('Kosten'),
-      inputs: [{ ...roomInput, id: 'in-1', fileName: 'Kosten V2.xlsx', kind: 'kostenberechnung-lesen', byteLength: 77 }],
+      inputs: [{ ...roomInput, id: 'in-1', fileName: 'Kosten V2.xlsx', kind: 'liste', byteLength: 77 }],
       workState: { workflow, blockFiles: { 'kb-1': [{ name: 'Kosten V2.xlsx', base64: 'AA==' }] } },
     };
     expect(parseProject(JSON.stringify(asGbn18(project))).stands).toEqual([

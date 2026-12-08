@@ -61,7 +61,7 @@ export interface EditOptions {
   /**
    * Renumber the target title after a move or insert (`true`), or slot the
    * position into the gap between its neighbours and renumber only when there
-   * is none (`false`, the default: an OZ is assigned once, decision 0008).
+   * is none (`false`, the default: an OZ is assigned once).
    */
   autoNumbering?: boolean;
 }
@@ -1043,8 +1043,8 @@ function checkBase(lv: Lv, keys: readonly string[], baseKey: string): string | n
 }
 
 /**
- * Set the Positionsart (widened in gbn/11, 0047). The fourth argument is the
- * Wahlgruppe as before, or the options for the kind: Wahlgruppe and role,
+ * Set the Positionsart. The fourth argument is the
+ * Wahlgruppe, or the options for the kind: Wahlgruppe and role,
  * mit/ohne GP, the Zulage's base. Fields of another kind are dropped.
  *
  * To a kind without quantity and price (Ausführungsbeschreibung, Hinweistext,

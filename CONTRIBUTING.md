@@ -19,6 +19,7 @@ npm test                                             # alle Tests (vitest)
 npm run typecheck                                    # tsc --build über alle Pakete
 npx tsc -p apps/studio                               # eine App prüfen (auch apps/frame)
 npx biome lint .                                     # Lint
+npm run abhaengigkeiten                              # Abhängigkeiten der Workspaces passen zu den Importen
 npm run build:single --workspace @lv-studio/studio   # lv-studio.html
 ```
 
@@ -29,15 +30,14 @@ Adresse in der Datei steht.
 
 | Ort | Inhalt |
 |---|---|
-| `apps/studio` (`@lv-studio/studio`) | die App: zeigt den Rahmen, Single-File-Build |
-| `apps/frame` (`@lv-studio/layout-frame`) | der Rahmen, die Oberfläche der Beta; exportiert `src/layout.tsx` |
+| `apps/studio` (`@lv-studio/studio`) | die App: zeigt die Oberfläche, Single-File-Build |
+| `apps/frame` (`@lv-studio/layout-frame`) | die Oberfläche; exportiert `src/layout.tsx` |
 | `packages/app-state` | Zustand und Aktionen der App (zustand); hier werden Bausteine an ihren Code gebunden (`src/runners.ts`) |
 | `packages/workflow` | Baustein-Katalog, Verbindungsregel `connectionProblem()`, `runWorkflow()` |
 | `packages/lv-model`, `packages/core` | Datenmodell, Projektformat, Zusammenführen von Vorschlägen, Sperren, Konflikte, Protokoll |
 | `packages/module-api` | der Modulvertrag: `PositionProposal`, `ProposalResult`, `ConfirmableValue` |
 | `packages/*` sonst | Fachpakete, alle rein (kein React, kein DOM) und getestet: gaeb, import, pdf, check, kosten, termine, … |
 | `modules/*` | Fachmodule: flaechen, bim, bim-pruefung, bim-ansicht |
-| `packages/tipps` | ein Tippkatalog für beide Layouts |
 | `beispiele/` | erfundene Beispieldateien |
 | `docs/` | Anleitungen, offene Fachfragen, [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |
 
@@ -129,7 +129,7 @@ Pull Requests auf die Zeile.
 
 LV-Studio steht ganz unter **AGPL-3.0-or-later**; es gibt eine Fassung, und alles ist darin (siehe
 README, „Frei und offen“). Jeder Beitrag landet dort. Der Hinweis „Beruht auf LV-Studio von
-learnbymaking (learnbymaking.com)“ in der Info-Ansicht (`apps/gemeinsam/src/ueber.tsx`) ist eine
+learnbymaking (learnbymaking.com)“ in der Info-Ansicht (`apps/gemeinsam/src/controls/about.tsx`) ist eine
 zusätzliche Bedingung nach § 7 AGPL und bleibt stehen.
 
 **Genannt werden:** Wer einen Beitrag leistet, wird in den Release-Notes und auf learnbymaking.com
@@ -153,7 +153,7 @@ ausgeschlossen.
 ## English
 
 **Setup:** Node.js ≥ 22.18, `npm install`, `npm run dev:studio`, `npm test`, `npm run typecheck`,
-`npx biome lint .`, `npm run build:single --workspace @lv-studio/studio`.
+`npx biome lint .`, `npm run abhaengigkeiten`, `npm run build:single --workspace @lv-studio/studio`.
 
 **Ways to contribute:** modules (a pure package plus a catalogue block, see `docs/module-bauen.md`)
 and layout/UI work; own blocks without code come in a later version.

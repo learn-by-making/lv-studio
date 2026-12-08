@@ -11,9 +11,9 @@
  * - `warnung` (! prüfen): it ran, and something is to be looked at — findings, conflicts, warnings
  *   of the generator, checks that were not applied, a Workflow node with blocks inside that did not run;
  * - `wartet` (◌): it did not run, or cannot yet, because a block before it has an error or waits
- *   itself. The cause sits there, so the Fahrplan lists only causes (replaces 471: „!" here);
+ *   itself. The cause sits there, so the Fahrplan lists only causes;
  * - `gut` (✓ fertig): it ran without anything to look at; `offen` (○): it has not run yet.
- * `geplant` (no code yet) keeps its own mark as before.
+ * `geplant` (no code yet) keeps its own mark.
  *
  * Words are the screen's: this returns kinds, counts and the reasons the run report already wrote.
  */
@@ -40,6 +40,7 @@ import {
   LV_BLOCK_ID,
   OUTPUT_NODE_ID,
   checkpointsIn,
+  isBuilt,
   uncheckedBehind,
 } from '@lv-studio/workflow';
 
@@ -254,7 +255,7 @@ function ownState(input: NodeInput, id: string, already: Map<string, NodeState |
   const def = block ? definitionOf(block) : undefined;
   const empty: NodeState = { id, stage: 'offen', error: null, warnings: [], ran: false, run: report !== null, results: [] };
   if (!block || !def) return empty;
-  if (!def.available) return { ...empty, stage: 'geplant' };
+  if (!isBuilt(def)) return { ...empty, stage: 'geplant' };
   const through = passThroughRan(report, path, block.definition);
   if (through !== undefined) return through ? { ...empty, stage: 'gut', ran: true } : empty;
   const rid = reportId(path, id);
@@ -267,6 +268,11 @@ function ownState(input: NodeInput, id: string, already: Map<string, NodeState |
   const skipped = report?.skipped.find((x) => x.id === rid);
   if (skipped) {
     if (skipped.upstream) return waiting([skipped.reason]);
+    // Nothing to read yet and nothing wrong (KB6.4): a Hinweis, not ⊗. It gave nothing: missing stays missing.
+    if (skipped.hint) {
+      const item: NodeWarningItem = { text: skipped.reason, role: 'information' };
+      return { ...empty, stage: 'warnung', warnings: [{ kind: 'pruefen', count: 1, texts: [skipped.reason], items: [item] }] };
+    }
     return { ...empty, stage: 'fehler', error: { kind: 'nichtGelaufen', text: skipped.reason } };
   }
   // It ran: out of date when it, its wires or a block before it changed since; else its findings.
@@ -415,7 +421,7 @@ export function readingReportOf(bundle: Bundle | undefined): string[] {
   if (!bundle) return [];
   const lines: string[] = [];
   for (const v of (bundle.list ?? []) as { kind?: unknown; note?: unknown; hinweise?: unknown }[]) {
-    if (v?.kind !== 'table') continue;
+    if (v?.kind !== 'liste') continue;
     if (typeof v.note === 'string') lines.push(v.note);
     if (Array.isArray(v.hinweise)) lines.push(...v.hinweise.filter((x): x is string => typeof x === 'string'));
   }

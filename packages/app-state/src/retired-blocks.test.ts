@@ -41,7 +41,7 @@ async function oldProjectFile(): Promise<string> {
   return sp().saveStack();
 }
 
-/** The positions of title 00 before the retirement (taken from the behaviour of 18 Nov 2026). */
+/** The positions of title 00 as the retired Bausteine made them. */
 const BEFORE: string[] = [
   '1.00.0010 | Baustelleneinrichtung einrichten | psch | 1',
   '1.00.0020 | Baustelleneinrichtung räumen | psch | 1',

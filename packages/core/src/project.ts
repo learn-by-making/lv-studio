@@ -11,7 +11,7 @@ import {
   SourceTable,
   sameSource,
 } from '@lv-studio/lv-model';
-import { blockById, readConnections, SINGLE_FILE_BLOCKS, type StoredConnection } from '@lv-studio/workflow';
+import { blockById, holdsOneFile, readConnections, type StoredConnection } from '@lv-studio/workflow';
 
 /**
  * Reading and writing `.gbn` project files.
@@ -160,8 +160,8 @@ export const MIGRATIONS: readonly Migration[] = [
      * the unit price a manual-value path (`preisManuell`, `preisKonflikt`).
      *
      * Before, a missing quantity was a 0 with a skip note — the GAEB reader's
-     * (0023) or a template's (0027). Those notes are read here **once**, so
-     * the format says it from now on and nothing has to read prose again. A
+     * or a template's. Those notes are read here **once**, so the migrated
+     * file says it in the format and nothing has to read prose again. A
      * position the planner already gave a quantity is not marked. No price
      * was manual in the gbn/8 sense: the log has the earlier price changes,
      * and inventing an original for them would be a reconstruction.
@@ -177,7 +177,7 @@ export const MIGRATIONS: readonly Migration[] = [
     to: 'gbn/9',
     /**
      * `gbn/9` lets a breakdown row be about a component (`subjectKind:
-     * 'bauteil'`, a façade or wall — the Gerüst rows, 0040). Nothing before it
+     * 'bauteil'`, a façade or wall — the Gerüst rows). Nothing before it
      * wrote that kind, so no row changes; the bump exists because an older
      * reader would refuse the wider enum, and a file must say which reader it
      * needs.
@@ -188,8 +188,8 @@ export const MIGRATIONS: readonly Migration[] = [
     from: 'gbn/9',
     to: 'gbn/10',
     /**
-     * `gbn/10` lets a generator propose a Positionsart (an own block's rule,
-     * 0043): `artQuelle` records what it said, `artKonflikt` a change under
+     * `gbn/10` lets a generator propose a Positionsart (an own block's
+     * rule): `artQuelle` records what it said, `artKonflikt` a change under
      * the planner's choice. Before gbn/10 no generator set one, so every
      * `art` in an older file is the planner's — which is exactly how a
      * position without `artQuelle` reads. No position changes.
@@ -200,7 +200,7 @@ export const MIGRATIONS: readonly Migration[] = [
     from: 'gbn/10',
     to: 'gbn/11',
     /**
-     * `gbn/11` widens the Positionsart (0047): Stundenlohn,
+     * `gbn/11` widens the Positionsart: Stundenlohn,
      * Ausführungsbeschreibung, Dokument; `mitGp` on a Bedarfsposition,
      * `wahlRolle` on a Wahlposition, `zulageZu` and `ausfuehrungWie` as
      * references by key. Before gbn/11 every Bedarfsposition counted in the
@@ -221,8 +221,7 @@ export const MIGRATIONS: readonly Migration[] = [
     from: 'gbn/11',
     to: 'gbn/12',
     /**
-     * `gbn/12` drops Stundenlohn as a Positionsart (0047, confirmed by J on
-     * 2026-10-28): Stundenlohnarbeiten are a Grund- or a Bedarfsposition, and
+     * `gbn/12` drops Stundenlohn as a Positionsart: Stundenlohnarbeiten are a Grund- or a Bedarfsposition, and
      * which one is the planner's call. A gbn/11 Stundenlohnposition counted in
      * the total like a Grundposition, so it becomes one — the total does not
      * move; the planner turns it into a Bedarfsposition where that is meant.
@@ -240,7 +239,7 @@ export const MIGRATIONS: readonly Migration[] = [
     /**
      * `gbn/13` lets a breakdown row name the model component it was measured from
      * (`elementId`, e.g. an IFC GlobalId), its construction section (`bauabschnitt`) and further
-     * properties (`merkmale`) — the link an outside 4D/5D tool needs (0054). All three are
+     * properties (`merkmale`) — the link an outside 4D/5D tool needs. All three are
      * optional and nothing before gbn/13 wrote them, so no row changes; the bump exists because
      * an older reader would drop them, and a file must say which reader it needs.
      */
@@ -251,10 +250,10 @@ export const MIGRATIONS: readonly Migration[] = [
     to: 'gbn/14',
     /**
      * `gbn/14` names the ports of every wire in the workflow the project keeps
-     * (`arbeitsstand.workflow`, 0058 step C2). A wire without ports carried every
-     * kind both blocks shared, so it becomes one wire per kind they share now —
-     * where `list` was split, a Kostenberechnung into the Kostenabgleich now
-     * travels as `costs`. A wire touching a block the catalogue does not know
+     * (`arbeitsstand.workflow`). A wire without ports carried every
+     * kind both blocks shared, so it becomes one wire per kind they share in the
+     * current catalogue — a Kostenberechnung into the Kostenabgleich travels as
+     * `costs`, a kind of its own beside `list`. A wire touching a block the catalogue does not know
      * (an own block, whose copy the app registers later) is left as it was; the
      * app gives it ports once the block is known. Nothing is dropped.
      */
@@ -291,7 +290,7 @@ export const MIGRATIONS: readonly Migration[] = [
     to: 'gbn/17',
     /**
      * `gbn/17` names the Abrechnung's working state after the tool: `arbeitsstand.bau` becomes
-     * `arbeitsstand.abrechnung` (0058 Nr. 4, 05.11.2026). Only the name changes; Aufmaße,
+     * `arbeitsstand.abrechnung`. Only the name changes; Aufmaße,
      * Nachträge, Rechnungen and the Auftrags-LV stay as they were.
      */
     migrate: (data) => ({ ...billingInsteadOfBau(data), schemaVersion: 'gbn/17' }),
@@ -300,7 +299,7 @@ export const MIGRATIONS: readonly Migration[] = [
     from: 'gbn/17',
     to: 'gbn/18',
     /**
-     * `gbn/18` stores its field names in English (format step): a position's `art` is
+     * `gbn/18` stores its field names in English: a position's `art` is
      * `kind`, `arbeitsstand` is `workState`, the undo stack's `zurueck`/`vor` are `undo`/`redo`, and
      * so on (`GBN18_RENAMES` in `packages/lv-model`). Only the names change; every value stays, and
      * the planner's own keys (`info`, a row's `merkmale`) are not touched.
@@ -311,8 +310,8 @@ export const MIGRATIONS: readonly Migration[] = [
     from: 'gbn/18',
     to: 'gbn/19',
     /**
-     * `gbn/19` keeps the Stände of the imported inputs per source (`stands`, step 2 of the core
-     * rework). Every source that has data gets Stand 1, marked active, from what the project holds;
+     * `gbn/19` keeps the Stände of the imported inputs per source (`stands`).
+     * Every source that has data gets Stand 1, marked active, from what the project holds;
      * the data itself (`rooms`, `openings`, `fixtures`, the list tables, the block files) stays where
      * it is, because it is the active Stand's. A fact the project never recorded — a door list's
      * checksum, a load time without a record, the room list's read table — stays absent: a made-up
@@ -460,11 +459,11 @@ function firstStands(data: Raw): FirstStand[] {
   const pairs = Object.entries(files).flatMap(([block, list]) => {
     const named = (Array.isArray(list) ? list : []).filter(isRaw).flatMap((f) => (nonEmpty(f.name) ? [{ block, file: f.name }] : []));
     const definition = definitions.get(block);
-    return definition !== undefined && SINGLE_FILE_BLOCKS.has(definition) ? named.slice(-1) : named;
+    return definition !== undefined && holdsOneFile(definition) ? named.slice(-1) : named;
   });
   for (const { block, file } of pairs) {
     const definition = definitions.get(block);
-    const single = definition !== undefined && SINGLE_FILE_BLOCKS.has(definition);
+    const single = definition !== undefined && holdsOneFile(definition);
     // Two blocks of one definition holding a file of the same name: a record cannot say whose it is.
     const shared = pairs.filter((p) => p.file === file && definitions.get(p.block) === definition).length > 1;
     add({
@@ -572,7 +571,7 @@ function inHistory(history: unknown, stampWithTotalPrice: (positions: unknown) =
   return { ...v, zurueck: steps(v.zurueck), vor: steps(v.vor) };
 }
 
-/** The skip notes that meant „no quantity" before gbn/8 (gaeb 0023, lv-vergleich 0027). */
+/** The skip notes that meant „no quantity" before gbn/8 (the GAEB reader's and a template's). */
 export const QUANTITY_MISSING_NOTES: readonly string[] = [
   'Menge fehlt in der GAEB-Datei (nicht gesetzt — keine 0)',
   'Menge offen — aus einer Vorlage übernommen, nicht gesetzt (keine 0)',

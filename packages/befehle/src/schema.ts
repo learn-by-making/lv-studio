@@ -167,7 +167,7 @@ export const s = {
   }),
 };
 
-/** The optional Spur of every command that works on one LV (0039: a stack has one LV per Spur). */
+/** The optional Spur of every command that works on one LV (a stack has one LV per Spur). */
 export const TRACK: JsonSchema = {
   type: 'string',
   description: 'Workflow-Id, z. B. „bodenbelag/mengen"; leer = der offene Workflow',

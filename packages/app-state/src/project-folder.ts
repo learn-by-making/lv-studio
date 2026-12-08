@@ -1039,7 +1039,7 @@ export function projectDownloadName(stack: Pick<ProjectStack, 'name'>): string {
  * Save the project: with a connected folder into `00_Projekt/projekt.lvstudio`, the state it replaces
  * kept first and a backup of this save in `90_Sicherungen/` (`planFiling`; which backups may go is
  * `backupPlan`'s proposal and is only ever asked, never done); the log goes into `protokoll.jsonl`.
- * Without a folder: a download, as before. Null without a project.
+ * Without a folder: a download. Null without a project.
  */
 export async function saveProjectFile(): Promise<SaveResult | null> {
   const sp = useStack.getState();

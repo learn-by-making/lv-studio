@@ -121,7 +121,7 @@ function cp1252Controls(text: string): string {
   return text.replace(/[-]/g, (c) => CP1252_C1.charAt(c.charCodeAt(0) - 0x80));
 }
 
-function decodeWith(decoder: TextDecoder, bytes: Uint8Array): string {
+function decodeWith(decoder: InstanceType<typeof TextDecoder>, bytes: Uint8Array): string {
   const text = decoder.decode(bytes);
   return decoder.encoding === 'windows-1252' ? cp1252Controls(text) : text;
 }

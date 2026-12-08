@@ -19,8 +19,7 @@ import { describe, expect, it } from 'vitest';
  * These check structure, totals and the round trip. Schema validity is checked
  * against the official GAEB XSD 3.3 (2021-05) outside the test run — the XSD is
  * not in the repository (docs/was-geprueft-ist.md); the golden files below are
- * the output that check passed (X81 against `GAEB_DA_XML_81_3.3_2021-05.xsd`
- * since 5 Nov 2026). No AVA has read them yet.
+ * the output that check passed (X81 against `GAEB_DA_XML_81_3.3_2021-05.xsd`). No AVA has read them yet.
  */
 
 const { rooms } = parseRooms(demoTableV1, DEMO_MAPPING);
@@ -364,8 +363,8 @@ describe('quantity breakdown CSV', () => {
     const rows = csv.trimEnd().split('\r\n').slice(1);
     const carpet = lv.positions.find((p) => p.key === 'flaechen:carpet')!;
     const carpetRows = rows.filter((r) => r.startsWith(`${carpet.oz};`) && !r.includes('— Summe'));
-    // Column 9 now: a `Bezug` column was inserted, saying whether the row is
-    // about a room or a door.
+    // Column 9; the `Bezug` column says whether the row is about a room or a
+    // door.
     const sum = round2(carpetRows.reduce((s, r) => s + (parseDe(r.split(';')[9] ?? '') ?? 0), 0));
     expect(sum).toBe(quantityOf(carpet));
   });

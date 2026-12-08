@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { PositionProposal, ProposalResult, Warning } from './index.js';
 
 /**
- * The positions file `lvstudio-positionen/1` (decision 0054): a `ProposalResult` an outside tool
+ * The positions file `lvstudio-positionen/1`: a `ProposalResult` an outside tool
  * writes — bauablauf-4d, a spreadsheet macro, another office program — for the app to take in
  * through the normal merge, exactly like a built-in module's result. Manual values, locks and
  * conflicts then behave as they do for every module; the file never writes the LV.

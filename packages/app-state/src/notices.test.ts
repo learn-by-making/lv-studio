@@ -1,5 +1,5 @@
 /**
- * „Hinweise“ of the open LV (sorted in round 2): tasks (counted) and missing
+ * „Hinweise“ of the open LV: tasks (counted) and missing
  * values (not counted), collected from the run report, the node states, the rules, the LV, the
  * project folder and the marks; sorted by a field, never by the sentence; nothing judged anew.
  */
@@ -40,9 +40,9 @@ function makeReport(r: Partial<RunReport>): RunReport {
 const PLACE = { track: 'sp-1', phase: 'lv-erstellung' as const, trade: 'g-1' };
 
 const INNER = construction(
-  ['raumliste', 'flaechengewerke', 'lv', 'mengencheck', 'schaetzpreise'],
+  ['liste', 'flaechengewerke', 'lv', 'mengencheck', 'schaetzpreise'],
   [
-    ['raumliste', 'flaechengewerke'],
+    ['liste', 'flaechengewerke'],
     ['flaechengewerke', 'lv'],
     ['lv', 'mengencheck'],
     ['lv', 'schaetzpreise'],
@@ -53,7 +53,7 @@ const INNER = construction(
 function fullRun(): RunReport {
   const lv = { titles: [], positions: [{ conflicts: { quantity: {} } }, { conflicts: {} }] };
   const outputs = new Map<string, Bundle>([
-    ['wf/raumliste', { rooms: [{}, {}] }],
+    ['wf/liste', { list: [{}] }],
     [
       'wf/flaechengewerke',
       {
@@ -82,7 +82,7 @@ function fullRun(): RunReport {
     ['wf/schaetzpreise', { lv: [lv] }],
   ]);
   return makeReport({
-    ran: ['wf/raumliste', 'wf/flaechengewerke', 'wf/lv', 'wf/mengencheck', 'wf/schaetzpreise'],
+    ran: ['wf/liste', 'wf/flaechengewerke', 'wf/lv', 'wf/mengencheck', 'wf/schaetzpreise'],
     outputs,
   });
 }
@@ -116,7 +116,7 @@ describe('projectNoticesOf', () => {
     const report = makeReport({
       skipped: [
         {
-          id: 'wf/raumliste',
+          id: 'wf/liste',
           label: 'Raumliste',
           reason: 'Keine Raumliste geladen.',
           upstream: false,
@@ -141,7 +141,7 @@ describe('projectNoticesOf', () => {
         track: 'sp-1',
         trade: 'g-1',
         node: 'wf',
-        station: 'raumliste',
+        station: 'liste',
       },
     });
   });

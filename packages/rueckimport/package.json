@@ -13,9 +13,7 @@
   "dependencies": {
     "@lv-studio/lv-model": "*",
     "@lv-studio/gaeb": "*",
-    "@lv-studio/datei": "*",
     "@lv-studio/wandler": "*",
-    "@lv-studio/import": "*",
     "@lv-studio/lv-vergleich": "*"
   }
 }

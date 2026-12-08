@@ -203,7 +203,7 @@ describe('withFirstStand: a source with data but no Stand gets Stand 1 as the mi
     sourceFile: 'Raumliste.csv',
     mapping: [{ column: 'Nr', field: 'number', confidence: 'high' }],
     inputs: [{ id: 'i', fileName: 'Raumliste.csv', kind: 'csv', importedAt: 'T0', checksum: 'c0', byteLength: 5 }],
-    workState: { blockFiles: { 'k-1': [{ name: 'alt.xlsx', text: 'x' }, { name: 'neu.xlsx', text: 'y' }] }, workflow: { blocks: [{ id: 'k-1', definition: 'kostenberechnung-lesen', config: {} }] } },
+    workState: { blockFiles: { 'k-1': [{ name: 'alt.xlsx', text: 'x' }, { name: 'neu.xlsx', text: 'y' }] }, workflow: { blocks: [{ id: 'k-1', definition: 'liste', config: { listType: 'kosten' } }] } },
   };
 
   it('adds Stand 1 with the record’s facts, then the import appends Stand 2', () => {

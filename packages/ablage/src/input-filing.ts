@@ -1,6 +1,6 @@
 /**
- * Where a loaded file goes in the project folder, and the `FilingEntry` that puts it there (brief
- * „verknüpfter Projektordner“, package A). One table, `INPUT_FOLDERS`, says for every kind of source
+ * Where a loaded file goes in the project folder, and the `FilingEntry` that puts it there. One
+ * table, `INPUT_FOLDERS`, says for every kind of source
  * which folder it lies in and what it is called in words; `inputFilingEntry` turns one load into the
  * entry `planFiling` takes. Pure: the caller hands over the facts it has, the bytes included.
  *
@@ -61,7 +61,9 @@ export const INPUT_FOLDERS: readonly InputFolderRow[] = [
   { word: 'Raumliste', art: 'grundlage', unterart: 'Raumlisten', from: [{ kind: 'raumliste' }] },
   { word: 'Türliste', art: 'grundlage', unterart: 'Raumlisten', from: [{ kind: 'tuerliste' }] },
   { word: 'Einbauliste', art: 'grundlage', unterart: 'Raumlisten', from: [{ kind: 'einbauten' }] },
-  { word: 'Liste', art: 'grundlage', unterart: 'Raumlisten', from: [{ kind: 'liste' }] },
+  // The block „Liste“ (KA2) holds every table: room, door and fixture lists, a Kostenberechnung,
+  // a list of Leitfabrikate. Filed by the block, it lies with the lists.
+  { word: 'Liste', art: 'grundlage', unterart: 'Raumlisten', from: [{ kind: 'liste' }, { block: 'liste' }] },
   {
     word: 'Modell',
     art: 'grundlage',
@@ -69,7 +71,7 @@ export const INPUT_FOLDERS: readonly InputFolderRow[] = [
     from: [
       { kind: 'ifc' },
       // Blocks whose declared file input is an IFC model.
-      ...['ifc-ansicht', 'bim-pruefung', 'informationsauswertung', 'ifc-tabelle', 'modell-lesen', 'kostengruppen-din276'].map(
+      ...['ifc-ansicht', 'bim-pruefung', 'modell-liste', 'modell-lesen', 'kostengruppen-din276'].map(
         (block) => ({ block, extensions: ['ifc'] }),
       ),
     ],
@@ -83,7 +85,6 @@ export const INPUT_FOLDERS: readonly InputFolderRow[] = [
       { block: 'mengen-aus-pdf', extensions: ['pdf'] },
     ],
   },
-  { word: 'Kostenberechnung', art: 'grundlage', unterart: 'Kostenberechnung', from: [{ block: 'kostenberechnung-lesen' }] },
   {
     word: 'Bauzeitenplan',
     art: 'grundlage',
@@ -98,10 +99,10 @@ export const INPUT_FOLDERS: readonly InputFolderRow[] = [
     word: 'Fremd-LV',
     art: 'vorlage',
     unterart: 'Fremd-LV',
-    from: [{ block: 'uebernehmen-bewerten' }, { block: 'lv-vergleich' }],
+    // A printed LV read by „LV aus PDF lesen“ is a Fremd-LV as well.
+    from: [{ block: 'uebernehmen-bewerten' }, { block: 'lv-vergleich' }, { block: 'lv-aus-pdf', extensions: ['pdf'] }],
   },
-  { word: 'Herstellertext', art: 'vorlage', unterart: 'Herstellertexte', from: [{ block: 'herstellertexte' }] },
-  { word: 'Produktliste', art: 'produkt', from: [{ block: 'leitfabrikat-liste' }] },
+  { word: 'Herstellertext', art: 'vorlage', unterart: 'Herstellertexte', from: [{ block: 'herstellertexte-neutralisieren' }] },
   { word: 'Kommentare', art: 'leselv', unterart: 'eingang', from: [{ block: 'pdf-kommentare' }] },
   // <Gewerk>/2_Vergabe
   {

@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
-import { isOldLvKind, LVPROJEKT3_RENAMES, parse, serialize, workflowNodesOf } from '@lv-studio/stapel';
+import { isOldLvKind, LVPROJEKT3_RENAMES, OLDER_FORMAT_REFUSAL, parse, serialize, workflowNodesOf } from '@lv-studio/stapel';
 import { SCHEMA_VERSION } from '@lv-studio/lv-model';
 import { allBlocks, blockFingerprints, blockOf, mainLvBlock, reportId, type WorkflowKind } from '@lv-studio/workflow';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { rowsFrom } from './examples-sources.js';
 import { confirmEstimatedPrices, estimatedPricesOf, estimateRows } from './estimates.js';
 import { base64ToBytes, type ExampleId, exampleFilesFromBase64, loadExample } from './examples.js';
 import { lvDateForTrack } from './fahrplan.js';
-import { registerFrom } from './m3/index.js';
+import { registerFrom } from './areas/index.js';
 import { nodeStations } from './navigation.js';
 import { projectFrom, trackLastRun, useStack } from './stack-store.js';
 import { runMarksNow } from './refresh.js';
@@ -158,7 +158,7 @@ describe('ladeBeispiel', () => {
     const painter = stack.tracks.find((s) => s.id === 'maler/lv-erstellung');
     expect(painter?.steps.find((s) => s.id === 'quellen')?.state).not.toBe('fehlt');
     expect(painter?.steps.find((s) => s.id === 'abgleich-kb')?.state).not.toBe('wartet');
-    // Round 3 (0040): Vergabeterminplan block, LV deadlines as a fact.
+    // The Vergabeterminplan block: LV deadlines as a fact.
     expect(positionsIn('rohbau/lv-erstellung')).toBe(3);
     expect(lvDateForTrack(stack, 'maler/lv-erstellung')?.text).toMatch(/LV fertig bis/);
   }, 60_000);
@@ -171,7 +171,7 @@ describe('ladeBeispiel', () => {
     expect(
       report.trades.find((g) => g.trade === 'Trockenbau')?.notLoaded.length,
     ).toBeGreaterThan(0);
-    // Round 3 (0040): Trockenbau from the PDF takeoff, the register, Gerüst, post.
+    // Trockenbau from the PDF takeoff, the register, post.
     expect(report.trades.map((g) => g.trade)).toEqual([
       'Bodenbelag',
       'Maler',
@@ -189,7 +189,10 @@ describe('ladeBeispiel', () => {
     for (const retired of ['baustelleneinrichtung', 'geruest', 'stundenlohn']) expect(painter ? blockOf(painter.workflow, retired) : undefined).toBeUndefined();
     // The model's rooms in Planung, the Kostenabgleich in its own workflow; nothing beside the nodes.
     expect(painter?.workflow.blocks.every((b) => b.definition === 'workflow')).toBe(true);
-    expect(allBlocks(painter?.workflow ?? { id: '', name: '', blocks: [], connections: [] }).find((f) => f.block.definition === 'bim')?.path).toEqual(['wf-planning']);
+    const fromModel = allBlocks(painter?.workflow ?? { id: '', name: '', blocks: [], connections: [] }).find((f) => f.block.definition === 'modell-liste');
+    expect(fromModel?.path).toEqual(['wf-planning']);
+    // „Modell → Liste“ of Räume (KA2.3).
+    expect(fromModel?.block.config.rows).toBe('raeume');
     expect(station('maler/lv-erstellung', 'cost-check', 'kostenabgleich')?.state).not.toBe('wartet');
     expect(stack.tools.mailbox).toBeDefined();
     expect(report.hints.some((h) => h.startsWith('Post'))).toBe(true);
@@ -210,17 +213,16 @@ describe('ladeBeispiel', () => {
     expect(adopted).toHaveLength(12);
     expect(adopted.every((p) => p.quantityMissing === true)).toBe(true);
     expect(painter.filter((p) => p.key.startsWith('flaechen:')).length).toBeGreaterThan(0);
-    // Vergleich, Produkte and Neutralisieren as stations of their Workflow nodes.
+    // Vergleich and Produkte (Herstellertexte neutralisieren) as stations of their Workflow nodes.
     expect(ran(station('maler/lv-erstellung', 'reference-lvs', 'lv-vergleich'))).toBe(true);
-    expect(ran(station('maler/lv-erstellung', 'products', 'herstellertexte'))).toBe(true);
-    expect(ran(station('maler/lv-erstellung', 'products', 'leitfabrikat-liste'))).toBe(true);
-    expect(station('maler/lv-erstellung', 'products', 'neutralisieren')?.state).not.toBe('wartet');
+    expect(ran(station('maler/lv-erstellung', 'products', 'herstellertexte-neutralisieren'))).toBe(true);
+    expect(ran(station('maler/lv-erstellung', 'products', 'liste'))).toBe(true);
   }, 60_000);
 
   it('Nordtor: X83 as hand positions; Rückimport X84/X86 and Preisspiegel in Export; Lese-LV comments', async () => {
     const report = await loadExample('nordtor', FILES);
     expect(tradeNames()).toEqual(['Trockenbau']);
-    // 15 from the X83, plus the Ausführungsbeschreibung (0047); no Vortext, no Wahl pair.
+    // 15 from the X83, plus the Ausführungsbeschreibung; no Vortext, no Wahl pair.
     expect(positionsIn('trockenbau/lv-erstellung')).toBe(16);
     // The issued LV in the Export Spur carries the offer's prices as manual EPs.
     const exp = projectFrom(trackContent('trockenbau/lv-erstellung'));
@@ -388,13 +390,13 @@ describe('ladeBeispiel', () => {
 describe('the examples save in the current formats (format step)', () => {
   const ids: ExampleId[] = ['lindenhof', 'sonnenhof', 'kranhafen', 'weidengrund', 'glashuette', 'nordtor'];
   const oldStackNames = Object.keys(LVPROJEKT3_RENAMES.ProjectStack);
-  it.each(ids)('%s: lvstudio/5 without an old field name, one LV-Erstellung per Gewerk, every content in the current gbn version, and it reads back', async (id) => {
+  it.each(ids)('%s: lvstudio/7 without an old field name, one LV-Erstellung per Gewerk, every content in the current gbn version, and it reads back', async (id) => {
     await loadExample(id, FILES);
     const stack = useStack.getState().stack;
     if (!stack) throw new Error(`${id}: kein Stapel`);
     const text = serialize(stack);
     const raw = JSON.parse(text) as Record<string, unknown> & { tracks: { content?: { schemaVersion?: string } }[] };
-    expect(raw.format).toBe('lvstudio/5');
+    expect(raw.format).toBe('lvstudio/7');
     // Since lvprojekt/4: no Gewerk has a workflow of an old LV kind, and none has two LV-Erstellungen.
     expect(stack.tracks.filter((t) => isOldLvKind(t.phase))).toEqual([]);
     for (const g of stack.trades) expect(stack.tracks.filter((t) => t.trade === g.id && t.phase === 'lv-erstellung').length, g.id).toBeLessThanOrEqual(1);
@@ -427,9 +429,9 @@ describe('the examples save in the current formats (format step)', () => {
   });
 });
 
-describe('a Lindenhof file saved as lvprojekt/4 opens with plugs', () => {
+describe('a Lindenhof file whose Eingänge and Ausgänge hold kinds, not plugs, opens with plugs', () => {
   type Raw = Record<string, unknown>;
-  const ALL = ['rooms', 'list', 'positions', 'lv', 'text', 'findings', 'prices', 'costs', 'notes', 'products', 'register', 'model', 'pdf', 'gaeb', 'termine'];
+  const ALL = ['list', 'positions', 'lv', 'text', 'findings', 'prices', 'notes', 'register', 'model', 'pdf', 'gaeb', 'termine'];
   /** Every Eingang and Ausgang, wherever it is in the file, as lvprojekt/4 wrote it: a list of kinds, no plugs. */
   const asKinds = (v: unknown, widen: (b: Raw) => boolean): unknown => {
     if (Array.isArray(v)) return v.map((x) => asKinds(x, widen));
@@ -444,22 +446,25 @@ describe('a Lindenhof file saved as lvprojekt/4 opens with plugs', () => {
     return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, asKinds(x, widen)]));
   };
 
-  it('keeps the kinds with a cable, names them from their source, drops the rest, keeps the fingerprints; saves as lvstudio/5', async () => {
+  it('keeps the kinds with a cable, names them from their source, drops the rest, keeps the fingerprints; saves as lvstudio/7', async () => {
     await loadExample('lindenhof', FILES);
     const stack = useStack.getState().stack;
     if (!stack) throw new Error('kein Stapel');
     const now = JSON.parse(serialize(stack)) as Raw & { tracks: Raw[] };
-    // The file as the version before wrote it; the Ausgang of „Planung auswerten“ with every kind,
+    // The file as lvprojekt/4 wrote it; the Ausgang of „Planung auswerten“ with every kind,
     // as a hand-placed Ausgang had them.
     const before = {
       ...now,
       format: 'lvprojekt/4',
       tracks: asKinds(now.tracks, (b) => b.id === 'ausgang'),
     };
-    const text = JSON.stringify(before);
+    // A file of lvprojekt/4 itself is refused since lvstudio/7 (KA2) …
+    expect(() => parse(JSON.stringify(before))).toThrow(OLDER_FORMAT_REFUSAL);
+    // … the plugs still come from kinds on reading every file (`plugsFromKinds` in `validate`).
+    const text = JSON.stringify({ ...before, format: 'lvstudio/7' });
     expect(text).not.toContain('"plugs"');
     const read = parse(text);
-    expect(read.format).toBe('lvstudio/5');
+    expect(read.format).toBe('lvstudio/7');
     const lv = read.tracks.find((t) => t.phase === 'lv-erstellung');
     if (!lv) throw new Error('keine LV-Erstellung');
     const at = (node: string, id: string) => {
@@ -467,8 +472,8 @@ describe('a Lindenhof file saved as lvprojekt/4 opens with plugs', () => {
       const inside = n?.config.workflow as { blocks: { id: string; config: Raw }[] } | undefined;
       return inside?.blocks.find((b) => b.id === id)?.config;
     };
-    // Planung auswerten: of every kind only Räume and Liste have a cable.
-    expect(at('wf-planning', 'ausgang')).toEqual({ plugs: [{ kind: 'rooms' }, { kind: 'list' }] });
+    // Planung auswerten: of every kind only Liste has a cable.
+    expect(at('wf-planning', 'ausgang')).toEqual({ plugs: [{ kind: 'list' }] });
     // A plug fed by a port with its own name keeps the kind name.
     const named = JSON.stringify(lv.workflow);
     expect(named).not.toContain('"name":"LV mit Preisen"');
@@ -477,8 +482,8 @@ describe('a Lindenhof file saved as lvprojekt/4 opens with plugs', () => {
     const original = stack.tracks.find((t) => t.phase === 'lv-erstellung');
     if (!original) throw new Error('keine LV-Erstellung');
     expect(blockFingerprints(lv.workflow)).toEqual(blockFingerprints(original.workflow));
-    // Saved again it is a .lvstudio of lvstudio/5, and reads back the same.
-    expect(JSON.parse(serialize(read)).format).toBe('lvstudio/5');
+    // Saved again it is a .lvstudio of lvstudio/7, and reads back the same.
+    expect(JSON.parse(serialize(read)).format).toBe('lvstudio/7');
     expect(parse(serialize(read))).toEqual(read);
   });
 });

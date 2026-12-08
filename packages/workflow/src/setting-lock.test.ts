@@ -5,14 +5,14 @@ import { collapse } from './nesting.js';
 import { isSettingLocked, lockedSettingsOf, SETTING_KEYS, setSettingLock, withSettingLock } from './setting-lock.js';
 import { addBlock, type BlockInstance, connect, emptyWorkflow, innerWorkflow, type Workflow } from './workflow.js';
 
-/** 3b-2: a setting group of a Baustein locked in the Baukasten, read only in the window „Eigenschaften“. */
+/** A setting group of a Baustein locked in the Baukasten, read only in the window „Eigenschaften“. */
 
-const block = (extra: Partial<BlockInstance> = {}): BlockInstance => ({ id: 'raumliste', definition: 'raumliste', config: {}, ...extra });
+const block = (extra: Partial<BlockInstance> = {}): BlockInstance => ({ id: 'liste', definition: 'liste', config: {}, ...extra });
 
 function flat(): Workflow {
   let w = emptyWorkflow('Test');
-  for (const d of ['raumliste', 'flaechengewerke', 'lv']) w = addBlock(w, d).workflow;
-  w = connect(w, 'raumliste', 'flaechengewerke');
+  for (const d of ['liste', 'flaechengewerke', 'lv']) w = addBlock(w, d).workflow;
+  w = connect(w, 'liste', 'flaechengewerke');
   return connect(w, 'flaechengewerke', 'lv');
 }
 
@@ -73,9 +73,9 @@ describe('locking a setting of a Baustein (3b-2)', () => {
   it('locking changes no fingerprint: the block does not become stale', () => {
     const w = flat();
     const before = blockFingerprints(w);
-    const locked = setSettingLock(w, 'raumliste', 'files', true);
-    expect(locked.blocks.find((b) => b.id === 'raumliste')?.lockedSettings).toEqual(['files']);
-    expect(blockFingerprint(locked, 'raumliste')).toBe(blockFingerprint(w, 'raumliste'));
+    const locked = setSettingLock(w, 'liste', 'files', true);
+    expect(locked.blocks.find((b) => b.id === 'liste')?.lockedSettings).toEqual(['files']);
+    expect(blockFingerprint(locked, 'liste')).toBe(blockFingerprint(w, 'liste'));
     expect(blockFingerprints(locked)).toEqual(before);
     expect(changedSince(locked, before).size).toBe(0);
   });

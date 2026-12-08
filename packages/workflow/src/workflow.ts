@@ -1,4 +1,5 @@
-import { type BlockDefinition, blockById, PORT_KINDS, type PortKind } from './catalogue.js';
+import { type BlockDefinition, type BlockId, blockById, blockEntry, PORT_KINDS, type PortKind } from './catalogue.js';
+import { isBuilt } from './block-status.js';
 import { names } from './families.js';
 import { OUTPUT_NODE_ID, INPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
 import { type Plug, hasPlugList, plugKinds, plugLabels, readPlugs } from './plug.js';
@@ -57,7 +58,7 @@ export interface BlockInstance {
    */
   estimateProposals?: Record<string, unknown>;
   /**
-   * The setting groups locked in the Baukasten (3b-2): the window „Eigenschaften“ shows them read
+   * The setting groups locked in the Baukasten: the window „Eigenschaften“ shows them read
    * only. Outside `config`: locking changes no run, so no fingerprint. Optional; older files lack it.
    * Read it through `isSettingLocked`/`lockedSettingsOf` (`setting-lock.ts`), never directly.
    */
@@ -85,7 +86,7 @@ export interface EstimateFill {
 }
 
 /**
- * A wire from one block's output to another block's input (0058). The ports are named because
+ * A wire from one block's output to another block's input. The ports are named because
  * two blocks can share more than one kind — the BIM block gives rooms and an element list, the
  * surface trades take both — and each kind is its own wire, drawn and removed on its own. Wires
  * join only ports of the same kind, so `fromPort` and `toPort` are equal today; both are kept
@@ -96,6 +97,12 @@ export interface Connection {
   to: string;
   fromPort: PortKind;
   toPort: PortKind;
+  /**
+   * From an Eingang: the plug the wire leaves from, where that plug holds a file of the Ablage
+   * (KA3). Such a wire carries only that file's data; a wire without it carries everything of its
+   * kind that the Eingang hands on.
+   */
+  plug?: number;
 }
 
 /** A connection as an older file wrote it: without ports it carried every kind both sides share. */
@@ -104,6 +111,7 @@ export interface StoredConnection {
   to: string;
   fromPort?: string;
   toPort?: string;
+  plug?: number;
 }
 
 /** Where a node sits on the Baukasten plane, in plane pixels from the top left. */
@@ -118,9 +126,9 @@ export interface Workflow {
   blocks: BlockInstance[];
   connections: Connection[];
   /**
-   * Where the planner put each node (0058), by instance id. Missing for a node nobody
+   * Where the planner put each node, by instance id. Missing for a node nobody
    * moved: the layout places it. It travels with the workflow, so a project opens on another
-   * computer as it was left; it used to sit in the browser, by id only, shared by every Spur.
+   * computer as it was left.
    */
   positions?: Record<string, NodePosition>;
 }
@@ -172,7 +180,7 @@ function withPortsOf(def: BlockDefinition, instance: BlockInstance): BlockDefini
     const plugs = readPlugs(instance.config);
     return { ...def, outputs: plugKinds(plugs), ...labelsOf('outputLabels', plugs) };
   }
-  // An Ausgang placed by hand (0058 4c) without a plug list keeps the definition's: every kind.
+  // An Ausgang placed by hand without a plug list keeps the definition's: every kind.
   if (def.id === OUTPUT_NODE_ID) {
     if (!hasPlugList(instance.config)) return def;
     const plugs = readPlugs(instance.config);
@@ -182,7 +190,8 @@ function withPortsOf(def: BlockDefinition, instance: BlockInstance): BlockDefini
   const inside = innerWorkflow(instance);
   if (!inside) return { ...def, inputs: [], outputs: [] };
   const from = (id: string) => inside.blocks.filter((b) => b.definition === id);
-  const named = (id: string) => from(id).flatMap((b) => (hasPlugList(b.config) ? readPlugs(b.config) : []));
+  // A plug that holds a file of the Ablage takes no cable from outside: the node does not offer it.
+  const named = (id: string) => from(id).flatMap((b) => (hasPlugList(b.config) ? readPlugs(b.config).filter((p) => !p.source) : []));
   const kinds = (id: string) => [...new Set(from(id).flatMap((b) => boundaryKinds(inside, b)))];
   return {
     ...def,
@@ -200,15 +209,16 @@ function labelsOf<K extends 'inputLabels' | 'outputLabels'>(key: K, plugs: reado
 
 /**
  * The kinds an Eingang hands in or an Ausgang hands out: its plugs that took a kind, and for an
- * Ausgang placed by hand without a plug list (0058 4c) the kinds of the wires that reach it.
+ * Ausgang placed by hand without a plug list the kinds of the wires that reach it.
  */
 function boundaryKinds(wf: Workflow, b: BlockInstance): PortKind[] {
+  if (b.definition === INPUT_NODE_ID) return plugKinds(readPlugs(b.config).filter((p) => !p.source));
   if (hasPlugList(b.config) || b.definition !== OUTPUT_NODE_ID) return plugKinds(readPlugs(b.config));
   return wf.connections.filter((c) => c.to === b.id).map((c) => c.toPort);
 }
 
 /**
- * What a workflow gives out (0058 4c): every kind that reaches one of its Ausgänge on this level,
+ * What a workflow gives out: every kind that reaches one of its Ausgänge on this level,
  * empty without one. It is what the workflow will hand on as a node once it is laid into the
  * palette; a run collects the values themselves (`RunReport.workflowOutput`).
  */
@@ -424,16 +434,27 @@ function isKind(v: unknown): v is PortKind {
 }
 
 /**
- * Connections as a file wrote them, with ports (0058). A connection without ports — every
- * file before C2 — carried every kind both blocks shared, so it becomes one wire per kind they
- * share **today**: a Kostenberechnung wired into the Kostenabgleich now arrives on `costs`, where
- * it used to travel as `list`. A connection that shares no kind any more is **kept**, on the first
+ * Connections as a file wrote them, with ports. A connection without ports, from an older file,
+ * carried every kind both blocks shared, so it becomes one wire per kind they share **today**: a
+ * Kostenberechnung wired into the Kostenabgleich arrives on `costs`, where the older file carried
+ * it as `list`. A connection that shares no kind today is **kept**, on the first
  * output and the first input of its blocks, so `workflowIssues()` reports it and the planner
  * removes it — a wire that vanishes on loading is a change nobody made.
  *
  * `finde` looks a block up; the default is the catalogue with the registered own blocks. A project
  * brings copies of its own blocks, and the app passes them here before they are registered.
  */
+/**
+ * `rooms`, `products` and `costs` were merged into the one Datenart Liste (KA2); `gaeb` into the LV
+ * and `register` into the Dokument (KA3).
+ */
+export function asList(port: unknown): unknown {
+  if (port === 'rooms' || port === 'products' || port === 'costs') return 'list';
+  if (port === 'gaeb') return 'lv';
+  if (port === 'register') return 'pdf';
+  return port;
+}
+
 export function readConnections(
   blocks: readonly BlockInstance[],
   connections: readonly StoredConnection[],
@@ -444,13 +465,17 @@ export function readConnections(
   const add = (c: Connection) => {
     const duplicate = out.some(
       (x) =>
-        x.from === c.from && x.to === c.to && x.fromPort === c.fromPort && x.toPort === c.toPort,
+        x.from === c.from && x.to === c.to && x.fromPort === c.fromPort && x.toPort === c.toPort && x.plug === c.plug,
     );
     if (!duplicate) out.push(c);
   };
-  for (const c of connections) {
+  for (const stored of connections) {
+    // The kinds merged into the one Liste (KA2), the LV and the Dokument (KA3) read as today's, so an
+    // older palette keeps its wire.
+    const c = { ...stored, fromPort: asList(stored.fromPort), toPort: asList(stored.toPort) };
     if (isKind(c.fromPort) && isKind(c.toPort)) {
-      add(moved(wf, { from: c.from, to: c.to, fromPort: c.fromPort, toPort: c.toPort }, find));
+      const plug = typeof stored.plug === 'number' && Number.isInteger(stored.plug) && stored.plug >= 0 ? { plug: stored.plug } : {};
+      add({ ...moved(wf, { from: c.from, to: c.to, fromPort: c.fromPort, toPort: c.toPort }, find), ...plug });
       continue;
     }
     const { sourceDef, targetDef } = definitionsOf(wf, c.from, c.to, find);
@@ -467,11 +492,11 @@ export function readConnections(
 }
 
 /**
- * Outputs that changed their kind when four blocks got their family (0058 Nr. 3, 05.11.2026): the
+ * Outputs that changed their kind when four blocks got their family: the
  * Preisspiegel gives prices instead of findings, LV-Morph and „GAEB → LV“ give an LV, the
- * AVA-Datenaustausch (an Ausgabe now) gives nothing on a wire.
+ * AVA-Datenaustausch (an Ausgabe) gives nothing on a wire.
  */
-export const MOVED_OUTPUTS: Readonly<Record<string, { was: PortKind; now: PortKind | null }>> = {
+export const MOVED_OUTPUTS: Readonly<Partial<Record<BlockId, { was: PortKind; now: PortKind | null }>>> = {
   preisspiegel: { was: 'findings', now: 'prices' },
   'lv-morph': { was: 'findings', now: 'lv' },
   'gaeb-tabelle': { was: 'list', now: 'lv' },
@@ -489,7 +514,7 @@ function moved(
   find: (id: string) => BlockDefinition | undefined,
 ): Connection {
   const quelle = wf.blocks.find((b) => b.id === c.from);
-  const u = quelle ? MOVED_OUTPUTS[quelle.definition] : undefined;
+  const u = quelle ? blockEntry(MOVED_OUTPUTS, quelle.definition) : undefined;
   if (!u?.now || c.fromPort !== u.was || c.toPort !== u.was) return c;
   const { sourceDef, targetDef } = definitionsOf(wf, c.from, c.to, find);
   if (!sourceDef || !targetDef || outputKinds(sourceDef).includes(u.was)) return c;
@@ -646,7 +671,7 @@ export function workflowIssues(workflow: Workflow): WorkflowIssue[] {
       });
       continue;
     }
-    if (!definition.available) {
+    if (!isBuilt(definition)) {
       issues.push({
         level: 'blocker',
         blockId: block.id,
@@ -721,7 +746,7 @@ export function isRunnable(workflow: Workflow): boolean {
 }
 
 /**
- * The default workflow: room list → surface trades → LV.
+ * The default workflow: room list (a Liste of Räume) → surface trades → LV.
  *
  * The one chain that works end to end today, and the one the demo opens with.
  */
@@ -730,12 +755,12 @@ export function defaultWorkflow(): Workflow {
     id: 'workflow',
     name: 'Vom Raum zum Leistungsverzeichnis',
     blocks: [
-      { id: 'raumliste', definition: 'raumliste', config: {} },
+      { id: 'liste', definition: 'liste', config: { listType: 'raeume' } },
       { id: 'flaechengewerke', definition: 'flaechengewerke', config: {} },
       { id: 'lv', definition: 'lv', config: {} },
     ],
     connections: [
-      { from: 'raumliste', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+      { from: 'liste', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
       { from: 'flaechengewerke', to: 'lv', fromPort: 'positions', toPort: 'positions' },
     ],
   };

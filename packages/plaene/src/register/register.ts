@@ -72,7 +72,7 @@ export interface RegisterEntry {
   pfad: string | null;
   /**
    * Additions from outside (a mail saying „Brüstungshöhen im 2. OG geändert"),
-   * append-only (0040): they stand beside the entry's data and never change it.
+   * append-only: they stand beside the entry's data and never change it.
    * Optional so registers written before stay valid.
    */
   ergaenzungen?: Supplement[];
@@ -397,7 +397,7 @@ export function setDetails(
 }
 
 /**
- * Append an addition to an entry (0040). Never overwrites the entry's data;
+ * Append an addition to an entry. Never overwrites the entry's data;
  * the same text from the same source is not added twice (reported); an empty
  * text or source is refused.
  */
@@ -441,7 +441,7 @@ export function complete(
   };
 }
 
-/** Ablage subfolder (decision 0016) for a Planart. */
+/** Ablage subfolder for a Planart. */
 export function filingSubkind(planKind: PlanKind | null): string {
   switch (planKind) {
     case 'Grundriss':

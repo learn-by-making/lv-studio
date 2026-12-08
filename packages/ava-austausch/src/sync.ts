@@ -126,7 +126,7 @@ export interface SyncState {
   zusammenfassung: string;
 }
 
-/** Reasons of values taken from the AVA: the price return (0026) and the returned LV (0048). */
+/** Reasons of values taken from the AVA: the price return and the returned LV. */
 const REIMPORT = /^(Rückimport|aus AVA-Rücklauf)\s/;
 
 /** AbweichungsFeld → the field names a three-way decision is recorded under. */

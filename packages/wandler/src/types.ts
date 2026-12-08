@@ -48,7 +48,7 @@ export interface ConvertedTable {
  */
 export interface Message {
   art: 'verworfen' | 'unklar' | 'info';
-  /** Which step of a chain said it (`konvertiere`, 0042), e.g. „GAEB → Tabelle". */
+  /** Which step of a chain said it (`konvertiere`), e.g. „GAEB → Tabelle". */
   schritt?: string;
   text: string;
   /** 1-based row of the source, where the message is about one row. */

@@ -1,5 +1,5 @@
 /**
- * @lv-studio/stapel — the project as a stack of Spuren (decisions 0014, 0015).
+ * @lv-studio/stapel — the project as a stack of Spuren.
  *
  * Pure: no React, no DOM, no clock. Every mutation returns a new stack and
  * appends to its log; timestamps come in through `Wann` / `am`.

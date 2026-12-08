@@ -12,8 +12,7 @@ import { fmt, type Position, round2 } from '@lv-studio/lv-model';
  * dropped out. Acknowledging only says „seen": the values are already the
  * LV's, nothing is written back, and it goes in the log.
  *
- * Moved here from both apps (Stapel, Reiter; decisions 0021, 0022), which each
- * kept their own copy outside the project file.
+ * It lives here, not in a layout, so every layout uses the same copy.
  */
 
 /** The fields compared. The unit price is the planner's (or a price file's), not the source's, and is left out. */

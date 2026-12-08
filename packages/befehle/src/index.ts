@@ -1,5 +1,5 @@
 /**
- * @lv-studio/befehle — the command layer (decisions 0013, 0038).
+ * @lv-studio/befehle — the command layer.
  *
  * Every function as a named command with inputs and guard rails, shared by
  * menu, keyboard, local models and Claude via MCP; the KI-Vorschlag shape and

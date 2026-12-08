@@ -1,14 +1,13 @@
 /**
- * What a layout and its host share (decision 0030): the shape of a layout module and the context
- * a layout's menu asks for the layout switch (`useLayoutChoice()`). In the Beta the studio hosts
- * only the frame and provides no switch, so the context is `null` there, as in a layout's own
- * development build: no entry is shown. The layouts before the Beta keep using these types in
- * their own builds.
+ * What a layout and its host share: the shape of a layout module and the context a layout's menu
+ * asks for the layout switch (`useLayoutChoice()`). The studio hosts only the frame and provides
+ * no switch, so the context is `null` there, as in a layout's own development build: no entry is
+ * shown. The other layouts use these types in their own builds.
  */
 import { type ComponentType, createContext, useContext } from 'react';
 import { T } from './strings.js';
 
-export type LayoutKey = 'stapel' | 'reiter' | 'tabelle' | 'klassisch' | 'explorer' | 'frame';
+export type LayoutKey = 'stapel' | 'reiter' | 'frame';
 export type LightDark = 'light' | 'dark';
 
 export interface LayoutInfo {
@@ -22,10 +21,10 @@ export interface LayoutInfo {
   ready: boolean;
 }
 
-/** The frame (`apps/frame`): in the Beta the one layout the studio shows. */
+/** The frame (`apps/frame`): the one layout the studio shows. */
 export const FRAME_LAYOUT: LayoutInfo = { key: 'frame', name: T.frame.name, row: T.frame.row, ready: true };
 
-/** What a layout's menu shows: „Layout: Stapel / Reiter / Tabelle …". */
+/** What a layout's menu shows: „Layout: Stapel / Reiter …". */
 export interface LayoutChoice {
   title: string;
   current: LayoutKey;
@@ -61,8 +60,8 @@ export interface LayoutModule {
   adopt: (u: Handover) => void;
   /**
    * The layout draws full screen and light/dark in its own top bar (the frame): the host's
-   * fixed switch then carries only the layout choice. Default off: every other layout keeps the switch
-   * as it was.
+   * fixed switch then carries only the layout choice. Default off: every other layout keeps the host's
+   * switch.
    */
   ownScreenButtons?: boolean;
 }

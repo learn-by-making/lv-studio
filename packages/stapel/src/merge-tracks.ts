@@ -16,7 +16,7 @@ import {
   readWorkflow,
 } from '@lv-studio/workflow';
 import { contentNamesToEnglish } from './format-names.js';
-import { OLD_LV_KINDS, phaseIdOfTrack, phaseIndex, phaseOf } from './phases.js';
+import { OLD_LV_KINDS, PROCESS_PHASE_OF, phaseIndex, phaseOf } from './phases.js';
 import type { CarriedContent, PhaseKey } from './types.js';
 
 /**
@@ -30,7 +30,9 @@ import type { CarriedContent, PhaseKey } from './types.js';
  * the log is stamped with the stack's `changed`.
  *
  * Merged are the old-kind workflows that stand in the phase LV-Erstellung. One that the planner
- * put into another phase stays its own track; the log says so.
+ * put into another phase stays its own track; the log says so. This step reads the phase as an
+ * `lvprojekt/3` file stored it (`phaseId`, else the kind's): the next steps put such a workflow back
+ * into the Ausschreibung (`lvstudio/5 → /6`), where an old LV kind belongs always.
  */
 
 type Raw = Record<string, unknown>;
@@ -58,7 +60,8 @@ function groups(tracks: Raw[]): { groups: Group[]; kept: Raw[] } {
   for (const t of tracks) {
     const phase = t.phase as PhaseKey;
     if (typeof t.trade !== 'string' || OLD_LV_KINDS[phase] === undefined) continue;
-    if (phaseIdOfTrack({ phase, phaseId: t.phaseId as string | undefined }) !== 'lv-erstellung') {
+    const stored = typeof t.phaseId === 'string' ? t.phaseId : PROCESS_PHASE_OF[phase];
+    if (stored !== 'lv-erstellung') {
       kept.push(t);
       continue;
     }

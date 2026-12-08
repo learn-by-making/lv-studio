@@ -28,8 +28,8 @@ export interface Agreement {
   /** Where the prices come from: the bidder chosen in the Preisspiegel (an X84), or an X86. */
   art?: 'preisspiegel' | 'x86';
   /**
-   * The Vergabe Spur the contract was taken over from (0058), so the Abrechnung
-   * can say when that Vergabe withdrew its Auftrag. Missing on contracts taken over before, and on
+   * The Vergabe Spur the contract was taken over from, so the Abrechnung
+   * can say when that Vergabe withdrew its Auftrag. Missing on contracts stored without it, and on
    * every contract from a file or the Abrechnung's own Preisspiegel.
    */
   vergabe?: string;

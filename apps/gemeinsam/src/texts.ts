@@ -1,31 +1,32 @@
 import type { PrintLayout, PrintColumns } from '@lv-studio/rueckimport';
-import { TEXTS_FILING } from './texts-filing.js';
-import { TEXTS_AVA } from './texts-ava.js';
-import { TEXTS_BIM } from './texts-bim.js';
-import { TEXTS_CREATE } from './texts-create.js';
-import { TEXTS_NODE } from './texts-node.js';
-import { TEXTS_COSTS } from './texts-costs.js';
-import { TEXTS_LV_TABLE } from './texts-lv-table.js';
-import { TEXTS_ASSUMPTIONS } from './texts-assumptions.js';
-import { TEXTS_PALETTE } from './texts-palette.js';
-import { TEXTS_PHASES } from './texts-phases.js';
-import { TEXTS_PLANVIEWER } from './texts-planviewer.js';
-import { TEXTS_POSITION_VIEW } from './texts-position-view.js';
-import { TEXTS_POST } from './texts-post.js';
-import { TEXTS_PROJECT_PAGES } from './texts-project-pages.js';
-import { TEXTS_ITEMS } from './texts-items.js';
-import { TEXTS_TRACK_PAGES } from './texts-track-pages.js';
-import { TEXTS_DATES } from './texts-dates.js';
-import { TEXTS_OVERVIEW } from './texts-overview.js';
-import { TEXTS_CONVERTER } from './texts-converter.js';
-import { TEXTS_PROJECT_GRAPH } from './texts-project-graph.js';
-import { TEXTS_TRANSIT_MAP } from './texts-transit-map.js';
-import { TEXTS_WORKFLOW_TABS } from './texts-workflow-tabs.js';
-import { TEXTS_WINDOW } from './texts-window.js';
-import { TEXTS_PROPERTIES } from './texts-properties.js';
-import { TEXTS_RESULTS } from './texts-results.js';
-import { TEXTS_REFRESH } from './texts-refresh.js';
-import { TEXTS_ESTIMATES } from './texts-estimates.js';
+import { TEXTS_FILING } from './pages/texts-filing.js';
+import { TEXTS_AVA } from './pages/texts-ava.js';
+import { TEXTS_BIM } from './pages/texts-bim.js';
+import { TEXTS_CREATE } from './dock/texts-create.js';
+import { TEXTS_NODE } from './dock/texts-node.js';
+import { TEXTS_COSTS } from './pages/texts-costs.js';
+import { TEXTS_LV_TABLE } from './lv/texts-lv-table.js';
+import { TEXTS_ASSUMPTIONS } from './pages/texts-assumptions.js';
+import { TEXTS_PALETTE } from './pages/texts-palette.js';
+import { TEXTS_PHASES } from './pages/texts-phases.js';
+import { TEXTS_PLANVIEWER } from './pages/texts-planviewer.js';
+import { TEXTS_POSITION_VIEW } from './lv/texts-position-view.js';
+import { TEXTS_POST } from './pages/texts-post.js';
+import { TEXTS_PROJECT_PAGES } from './pages/texts-project-pages.js';
+import { TEXTS_ITEMS } from './pages/texts-items.js';
+import { TEXTS_TRACK_PAGES } from './pages/texts-track-pages.js';
+import { TEXTS_DATES } from './pages/texts-dates.js';
+import { TEXTS_OVERVIEW } from './dock/texts-overview.js';
+import { TEXTS_CONVERTER } from './pages/texts-converter.js';
+import { TEXTS_PROJECT_GRAPH } from './dock/texts-project-graph.js';
+import { TEXTS_TRANSIT_MAP } from './dock/texts-transit-map.js';
+import { TEXTS_WORKFLOW_TABS } from './dock/texts-workflow-tabs.js';
+import { TEXTS_WINDOW } from './dock/texts-window.js';
+import { TEXTS_PROPERTIES } from './dock/texts-properties.js';
+import { TEXTS_RESULTS } from './dock/texts-results.js';
+import { TEXTS_REFRESH } from './dock/texts-refresh.js';
+import { TEXTS_ESTIMATES } from './dock/texts-estimates.js';
+import { TEXTS_OWN_SETTINGS } from './own-settings/texts-own-settings.js';
 // A type only: the standalone Wandler loads this file and must not load the workflow package.
 import type { StationGroup } from '@lv-studio/workflow';
 
@@ -33,8 +34,8 @@ import type { StationGroup } from '@lv-studio/workflow';
 export type StationGroupWords = Readonly<Record<StationGroup | 'ohne', string>>;
 
 /**
- * The German words: the model's labels (`STATION_GROUP_LABEL`, `NO_STATION_GROUP_LABEL`), what every
- * layout showed in older versions. Written out here, not imported (see above); texts.test.ts keeps them equal.
+ * The German words: the model's labels (`STATION_GROUP_LABEL`, `NO_STATION_GROUP_LABEL`), shown by a
+ * layout that gives no words of its own. Written out here, not imported (see above); texts.test.ts keeps them equal.
  */
 export const TEXTS_STATION_GROUPS: StationGroupWords = { eingang: 'Eingang', uebersetzt: 'übersetzt', arbeit: 'Arbeit', ausgabe: 'Ausgabe', ohne: 'ohne Gruppe' };
 
@@ -105,7 +106,7 @@ export interface SharedTexts {
   estimates: typeof TEXTS_ESTIMATES;
   /** The tabs and stations of the LV-Erstellung, „+ Workflow“. */
   workflowTabs: typeof TEXTS_WORKFLOW_TABS;
-  /** The window „Eigenschaften“: the selected position or Baustein (3b-1). */
+  /** The window „Eigenschaften“: the selected position or Baustein. */
   properties: typeof TEXTS_PROPERTIES;
   /** The Post tool (mails → proposals). */
   post: typeof TEXTS_POST;
@@ -117,9 +118,9 @@ export interface SharedTexts {
   trackPages: typeof TEXTS_TRACK_PAGES;
   /** Formblätter: Datenliste, eigene Listen, Projektdatenblatt, Formblätter, Prüfliste. */
   formSheets: typeof TEXTS_FORM_SHEETS;
-  /** Proposed pairs of a returned file (0064): confirm or turn down. */
+  /** Proposed pairs of a returned file: confirm or turn down. */
   assignment: typeof TEXTS_ASSIGNMENT;
-  /** Levels of the Baukasten: path line, collapse, step in, open (0058). */
+  /** Levels of the Baukasten: path line, collapse, step in, open. */
   level: typeof TEXTS_LEVEL;
   /** Phasen bearbeiten: anlegen, umbenennen, verschieben, entfernen. */
   phases: typeof TEXTS_PHASES;
@@ -133,10 +134,12 @@ export interface SharedTexts {
   assumptions: typeof TEXTS_ASSUMPTIONS;
   /** Die Palette: eigene Workflows und Phasen außerhalb eines Projekts. */
   palette: typeof TEXTS_PALETTE;
+  /** Eigene Einstellungen: Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben, Preisdatenbank (KA2.7). */
+  ownSettings: typeof TEXTS_OWN_SETTINGS;
   /**
    * The words of the four station groups and of the stations without one: the frame says
    * `input`, `data`, `work`, `output`. A layout that gives none shows the German labels of the model
-   * (`stationGroupWord`), as before.
+   * (`stationGroupWord`).
    */
   stationGroups?: StationGroupWords;
   bidComparison: {
@@ -171,9 +174,9 @@ export interface SharedTexts {
     sum: string;
     distance: string;
     notOrdered: string;
-    // A missing price and the test with replacements (0063)
+    // A missing price and the test with replacements
     missingPrice: (bidder: string, n: number) => string;
-    /** How many of the missing prices wait on a proposed pair (0064). */
+    /** How many of the missing prices wait on a proposed pair. */
     ofWhichAssignment: (n: number) => string;
     discount: string;
     ratingSum: string;
@@ -239,8 +242,8 @@ export interface SharedTexts {
   };
 }
 
-/** Formblätter (0053), plain German. */
-/** Proposed pairs of a returned file (0064), plain German. */
+/** Formblätter, plain German. */
+/** Proposed pairs of a returned file, plain German. */
 export const TEXTS_ASSIGNMENT = {
   title: (n: number) => `Zuordnung prüfen (${n})`,
   lead: 'Diese Positionen der Datei passen nicht sicher: umnummeriert und über den Kurztext gefunden, oder gleiche OZ mit umgeschriebenem Text. Erst nach „bestätigen“ zählt ihr Preis bzw. werden sie übernommen. Die Antwort wird mit dem Projekt gespeichert und gilt beim nächsten Rücklauf derselben Position wieder.',
@@ -254,7 +257,7 @@ export const TEXTS_ASSIGNMENT = {
   columns: { source: 'Quelle', file: 'in der Datei', lv: 'im LV', reason: 'Grund', ep: 'EP', action: '' },
 };
 
-/** Levels of the Baukasten (0058): Workflow nodes, stepping in and out. */
+/** Levels of the Baukasten: Workflow nodes, stepping in and out. */
 export const TEXTS_LEVEL = {
   path: 'Ebene',
   top: 'Workflow',
@@ -367,7 +370,7 @@ export const TEXTS_FORM_SHEETS = {
   checklist: 'Prüfliste',
 };
 
-/** „Neue Quellwerte" (0025 §7), plain German. */
+/** „Neue Quellwerte", plain German. */
 export const TEXTS_SOURCE_VALUES = {
   title: (n: number) => `${n} neue${n === 1 ? 'r' : ''} Quellwert${n === 1 ? '' : 'e'}`,
   from: (file: string) => `seit ${file}`,
@@ -387,7 +390,7 @@ export const TEXTS_SOURCE_VALUES = {
   hint: 'Bestätigen heißt: gesehen. Die Werte stehen schon im LV; nichts wird zurückgeschrieben.',
 };
 
-/** The AI side (0038, 0039): review list, chat, command palette — plain German. */
+/** The AI side: review list, chat, command palette — plain German. */
 export const TEXTS_AI = {
   marker: 'KI-Vorschlag',
   human: 'von Hand',
@@ -474,7 +477,7 @@ export const TEXTS_POSITION_WINDOW = {
   lock: 'Sperren',
   columns: { field: 'Feld', state: 'Stand', action: '' },
   // Keyed by the field names of the model (`OverridableField`, English since gbn/18); the German keys
-  // stay for history entries written before.
+  // stay for history entries written in an earlier format.
   fields: { shortText: 'Kurztext', longText: 'Langtext', quantity: 'Menge', unit: 'Einheit', kurztext: 'Kurztext', langtext: 'Langtext', menge: 'Menge', einheit: 'Einheit' } as Record<string, string>,
   state: { manualPosition: 'von Hand', fromManual: 'von Hand gesetzt', unlocked: 'entsperrt', locked: 'gesperrt: aus der Quelle berechnet' },
   reset: 'auf Quellwert zurücksetzen',
@@ -552,7 +555,7 @@ export const TEXTS_STRUCTURE = {
   renumberDo: 'Neu durchnummerieren',
 } as const;
 
-/** The Preisdatenbank words (0051), plain German; Reiter passes them through `inLowerCase`. */
+/** The Preisdatenbank words, plain German; Reiter passes them through `inLowerCase`. */
 export const TEXTS_PRICE_DATABASE = {
   numbers: (q: number, p: number, pr: number, b: number) =>
     `${q} Quelle${q === 1 ? '' : 'n'} · ${p} Preis${p === 1 ? '' : 'e'} · ${pr} Projekt${pr === 1 ? '' : 'e'} · ${b} beauftragt`,
@@ -694,7 +697,7 @@ export const TEXTS_CONSTRUCTION = {
   contractor: 'Auftragnehmer',
   removeAgreement: 'Auftrags-LV entfernen',
   agreementRow: (on: string, n: number, sum: string, without: number) => `${on} · ${n} Positionen · Auftragssumme ${sum}${without ? ` (${without} ohne Preis oder Menge)` : ''}`,
-  // Vergabe: the Auftrag (0058)
+  // Vergabe: the Auftrag
   contractTitle: 'Auftrag',
   noContract: 'Noch kein Auftrag festgelegt. Den Bieter wählen, der den Auftrag erhält; der Auftrag geht dann an die Abrechnung des Gewerks.',
   contractWithoutMirror: 'Erst den Preisspiegel laufen lassen: Angebote (X84) in den Baustein Preisspiegel laden.',
@@ -711,10 +714,10 @@ export const TEXTS_CONSTRUCTION = {
   undoneShort: 'Auftrag in der Vergabe zurückgenommen',
   toAcknowledgement: 'zur Kenntnis nehmen',
   contractNext: 'an die Abrechnung weitergegeben; dort wird er übernommen, nie still ersetzt',
-  // Incoming from other workflows (0058)
+  // Incoming from other workflows
   inflowTitle: 'Neu aus anderen Workflows',
   inflowRow: (what: string, from: string, version: number, occasion: string) => `${what} aus „${from}“, Fassung ${version}: ${occasion}`,
-  // The way to the Bau workflow (0058)
+  // The way to the Bau workflow
   removeLead: (trade: string) => `Die Abrechnung läuft im Workflow „Abrechnung“ des Gewerks ${trade}: Auftrag, Aufmaß, Nachträge, Rechnungen. Die Kostenverfolgung unten gilt für das ganze Projekt.`,
   toConstruction: 'Workflow Abrechnung öffnen',
   oldState: 'Dieser Workflow hat noch einen Abrechnungsstand. Er zieht beim ersten Öffnen des Workflows Abrechnung dorthin um.',
@@ -811,7 +814,7 @@ export const TEXTS_CONSTRUCTION = {
   // Kosten
   costsTitle: 'Kostenverfolgung',
   costsLead: 'Alle Vergaben des Projekts: Budget → Auftrag → Nachträge → Prognose → abgerechnet. Leer heißt: keine Angabe.',
-  // Leistungsstand aus Bauablauf-Studio (bauablauf-kosten/1, 0061)
+  // Leistungsstand aus Bauablauf-Studio (bauablauf-kosten/1)
   serviceTitle: 'Leistungsstand aus Bauablauf-Studio',
   // Dezent, ohne Datum, fällt mit der nächsten 0.1.x weg.
   constructionSequenceHint: 'Liest Dateien aus Bauablauf-Studio (learnbymaking.com/bauablauf)',
@@ -871,6 +874,7 @@ export const TEXTS: SharedTexts = {
   planviewer: TEXTS_PLANVIEWER,
   assumptions: TEXTS_ASSUMPTIONS,
   palette: TEXTS_PALETTE,
+  ownSettings: TEXTS_OWN_SETTINGS,
   stationGroups: TEXTS_STATION_GROUPS,
   bidComparison: {
     title: 'Preisspiegel',
@@ -985,8 +989,7 @@ export const TEXTS: SharedTexts = {
  * A text set in lower case, for a layout whose voice is lower case (Reiter): every string and
  * every string a function returns. What a function is *given* — a bidder, a file name, a
  * placeholder like {Submission}, a value from a list — passes through as data: it is lowered
- * only where the function changed it beyond recognition (then the whole result is lowered, as
- * before).
+ * only where the function changed it beyond recognition (then the whole result is lowered).
  */
 export function inLowerCase<T>(t: T): T {
   if (typeof t === 'string') return t.toLocaleLowerCase('de-DE') as T;

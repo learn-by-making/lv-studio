@@ -1,5 +1,5 @@
 /**
- * The demo of the Positionsarten as an AVA knows them (0047), on the
+ * The demo of the Positionsarten as an AVA knows them, on the
  * Feuerwache Nordtor Trockenbau LV (Mengen Spur). Everything goes through the
  * store's actions — the same path a planner's click takes — so the log and
  * the undo stack show it.

@@ -1,11 +1,30 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rootDir": "src",
     "outDir": "dist",
     "noEmit": true,
     "composite": false,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../bauteilvorgaben" },
+    { "path": "../../modules/bim" },
+    { "path": "../check" },
+    { "path": "../core" },
+    { "path": "../eigene-bausteine" },
+    { "path": "../../modules/flaechen" },
+    { "path": "../gaeb" },
+    { "path": "../import" },
+    { "path": "../list-lv" },
+    { "path": "../lv-model" },
+    { "path": "../mengenfaecher" },
+    { "path": "../module-api" },
+    { "path": "../pdf" },
+    { "path": "../plaene" },
+    { "path": "../stapel" },
+    { "path": "../template" }
+  ]
 }

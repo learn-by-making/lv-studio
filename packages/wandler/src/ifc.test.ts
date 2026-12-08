@@ -136,7 +136,7 @@ describe('WANDLER catalogue', () => {
   it('has unique ids and points at exported functions', () => {
     expect(new Set(CONVERTERS.map((w) => w.id)).size).toBe(CONVERTERS.length);
     const exports = wandler as unknown as Record<string, unknown>;
-    // Entries of the hub (0042) are checked against its own entry point in drehscheibe/.
+    // Entries of the hub are checked against its own package, @lv-studio/drehscheibe.
     for (const entry of CONVERTERS.filter((w) => w.modul === undefined)) {
       expect(typeof exports[entry.funktion], entry.funktion).toBe('function');
       expect(entry.beschreibung).not.toMatch(/\b(du|Sie|dein|Ihr)\b/);

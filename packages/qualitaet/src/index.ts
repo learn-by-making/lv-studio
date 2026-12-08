@@ -1,7 +1,7 @@
 /**
  * @lv-studio/qualitaet — Qualitätsprüfung, Normverweise, further formats.
  *
- * Reports, never changes (decision 0035). Ships no topic list, no list of
+ * Reports, never changes. Ships no topic list, no list of
  * standards or editions, and writes no format whose specification is not
  * public.
  */

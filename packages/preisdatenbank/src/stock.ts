@@ -11,7 +11,7 @@ import {
 } from './types.js';
 
 /**
- * Keeping the database (0051). Unlike the project log this is a reference
+ * Keeping the database. Unlike the project log this is a reference
  * collection, so a source can be taken out again — whole, by its checksum,
  * never one price quietly: a price list with single prices removed is a
  * selection nobody can see.

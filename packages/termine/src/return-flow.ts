@@ -1,5 +1,5 @@
 /**
- * The way back (0041 §3): Ist dates, statuses and notes from the To-do sheet
+ * The way back: Ist dates, statuses and notes from the To-do sheet
  * of a workbook LV-Studio wrote — or from the CSV the macro
  * `IstZurueckschreiben` writes — compared against the plan.
  *

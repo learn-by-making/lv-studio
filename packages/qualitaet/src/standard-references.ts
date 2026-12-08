@@ -5,8 +5,9 @@
  * What is read is the **designation** — „DIN EN 13501-1:2019-05" — never a
  * title or a sentence of a standard. Which edition is valid and what replaced
  * what is a fact the planner looks up and keeps in the own settings; this package
- * ships that list **empty** (`NORM_LISTE_LEER`). Without a list the checks that
- * need it are reported as not run; „ohne Ausgabe" needs no list and always runs.
+ * ships that list **empty** (`NORM_LISTE_LEER`). Every check needs the list: without one they are
+ * reported as not run. A reference without an edition is no finding of its own (KB4, june
+ * 08.12.2026: reporting a DIN without its edition is too much).
  *
  * Patterns are about the *shape* of a designation (prefix, number, part,
  * edition), so nothing in here knows a single real standard number.
@@ -224,18 +225,6 @@ export function checkStandardReferences(
       const add = (b: Omit<QualityFinding, 'id' | 'quelle' | 'at'>) =>
         findings.push({ ...b, id: `${b.check}:${q.positionKey}:${key}`, quelle: 'norm', at });
 
-      if (v.ausgabe == null) {
-        add({
-          check: 'normOhneAusgabe',
-          severity: 'hinweis',
-          text: `${where}: ${key} ohne Ausgabe`,
-          hint: 'Ohne Ausgabe gilt, was bei Vertragsschluss gültig ist — oder was der Bieter dafür hält. Ausgabe ergänzen, wenn eine bestimmte gemeint ist.',
-          evidence: [
-            { label: 'Fundstelle', value: `„${v.fundstelle}"` },
-            { label: 'Ausgabe', value: 'nicht angegeben' },
-          ],
-        });
-      }
       if (!withList) continue;
 
       const hits =
@@ -298,7 +287,7 @@ export function checkStandardReferences(
     }
   }
 
-  const ran: StandardCheckId[] = ['normOhneAusgabe'];
+  const ran: StandardCheckId[] = [];
   const notRun: { check: StandardCheckId; grund: string }[] = [];
   const listChecks: StandardCheckId[] = [
     'normAusgabeAelter',

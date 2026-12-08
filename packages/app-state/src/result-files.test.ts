@@ -3,10 +3,12 @@ import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
-import { excelToTable } from '@lv-studio/wandler';
+import { excelToTable, listeFromRows, type ListType } from '@lv-studio/wandler';
 import type { RunReport } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LINDENHOF_IDS } from './example-lindenhof.js';
+import { type ListeOnWire, onWire } from './liste-read.js';
+import { lvOutputs } from './output.js';
 import { loadExample } from './examples.js';
 import { readZipStored, zipDirectory } from '@lv-studio/datei';
 import {
@@ -18,6 +20,7 @@ import {
   filesMissingQuantity,
   lvDownloadChoice,
   lvHasPrices,
+  lvOfBlock,
   nodeOutputFiles,
   type ResultContext,
   resultContextNow,
@@ -49,6 +52,23 @@ const ctx: ResultContext = {
   track: 'Bodenbelag',
   summenRegel: resultContextNow().summenRegel,
 };
+
+/** A Liste as a „Liste“ block puts it on the wire: the file's text in every cell. */
+function liste(rows: string[][], listType: ListType = 'andere', name = 'Liste.csv'): ListeOnWire {
+  return onWire(listeFromRows(rows, { name, listType }).liste);
+}
+
+/** Two rooms, the second without an area: missing stays missing. */
+const ROOMS = (): ListeOnWire =>
+  liste(
+    [
+      ['Raumnummer', 'Raumname', 'Fläche [m²]'],
+      ['R1', 'Büro', '21,5'],
+      ['R2', 'Flur', ''],
+    ],
+    'raeume',
+    'Raumliste.csv',
+  );
 
 function report(outputs: Record<string, Record<string, unknown[]>>): RunReport {
   return { ran: Object.keys(outputs), skipped: [], outputs: new Map(Object.entries(outputs)), cyclic: false };
@@ -150,6 +170,39 @@ describe('result files of a run', () => {
     expect(resultFormatFor(chosen, 'lv', [priced])).toBe('x83');
   });
 
+  it('„LV ausgeben“ gives one file per ticked format, with the Export-Station’s writers (KA2.4)', async () => {
+    await loadExample('lindenhof', FILES);
+    // The Lindenhof's Ausgabe ticks X83 and the Bieter-PDF, as GAEB and PDF schreiben had them.
+    const two = resultFilesNow('wf-output/lv-ausgeben');
+    expect(two.map((f) => f.kind)).toEqual(['x83', 'pdf']);
+    expect(two.every((f) => f.port === 'list' && f.data?.kind === 'lv')).toBe(true);
+    expect(text(two[0]?.bytes ?? new Uint8Array())).toContain('<DP>83</DP>');
+    // A GAEB file with positions without quantity is written without <Qty> and says so, as the LV's is.
+    expect(two[0]?.missingQuantity?.length).toBeGreaterThan(0);
+    expect(two[1]?.missingQuantity).toBeUndefined();
+    expect(text(two[1]?.bytes.slice(0, 5) ?? new Uint8Array())).toBe('%PDF-');
+
+    // Every format the four old blocks wrote; a planned one is a note with its reason.
+    const lv = lvOfBlock(useStore.getState().runReport, MAIN);
+    if (!lv) throw new Error('kein LV');
+    const formats = ['x81', 'x82', 'x83', 'bieter', 'bepreist', 'excel-lv', 'excel-lv-preise', 'csv', 'word-lv', 'lvstudio-lv/1', 'x86'];
+    const prepared = lvOutputs({ id: 'a', config: { formats } }, { name: 'Bodenbelag', ...lv });
+    const files = resultFilesOf(report({ a: { list: prepared } }), 'a', resultContextNow(), {
+      id: 'a',
+      definition: 'lv-ausgeben',
+      config: { formats },
+    });
+    // In the order of the formats: the planned X86 after X83.
+    expect(files.map((f) => f.kind)).toEqual(['x81', 'x82', 'x83', 'txt', 'pdf', 'pdf', 'xlsx', 'xlsx', 'csv', 'docx', 'json']);
+    expect(files[3]?.note).toContain('X86 Auftrag');
+    expect(files.find((f) => f.kind === 'docx')?.mime).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    expect(JSON.parse(text(files.find((f) => f.kind === 'json')?.bytes ?? new Uint8Array())).format).toBe('lvstudio-lv/1');
+    // Names are unique within the block; without the open project lvstudio-lv/1 is a note.
+    expect(new Set(files.map((f) => f.name)).size).toBe(files.length);
+    const without = resultFilesOf(report({ a: { list: prepared } }), 'a', ctx);
+    expect(without.find((f) => f.note?.includes('lvstudio-lv/1 braucht das offene Projekt'))?.kind).toBe('txt');
+  });
+
   it('⤓ offers the LV formats, the current one preselected, and writes the one chosen', async () => {
     await loadExample('lindenhof', FILES);
     expect(lvDownloadChoice(MAIN)).toEqual({ formats: ['x81', 'x82', 'x83', 'pdf', 'xlsx'], preselected: 'x82' });
@@ -171,30 +224,32 @@ describe('result files of a run', () => {
 
   it('tables as xlsx (PK, reads back) or csv; text as txt; held files pass through', async () => {
     const r = report({
-      raum: { rooms: [{ id: 'R1', name: 'Büro', area: { floor: 21.5 } }, { id: 'R2', name: 'Flur', area: { floor: 9 } }], text: ['Vorbemerkung'] },
-      liste: { list: [{ kind: 'table', table: { header: ['Nr', 'Name'], rows: [['1', 'Tür']] }, note: 'x' }] },
-      gaeb: { gaeb: [{ name: 'LV Böden.X83', inhalt: '<?xml version="1.0"?><GAEB/>' }] },
+      raum: { list: [ROOMS()], text: ['Vorbemerkung'] },
+      liste: { list: [liste([['Nr', 'Name'], ['1', 'Tür']])] },
+      // KA3: a file on the Dokument wire passes through as it is.
+      plan: { pdf: [{ name: 'Plan Böden.pdf', inhalt: '%PDF-1.4' }] },
     });
-    const rooms = resultFilesOf(r, 'raum', ctx).find((f) => f.port === 'rooms');
+    const rooms = resultFilesOf(r, 'raum', ctx).find((f) => f.port === 'list');
     expect(text(rooms?.bytes.slice(0, 2) ?? new Uint8Array())).toBe('PK');
     const back = await excelToTable(rooms?.bytes ?? new Uint8Array());
     expect(back.ok && back.ergebnis.zeilen.length).toBe(2);
-    expect(rooms?.data).toMatchObject({ kind: 'table', header: ['Kennung', 'Raumname', 'Fläche: Boden'] });
+    // The Liste's own column names, as the planner sees them in the block.
+    expect(rooms?.data).toMatchObject({ kind: 'table', header: ['Raumnummer', 'Raumname', 'Fläche [m²]'] });
     const txt = resultFilesOf(r, 'raum', ctx).find((f) => f.port === 'text');
     expect(txt?.kind).toBe('txt');
     expect(text(txt?.bytes ?? new Uint8Array())).toBe('Vorbemerkung');
-    const csv = resultFilesOf(r, 'liste', ctx, { id: 'liste', definition: 'excel-tabelle', config: {}, resultFormats: { list: 'csv' } });
+    const csv = resultFilesOf(r, 'liste', ctx, { id: 'liste', definition: 'liste', config: {}, resultFormats: { list: 'csv' } });
     expect(csv[0]?.kind).toBe('csv');
     expect(text(csv[0]?.bytes ?? new Uint8Array())).toContain('Nr;Name');
-    const held = resultFilesOf(r, 'gaeb', ctx)[0];
-    expect(held?.name).toBe('LV_Boeden.x83');
-    expect(text(held?.bytes ?? new Uint8Array())).toContain('<GAEB');
+    const held = resultFilesOf(r, 'plan', ctx)[0];
+    expect(held?.name).toBe('Plan_Boeden.pdf');
+    expect(text(held?.bytes ?? new Uint8Array())).toContain('%PDF');
   });
 
   it('never leaves a value out silently: what no writer takes is a text file with a note', () => {
-    const r = report({ odd: { rooms: [42], lv: [{ what: 'kein LV' }], text: [{ n: 1 }], model: [{ size: 3 }] } });
+    const r = report({ odd: { list: [42], lv: [{ what: 'kein LV' }], text: [{ n: 1 }], model: [{ size: 3 }] } });
     const files = resultFilesOf(r, 'odd', ctx);
-    expect(files.map((f) => f.port).sort()).toEqual(['lv', 'model', 'rooms', 'text']);
+    expect(files.map((f) => f.port).sort()).toEqual(['list', 'lv', 'model', 'text']);
     for (const f of files) {
       expect(f.kind).toBe('txt');
       expect(f.note).toBeTruthy();
@@ -237,14 +292,17 @@ describe('result files of a run', () => {
     // Every table port with what its blocks give.
     const r = report({
       raum: {
-        rooms: [{ id: 'R1', number: '0.01', name: 'Büro', storey: 'EG', floorArea: 21.5, finishFloor: 'Linoleum', finishWall: 'Putz', openingsRaw: 'T 2,0', usage: 'Büro', note: '' }],
-        list: [{ kind: 'tuerliste', items: [{ id: 'T1', kind: 'door', width: 1.01, height: 2.135, area: 2.16, rooms: ['0.01'], source: 'tuerliste', type: 'T30' }] }],
+        list: [
+          liste([['Raumnummer', 'Raumname', 'Belag Boden', 'Fläche [m²]'], ['0.01', 'Büro', 'Linoleum', '21,5']], 'raeume'),
+          liste([['Tür-Nr.', 'Breite [m]', 'Höhe [m]', 'von Raum', 'Türtyp'], ['T1', '1,01', '2,135', '0.01', 'T30']], 'tueren'),
+          liste([['KG', 'Bezeichnung', 'Betrag [€]'], ['352', 'Bodenbelag', '10']], 'kosten'),
+          liste([['Gewerk', 'OZ', 'Hersteller', 'Produkt'], ['Boden', '01.0010', 'X', 'Y']], 'produkte'),
+        ],
         positions: [{ titles: [], proposals: [{ key: 'k', positionNumber: '01.0010', shortText: 'Linoleum', quantity: 3, unit: 'm2', unitPrice: null }] }],
         prices: [{ kind: 'preise-lesen', block: 'p', datei: 'a.xlsx', preise: [{ oz: '01.0010', kurztext: 'Linoleum', einheit: 'm2', ep: 30, bieter: null }] }],
-        costs: [{ kind: 'kostenberechnung', datei: 'kb.xlsx', kb: { name: 'KB', zeilen: [{ zeile: 3, art: 'kosten', kg: '352', bezeichnung: 'Bodenbelag', gewerk: 'Boden', los: '1', menge: 1, einheit: 'psch', ep: 10, betrag: 10 }] } }],
         notes: [{ kind: 'hinweistabelle', zeilen: [{ nr: 1, oz: '01.0010', seite: 2, hinweis: 'prüfen', verfasser: 'A', positionKey: 'k', ozHinweis: '' }] }],
-        products: [{ kind: 'leitfabrikate', datei: 'l.xlsx', liste: [{ zeile: 2, gewerk: 'Boden', oz: '01.0010', bauteil: 'Belag', hersteller: 'X', produkt: 'Y', kriterien: ['a'], nennen: null, begruendung: '' }], meldungen: [] }],
-        register: [{ name: 'Mappe', datum: '2026-11-08', unbekanntesFeld: 1 }],
+        // KA3: the register travels on the Dokument wire.
+        pdf: [{ name: 'Mappe', datum: '2026-11-08', unbekanntesFeld: 1 }],
         findings: [{ kind: 'mzu', findings: [{ kind: 'warnung', text: 'ohne Menge', hint: 'zuordnen', at: { positionKey: 'k', oz: '01.0010' } }] }, { kind: 'x', findings: [{ zeilenId: 'z', feld: 'ep', dateiWert: 1, lvWert: 2, manuell: { grund: 'a', am: 'b' } }] }],
       },
     });
@@ -269,15 +327,15 @@ describe('result files of a run', () => {
 
 describe('the tables of a block in a run', () => {
   it('a block inside a Workflow node is found by its report id, the node itself has no table', () => {
-    const r = report({ 'wf-a/raum': { rooms: [{ id: 'R1', name: 'Büro', area: { floor: 21.5 } }, { id: 'R2', name: 'Flur' }] } });
+    const r = report({ 'wf-a/raum': { list: [ROOMS()] } });
     const t = blockTablesOf(r.outputs, 'wf-a/raum');
     expect(t.hasTable).toBe(true);
-    expect(t.ports.map((p) => p.port)).toEqual(['rooms']);
+    expect(t.ports.map((p) => p.port)).toEqual(['list']);
     const table = t.ports[0]?.tables[0];
-    expect(table?.header).toEqual(['Kennung', 'Raumname', 'Fläche: Boden']);
-    // A missing value stays missing: null, never 0 and never ''.
+    expect(table?.header).toEqual(['Raumnummer', 'Raumname', 'Fläche [m²]']);
+    // A missing value stays missing: null, never 0 and never ''. A cell keeps the file's text.
     expect(table?.rows).toEqual([
-      ['R1', 'Büro', 21.5],
+      ['R1', 'Büro', '21,5'],
       ['R2', 'Flur', null],
     ]);
     // The plain id is not a key of the run; the node is reported through the blocks inside it.
@@ -289,8 +347,8 @@ describe('the tables of a block in a run', () => {
   it('not run, no run yet, ran without a value, values no table can show: each with its own reason', () => {
     const r = report({
       leer: {},
-      leererAusgang: { rooms: [] },
-      nurText: { text: ['Vorbemerkung'], model: [{ name: 'a.ifc', inhalt: 'ISO' }], rooms: [42], list: [{ kind: 'ausgabe', file: null }] },
+      leererAusgang: { list: [] },
+      nurText: { text: ['Vorbemerkung'], model: [{ name: 'a.ifc', inhalt: 'ISO' }], prices: [42], list: [{ kind: 'ausgabe', file: null }] },
     });
     expect(blockTablesOf(r.outputs, 'fehlt')).toEqual({
       hasTable: false,
@@ -306,33 +364,34 @@ describe('the tables of a block in a run', () => {
       hasTable: false,
       cause: 'no-value',
       reason: none,
-      ports: [{ port: 'rooms', tables: [], reasons: ['Am Ausgang Räume liegt kein Wert.'] }],
+      ports: [{ port: 'list', tables: [], reasons: ['Am Ausgang Liste liegt kein Wert.'] }],
     });
     const odd = blockTablesOf(r.outputs, 'nurText');
     expect(odd).toMatchObject({ hasTable: false, cause: 'no-table', reason: 'Der Baustein hat Werte gegeben, aber keiner lässt sich als Tabelle zeigen.' });
     const reasons = Object.fromEntries(odd.ports.map((p) => [p.port, p.reasons]));
     expect(reasons.text).toEqual(['Am Ausgang Text liegt Text, keine Tabelle.']);
     expect(reasons.model?.[0]).toMatch(/^Am Ausgang .+ liegt eine Datei, keine Tabelle\.$/);
-    expect(reasons.rooms).toEqual(['1 Wert(e) am Ausgang Räume lassen sich nicht als Tabelle zeigen.']);
+    expect(reasons.prices).toEqual(['1 Wert(e) am Ausgang Preise lassen sich nicht als Tabelle zeigen.']);
     expect(reasons.list?.[0]).toMatch(/gibt ein Ausgabe-Baustein eine Datei weiter, keine Tabelle/);
     for (const p of odd.ports) expect(p.tables).toEqual([]);
   });
 
   it('a block with a table and a port without one has a table, the other port says why', () => {
-    const r = report({ raum: { rooms: [{ id: 'R1', name: 'Büro' }, 42], text: ['Vorbemerkung'] } });
+    const r = report({ raum: { list: [ROOMS(), 42], text: ['Vorbemerkung'] } });
     const t = blockTablesOf(r.outputs, 'raum');
     expect(t.hasTable).toBe(true);
-    const rooms = t.ports.find((p) => p.port === 'rooms');
+    const rooms = t.ports.find((p) => p.port === 'list');
     expect(rooms?.tables).toHaveLength(1);
-    expect(rooms?.reasons).toEqual(['1 Wert(e) am Ausgang Räume lassen sich nicht als Tabelle zeigen.']);
+    expect(rooms?.reasons).toEqual(['1 Wert(e) am Ausgang Liste lassen sich nicht als Tabelle zeigen.']);
     expect(t.ports.find((p) => p.port === 'text')?.reasons).toEqual(['Am Ausgang Text liegt Text, keine Tabelle.']);
   });
 
   it('the tables are the ones the result files write: same headers, same rows, one-row values joined', () => {
     const r = report({
-      raum: { rooms: [{ id: 'R1', name: 'Büro', area: { floor: 21.5 } }, { id: 'R2', name: 'Flur', area: { floor: 9 } }] },
-      register: { register: [{ name: 'Mappe A', datum: '2026-11-08' }, { name: 'Mappe B', seiten: 3 }] },
-      liste: { list: [{ kind: 'table', table: { header: ['Nr', 'Name'], rows: [['1', 'Tür']] } }] },
+      raum: { list: [ROOMS()] },
+      // KA3: the register travels on the Dokument wire.
+      register: { pdf: [{ name: 'Mappe A', datum: '2026-11-08' }, { name: 'Mappe B', seiten: 3 }] },
+      liste: { list: [liste([['Nr', 'Name'], ['1', 'Tür']])] },
     });
     for (const id of ['raum', 'register', 'liste']) {
       const files = resultFilesOf(r, id, ctx).filter((f) => f.data?.kind === 'table');
@@ -347,7 +406,7 @@ describe('the tables of a block in a run', () => {
     // Two one-row objects on one port are one table of two rows, as in the file.
     expect(blockTablesOf(r.outputs, 'register').ports[0]?.tables[0]?.rows).toHaveLength(2);
     // tableOf is the one reader: a plain object is a single row, a number is no table.
-    expect(tableOf({ name: 'Mappe', seiten: 3 }, 'register')?.single).toBe(true);
+    expect(tableOf({ name: 'Mappe', seiten: 3 }, 'pdf')?.single).toBe(true);
     expect(tableOf(42)).toBeNull();
   });
 

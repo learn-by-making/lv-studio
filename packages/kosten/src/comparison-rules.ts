@@ -1,7 +1,7 @@
 /**
- * The comparison rule of the cost estimate as an **own setting per cost group** (handover of
- * 02.11.2026, item 5). Which LV quantity stands for the Kostenberechnung's quantity of a KG — the
- * „Leitmenge" — is today chosen per project, or falls back to the largest quantity in
+ * The comparison rule of the cost estimate as an **own setting per cost group**. Which LV
+ * quantity stands for the Kostenberechnung's quantity of a KG — the
+ * „Leitmenge" — is otherwise chosen per project, or falls back to the largest quantity in
  * the KB's unit. An office that always compares KG 352 on the screed area writes that down once:
  * `{ kg: '352', leitWort: 'Estrich' }`, and every project's comparison takes the position whose short
  * text names it.

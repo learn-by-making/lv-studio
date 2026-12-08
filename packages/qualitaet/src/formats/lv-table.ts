@@ -4,9 +4,9 @@
  * Neither is GAEB, and both say so in their first lines. A missing quantity is
  * the word „fehlt", a missing price an empty cell — never 0. The Positionsart
  * is written as the word a printed LV uses (`positionsartWort`), because these
- * formats can carry it and the unvalidated GAEB export cannot (0025).
+ * formats can carry it and the unvalidated GAEB export cannot.
  * A kind without quantity and price (Ausführungsbeschreibung, Hinweistext,
- * Dokument — 0047) has „—" in the quantity, never 0 and never „fehlt"; a GP
+ * Dokument) has „—" in the quantity, never 0 and never „fehlt"; a GP
  * the sum leaves out says so in words (`gpVermerk`), and the references
  * („Zulage zu …", „Ausführung wie AB …") are written with current OZ.
  */
@@ -52,7 +52,7 @@ export interface LvRow {
   ep: number | null;
   gp: number | null;
   positionsart: string;
-  /** `false` for an Ausführungsbeschreibung and text elements: quantity „—", no price (0047). */
+  /** `false` for an Ausführungsbeschreibung and text elements: quantity „—", no price. */
   mitMengeUndPreis: boolean;
   /** A Dokument (Vortext): a text block, no OZ semantics. */
   dokument: boolean;

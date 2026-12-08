@@ -1,4 +1,4 @@
-import type { BlockDefinition, BlockPhase } from './catalogue.js';
+import type { BlockPhase, BlockStatus } from './catalogue.js';
 import { blockById } from './catalogue.js';
 import { allBlocks } from './nesting.js';
 import type { Workflow } from './workflow.js';
@@ -7,10 +7,10 @@ import { WORKFLOW_KINDS, type WorkflowKind, type WorkflowKindDefinition, workflo
 /**
  * Retired Bausteine and workflow kinds.
  *
- * Retired means: no longer offered and not in a new project. A project that has one keeps it, and
+ * Retired means: not offered and not in a new project. A project that has one keeps it, and
  * it runs exactly as before — the mark changes no stored value and no run. Every list that offers
- * blocks or kinds asks `blockOffered` / `kindOffered`; every path that adds a new instance asks
- * `retiredRefusal` / `kindRetiredRefusal` and shows the reason it returns. Unlike `replacedBy`
+ * blocks or kinds asks `blockOffered` (`block-status.ts`) / `kindOffered`; every path that adds a
+ * new instance asks `retiredRefusal` / `kindRetiredRefusal` and shows the reason it returns. Unlike `replacedBy`
  * there is no successor block: the work moved into the configuration of services or is a normal
  * position.
  */
@@ -23,14 +23,17 @@ export interface Retirement {
 /** The words the screens write beside a retired block or kind (a sign and a word, never colour alone). */
 export const RETIRED_WORD = 'wird nicht mehr angeboten';
 
-/** Is this block offered (in the Übersicht, the add dialog, the palettes, the create dialog)? */
-export function blockOffered(def: { retired?: Retirement | undefined }): boolean {
-  return def.retired === undefined;
+type RetirableBlock = { name: string; status: BlockStatus; retiredReason?: string | undefined };
+
+/** The definition behind a catalogue id, or the definition itself. */
+function resolve(definition: string | RetirableBlock): RetirableBlock | undefined {
+  return typeof definition === 'string' ? blockById(definition) : definition;
 }
 
-/** The retirement of the block `definition` (a catalogue id), or null when it is offered or unknown. */
-export function blockRetirement(definition: string): Retirement | null {
-  return blockById(definition)?.retired ?? null;
+/** The retirement of the block `definition` (a catalogue id or a definition), or null when it is offered or unknown. */
+export function blockRetirement(definition: string | RetirableBlock): Retirement | null {
+  const def = resolve(definition);
+  return def?.status === 'retired' && def.retiredReason !== undefined ? { reason: def.retiredReason } : null;
 }
 
 /**
@@ -38,10 +41,11 @@ export function blockRetirement(definition: string): Retirement | null {
  * path that adds a new instance (store, Baukasten, create dialog). A block already in the graph is
  * not added, so it keeps running.
  */
-export function retiredRefusal(definition: string | Pick<BlockDefinition, 'name' | 'retired'>): string | null {
-  const def = typeof definition === 'string' ? blockById(definition) : definition;
-  if (!def?.retired) return null;
-  return `„${def.name}“ ${RETIRED_WORD}: ${def.retired.reason}`;
+export function retiredRefusal(definition: string | RetirableBlock): string | null {
+  const def = resolve(definition);
+  const retirement = def ? blockRetirement(def) : null;
+  if (!def || !retirement) return null;
+  return `„${def.name}“ ${RETIRED_WORD}: ${retirement.reason}`;
 }
 
 /** Is this workflow kind offered (the dialog „+ Workflow“, a new project)? */

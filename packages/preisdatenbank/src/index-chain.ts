@@ -87,7 +87,7 @@ export function asSeries(index: PriceIndex, keyText = manualKey(index.name)): In
 
 /**
  * The index part of a stored database. A `/1` file had one series (`index`): it becomes the only
- * series and the Standard, so an old database indexes exactly as before.
+ * series and the Standard, so a `/1` database indexes exactly as with its one series.
  */
 export function readIndexSettings(o: { indizes?: unknown; index?: unknown }): IndexSettings {
   if (o.indizes && typeof o.indizes === 'object') {

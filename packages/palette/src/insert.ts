@@ -4,12 +4,12 @@
  * - **Laying in** copies a workflow (or a phase's workflows) with the own blocks it uses. Nothing of
  *   the project travels: no LV, no files, only blocks, wires, settings and places.
  * - **Putting back** goes through the paths the app already has, never a second one: a workflow
- *   becomes **one Workflow node** (0058) in the open Spur, so it runs through `runWorkflow()`
+ *   becomes **one Workflow node** in the open Spur, so it runs through `runWorkflow()`
  *   like any nested workflow; a phase becomes new Spuren through `addSpur()` and `setWorkflow()`.
  * - Every wire is laid again through `connectionProblem()`, on the receiver's catalogue: what does
  *   not fit there is left out **and named**. Block ids are given anew, so a file from elsewhere
  *   cannot bring a clash.
- * - **What a workflow gives outward is its `ausgang`** (0058 Nr. 10): the node's outer
+ * - **What a workflow gives outward is its `ausgang`**: the node's outer
  *   ports are the kinds its top-level Eingang takes and its Ausgang gives. Without them it is put in
  *   without outer ports — it still runs, and what it produces is collected like any result.
  */
@@ -37,6 +37,7 @@ import {
   OUTPUT_NODE_ID,
   type BlockDefinition,
   blockById,
+  blockRetirement,
   type Connection,
   connectionProblem,
   INPUT_NODE_ID,
@@ -284,7 +285,8 @@ export function fitWorkflow(
     }
     if (!find(b.definition)) messages.push(`${where}„${instanceLabel(b)}“ (${b.definition}) ist hier nicht im Baukasten; er bleibt eingeplant und läuft nicht.`);
     // A retired block that the palette kept: it comes along and runs, and is named.
-    const retired = find(b.definition)?.retired;
+    const held = find(b.definition);
+    const retired = held ? blockRetirement(held) : null;
     if (retired) messages.push(`${where}„${instanceLabel(b)}“ ${RETIRED_WORD}: ${retired.reason} Er kommt mit und läuft wie bisher.`);
     fresh = { ...fresh, blocks: [...fresh.blocks, { ...b, id, config }] };
   }

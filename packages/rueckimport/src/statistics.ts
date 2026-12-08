@@ -1,7 +1,7 @@
 import { provenanceLabel, round2 } from '@lv-studio/lv-model';
 
 /**
- * Price statistics shared by the Preisspiegel and the Preisdatenbank (0051).
+ * Price statistics shared by the Preisspiegel and the Preisdatenbank.
  *
  * An outlier here is a **plausibility band**, not a verdict: no rule says a
  * price 35 % above the median is wrong — a small lot, a hard access, a bidder
@@ -110,7 +110,7 @@ export function outliers(
 }
 
 /**
- * The band for a price against a reference of its own (0055 Vergabe): the Schätzpreis of the LV, a
+ * The band for a price against a reference of its own: the Schätzpreis of the LV, a
  * budget price, the median of the office's earlier prices. Like the band around the median it is
  * a plausibility band: it ships `vorbelegt` and unconfirmed, and `value: null` means not applied.
  */

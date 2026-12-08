@@ -7,7 +7,7 @@
  *   node --import tsx packages/befehle/src/eval/run.ts --modell ollama:llama3.2      (with tsx installed)
  *
  * Node ≥ 22.18 strips the types itself; the loader only maps `./x.js` to
- * `./x.ts` (decision 0039). The Ollama address is given here explicitly —
+ * `./x.ts`. The Ollama address is given here explicitly —
  * nothing calls a model unless somebody asked for it.
  */
 import { mockAdapter } from '../mock.js';

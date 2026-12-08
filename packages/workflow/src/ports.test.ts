@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS, blockById, PORT_KINDS } from './catalogue.js';
-import { CLASSIFICATION, FAMILY_PORTS } from './families.js';
+import { classificationOf, FAMILY_PORTS } from './families.js';
 import { outputKinds, inputKinds, PORT_FAMILY, portFormat } from './ports.js';
 import { runWorkflow, valuesOf } from './run.js';
 import {
@@ -23,69 +23,59 @@ describe('port kinds by data structure (0058)', () => {
     }
   });
 
-  it('`list` is an element list only: prices, costs, notes, products and registers have their own kind', () => {
+  it('every table is the one Datenart Liste (KA2); prices and notes keep their own kind', () => {
     const listProducers = BLOCKS.filter((b) => b.outputs.includes('list')).map(
-      (b) => CLASSIFICATION[b.id]?.family,
+      (b) => classificationOf(b.id)?.family,
     );
-    expect(new Set(listProducers)).toEqual(new Set(['ELM']));
+    expect(new Set(listProducers)).toEqual(new Set(['LIS']));
     // Prices, and the LV (part) with its empty prices filled — never a list.
     expect(blockById('schaetzpreise')?.outputs).toEqual(['prices', 'lv']);
-    expect(blockById('kostenberechnung-lesen')?.outputs).toEqual(['costs']);
+    expect(blockById('liste')?.outputs).toEqual(['list']);
     expect(blockById('pdf-kommentare')?.outputs).toEqual(['notes']);
-    expect(blockById('leitfabrikat-liste')?.outputs).toEqual(['products']);
-    expect(blockById('grundlagenregister')?.outputs).toEqual(['register']);
+    // KA3: the register and every PDF are one Datenart, the Dokument; a GAEB file is an LV.
+    expect(blockById('grundlagenregister')?.outputs).toEqual(['pdf']);
+    expect(PORT_KINDS).not.toContain('register');
+    expect(PORT_KINDS).not.toContain('gaeb');
+    expect(PORT_KINDS).not.toContain('rooms');
+    expect(PORT_KINDS).not.toContain('products');
+    expect(PORT_KINDS).not.toContain('costs');
   });
 
-  it('a Kostenberechnung no longer fits a Produktcheck, a Leitfabrikat list does', () => {
+  it('a Liste fits the Produktcheck, the Kostenabgleich and the Flächengewerke; the Listenart is read inside', () => {
     let wf: Workflow = { id: 'w', name: 'w', blocks: [], connections: [] };
-    for (const id of [
-      'kostenberechnung-lesen',
-      'leitfabrikat-liste',
-      'produktcheck',
-      'kostenabgleich',
-    ]) {
+    for (const id of ['liste', 'produktcheck', 'kostenabgleich', 'flaechengewerke', 'lv']) {
       wf = addBlock(wf, id).workflow;
     }
-    expect(connectionProblem(wf, 'kostenberechnung-lesen', 'produktcheck')).toContain(
-      'liefert Kosten',
-    );
-    expect(connectionProblem(wf, 'leitfabrikat-liste', 'produktcheck')).toBeNull();
-    expect(connectionProblem(wf, 'kostenberechnung-lesen', 'kostenabgleich')).toBeNull();
+    expect(connectionProblem(wf, 'liste', 'produktcheck')).toBeNull();
+    expect(connectionProblem(wf, 'liste', 'kostenabgleich')).toBeNull();
+    expect(connectionProblem(wf, 'liste', 'flaechengewerke')).toBeNull();
+    expect(connectionProblem(wf, 'liste', 'lv')).not.toBeNull();
   });
 });
 
 describe('connections name their ports', () => {
-  it('two blocks sharing two kinds get one wire per kind, and each goes on its own', () => {
-    let wf = addBlock(defaultWorkflow(), 'bim').workflow;
-    wf = connect(wf, 'bim', 'flaechengewerke');
-    const two = wf.connections.filter((c) => c.from === 'bim');
-    expect(two.map((c) => c.fromPort)).toEqual(['rooms', 'list']);
-    expect(connectionProblem(wf, 'bim', 'flaechengewerke')).toBe(
-      'Diese Verbindung besteht bereits.',
-    );
-    const withoutList = disconnect(wf, 'bim', 'flaechengewerke', 'list');
-    expect(withoutList.connections.filter((c) => c.from === 'bim').map((c) => c.fromPort)).toEqual([
-      'rooms',
-    ]);
-    expect(connectionProblem(withoutList, 'bim', 'flaechengewerke')).toBeNull();
-    expect(connectionProblem(withoutList, 'bim', 'flaechengewerke', 'rooms')).toBe(
-      'Diese Verbindung besteht bereits.',
-    );
-    expect(connectionProblem(withoutList, 'bim', 'lv', 'rooms')).toContain(
-      'nimmt Räume nicht entgegen',
-    );
+  it('the Liste of a model goes on the one Liste wire, and it goes on its own', () => {
+    let wf = addBlock(defaultWorkflow(), 'modell-liste').workflow;
+    wf = connect(wf, 'modell-liste', 'flaechengewerke');
+    expect(wf.connections.filter((c) => c.from === 'modell-liste').map((c) => c.fromPort)).toEqual(['list']);
+    expect(connectionProblem(wf, 'modell-liste', 'flaechengewerke')).toBe('Diese Verbindung besteht bereits.');
+    const without = disconnect(wf, 'modell-liste', 'flaechengewerke', 'list');
+    expect(without.connections.filter((c) => c.from === 'modell-liste')).toEqual([]);
+    expect(connectionProblem(without, 'modell-liste', 'flaechengewerke', 'list')).toBeNull();
+    expect(connectionProblem(without, 'modell-liste', 'lv', 'list')).not.toBeNull();
   });
 
   it('a wire carries only its own kind', async () => {
-    let wf = addBlock(defaultWorkflow(), 'bim').workflow;
-    wf = connect(wf, 'bim', 'flaechengewerke', 'rooms');
+    let wf = addBlock(defaultWorkflow(), 'modell-liste').workflow;
+    wf = connect(wf, 'modell-liste', 'flaechengewerke', 'list');
     let visited: unknown[] = ['nicht gelaufen'];
     await runWorkflow(wf, {
-      raumliste: () => ({ rooms: ['r'] }),
-      bim: () => ({ rooms: ['b'], list: ['türen'] }),
+      liste: () => ({ list: ['r'] }),
+      // A runner that hands on more than its ports: the model reaches no list wire.
+      'modell-liste': () => ({ list: ['b'], model: ['modell'] }),
       flaechengewerke: ({ inputs }) => {
-        visited = valuesOf(inputs, 'list');
-        return { positions: [valuesOf<string>(inputs, 'rooms').join('+')] };
+        visited = valuesOf(inputs, 'model');
+        return { positions: [valuesOf<string>(inputs, 'list').join('+')] };
       },
       lv: () => ({ lv: ['lv'] }),
     });
@@ -94,26 +84,26 @@ describe('connections name their ports', () => {
 });
 
 describe('files as connectable ports', () => {
-  it('the BIM block hands its model on; an IFC block takes it on its file port, or holds its own', async () => {
-    const bim = blockById('bim');
-    const table = blockById('ifc-tabelle');
-    expect(bim && outputKinds(bim)).toContain('model');
+  it('„Modell lesen“ hands its model on; an IFC block takes it on its file port, or holds its own', async () => {
+    const reader = blockById('modell-lesen');
+    const table = blockById('modell-liste');
+    expect(reader && outputKinds(reader)).toContain('model');
     expect(table && inputKinds(table)).toContain('model');
     // The file port is no wire input: unwired, the block reads the model it holds and is not „ohne Quelle".
     expect(table?.inputs).toEqual([]);
 
     let wf: Workflow = { id: 'w', name: 'w', blocks: [], connections: [] };
-    wf = addBlock(wf, 'bim').workflow;
-    wf = addBlock(wf, 'ifc-tabelle').workflow;
-    expect(workflowIssues(wf).filter((i) => i.blockId === 'ifc-tabelle')).toEqual([]);
-    wf = connect(wf, 'bim', 'ifc-tabelle');
+    wf = addBlock(wf, 'modell-lesen').workflow;
+    wf = addBlock(wf, 'modell-liste').workflow;
+    expect(workflowIssues(wf).filter((i) => i.blockId === 'modell-liste')).toEqual([]);
+    wf = connect(wf, 'modell-lesen', 'modell-liste');
     expect(wf.connections).toEqual([
-      { from: 'bim', to: 'ifc-tabelle', fromPort: 'model', toPort: 'model' },
+      { from: 'modell-lesen', to: 'modell-liste', fromPort: 'model', toPort: 'model' },
     ]);
     let reached: unknown[] = [];
     await runWorkflow(wf, {
-      bim: () => ({ rooms: ['r'], model: ['modell.ifc'] }),
-      'ifc-tabelle': ({ inputs }) => {
+      'modell-lesen': () => ({ model: ['modell.ifc'] }),
+      'modell-liste': ({ inputs }) => {
         reached = valuesOf(inputs, 'model');
         return { list: ['tabelle'] };
       },
@@ -124,26 +114,31 @@ describe('files as connectable ports', () => {
 
 describe('reading connections an older file wrote', () => {
   const blocks = [
-    { id: 'bim', definition: 'bim', config: {} },
+    { id: 'modell', definition: 'modell-liste', config: {} },
     { id: 'flaechengewerke', definition: 'flaechengewerke', config: {} },
-    { id: 'excel', definition: 'excel-tabelle', config: {} },
+    { id: 'excel', definition: 'liste', config: {} },
     { id: 'hinweise', definition: 'hinweistabelle', config: {} },
+    { id: 'sp', definition: 'schaetzpreise', config: {} },
+    { id: 'lv', definition: 'lv', config: {} },
   ];
 
   it('a connection without ports becomes one wire per kind both share today', () => {
-    expect(readConnections(blocks, [{ from: 'bim', to: 'flaechengewerke' }])).toEqual([
-      { from: 'bim', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
-      { from: 'bim', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
+    expect(readConnections(blocks, [{ from: 'modell', to: 'flaechengewerke' }])).toEqual([
+      { from: 'modell', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
+    ]);
+    expect(readConnections(blocks, [{ from: 'sp', to: 'lv' }])).toEqual([
+      { from: 'sp', to: 'lv', fromPort: 'prices', toPort: 'prices' },
+      { from: 'sp', to: 'lv', fromPort: 'lv', toPort: 'lv' },
     ]);
   });
 
   it('one with ports stays as written', () => {
-    const c = { from: 'bim', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' };
+    const c = { from: 'modell', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' };
     expect(readConnections(blocks, [c, c])).toEqual([c]);
   });
 
   it('one that fits no more is kept and reported, never dropped', () => {
-    // A spreadsheet wired into the Hinweistabelle travelled as `list`; the table now takes `notes`.
+    // An older file wired a spreadsheet into the Hinweistabelle as `list`; the table takes `notes`.
     const parsed = readConnections(blocks, [{ from: 'excel', to: 'hinweise' }]);
     expect(parsed).toEqual([{ from: 'excel', to: 'hinweise', fromPort: 'list', toPort: 'notes' }]);
     const wf: Workflow = { id: 'w', name: 'w', blocks, connections: parsed };
@@ -165,7 +160,7 @@ describe('wires of the four blocks that got their family (0058 Nr. 3)', () => {
   // A block that takes prices, the way an own block or the coming „In Preisdatenbank übernehmen“ does.
   const find = (id: string) =>
     id === 'preis-nehmer'
-      ? { id, name: 'Preise nehmen', description: '', maturity: 'experimental' as const, available: true, icon: 'list', inputs: ['prices' as const], outputs: [] }
+      ? { id, name: 'Preise nehmen', description: '', status: 'ready' as const, inputs: ['prices' as const], outputs: [] }
       : blockById(id);
 
   it('a wire saved on the old output moves to the new kind where the other end takes it', () => {

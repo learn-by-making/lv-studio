@@ -78,13 +78,13 @@ export function create(
 
 export { newProtocol };
 
-/* ------------------------------------------------------- fixture 08 (0048) */
+/* -------------------------------------------------------------- fixture 08 */
 
 export const X83_EDITED = '08_LV_aus_AVA_bearbeitet.X83';
 
 /**
  * The fictional „X83 back from the AVA“ of Feuerwache Nordtor, built from the
- * dispatched `01_…X83` with our own reader and exporter (decision 0048):
+ * dispatched `01_…X83` with our own reader and exporter:
  *
  * - new title 05 „Aufenthaltsbereich“ with the new position 05.0010;
  * - new Ausführungsbeschreibung 01.0005 (no quantity, no unit — written

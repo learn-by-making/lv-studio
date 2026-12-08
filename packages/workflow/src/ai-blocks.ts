@@ -1,20 +1,17 @@
-import type { BlockDefinition } from './catalogue.js';
-import type { Workflow } from './workflow.js';
-
 /**
- * The AI blocks (decisions 0013 and 0038).
+ * The AI blocks.
  *
  * An AI block carries nothing on a wire: it does not produce rooms or
  * positions, it **enables** a chat whose model calls the command layer
  * (`packages/befehle`). So all four have no ports and never run inside
- * `runWorkflow()` — and all four are `available: false` in the catalogue
+ * `runWorkflow()` — and all four are `planned` in the catalogue
  * sense, because none of them is a link of the chain that executes.
  *
  * What the chat may do is a separate fact, `AiStage`:
  * - `vorschau` — the code path exists and can be tried (KI lokal: the Ollama
  *   adapter, the chat loop and the evaluation harness; Claude über MCP: the
  *   proposal file and its reader). Whether a page from `file://` reaches the
- *   runtime is an open test (decision 0038), so it is not called „verfügbar".
+ *   runtime is an open test, so it is not called „verfügbar".
  * - `geplant` — no runtime at all yet (KI winzig, Langdock).
  *
  * Each description says **where it computes and what leaves the machine**.
@@ -85,34 +82,6 @@ export const AI_PROFILES: Readonly<Record<AiBlockId, AiProfile>> = {
   },
 };
 
-function block(id: AiBlockId, name: string, icon: string): BlockDefinition {
-  const p = AI_PROFILES[id];
-  return {
-    id,
-    name,
-    description: `Rechnet ${p.computesWhere}. Verlässt den Rechner: ${p.leaves}.`,
-    maturity: 'experimental',
-    available: false,
-    icon,
-    // No phase: a chat helps in every Spur.
-    inputs: [],
-    outputs: [],
-    contains: [
-      `Braucht: ${p.needs}`,
-      p.stage === 'vorschau' ? `Vorschau: ${p.reason}` : `Geplant: ${p.reason}`,
-      'Schlägt nur vor: keine Menge, keine Bestätigung, kein Export, kein Löschen (0013)',
-      'Jeder Vorschlag wird einzeln bestätigt oder abgelehnt und steht im Protokoll',
-    ],
-  };
-}
-
-export const AI_BLOCKS: readonly BlockDefinition[] = [
-  block('ki-winzig', 'KI winzig (im Browser)', 'sliders'),
-  block('ki-lokal', 'KI lokal (Ollama / llama.cpp)', 'sliders'),
-  block('claude-mcp', 'Claude über MCP', 'sliders'),
-  block('langdock', 'Langdock (remote)', 'sliders'),
-];
-
 export const AI_BLOCK_IDS: readonly AiBlockId[] = [
   'ki-winzig',
   'ki-lokal',
@@ -122,51 +91,6 @@ export const AI_BLOCK_IDS: readonly AiBlockId[] = [
 
 export function isAiBlock(definition: string): definition is AiBlockId {
   return (AI_BLOCK_IDS as readonly string[]).includes(definition);
-}
-
-/** A stack, structurally — `packages/stapel` depends on this package, not the other way round. */
-export interface WithTracks {
-  tracks: readonly { id: string; workflow: Workflow }[];
-}
-
-export interface AiStatus {
-  /** True when at least one AI block sits in the workflow (or any Spur's): only then is there a chat. */
-  active: boolean;
-  /** The AI blocks found, with the Spur they sit in (null for a single workflow). */
-  blocks: { id: AiBlockId; track: string | null; stage: AiStage }[];
-  /** True when one of them can be tried (stand `vorschau`). */
-  chatPossible: boolean;
-  /** One German line for the chat header. */
-  text: string;
-}
-
-/**
- * Whether the chat is shown. Decision 0038: the chat appears only when an AI block
- * is part of the workflow; without one there is no chat, no AI setting,
- * nothing. Takes one workflow or a whole stack.
- */
-export function aiActive(quelle: Workflow | WithTracks): AiStatus {
-  const workflows: { track: string | null; workflow: Workflow }[] =
-    'tracks' in quelle
-      ? quelle.tracks.map((s) => ({ track: s.id, workflow: s.workflow }))
-      : [{ track: null, workflow: quelle }];
-  const blocks: AiStatus['blocks'] = [];
-  for (const { track: spur, workflow } of workflows) {
-    for (const b of workflow.blocks) {
-      if (isAiBlock(b.definition)) {
-        blocks.push({ id: b.definition, track: spur, stage: AI_PROFILES[b.definition].stage });
-      }
-    }
-  }
-  const chatPossible = blocks.some((b) => b.stage === 'vorschau');
-  const names = [...new Set(blocks.map((b) => AI_BLOCKS.find((d) => d.id === b.id)?.name))];
-  const text =
-    blocks.length === 0
-      ? 'Kein KI-Baustein im Workflow: kein Chat.'
-      : chatPossible
-        ? `${names.join(', ')} — Vorschau: Vorschläge werden einzeln bestätigt.`
-        : `${names.join(', ')} — geplant, auf diesem Stand nicht verfügbar.`;
-  return { active: blocks.length > 0, blocks: blocks, chatPossible: chatPossible, text };
 }
 
 /* ------------------------------------------------------------ hardware */

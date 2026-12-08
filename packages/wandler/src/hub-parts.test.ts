@@ -20,9 +20,9 @@ import {
 } from './index.js';
 
 /**
- * The pure parts of the conversion hub (0042): the PDF-LV reader on pieces of
+ * The pure parts of the conversion hub: the PDF-LV reader on pieces of
  * text, the table PDF, Word tables, plain text and the LV path behind GAEB and
- * the project file. Reading actual PDF files is tested in `drehscheibe/`.
+ * the project file. Reading actual PDF files is tested in `@lv-studio/drehscheibe`.
  */
 
 function ok<T>(result: { ok: true; ergebnis: T } | { ok: false; fehler: string }): T {
@@ -375,6 +375,22 @@ describe('LV path shared by GAEB, project and documents', () => {
     const backwards = ok(lvToTable('x', ok(doc).titel, ok(doc).positionen));
     expect(backwards.zeilen[0]?.menge).toBeNull();
     expect(backwards.zeilen[0]?.gp).toBeNull();
+  });
+
+  it('a row without quantity and unit is kept only when asked („LV aus PDF lesen“), its unit empty', () => {
+    const t = ok(gaebToTable(xml, '01.X83')).tabelle;
+    const lacking: ConvertedTable = {
+      ...t,
+      zeilen: t.zeilen.map((z, i) => (i === 0 ? { ...z, menge: null, einheit: null } : z)),
+    };
+    expect(ok(tableToLv(lacking, { mengeFehltErlaubt: true })).positionen).toHaveLength(t.zeilen.length - 1);
+    const kept = tableToLv(lacking, { mengeFehltErlaubt: true, einheitFehltBeiFehlenderMenge: true });
+    const p = ok(kept).positionen[0];
+    expect(p).toMatchObject({ quantityMissing: true, unit: '' });
+    expect(kept.bericht.some((m) => m.text.includes('ohne Menge und ohne Einheit — als „Menge fehlt“ übernommen'))).toBe(true);
+    // A quantity without unit is still left out: only a missing quantity excuses the unit.
+    const noUnit: ConvertedTable = { ...t, zeilen: t.zeilen.map((z, i) => (i === 0 ? { ...z, einheit: null } : z)) };
+    expect(ok(tableToLv(noUnit, { mengeFehltErlaubt: true, einheitFehltBeiFehlenderMenge: true })).positionen).toHaveLength(t.zeilen.length - 1);
   });
 
   it('the catalogue lists every new converter with its entry point', () => {

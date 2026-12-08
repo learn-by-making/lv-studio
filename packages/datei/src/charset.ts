@@ -1,5 +1,5 @@
 /**
- * The code pages of older text exchange files (0063): GAEB 90 and REB DA11 files from German AVA
+ * The code pages of older text exchange files: GAEB 90 and REB DA11 files from German AVA
  * programs come as DOS code page 850 („ASCII“/OEM) or as Windows-1252 („ANSI“) — both occur, and no
  * standard decides it for a reader. So a reader recognises the code page by its umlauts and says
  * which it took; a writer lets the planner choose. UTF-8 is taken where the bytes are valid UTF-8.

@@ -49,7 +49,7 @@ export interface RelationDefinition {
  * The two cases that prove the pattern.
  *
  * Working to a frame is billed per running metre of frame width, per piece, or
- * as a lump sum — and §6.8's own example says why that cannot be hardcoded:
+ * as a lump sum — and one example says why that cannot be hardcoded:
  * twelve doors of 0,89 m are 10,68 m or 12 Stk, same data, different numbers.
  */
 export const RELATIONS: readonly RelationDefinition[] = [

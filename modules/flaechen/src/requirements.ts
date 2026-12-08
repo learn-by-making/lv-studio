@@ -24,8 +24,8 @@ import { defaultUnits, measureFor, type UnitSet } from './units.js';
  * round, that says: *if you want plaster positions, measure the perimeter and
  * the clear height per room.*
  *
- * Until now that knowledge only existed inside the generator, where it is
- * useful exactly once — after someone has already measured the wrong things.
+ * Inside the generator alone that knowledge would be useful exactly once —
+ * after someone has already measured the wrong things.
  */
 
 /**

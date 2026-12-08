@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Package N „Aktualisieren erreichbar“, the app-state half:
+ * „Aktualisieren“ stays within reach, the app-state half:
  * opening a saved project keeps „nicht aktuell“ (1), but only on what was not current when saved (2),
  * and a Workflow node with a block inside that is not current reads „veraltet“ itself (3).
  */

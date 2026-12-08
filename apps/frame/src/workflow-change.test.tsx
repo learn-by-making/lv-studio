@@ -6,7 +6,8 @@
  * Workflow's Stationen for every kind, selectable; „Grundlagen“ shows what is loaded.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
-import { closeProject, emptyProject, loadExampleFiles, navigate, selectionNow } from '@lv-studio/gemeinsam';
+import { closeProject, emptyProject, loadExampleFiles } from '@lv-studio/gemeinsam/app';
+import { navigate, select, selectionNow } from '@lv-studio/gemeinsam/dock';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { FRAME_START, useFrame } from './design.js';
@@ -37,6 +38,7 @@ async function demo() {
   await waitFor(() => expect(useStack.getState().activeNode).not.toBeNull(), T_OUT);
 }
 
+/** „Dateien“ in the left rail: the Grundlagen. */
 const openTab = () => document.querySelector('[data-top-tabs-list] [data-top-tab][aria-selected="true"]')?.querySelector('[data-top-tab-label]')?.textContent ?? null;
 const tab = (phase: string) => document.querySelector(`[data-top-tabs-list] [data-top-tab="${phase}"]`) as HTMLElement;
 const properties = () => document.querySelector('[data-properties]') as HTMLElement | null;
@@ -66,6 +68,49 @@ it('„Eigenschaften“: a Station chosen in the LV-Erstellung is dropped on goi
   if (sel?.kind === 'block') expect(sel.track).toBe(lvTrack());
 }, 90000);
 
+it('„Eigenschaften“: the phase of the open Workflow with the lock; locked it is grey and cannot change; the LV-Erstellung stays in the Ausschreibung', async () => {
+  await demo();
+  await act(async () => void navigate({ kind: 'workflow', phase: 'vergabe', track: null, trade: 'bodenbelag', station: null }));
+  await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
+  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('workflow'), T_OUT);
+  const track = () => useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack);
+  const choice = () => properties()?.querySelector('[data-properties-workflow="phase"] select') as HTMLSelectElement;
+  const lock = () => properties()?.querySelector('[data-properties-phase-lock]') as HTMLButtonElement;
+  // The Vergabe in its phase, open: the list to choose, the lock not pressed, said in words.
+  expect(choice().value).toBe('vergabe');
+  expect([...choice().options].map((o) => o.textContent)).toEqual(['Ausschreibung', 'Vergabe', 'Abrechnung', 'projektweit']);
+  expect(choice().disabled).toBe(false);
+  expect(lock().getAttribute('data-properties-phase-lock')).toBe('open');
+  expect(lock().getAttribute('aria-pressed')).toBe('false');
+  expect(lock().getAttribute('aria-label')).toBe('Phase nicht gesperrt: sperren');
+  // the lock is the windows' sign, not a second one
+  expect(lock().querySelector('svg')?.outerHTML).toBe(document.querySelector('[data-window-buttons] svg')?.outerHTML);
+  // Into Abrechnung, then locked: the list is set and cannot change.
+  act(() => void fireEvent.change(choice(), { target: { value: 'bau' } }));
+  expect(track()?.phaseId).toBe('bau');
+  act(() => void fireEvent.click(lock()));
+  expect(track()?.phaseLocked).toBe(true);
+  expect(choice().disabled).toBe(true);
+  expect(choice().value).toBe('bau');
+  expect(lock().getAttribute('aria-pressed')).toBe('true');
+  expect(lock().getAttribute('aria-label')).toBe('Phase gesperrt: entsperren');
+  // Unlocked, it can move again.
+  act(() => void fireEvent.click(lock()));
+  expect(track()).not.toHaveProperty('phaseLocked');
+  expect(choice().disabled).toBe(false);
+  // The LV-Erstellung: Ausschreibung, locked by its kind, the lock cannot be pressed; the reason is its name.
+  await act(async () => void fireEvent.click(tab('lv-erstellung')));
+  await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack()), T_OUT);
+  act(() => select(null));
+  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('workflow'), T_OUT);
+  expect(choice().value).toBe('lv-erstellung');
+  expect(choice().disabled).toBe(true);
+  expect(lock().getAttribute('data-properties-phase-lock')).toBe('kind');
+  expect(lock().disabled).toBe(true);
+  expect(lock().getAttribute('aria-pressed')).toBe('true');
+  expect(lock().getAttribute('aria-label')).toBe('„Bodenbelag · LV-Erstellung“ ist eine LV-Erstellung und gehört immer zur Phase „Ausschreibung“.');
+}, 90000);
+
 it('„Hinweise“: the open Workflow’s notices only; the LV-Erstellung’s work stands as one line that opens it', async () => {
   await demo();
   const button = () => document.querySelector('[data-notices-button]') as HTMLElement;
@@ -75,8 +120,10 @@ it('„Hinweise“: the open Workflow’s notices only; the LV-Erstellung’s wo
   expect(document.querySelector(`[data-notices-other="${lvTrack()}"]`)).toBeNull();
   act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
   // On Grundlagen: none of the LV-Erstellung's tasks; one line for it.
-  await act(async () => void fireEvent.click(tab('grundlagen')));
-  await waitFor(() => expect(openTab()).toBe('Unterlagen'), T_OUT);
+  // Grundlagen through the Projekt-Browser (the window „Projekt“ in the left rail).
+  act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
+  await act(async () => void fireEvent.click(document.querySelector('[data-browser-workflow="grundlagen"]') as HTMLElement));
+  await waitFor(() => expect(useStack.getState().activeTrack).toBe('grundlagen'), T_OUT);
   await waitFor(() => expect(document.querySelector('[data-notices-empty]')).not.toBeNull(), T_OUT);
   act(() => void fireEvent.click(button()));
   expect(document.querySelectorAll('[data-notices-list] [data-notice]')).toHaveLength(0);
@@ -117,21 +164,23 @@ it('„Grundlagen“: with Lindenhof it shows what is loaded per LV, never „No
   await demo();
   const live = useStore.getState().project?.stands.filter((s) => s.active).length ?? 0;
   expect(live).toBeGreaterThan(0);
-  await act(async () => void fireEvent.click(tab('grundlagen')));
-  await waitFor(() => expect(openTab()).toBe('Unterlagen'), T_OUT);
+  // Grundlagen through the Projekt-Browser (the window „Projekt“ in the left rail).
+  act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
+  await act(async () => void fireEvent.click(document.querySelector('[data-browser-workflow="grundlagen"]') as HTMLElement));
+  await waitFor(() => expect(useStack.getState().activeTrack).toBe('grundlagen'), T_OUT);
   const loaded = () => document.querySelector('[data-loaded-stands]') as HTMLElement | null;
   await waitFor(() => expect(loaded()).not.toBeNull(), T_OUT);
   expect(loaded()?.hasAttribute('data-loaded-none')).toBe(false);
   expect(loaded()?.querySelector(`[data-loaded-lv="${lvTrack()}"] [data-loaded-lv-name]`)?.textContent).toBe('Bodenbelag');
   expect(loaded()?.querySelectorAll('[data-loaded-stand]')).toHaveLength(live);
-  // The same page „Unterlagen“ carries the Ablage below what is loaded.
+  // The same page „Dateien“ carries the Ablage below what is loaded.
   expect(loaded()?.closest('[data-frame-documents]')?.querySelector('[data-ablage]')).not.toBeNull();
   // Nothing in the middle says nothing is loaded, or offers to make an LV.
   expect(document.body.textContent).not.toContain('Noch nichts geladen');
   expect(document.querySelector('[data-lv-create]')).toBeNull();
 }, 90000);
 
-it('„Grundlagen“: a new project with nothing loaded says „Noch nichts geladen.“', async () => {
+it('„Grundlagen“: a new project with nothing loaded shows the folder sign and „…“, named „Noch nichts geladen“ (KB5)', async () => {
   render(<FrameLayout />);
   await act(async () => emptyProject(T.empty.newName, T.empty.newTrade));
   const grundlagen = useStack.getState().stack?.tracks.find((t) => t.phase === 'grundlagen');
@@ -140,5 +189,7 @@ it('„Grundlagen“: a new project with nothing loaded says „Noch nichts gela
   const loaded = () => document.querySelector('[data-loaded-stands]') as HTMLElement | null;
   await waitFor(() => expect(loaded()).not.toBeNull(), T_OUT);
   expect(loaded()?.hasAttribute('data-loaded-none')).toBe(true);
-  expect(loaded()?.textContent).toContain(LOADED_STANDS_WORDS.none);
+  const empty = loaded()?.querySelector('[data-empty]');
+  expect(empty?.getAttribute('aria-label')).toBe(LOADED_STANDS_WORDS.none);
+  expect(empty?.textContent).toBe('…');
 }, 90000);

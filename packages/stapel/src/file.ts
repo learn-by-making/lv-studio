@@ -2,7 +2,7 @@ import { ownInsteadOfOffice } from '@lv-studio/lv-model';
 import { defaultWorkflow, emptyWorkflow, moduleMemoryNamesToEnglish, plugsFromKinds, readConnections, readWorkflow, upgradeWorkflowNodes, workflowKindNode } from '@lv-studio/workflow';
 import { contentNamesToEnglish, stackNamesToEnglish } from './format-names.js';
 import { mergeLvTracks } from './merge-tracks.js';
-import { DEFAULT_PROCESS_PHASES, isPhaseKey } from './phases.js';
+import { DEFAULT_PROCESS_PHASES, isPhaseKey, phaseFixedByKind, renameOldDefaultPhases } from './phases.js';
 import { stepsFromWorkflow } from './steps.js';
 import { withLog, slug } from './stack.js';
 import { NODE_STATES, type ProjectStack, type Track, STACK_FORMAT } from './types.js';
@@ -27,7 +27,7 @@ export const OLD_FILE_EXTENSION = '.lvprojekt';
 /** What an open dialog for a project offers: today's file, the one before, the classic `.gbn`, JSON. */
 export const PROJECT_FILE_ACCEPT = `${FILE_EXTENSION},${OLD_FILE_EXTENSION},.gbn,.json`;
 
-/** Is this file name a project file (`.lvstudio`, or `.lvprojekt` from before 750)? */
+/** Is this file name a project file (`.lvstudio`, or `.lvprojekt` up to `lvprojekt/4`)? */
 export function isProjectFileName(name: string): boolean {
   const l = name.toLowerCase();
   return l.endsWith(FILE_EXTENSION) || l.endsWith(OLD_FILE_EXTENSION);
@@ -48,7 +48,7 @@ interface Migration {
 /**
  * The version table, as `SCHEMA_VERSION` has for `.gbn`: each row lifts a file one format.
  *
- * `lvprojekt/1 → /2` (0058): the phases the workflows are grouped in. A file of `/1` gets the
+ * `lvprojekt/1 → /2`: the phases the workflows are grouped in. A file of `/1` gets the
  * four default phases; its workflows keep their kinds and ids, so nothing else changes.
  *
  * `lvprojekt/2 → /3` (format step): the field names in English (`spuren` → `tracks`, a
@@ -59,14 +59,14 @@ interface Migration {
  * `lvprojekt/3 → /4`: per Gewerk the workflows of the old LV kinds become one LV
  * track (`lv-erstellung`) with a Workflow node each (`mergeLvTracks`, `merge-tracks.ts`).
  *
- * `Track.phaseId` needs no new format: it is optional, a file without it reads as
+ * `Track.phaseId` needed no new format: it is optional, a file without it reads as
  * before (the kind's phase), and validation has never refused a field it does not know.
  *
  * A Workflow node's `config.revision` needs none either: a node of an older template
  * revision gets what the template added since, once, on reading (`upgradeWorkflowNodes`) — the
  * Ausgabe its AVA-Datenaustausch — and stores the revision it is at now.
  *
- * A block's `lockedSettings` (3b-2: setting groups locked in the Baukasten, read only in the window
+ * A block's `lockedSettings` (setting groups locked in the Baukasten, read only in the window
  * „Eigenschaften“) needs none either: optional, outside `config` and the fingerprint, a file without
  * it reads with nothing locked, and a group this version does not know is kept and ignored
  * (`setting-lock-file.test.ts`).
@@ -76,6 +76,11 @@ interface Migration {
  * on reading every file (`plugsFromKinds` in `validate`, idempotent like `upgradeWorkflowNodes`): the
  * kinds with a cable inside or outside, named from their sources; the rest is dropped. An older
  * version refuses a `lvstudio/5` file instead of reading plugs it does not know.
+ *
+ * `lvstudio/5 → /6`: a workflow's phase can be locked (`Track.phaseLocked`, absent = not locked),
+ * and the LV-Erstellung belongs to the Ausschreibung always, so does a workflow of an old LV kind
+ * (`phaseFixedByKind`). A `phaseId` stored on one of them (it was put into another phase) is dropped,
+ * so it is back in its kind's phase; nothing else changes. An older version refuses a `lvstudio/6` file instead of moving a workflow that is locked.
  */
 export const MIGRATIONS: readonly Migration[] = [
   {
@@ -104,7 +109,24 @@ export const MIGRATIONS: readonly Migration[] = [
     // The plugs are made in `validate`, for every file (see above).
     migrate: (data) => ({ ...data, format: 'lvstudio/5' }),
   },
+  {
+    from: 'lvstudio/5',
+    to: 'lvstudio/6',
+    migrate: (data) => ({ ...data, tracks: Array.isArray(data.tracks) ? data.tracks.map(fixedInItsPhase) : data.tracks, format: 'lvstudio/6' }),
+  },
 ];
+
+/**
+ * A track of an `lvstudio/5` file: an LV-Erstellung or a workflow of an old LV kind without a
+ * `phaseId` of its own (`lvstudio/6`); any other as it is.
+ */
+function fixedInItsPhase(track: unknown): unknown {
+  if (typeof track !== 'object' || track === null || Array.isArray(track)) return track;
+  const t = track as Raw;
+  if (!isPhaseKey(t.phase) || !phaseFixedByKind(t.phase) || t.phaseId === undefined) return track;
+  const { phaseId: _dropped, ...rest } = t;
+  return rest;
+}
 
 /** Format versions this build can read, oldest first. */
 export const KNOWN_FORMATS: readonly string[] = [
@@ -116,6 +138,10 @@ function versionNumber(format: string): number | null {
   const m = /^(?:lvprojekt|lvstudio)\/(\d+)$/.exec(format);
   return m ? Number(m[1]) : null;
 }
+
+/** Why a project file of a format before `lvstudio/7` is not opened: one German sentence. */
+export const OLDER_FORMAT_REFUSAL =
+  'Diese Projektdatei stammt aus einer LV-Studio-Version vor Beta 0.2.0 und lässt sich nicht mehr öffnen, weil die Listen seit Beta 0.2.0 ein eigener Baustein „Liste“ sind.';
 
 export function migrate(raw: Raw): Raw {
   let data = raw;
@@ -131,6 +157,10 @@ export function migrate(raw: Raw): Raw {
     if (!step) {
       const n = versionNumber(format);
       const current = versionNumber(STACK_FORMAT) ?? 1;
+      // Older than this version's format: refused, not migrated (KA2, june 08.12.2026).
+      if (n !== null && n < current) {
+        throw new StackFormatError(OLDER_FORMAT_REFUSAL);
+      }
       if (n !== null && n > current) {
         throw new StackFormatError(
           `Diese Projektdatei hat das Format ${format} und wurde mit einer neueren LV-Studio-Version gespeichert. Diese Version liest bis ${STACK_FORMAT}. Bitte LV-Studio aktualisieren.`,
@@ -257,6 +287,8 @@ export function validate(data: Raw): ProjectStack {
   // (which `phasesOf` adds back when a workflow needs it).
   const phaseIds = new Set([...phaseList.map((p) => (p as Raw).id), ...DEFAULT_PROCESS_PHASES.map((p) => p.id)]);
   tracks.forEach((x, i) => {
+    const locked = (x as Raw).phaseLocked;
+    if (locked !== undefined && typeof locked !== 'boolean') error(`tracks.${i}.phaseLocked`, 'ja/nein erwartet');
     const pid = (x as Raw).phaseId;
     if (pid === undefined) return;
     if (!phaseIds.has(text(pid, `tracks.${i}.phaseId`))) error(`tracks.${i}.phaseId`, `Phase „${pid}“ ist nicht in der Liste der Phasen`);
@@ -339,7 +371,7 @@ export function validate(data: Raw): ProjectStack {
 }
 
 /**
- * Wires a module remembered, with ports (0058): a file of `lvprojekt/1` written before the
+ * Wires a module remembered, with ports: a file of `lvprojekt/1` written before the
  * ports were named carries them without, and they come back through `connect()` by port.
  */
 function readMemory(stack: ProjectStack): NonNullable<ProjectStack['moduleMemory']> {
@@ -381,7 +413,8 @@ export function parse(textContent: string): ProjectStack {
       'Das ist ein einzelnes Projekt (.gbn), keine Projektdatei mit Workflows. Es lässt sich als neues Projekt mit einem Workflow öffnen.',
     );
   }
-  return validate(migrate(raw as Raw));
+  // The old default names of the phases become today's on opening (no format change: names are data).
+  return renameOldDefaultPhases(validate(migrate(raw as Raw)));
 }
 
 /** What a text is: a stack, a classic single project, or neither. Reads, never throws. */
@@ -410,7 +443,7 @@ export interface WrapOptions {
  * Wrap a classic single project (`.gbn`, already parsed and migrated by
  * `parseProject` in @lv-studio/core) into a new stack: one Gewerk, one LV-Erstellung holding the
  * project as its content. The `.gbn` stored no workflow, so the LV track's graph gets one Workflow
- * node „Mengen“ with the default chain the v0.4 app always ran inside (`lvprojekt/4`).
+ * node „Mengen“ with the default chain every `.gbn` project was computed with (`lvprojekt/4`).
  */
 export function wrapGbn(project: unknown, e: WrapOptions): ProjectStack {
   const p = object(project, 'projekt');

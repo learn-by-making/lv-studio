@@ -9,7 +9,7 @@ import { htmlToText } from '../mime/html.js';
  * with a fixed RTF prefix, control bytes read least significant bit first,
  * references of 12 bits offset and 4 bits length (+2). The CRC is not
  * checked. Tested only with data written by our own compressor
- * (`rtfKomprimieren`) — no real Outlook file was at hand (decision 0036).
+ * (`rtfKomprimieren`) — no real Outlook file is at hand.
  */
 
 export const RTF_PREAMBLE =

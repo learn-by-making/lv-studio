@@ -162,7 +162,7 @@ function parts(fileNameText: string): { name: string; endung: string } {
     : { name: fileNameText, endung: 'dat' };
 }
 
-/** `<Gewerk>/2_Vergabe` has sub-folders (0016, Gewerk first since 2026-11-19); a returned file goes to the one of its phase. */
+/** `<Gewerk>/2_Vergabe` has sub-folders; a returned file goes to the one of its phase. */
 export function awardSubkind(phase: AvaPhase): 'Angebote' | 'Auftrag' | 'Ruecklaeufe' {
   if (phase === 'X84') return 'Angebote';
   if (phase === 'X86') return 'Auftrag';
@@ -185,9 +185,9 @@ function shared(v: ExchangeProcess, lotNo?: string) {
 
 /**
  * The files of a dispatch as one new Fassung `AVA-Versand-<n>` under `<Gewerk>/1_Ausschreibung/LV` —
- * where 0016 files the X83/X82, PDF and XLSX of each Fassung — with the
+ * where the Ablage files the X83/X82, PDF and XLSX of each Fassung — with the
  * exchange log as CSV beside them. 2_Vergabe has no sub-folder for outgoing
- * files (open point of 0046).
+ * files (still an open point).
  */
 export function filingForDispatch(
   v: ExchangeProcess,

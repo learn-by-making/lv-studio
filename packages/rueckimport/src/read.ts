@@ -38,8 +38,8 @@ import {
  *
  * **Assumption from the demo file only:** `02_Angebot_….X84`, item 02.0020,
  * carries „Bieterhinweis: …" as the last line of its `<DetailTxt>`. No GAEB
- * element for a bidder comment is read, because none has been verified (open
- * question 6). A line starting with one of these words, followed by a colon,
+ * element for a bidder comment is read, because none has been verified (an open
+ * question in `docs/open-questions-gaeb.md`). A line starting with one of these words, followed by a colon,
  * is taken out of the long text and shown as the comment.
  */
 export const BIDDER_COMMENT_PATTERN =
@@ -85,8 +85,8 @@ interface RawItem {
 /**
  * `RNoPart` and `<IT>` of every `<Item>` in document order.
  *
- * An item may be written empty, `<Item … />` — an AVA program did so for a position without quantity
- * and price (seen 15 Nov 2026). Read as an element with content it would swallow the next item.
+ * An item may be written empty, `<Item … />` — an AVA program does so for a position without quantity
+ * and price. Read as an element with content it would swallow the next item.
  */
 function rawItems(xml: string): RawItem[] {
   const out: RawItem[] = [];
@@ -180,14 +180,14 @@ export type EditedRead =
 
 /**
  * An LV coming **back** from an AVA program after the office worked on it
- * there (decision 0048): X83 — read by `importGaeb` as it is — and X82, X84,
+ * there: X83 — read by `importGaeb` as it is — and X82, X84,
  * X86 as `leseAvaDatei` reads them. The titles come along for the
  * three-way comparison.
  *
- * X81 is **refused** here: `importGaeb` reads X81 like X83 since 5 Nov 2026
+ * X81 is **refused** here: `importGaeb` reads X81 like X83
  * (checked against the 81 XSD), but whether an AVA hands an edited LV back as
- * X81, and what the comparison should do with it, is open (question 7 of
- * 22 Oct). X85 likewise.
+ * X81, and what the comparison should do with it, is open.
+ * X85 likewise.
  */
 export function readEditedLv(xml: string, fileName: string): EditedRead {
   const report: Meldung[] = [];

@@ -28,8 +28,8 @@ export * from './xlsx-styles.js';
  * Nachkommastellen (built-in format 4, `#,##0.00`) are fixed; styles a cell
  * object asks for are added behind them (`xlsx-stile.ts`).
  *
- * Extensions (0041), all opt-in so that a workbook using none of them is
- * written byte for byte as before: cell objects with formulas (and their
+ * Extensions, all opt-in so that a workbook using none of them is
+ * written byte for byte as the plain writer writes it: cell objects with formulas (and their
  * cached value), dates as serial numbers, styles and hyperlinks; per sheet
  * conditional formatting, data validation, tab colour, frozen rows and
  * columns, row/column groups, hidden columns, row heights, an Excel table

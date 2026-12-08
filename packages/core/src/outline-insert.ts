@@ -14,7 +14,7 @@ import {
 import { type EditOptions, type EditResult, insertTitle, type Lv } from './lvedit.js';
 
 /**
- * Inserting Titel and Untertitel from the LV grid (rework of 26 Nov 2026): „Titel davor“,
+ * Inserting Titel and Untertitel from the LV grid: „Titel davor“,
  * „Titel danach“ and „Untertitel“, planned on a copy before anything is written.
  *
  * A plan says what the LV would look like, which OZ would change (old and new, per position and per
@@ -102,6 +102,14 @@ export function insertSubtitle(
     const kids = lv.titles.filter((t) => parentTitleKey(t.key) === parent).length;
     const r = insertTitle(lv, kids, name, options, parent);
     return r.ok ? { ...r, ...(r.titleKey ? { added: [r.titleKey] } : {}), moved: [] } : r;
+  }
+  // A Titel that already holds Untertitel besides its positions (a state that should not exist):
+  // handing the positions over would make a second Untertitel with a key that is taken.
+  if (lv.titles.some((t) => parentTitleKey(t.key) === parent)) {
+    return {
+      ok: false,
+      grund: `Titel ${parent} hat schon Untertitel und dazu eigene Positionen; erst die Positionen unter einen Untertitel verschieben.`,
+    };
   }
   const fixed = held.find((p) => p.ozFixed);
   if (fixed) {

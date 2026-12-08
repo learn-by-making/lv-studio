@@ -3,8 +3,8 @@ import type { GanttModel } from './output.js';
 import type { FederalState, ScheduleCalendar } from './calendar.js';
 
 /**
- * The schedule of Bauablauf-Studio (bauablauf-4d, `bauablauf-plan/1`) as LV-Studio's Bauzeitenplan
- * (0057, 0061). Exchanged as a file with its version, never through the other project's code.
+ * The schedule of Bauablauf-Studio (bauablauf-4d, `bauablauf-plan/1`) as LV-Studio's Bauzeitenplan.
+ * Exchanged as a file with its version, never through the other project's code.
  *
  * Read as untrusted input. Taken: `format`, `start`, `ende`, `statusdatum`, `basisplan`,
  * `basisEnde`, `kalender`, and per Vorgang `id`, `gewerk`, `name`, `start`, `ende`, `abschnitt`,
@@ -200,7 +200,7 @@ function readCalendar(v: unknown): ConstructionPlanCalendar | null {
 }
 
 /**
- * Where the plan's calendar differs from LV-Studio's: reported, never taken over (0054, 0061).
+ * Where the plan's calendar differs from LV-Studio's: reported, never taken over.
  * Empty when they agree or when the plan names no calendar.
  */
 export function calendarDeviations(plan: ConstructionPlanCalendar | null, ownOne: ScheduleCalendar): string[] {
@@ -223,7 +223,7 @@ export function calendarDeviations(plan: ConstructionPlanCalendar | null, ownOne
 }
 
 /**
- * The Vorgänge of a plan with Lose onto the project's Gewerke (0061): a Los decides the Gewerk
+ * The Vorgänge of a plan with Lose onto the project's Gewerke: a Los decides the Gewerk
  * (`losGleich`), so all Vorgänge of one Los form one Los of the Vergabeterminplan whatever the
  * plan calls their Gewerk. A Los without a Gewerk in the project keeps its own („Los 7") and is
  * named; so is a Gewerk with a Los that no Vorgang has. Vorgänge without a Los are left as they are.
@@ -281,7 +281,7 @@ export function constructionPlanTargetActual(plan: Extract<ConstructionPlanResul
 const MONTH = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 /**
- * The Balkenplan of a plan from Bauablauf-Studio (free, 0061): one row per Vorgang, the current
+ * The Balkenplan of a plan from Bauablauf-Studio (free): one row per Vorgang, the current
  * bar, the Soll bar as a ghost behind it (only with a baseline), the status date as „heute".
  * Same shape as `ganttModell`, so the same viewer draws it.
  */
@@ -328,9 +328,9 @@ export function constructionPlanGantt(si: readonly ConstructionPlanTargetActual[
 }
 
 /**
- * The other way (0057, 0061): per Los the earliest start of the work the Vergabeterminplan allows —
+ * The other way: per Los the earliest start of the work the Vergabeterminplan allows —
  * „Anfang nicht früher als" for Bauablauf-Studio. Only what is stated: a Los without an award
- * date or without a lead time (the planner's value, open question 15) has no entry.
+ * date or without a lead time (the planner's value) has no entry.
  */
 export const EARLIEST_START_FORMAT = 'lvstudio-fruehester-beginn/1';
 

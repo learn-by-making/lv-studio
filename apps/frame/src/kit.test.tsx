@@ -12,7 +12,8 @@
  * walks the same points through „Eigenschaften“.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
-import { closeProject, KIT_WINDOW_ID, PROPERTIES_WINDOW_ID, TRANSIT_WINDOW_ID } from '@lv-studio/gemeinsam';
+import { closeProject } from '@lv-studio/gemeinsam/app';
+import { KIT_WINDOW_ID, PROPERTIES_WINDOW_ID, selectionNow, TRANSIT_WINDOW_ID } from '@lv-studio/gemeinsam/dock';
 import { clickNode } from '@lv-studio/gemeinsam/node-check';
 import { addBlock, blockById, changeWorkflowAtPath, stationGroupOf, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
@@ -35,6 +36,7 @@ afterEach(() => {
 });
 
 const toggle = (id: string) => act(() => void fireEvent.click(document.querySelector(`[data-dock-toggle="${id}"]`) as HTMLElement));
+const click = (el: Element | null | undefined) => act(() => void fireEvent.click(el as HTMLElement));
 const win = (id: string) => document.querySelector(`[data-window="${id}"]`) as HTMLElement | null;
 const pause = () => act(() => new Promise<void>((r) => setTimeout(r, 60)));
 
@@ -46,7 +48,7 @@ async function flatDemo() {
   act(() => useStore.getState().kitJump([]));
   toggle(KIT_WINDOW_ID);
   await pause();
-  await waitFor(() => expect(win(KIT_WINDOW_ID)?.querySelector('[data-node]')).toBeTruthy(), T_OUT);
+  await waitFor(() => expect(document.querySelector<HTMLElement>("[data-frame-kit]")?.querySelector('[data-node]')).toBeTruthy(), T_OUT);
 }
 
 const level = () => workflowAtPath(useStore.getState().workflow, useStore.getState().kitPath);
@@ -56,30 +58,46 @@ it('a node clicked in the Baukasten is shown in „Eigenschaften“ (which opens
   // „Eigenschaften“ closed first: the click opens it.
   toggle(PROPERTIES_WINDOW_ID);
   expect(win(PROPERTIES_WINDOW_ID)).toBeNull();
-  const room = level().blocks.find((b) => b.definition === 'raumliste')?.id;
-  if (!room) throw new Error('keine Raumliste im Workflow');
+  const room = level().blocks.find((b) => b.definition === 'liste')?.id;
+  if (!room) throw new Error('keine Liste im Workflow');
   clickNode(room);
   await pause();
   expect(document.querySelector('[data-knoten-parameter]')).toBeNull();
   const props = win(PROPERTIES_WINDOW_ID);
   expect(props).toBeTruthy();
   expect(props?.querySelector('[data-properties-kind="block"]')).toBeTruthy();
-  expect(props?.querySelector('[data-properties-name]')?.textContent).toBe(blockById('raumliste')?.name);
+  expect(props?.querySelector('[data-properties-name]')?.textContent).toBe(blockById('liste')?.name);
   // The node stays marked in the graph.
   expect(document.querySelector(`[data-node="${room}"]`)?.hasAttribute('data-gewaehlt')).toBe(true);
+  // Tabs Baustein · Zustand · Eingänge · Ausgang (the design's); the first shows the block itself.
+  const tab = (t: string) => click(props?.querySelector(`[data-properties-tab="${t}"]`));
+  expect([...(props?.querySelectorAll('[data-properties-tab]') ?? [])].map((t) => t.textContent)).toEqual(['Baustein', 'Zustand', 'Eingänge', 'Ausgang']);
+  tab('baustein');
+  // No Kürzel outside the Baukasten (07.12.2026): the family by its name, no „LST“, no „LIS“.
+  expect(props?.querySelector('[data-properties-block="code"]')).toBeNull();
+  expect(props?.querySelector('[data-properties-block="family"]')?.textContent).toBe('Listen');
   // What the parameter window had: the Baukasten's view of the settings (file button, lock ticks), …
   const settings = props?.querySelector('[data-properties-settings]');
   expect(settings?.getAttribute('data-properties-view')).toBe('kit');
-  expect(settings?.querySelector('[data-kp-datei-laden="raumliste"]')).toBeTruthy();
+  expect(settings?.querySelector('[data-kp-datei-laden="liste"]')).toBeTruthy();
   expect(settings?.querySelectorAll('[data-setting-lock-toggle]').length).toBeGreaterThan(0);
-  // … the general part: block, family, ports, „Aus dem Workflow nehmen“ …
+  // … the block itself and „Aus dem Workflow nehmen“ …
+  expect(props?.querySelector('[data-properties-block="block"]')?.textContent).toBe(blockById('liste')?.name);
   const general = props?.querySelector('[data-properties-general]');
-  expect(general?.querySelector('[data-kp-angaben]')?.textContent).toContain(blockById('raumliste')?.name ?? '?');
+  expect(general?.querySelector('[data-kp-angaben]')).toBeNull();
   expect(general?.querySelector(`[data-kp-entfernen="${room}"]`)).toBeTruthy();
-  // … what the block does, and its state.
-  const description = blockById('raumliste')?.description ?? '';
+  // … what the block does; its state under „Zustand“, its ports under „Eingänge“ and „Ausgang“.
+  const description = blockById('liste')?.description ?? '';
   expect(props?.querySelector('[data-properties-help]')?.textContent).toContain(description.slice(0, 30));
+  tab('zustand');
   expect(props?.querySelector('[data-properties-state-info] [data-kp-info-text]')).toBeTruthy();
+  tab('ausgang');
+  expect(props?.querySelector('[data-properties-port="out:list"]')?.textContent).not.toBe('nicht verbunden');
+  tab('eingaenge');
+  expect(props?.querySelector('[data-properties-panel="eingaenge"]')?.textContent).toBeTruthy();
+  // No way to a table's Gliederung: a Liste has none; the LV has (`stationPage` is the LV grid).
+  expect(props?.querySelector('[data-properties-outline-link]')).toBeNull();
+  tab('baustein');
 }, 90000);
 
 it('⊗ on a node without its input: the sign in words, and a click shows the node’s error in „Eigenschaften“', async () => {
@@ -102,7 +120,9 @@ it('⊗ on a node without its input: the sign in words, and a click shows the no
   await pause();
   expect(document.querySelector('[data-knoten-parameter]')).toBeNull();
   const props = win(PROPERTIES_WINDOW_ID);
+  click(props?.querySelector('[data-properties-tab="zustand"]'));
   expect(props?.querySelector('[data-properties-state-info] [data-kp-fehler]')?.textContent).toMatch(/nicht verbunden/i);
+  click(props?.querySelector('[data-properties-tab="baustein"]'));
   // „Aus dem Workflow nehmen“ from „Eigenschaften“ takes it out.
   act(() => void fireEvent.click(props?.querySelector(`[data-kp-entfernen="${fresh}"]`) as HTMLElement));
   await waitFor(() => expect(level().blocks.some((b) => b.id === fresh)).toBe(false), T_OUT);
@@ -110,12 +130,12 @@ it('⊗ on a node without its input: the sign in words, and a click shows the no
 
 it('ports and wires carry the family of their kind (`data-fam`), a port names itself on hover, the node its family', async () => {
   await flatDemo();
-  const graph = win(KIT_WINDOW_ID) as HTMLElement;
-  const room = level().blocks.find((b) => b.definition === 'raumliste')?.id;
-  const out = graph.querySelector(`[data-port-out="${room}"][data-kind="rooms"]`) as HTMLElement;
-  expect(out.getAttribute('data-fam')).toBe('ELM');
-  expect(out.getAttribute('title')).toBe('Räume');
-  expect(graph.querySelector(`[data-node="${room}"]`)?.getAttribute('data-bk-family')).toBe('ELM');
+  const graph = document.querySelector<HTMLElement>("[data-frame-kit]") as HTMLElement;
+  const room = level().blocks.find((b) => b.definition === 'liste')?.id;
+  const out = graph.querySelector(`[data-port-out="${room}"][data-kind="list"]`) as HTMLElement;
+  expect(out.getAttribute('data-fam')).toBe('LIS');
+  expect(out.getAttribute('title')).toBe('Liste');
+  expect(graph.querySelector(`[data-node="${room}"]`)?.getAttribute('data-bk-family')).toBe('LIS');
   // Every drawn wire has one family, the family of the kind it carries.
   await waitFor(() => expect(graph.querySelectorAll('svg path[data-kabel]').length).toBeGreaterThan(0), T_OUT);
   for (const p of graph.querySelectorAll('svg path[data-kabel]')) expect(p.getAttribute('data-fam')).toMatch(/^[A-Z]{2,3}$/);
@@ -139,4 +159,20 @@ it('a Baustein carries its group (input, data, work, output) in the Baukasten an
     if (stop) expect(stop.getAttribute('data-stop-kind')).toBe(stationGroupOf(b.definition));
   }
   expect(map?.querySelector('[data-stop-kind="kapsel"]')).toBeTruthy();
+}, 90000);
+
+it('a Baustein with a table (the LV) leads from its properties to the table’s Gliederung in „Eigenschaften“', async () => {
+  await flatDemo();
+  const lv = level().blocks.find((b) => b.definition === 'lv')?.id;
+  if (!lv) throw new Error('kein LV im Workflow');
+  clickNode(lv);
+  await pause();
+  const props = win(PROPERTIES_WINDOW_ID);
+  click(props?.querySelector('[data-properties-tab="baustein"]'));
+  const link = props?.querySelector('[data-properties-outline-link]');
+  expect(link).toBeTruthy();
+  click(link);
+  await pause();
+  expect(selectionNow()).toEqual({ kind: 'table' });
+  expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties-kind="table"] [data-properties-panel="gliederung"]')).toBeTruthy();
 }, 90000);

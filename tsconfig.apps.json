@@ -1,0 +1,16 @@
+{
+  // One program over every app, so a change in apps/gemeinsam is checked against every app that
+  // uses it. Not a project reference of tsconfig.json: in build mode errors across apps slip through.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "jsx": "react-jsx",
+    "types": ["vite/client"]
+  },
+  "include": ["apps/*/src/**/*.ts", "apps/*/src/**/*.tsx", "apps/*/vite.config.ts"]
+}

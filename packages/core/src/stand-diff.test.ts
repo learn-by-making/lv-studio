@@ -2,7 +2,7 @@ import type { SourceTable } from '@lv-studio/lv-model';
 import { describe, expect, it } from 'vitest';
 import { diffRows } from './stand-diff.js';
 
-/** Step 2a: comparing two Stände of a read table. */
+/** Comparing two Stände of a read table. */
 
 const t = (header: string[], ...rows: string[][]): SourceTable => ({ header, rows });
 

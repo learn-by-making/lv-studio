@@ -1,5 +1,5 @@
 /**
- * Begründete Annahmen (brainstorming of 02.11.2026, tools 1–3; internal only).
+ * Begründete Annahmen (internal only).
  *
  * A quantity nobody can deliver yet — the TGA planning is missing, the number of floor box lids is
  * open — is estimated from a ratio the office has seen before: „0,012 St/m² (Median aus 4

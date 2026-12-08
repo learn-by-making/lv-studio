@@ -1,5 +1,5 @@
 /**
- * The live connection to the page (decision 0039): a small HTTP endpoint on the
+ * The live connection to the page: a small HTTP endpoint on the
  * loopback interface. Read-only; it serves proposals, nothing else.
  *
  *   GET /status       → { projekt, vorschlaege: n, projektStand }

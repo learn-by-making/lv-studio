@@ -1,6 +1,6 @@
 /**
- * Store actions for the module blocks of decision 0029 and the import paths
- * the demo loader used to build itself (`importGaebFile`, `adoptDoorList`,
+ * Store actions for the module blocks and the import paths the demo
+ * loader takes too (`importGaebFile`, `adoptDoorList`,
  * `adoptFixtureList`).
  *
  * The rule of the house holds: a block's run produces what *could* change;
@@ -79,14 +79,19 @@ import {
   apply,
 } from '@lv-studio/rueckimport';
 import { csvToTable, excelToTable } from '@lv-studio/wandler';
-import { changeBlock, blockWithId, SINGLE_FILE_BLOCKS } from '@lv-studio/workflow';
+import { changeBlock, blockWithId, holdsOneFile } from '@lv-studio/workflow';
 import type { StoreApi } from 'zustand';
-import { blockInsertIn, DOOR_WORDS, FIXTURE_WORDS, columnsProposal, connectBlocks } from './kette.js';
+import { blockInsertIn, DOOR_WORDS, FIXTURE_WORDS, columnsProposal, connectBlocks, listInsertIn } from './kette.js';
 import { withDuplicatesSettled } from './check-marks.js';
 import type { LvResult } from './lv-actions.js';
-import { gaebOldHint } from './m3/quality.js';
+import { gaebOldHint } from './areas/quality.js';
 import type { FiledFile, BlockFile } from './runners.js';
-import { EMPTY_MODULE_RESULTS, lvStateFromFile, type ModuleResults } from './runners-module.js';
+import { EMPTY_MODULE_RESULTS, lvStateFromFile, type ModuleResults } from './module-results.js';
+import { inAt, inFileWire, plugWireFirst, takesKind } from './ablage.js';
+import { allBlocks, INPUT_NODE_ID, inRefusal, kindOfFile, type PortKind, plugFileSet } from '@lv-studio/workflow';
+
+/** The Datenarten IN hands on from a file (`kindOfFile`). */
+const IN_KINDS: readonly PortKind[] = ['list', 'model', 'lv', 'pdf', 'termine', 'positions'];
 import { blockFileSource, projectWithStands, SAME_CONTENT_TEXT, type StandStep, standApply, standLoadOf, stepBytes } from './stands.js';
 import { fileLoadedInput, originalBytesOf } from './folder-hooks.js';
 import type { StoreState } from './store.js';
@@ -114,13 +119,13 @@ export interface ReimportResult {
 }
 
 export interface ModuleActionsState {
-  /** Files per block instance (0024 `dateien`), folded into the project's working state. */
+  /** Files per block instance (`dateien`), folded into the project's working state. */
   blockFiles: Record<string, BlockFile[]>;
   /** What the module blocks produced in the last run. Recomputed, never saved. */
   moduleResults: ModuleResults;
   /**
    * Files the converter blocks (Wandler, Tabelle → GAEB) wrote in the last run,
-   * by block instance, with their report (0042). Recomputed, never saved.
+   * by block instance, with their report. Recomputed, never saved.
    */
   filedFiles: Record<string, FiledFile>;
   /** The Hinweistabelle of the Lese-LV Spur: Nr, answer, status survive a run. */
@@ -130,14 +135,14 @@ export interface ModuleActionsState {
   /** The planner's KG/Gewerk assignments for the Kostenabgleich. */
   costsAssignment: AssignmentEntry[];
   /**
-   * How each estimated EP came about (0063), per position key: the planner's own record, saved in
+   * How each estimated EP came about, per position key: the planner's own record, saved in
    * the working state and never exported.
    */
   priceDetermination: PriceDetermination;
   /** Add the planner's note to a position's price record. */
   priceDeterminationNote: (positionKey: string, text: string) => void;
   /**
-   * Pairs of a returned file the planner confirmed or turned down (0064 B), per source (bidder or
+   * Pairs of a returned file the planner confirmed or turned down, per source (bidder or
    * file name); taken again on the next return as long as OZ and short text of the file stay.
    */
   assignments: StoredAssignment[];
@@ -186,11 +191,33 @@ export interface ModuleActionsState {
      */
     options?: { replace?: boolean; instanceId?: string; original?: Uint8Array },
   ) => Promise<string>;
+  /**
+   * KA3: a file for the block `definition` loaded at IN. The file decides its Datenart; it goes into
+   * the Ablage (held by the IN on the block's level), a plug of that IN names it, and a wire from the
+   * plug feeds the block. A block without an IN on its level, or one that does not take that Datenart,
+   * holds the file itself as before (`atIn: false`). Does not run the chain.
+   */
+  inFileLoad: (
+    definition: string,
+    file: BlockFile,
+    options?: { instanceId?: string; original?: Uint8Array; replace?: boolean },
+  ) => Promise<InFileLoaded>;
+  /**
+   * KA3: a file loaded at the IN `inId` (on the level `path`) itself: into the Ablage and onto a
+   * plug of its own, wired to nothing yet. Returns a German reason when IN does not read the file.
+   */
+  inFileAdd: (path: readonly string[], inId: string, file: BlockFile, options?: { wire?: boolean }) => Promise<string | null>;
+  /**
+   * KA3: a file loaded on the page of the Workflow node at `path` (a planner without the Baukasten):
+   * at its IN (put there when missing), into the Ablage, on a plug of its own, wired into the first
+   * block of the node that takes its Datenart and has none yet — the wire the Baukasten shows.
+   */
+  nodeFileAdd: (path: readonly string[], file: BlockFile) => Promise<string | null>;
   blockFileRemove: (instanceId: string, name: string) => void;
   /** Merge into a block instance's config (ticks, selection, options). */
   setBlockConfig: (instanceId: string, patch: Record<string, unknown>) => void;
   setEquivalent: (text: string) => void;
-  /** Tick „Name nennen" in a Neutralisieren (or Übernehmen) block. */
+  /** Tick „Name nennen" in a „Herstellertexte neutralisieren“ (or Übernehmen) block. */
   setNameName: (instanceId: string, name: string, showName: boolean) => void;
   /** Mark a template position (übernehmen / prüfen / verwerfen) in an Übernehmen block; `null` removes the mark. */
   templateMark: (
@@ -223,13 +250,13 @@ export interface ModuleActionsState {
   /** Answers from a returned table (our xlsx or the office's sheet) into the Hinweistabelle. */
   answersRead: (file: BlockFile) => Promise<LvResult>;
   /**
-   * An outside tool's positions file (`lvstudio-positionen/1`, 0054) into the block „Positionen
+   * An outside tool's positions file (`lvstudio-positionen/1`) into the block „Positionen
    * aus Datei", wired to the LV, and the chain run — the normal merge, nothing written directly.
    * A file that is not one is refused before it is held.
    */
   positionsFileRead: (file: BlockFile) => Promise<LvResult>;
   /**
-   * The Kostengruppe each position **has** (0054): the planner's entries of `kostenZuordnung`
+   * The Kostengruppe each position **has**: the planner's entries of `kostenZuordnung`
    * (position, title, LV), never a proposal. `null` where nobody decided one.
    */
   costGroupPerPosition: () => Record<string, PositionCostGroups | null>;
@@ -264,9 +291,6 @@ function now(): string {
 }
 
 const withoutProject: LvResult = { ok: false, grund: 'Kein Projekt geöffnet.' };
-
-/** Blocks that hold one file: loading another replaces it (and the block is one source of Stände). */
-const A_FILE = SINGLE_FILE_BLOCKS;
 
 function bytesFrom(file: BlockFile): Uint8Array {
   return typeof file.inhalt === 'string' ? new TextEncoder().encode(file.inhalt) : file.inhalt;
@@ -316,8 +340,35 @@ function manualPositionsInsert(
   };
 }
 
+/** What `inFileLoad` did: where the file went, and the source its Stand is kept under. */
+export interface InFileLoaded {
+  /** The block the file is for. */
+  instanceId: string;
+  /** True: loaded at IN and wired; false: held by the block itself. */
+  atIn: boolean;
+  /** The source of the file's Stand (`sourceLoaded` takes it). */
+  source: ReturnType<typeof blockFileSource>;
+  /**
+   * Set when the file was not loaded: a block that reads its files from IN got a file IN does not
+   * read. The German sentence names the formats IN reads.
+   */
+  refused?: string;
+}
+
+/** The start of a file's text, enough to find a JSON format's identifier. */
+function headOf(file: BlockFile): string {
+  return typeof file.inhalt === 'string' ? file.inhalt.slice(0, 600) : new TextDecoder().decode(file.inhalt.slice(0, 600));
+}
+
 export function moduleActions(set: Set, get: Get): ModuleActionsState {
   /** Put a definition into the open chain; returns its instance id. */
+  /** The „Liste“ of a Listenart in the chain (KA2), as `block` puts any other block. */
+  function listBlock(listType: string): string {
+    const r = listInsertIn(get().workflow, listType);
+    if (r.workflow !== get().workflow) set({ workflow: r.workflow });
+    return r.instanceId;
+  }
+
   function block(definition: string): string {
     // In the LV track's graph the block goes into the Workflow node of its kind.
     const r = blockInsertIn(get().workflow, definition);
@@ -436,7 +487,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
       const name = file.name;
       const text =
         'text' in file && typeof file.text === 'string' ? file.text : await (file as File).text();
-      // GAEB 90 / 2000 are recognised, not read (0035 §8): said, never guessed at.
+      // GAEB 90 / 2000 are recognised, not read: said, never guessed at.
       const old = gaebOldHint(name, text);
       if (old) return { ok: false, grund: `${name}: ${old}` };
       let lv: ReturnType<typeof importGaeb>;
@@ -542,7 +593,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
       get().sourceValuesRemember(fileName);
       const parsed = parseDoors(table, used);
       const mismatches = reconcileDoors(get().rooms, parsed.openings);
-      block('tuerliste');
+      listBlock('tueren');
       const project = projectWithStands(get().project as Project, applied, now());
       set({
         openings: parsed.openings,
@@ -589,7 +640,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
       get().sourceValuesRemember(fileName);
       const parsed = parseFixtures(table, used);
       const stray = reconcileFixtures(get().rooms, parsed.fixtures);
-      block('einbauten');
+      listBlock('bauteile');
       const project = projectWithStands(get().project as Project, applied, now());
       set({
         fixtures: parsed.fixtures,
@@ -621,7 +672,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
     blockFileLoad: async (definition, file, options = {}) => {
       if (!get().project) get().newProject();
       const instanceId = options.instanceId ?? block(definition);
-      const replace = options.replace ?? A_FILE.has(definition);
+      const replace = options.replace ?? holdsOneFile(definition);
       // The file's Stand: facts only. The project keeps the bytes of the active file alone.
       const step = await standLoadOf(bytesFrom(file));
       // What is filed is the file as loaded: the original bytes where the block holds text.
@@ -647,6 +698,51 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
       return instanceId;
     },
 
+    inFileLoad: async (definition, file, options = {}) => {
+      if (!get().project) get().newProject();
+      const instanceId = options.instanceId ?? block(definition);
+      const kind = kindOfFile(file.name, headOf(file));
+      const wired = kind ? inFileWire(get().workflow, instanceId, file.name, kind) : null;
+      const at = allBlocks(get().workflow).find((f) => f.block.id === instanceId)?.block;
+      const fromIn = at ? IN_KINDS.some((k) => takesKind(at, k)) : false;
+      if (!kind && fromIn) {
+        return { instanceId, atIn: false, source: blockFileSource(definition, instanceId, file.name), refused: inRefusal(file.name, headOf(file)) ?? undefined };
+      }
+      if (!wired) {
+        await get().blockFileLoad(definition, file, {
+          instanceId,
+          ...(options.original ? { original: options.original } : {}),
+          ...(options.replace === undefined ? {} : { replace: options.replace }),
+        });
+        return { instanceId, atIn: false, source: blockFileSource(definition, instanceId, file.name) };
+      }
+      set({ workflow: wired.workflow, dirty: true, saved: false });
+      await get().blockFileLoad(INPUT_NODE_ID, file, {
+        instanceId: wired.inId,
+        replace: false,
+        ...(options.original ? { original: options.original } : {}),
+      });
+      return { instanceId, atIn: true, source: blockFileSource(INPUT_NODE_ID, wired.inId, file.name) };
+    },
+
+    inFileAdd: async (path, inId, file, options = {}) => {
+      const refusal = inRefusal(file.name, headOf(file));
+      if (refusal) return refusal;
+      const kind = kindOfFile(file.name, headOf(file)) as NonNullable<ReturnType<typeof kindOfFile>>;
+      const r = plugFileSet(get().workflow, path, inId, file.name, kind);
+      if (!r.ok) return r.reason;
+      set({ workflow: options.wire ? plugWireFirst(r.workflow, path, inId, r.plug, kind) : r.workflow, dirty: true, saved: false });
+      await get().blockFileLoad(INPUT_NODE_ID, file, { instanceId: inId, replace: false });
+      return null;
+    },
+
+    nodeFileAdd: async (path, file) => {
+      const at = inAt(get().workflow, path);
+      if (!at) return 'Dateien lädt nur IN eines Workflows.';
+      set({ workflow: at.workflow });
+      return get().inFileAdd(path, at.inId, file, { wire: true });
+    },
+
     blockFileRemove: (instanceId, name) => {
       const soFar = get().blockFiles[instanceId] ?? [];
       set({
@@ -660,7 +756,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
     },
 
     setBlockConfig: (instanceId, patch) => {
-      // On the level the block sits on (0058, D3 rest): a page changes its block inside a node, too.
+      // On the level the block sits on: a page changes its block inside a node, too.
       set({
         workflow: changeBlock(get().workflow, instanceId, (b) => ({ ...b, config: { ...b.config, ...patch } })),
         dirty: true,
@@ -853,7 +949,7 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
           else {
             replace(r.position);
             applied += 1;
-            // The price's record says which file position it came from and how it was matched (0064).
+            // The price's record says which file position it came from and how it was matched.
             const z = comparison.zeilen.find((x) => x.id === op.zeilenId)?.zuordnung;
             const path = z ? ` · Datei-OZ ${z.dateiOz}, ${z.grund || 'gleiche OZ'}` : '';
             determination = pricingAdded(determination, p.key, { am: op.am, art: 'datei', ep: op.wert, text: `${op.grund}${path}` });

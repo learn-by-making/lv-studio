@@ -1,6 +1,6 @@
 import { writeXlsx } from '@lv-studio/datei';
 import { describe, expect, it } from 'vitest';
-import { lvPreview, PREVIEW_MAX_ROWS, previewOf, thumbnailOf, thumbnailOfFile } from './result-preview.js';
+import { lvPreview, PREVIEW_MAX_ROWS, previewOf, searchPreview, thumbnailOf, thumbnailOfFile } from './result-preview.js';
 
 const enc = new TextEncoder();
 const file = (name: string, kind: string, bytes: Uint8Array, data?: Parameters<typeof previewOf>[0]['data']) => ({ name, kind, bytes, ...(data ? { data } : {}) });
@@ -44,5 +44,22 @@ describe('previewOf', () => {
     expect(thumbnailOfFile({ kind: 'pdf', data: { kind: 'lv', name: 'LV', titles: [], positions: [] } })).toEqual({ kind: 'pdf' });
     expect(thumbnailOfFile({ kind: 'ifc' })).toEqual({ kind: 'none' });
     expect(thumbnailOf(lvPreview('LV', [], []))).toEqual({ kind: 'lv', lines: [], count: 0 });
+  });
+});
+
+describe('searchPreview', () => {
+  it('keeps the rows and the lines that hold the query, case ignored, counts them and says where they stood', () => {
+    const table = { kind: 'table' as const, header: ['Nr', 'Raum'], rows: [['1', 'Büro'], ['2', 'Flur'], ['3', 'BÜRO 2']], more: 4 };
+    expect(searchPreview(table, 'büro')).toEqual({ preview: { ...table, rows: [['1', 'Büro'], ['3', 'BÜRO 2']] }, hits: 2, at: [0, 2] });
+    // An umlaut is taken as typed.
+    expect(searchPreview(table, 'buero')?.hits).toBe(0);
+    const text = { kind: 'text' as const, text: 'Zeile eins\nzweite Zeile\nnichts', more: 0 };
+    expect(searchPreview(text, 'ZEILE')).toEqual({ preview: { ...text, text: 'Zeile eins\nzweite Zeile' }, hits: 2, at: [0, 1] });
+  });
+
+  it('an empty query and a kind without such a search leave the preview as it is', () => {
+    expect(searchPreview({ kind: 'text', text: 'a', more: 0 }, '  ')).toBeNull();
+    expect(searchPreview({ kind: 'pdf', bytes: new Uint8Array([1]) }, 'a')).toBeNull();
+    expect(searchPreview({ kind: 'lv', name: 'LV', titles: [], positions: [], more: 0 }, 'a')).toBeNull();
   });
 });

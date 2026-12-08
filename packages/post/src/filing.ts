@@ -10,13 +10,13 @@ import { germanDate, extensionOfName, stemOfName } from './text.js';
 import type { FoundationProposal, Mail } from './types.js';
 
 /**
- * Mails and attachments as entries for the office-server Ablage (0016).
+ * Mails and attachments as entries for the office-server Ablage.
  *
- * Since decision 0040 `packages/ablage` has the Ablageart `korrespondenz`
+ * `packages/ablage` has the Ablageart `korrespondenz`
  * (`83_Korrespondenz`) and is the one place that builds the path: this file
  * only says which mail folder (`unterart`) and file name an entry gets. A
  * Grundlage attachment, once its proposal is adopted, is filed a second time
- * under 01_Grundlagen through the ordinary Ablage path — 0016 §4: the same
+ * under 01_Grundlagen through the ordinary Ablage path — the same
  * content in a different place is two records.
  */
 

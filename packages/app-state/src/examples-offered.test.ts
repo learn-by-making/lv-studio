@@ -10,11 +10,13 @@ describe('examplesOffered: only what the build bundled', () => {
 
   it('in the Beta only those not marked beta: false, even when their files are there', () => {
     const all = {
+      'kita-lerchenbuehl/a.csv': 'AA==',
       'lindenhof/a.xlsx': 'AA==',
       'kulturspeicher-kranhafen/a.ifc': 'AA==',
       'feuerwache-nordtor/a.X83': 'AA==',
     };
-    expect(examplesOffered(all, true).map((b) => b.id)).toEqual(['lindenhof']);
-    expect(examplesOffered(all, false).map((b) => b.id)).toEqual(['lindenhof', 'kranhafen', 'nordtor']);
+    // KA3: Kita Lerchenbühl is the Beta's example; Lindenhof stays for the full build.
+    expect(examplesOffered(all, true).map((b) => b.id)).toEqual(['lerchenbuehl']);
+    expect(examplesOffered(all, false).map((b) => b.id)).toEqual(['lerchenbuehl', 'lindenhof', 'kranhafen', 'nordtor']);
   });
 });

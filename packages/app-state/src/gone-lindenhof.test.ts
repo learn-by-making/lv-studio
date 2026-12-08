@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Package N, point 8: Lindenhof, a quantity typed by hand with a reason,
+ * Lindenhof, a quantity typed by hand with a reason,
  * then the room list 03 without the nine rooms 0.04, 0.06, 0.13, 1.04, 1.08, 1.12, 2.05, 2.09, 2.12
- * (rebuilt here from example file 03, row for row the same as her test file), then ↻ on the LV.
- * Answers (a)–(d) of the brief by test.
+ * (rebuilt here from example file 03), then ↻ on the LV.
+ * Each test (a)–(d) pins one consequence.
  */
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';

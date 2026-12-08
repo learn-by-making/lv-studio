@@ -4,7 +4,7 @@ import { type SpfModel, str } from './spf.js';
 
 /**
  * The property sets an outside tool writes to tie model components to LV positions — agreed
- * with `bauablauf-4d` (decision 0054, docs/bauablauf-4d-anschluss.md). The prefix `LVS_` keeps
+ * with `bauablauf-4d` (docs/bauablauf-4d-anschluss.md). The prefix `LVS_` keeps
  * them apart from buildingSMART's `Pset_`; the names are fixed here and nowhere else.
  *
  * | Set | Properties | On |

@@ -68,13 +68,13 @@ export interface PdfOptions {
    */
   cover?: PdfCover;
   /**
-   * Extra document information entries (0042): the Wandler writes its marker
+   * Extra document information entries: the Wandler writes its marker
    * and the LV as a table here, so the PDF is read back without guessing.
-   * Absent = the file is byte-for-byte what it was before this option existed.
+   * Absent = no extra entries; the rest of the file is the same byte for byte.
    */
   info?: Readonly<Record<string, string>>;
   /**
-   * Which kinds enter the sums (0047). Absent: the defaults — Bedarf ohne GP
+   * Which kinds enter the sums. Absent: the defaults — Bedarf ohne GP
    * and Wahl alternativ never, the rest in.
    */
   sumRule?: SumRule;
@@ -141,7 +141,7 @@ function positionLines(
   const lines: { text: string; bold: boolean; size: number }[] = [];
   // The Positionsart as a word above the text („Bedarfsposition ohne GP",
   // „Alternativposition, Gruppe A"). A Grundposition and a Dokument (a text
-  // block, 0047) say nothing.
+  // block) say nothing.
   const kindWord = kindOf(position) === 'dokument' ? '' : positionKindWord(position);
   if (kindWord !== '') lines.push({ text: kindWord, bold: false, size: 8.5 });
   // „Zulage zu 01.0010", „Ausführung wie AB 01.0010" — current OZ, read by key.
@@ -337,7 +337,7 @@ export function buildLvPdf(
 
       // A Hinweistext and a Dokument are words only: no quantity, no price,
       // nothing in a sum. An Ausführungsbeschreibung has an OZ but no quantity
-      // and no price either — „—", never 0 (0047).
+      // and no price either — „—", never 0.
       if (!hasQuantityAndPrice(position)) {
         if (kindOf(position) === 'ausfuehrungsbeschreibung') {
           page.text(quantityX, y, '—', { size: 9, align: 'right' });

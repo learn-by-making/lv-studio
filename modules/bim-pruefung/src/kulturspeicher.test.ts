@@ -6,8 +6,8 @@ import { checkValue } from './check.js';
 import { RULE_SET_FORMAT } from './rule-set.js';
 
 /**
- * Against the demo project another part of v2 writes into
- * beispiele/kulturspeicher-kranhafen/. Skipped while it does not exist.
+ * Against the demo project in beispiele/kulturspeicher-kranhafen/. Skipped
+ * while it does not exist.
  */
 const dir = new URL('../../../beispiele/kulturspeicher-kranhafen/', import.meta.url);
 const files = {

@@ -1,0 +1,11 @@
+﻿Raum-Nr.;Raumbezeichnung;Geschoss;NRF [m²];Umfang [m];LRH [m];Belag Boden;Belag Wand;Belag Decke;Nutzungsart
+0.01;Windfang;EG;8,40;11,80;3,00;Sauberlauf;Anstrich;Akustikdecke;Verkehrsfläche
+0.02;Flur;EG;42,60;38,20;3,00;Linoleum;Anstrich;Akustikdecke;Verkehrsfläche
+0.03;Gruppenraum Füchse;EG;54,20;30,40;3,00;Linoleum;Anstrich;Akustikdecke;Gruppenraum
+0.04;Gruppenraum Igel;EG;52,80;30,00;3,00;Linoleum;Anstrich;Akustikdecke;Gruppenraum
+0.05;Schlafraum;EG;24,60;20,20;3,00;Linoleum;Anstrich;Akustikdecke;Ruheraum
+0.06;Waschraum Kinder;EG;18,40;17,60;2,80;Fliesen;Fliesen;Feuchtraumdecke;Sanitär
+0.07;Personal;EG;16,20;16,40;2,80;Linoleum;Anstrich;Akustikdecke;Aufenthalt
+0.08;Küche;EG;21,00;18,60;2,80;Fliesen;Fliesen;Feuchtraumdecke;Küche
+0.09;Abstellraum;EG;6,30;10,20;2,80;Estrich;Anstrich;Sichtbeton;Lager
+0.10;Büro Leitung;EG;14,40;15,40;2,80;Linoleum;Anstrich;Akustikdecke;Büro

@@ -1,18 +1,17 @@
 /**
  * The source steps the demo loader takes, each one the engine's own path.
  *
- * Moved here from the engine files of the layouts Stapel and Reiter (before the
- * Beta), so a demo is built the same way in every layout. A room list goes through `importSourceFile`, a list through
+ * Kept outside the layouts, so a demo is built the same way in every layout. A room list goes through `importSourceFile`, a list through
  * `loadList`, a model through `readIfc` + `adoptBimRooms` or
  * `adoptElementList`, and every LV comes out of `generateLv` — the one
  * execution path. Door and fixture lists go through `adoptDoorList` /
  * `adoptFixtureList`, a GAEB file through `importGaebFile`, and a block's file
- * through `bausteinDateiLaden` (decision 0029) — the demo has no path of its own.
+ * through `blockFileLoad` — the demo has no path of its own.
  */
 import { detect, pickSheet, readCsv, readXlsx, toTable } from '@lv-studio/import';
 import type { SourceTable } from '@lv-studio/lv-model';
 import { addBlock, connect, emptyWorkflow, type Workflow } from '@lv-studio/workflow';
-import { blockInsertIn, columnsProposal } from './kette.js';
+import { blockInsertIn, columnsProposal, listInsertIn } from './kette.js';
 import { standLoadOf } from './stands.js';
 import type { GaebAs } from './module-actions.js';
 import { useStore } from './store.js';
@@ -71,7 +70,7 @@ export function templateWorkflow(): Workflow {
 /**
  * Clear what the engine holds outside the project before a Spur is filled.
  *
- * `useStapel.oeffneSpur` loads the Spur's project; the list table, the model,
+ * `useStack.openTrack` loads the Spur's project; the list table, the model,
  * the door list and the notes of the Spur left behind would otherwise feed the
  * next Spur's chain. (The same reset both apps do in `resetExtras`.)
  */
@@ -123,6 +122,14 @@ export function sourcesClear(): void {
  * Put a block into the open workflow, wired by `connectionProblem()` only. Returns its id. In the
  * LV track's graph it goes into the Workflow node of its kind, or into `node` (`blockInsertIn`).
  */
+/** The „Liste“ of one Listenart (KA2), put in where it is missing; its instance id. */
+export function listEnsure(listType: string): string {
+  const r = listInsertIn(st().workflow, listType);
+  if (r.workflow !== st().workflow) useStore.setState({ workflow: r.workflow });
+  // The plain id, as `blockFileLoad` keys the files of a block.
+  return r.instanceId;
+}
+
 export function blockEnsure(definition: string, node?: string): string {
   const r = blockInsertIn(st().workflow, definition, node ? { node } : {});
   if (r.workflow !== st().workflow) useStore.setState({ workflow: r.workflow });
@@ -144,7 +151,7 @@ export function positionsNow(): number {
 export async function roomListLoad(source: ExampleSource): Promise<string | null> {
   await st().importSourceFile(asFile(source));
   if (st().rooms.length === 0) return `${source.name}: keine Räume gelesen`;
-  blockEnsure('raumliste');
+  listEnsure('raeume');
   await calculate();
   return null;
 }

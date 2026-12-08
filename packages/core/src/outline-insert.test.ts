@@ -95,6 +95,20 @@ describe('an Untertitel in a Titel with positions', () => {
     expect(m.ok ? '' : m.grund).toBe('Die OZ-Maske hat keine Untertitel-Ebene.');
   });
 
+  it('a Titel that holds Untertitel and positions at once is refused with its reason, never with a key twice', () => {
+    const lv: Lv = {
+      titles: [{ key: '01', name: 'Boden' }, { key: '01.01', name: 'A' }],
+      positions: [pos('a', '1.01.0010', '01'), pos('b', '1.01.01.0010', '01.01')],
+    };
+    for (const from of [undefined, 'a']) {
+      const r = insertSubtitle(lv, '01', 'B', { mask: SUB }, from);
+      expect(r.ok).toBe(false);
+      expect(r.ok ? '' : r.grund).toContain('Titel 01 hat schon Untertitel');
+    }
+    const plan = planOutlineInsert(lv, { kind: 'sub', title: '01', name: 'B' }, { mask: SUB });
+    expect(plan.ok).toBe(false);
+  });
+
   it('a Titel without positions gets the Untertitel at the end of its Untertitel', () => {
     const lv: Lv = { titles: [{ key: '01', name: 'Boden' }, { key: '01.01', name: 'A' }], positions: [pos('a', '1.01.01.0010', '01.01')] };
     const r = insertSubtitle(lv, '01', 'B', { mask: SUB });

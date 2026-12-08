@@ -6,7 +6,7 @@ import { readPlugs } from './plug.js';
 import { workflowKindOf } from './workflow-kinds.js';
 import { emptyWorkflow, innerWorkflow, type Workflow } from './workflow.js';
 
-/** 1b: an empty workflow with a free name, as a Workflow node without a kind. */
+/** An empty workflow with a free name, as a Workflow node without a kind. */
 
 /** A small LV graph: two kind nodes, as a new project has them. */
 function kindGraph(): Workflow {

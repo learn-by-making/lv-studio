@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { loadExample, MISSING_ORDER, NOTICE_ORDER, projectNoticesNow } from '@lv-studio/app-state';
-import { Notices } from '@lv-studio/gemeinsam';
+import { Notices } from '@lv-studio/gemeinsam/dock';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { NOTICES_WORDS } from './strings.js';

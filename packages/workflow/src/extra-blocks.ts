@@ -2,7 +2,7 @@ import type { BlockDefinition } from './catalogue.js';
 
 /**
  * The hook through which catalogue lookups also find blocks that are not in
- * the shipped catalogue — the planner's own blocks (decision 0043).
+ * the shipped catalogue — the planner's own blocks.
  *
  * This package knows nothing about them: the app registers one source
  * (`@lv-studio/eigene-bausteine` via app-state), and `blockById()` asks it

@@ -31,7 +31,7 @@ import { carryManual, type GenerationResult, positionFromProposal } from './merg
 import { setPrice } from './price.js';
 import { migrate } from './project.js';
 
-/** Positionsarten as an AVA knows them: the editing actions (0047, gbn/11). */
+/** Positionsarten as an AVA knows them: the editing actions. */
 
 const AM = '2026-10-22T10:00:00.000Z';
 

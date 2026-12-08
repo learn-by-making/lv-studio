@@ -427,7 +427,7 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
     expect(line(a, '1.02.0020')?.hinweise.join(' ')).toContain('Zuordnung unsicher');
     expect(proposal(a, '1.02.0020', 'Kurztext')?.ausgang).toBe('nurAva');
 
-    // Confirmed once (0064 B): the same file position to the same LV position is then certain.
+    // Confirmed once: the same file position to the same LV position is then certain.
     const key = lv().find((p) => p.oz === '1.02.0020')?.key as string;
     const g: StoredAssignment = { quelle: AVA_ASSIGNMENT_SOURCE, dateiOz: '1.02.0020', dateiKurztext: 'Wartungsklappe 60 × 60 brandschutzgeprüft', positionKey: key, wie: 'ozSchwach', grund: 'gleiche OZ', am: '2026-11-03T10:00:00Z' };
     const b = await caseEntry({ ava, mine: lv(), bestaetigt: [g] });

@@ -1,7 +1,7 @@
 /**
  * ADAPTER — the one place the helper gets its command registry from.
  *
- * Since 0038 this is the real registry of `@lv-studio/befehle`: the same
+ * This is the real registry of `@lv-studio/befehle`: the same
  * commands, guard rails and proposal checks the app uses. The helper's
  * context is `stapelKontext()` over the project as read — every Spur readable,
  * every change refused, the view answering „keine Seite" — and every call goes

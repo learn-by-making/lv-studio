@@ -6,7 +6,7 @@ import { planFiling } from './plan.js';
 import { indexHtml, readmeText } from './rendering.js';
 
 /**
- * A manifest written before the Gewerk-first layout (2026-11-19): its paths record where files lie,
+ * A manifest written in the numbered layout before the Gewerk-first one: its paths record where files lie,
  * so it is read as it is, checked against the folder as it is, and a new filing adds the new paths
  * beside the old ones without moving anything.
  */

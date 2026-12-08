@@ -3,7 +3,6 @@
  *
  * Every result here is a **draft**: the GAEB reader is not validated, and the
  * structure of phases 84 and 86 is an assumption (see
- * decision 0026 in `docs/ENTSCHEIDUNGEN.md` and
  * `docs/open-questions-gaeb.md`). `ENTWURF_HINWEIS` travels with every result
  * so no screen can show the numbers without it.
  */
@@ -13,12 +12,12 @@ import type { Message } from '@lv-studio/wandler';
 
 export type { Message as Meldung };
 
-/** Shown with every result of this package; the name is older than the sentence. */
+/** Shown with every result of this package; the sentence says more than the name. */
 export const DRAFT_HINT = 'Gelesen mit dem eigenen GAEB-Leser; an Dateien aus einem AVA-Programm geprüft, an anderen nicht — Ergebnis prüfen.';
 
 /**
  * The phases a re-import reads. `leseAvaDatei` refuses 83 (no prices); only
- * `leseBearbeitetesLv` (decision 0048) reads an X83 coming back from the AVA
+ * `leseBearbeitetesLv` reads an X83 coming back from the AVA
  * as an LV the AVA has worked on.
  */
 export type ReimportPhase = '82' | '83' | '84' | '86';
@@ -101,12 +100,12 @@ export interface ComparisonLine {
   bieterkommentar: string | null;
   /** Remarks on this row, e.g. a unit that differs or how it was matched. */
   hinweise: string[];
-  /** How a row in both was matched (0064). Absent on rows only in one of them. */
+  /** How a row in both was matched. Absent on rows only in one of them. */
   zuordnung?: RowAssignment;
 }
 
 /**
- * How a file position found its LV position (0064). Same OZ with a like text is certain;
+ * How a file position found its LV position. Same OZ with a like text is certain;
  * a match over the short text, or the same OZ with a rewritten text, is a **proposal** and
  * counts only once the planner confirmed it — confirmations are stored (`GespeicherteZuordnung`)
  * and taken again on the next return of the same file position.
@@ -122,7 +121,7 @@ export interface RowAssignment {
   dateiKurztext: string;
 }
 
-/** A confirmed pair (0064 B): valid as long as OZ and short text of the file position stay the same. */
+/** A confirmed pair: valid as long as OZ and short text of the file position stay the same. */
 export interface StoredAssignment {
   /** Whose file: the bidder's name, or the file name where there is none. */
   quelle: string;

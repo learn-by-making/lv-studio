@@ -2,25 +2,21 @@ import type { BlockDefinition, PortKind } from './catalogue.js';
 import type { Family } from './families.js';
 
 /**
- * Every port kind belongs to one family (0058): a wire carries the data of one family, and
- * between families only an Umwandler leads. Both layouts ask here, so a port has the same family,
- * colour and name in both — Reiter's own table (`FAMILY`) is gone.
+ * Every port kind belongs to one of the ten families: a wire carries the data of one family, and
+ * between families only an Übersetzer leads. Every screen asks here, so a port has the same family,
+ * colour and name everywhere. Every table is one kind, the Liste (`list`, KA2); every PDF and the
+ * register of plans is one kind, the Dokument (`pdf`, KA3); a GAEB file is an LV (`lv`, KA3).
  */
 export const PORT_FAMILY: Readonly<Record<PortKind, Family>> = {
-  rooms: 'ELM',
-  list: 'ELM',
+  list: 'LIS',
   positions: 'POS',
   lv: 'LV',
   text: 'TXT',
   findings: 'BEF',
   prices: 'PRS',
-  costs: 'KOS',
   notes: 'HIN',
-  products: 'PRD',
-  register: 'PLN',
-  model: 'MOD',
+  model: 'BIM',
   pdf: 'PLN',
-  gaeb: 'LV',
   termine: 'TRM',
 };
 
@@ -29,29 +25,24 @@ export function portFamily(kind: PortKind): Family {
   return PORT_FAMILY[kind];
 }
 
-/** The port's own name, as a node shows it: „Räume", „Kosten" … */
+/** The port's own name, as a node shows it: „Liste", „Positionen" … */
 export const PORT_NAME: Readonly<Record<PortKind, string>> = {
-  rooms: 'Räume',
   list: 'Liste',
   positions: 'Positionen',
   lv: 'LV',
   text: 'Text',
   findings: 'Befunde',
   prices: 'Preise',
-  costs: 'Kosten',
   notes: 'Hinweise',
-  products: 'Produkte',
-  register: 'Register',
   model: 'Modell',
-  pdf: 'PDF',
-  gaeb: 'GAEB',
+  pdf: 'Dokument',
   termine: 'Termine',
 };
 
 /**
  * The five colours the Baukasten design draws ports in: Liste, Dokument, IFC, GAEB,
  * PDF. **Display only** — which ports connect is `connectionProblem()`'s decision on the port
- * kinds. Fourteen families would be fourteen colours nobody tells apart, so a family is drawn in
+ * kinds. Ten families would be ten colours nobody tells apart, so a family is drawn in
  * the colour of its data's shape: tables green, LV and positions blue, what people or checks write
  * as documents, the model and the plans in the colours of their files.
  */
@@ -69,19 +60,15 @@ export const PORT_FORMAT_LABEL: Readonly<Record<PortFormat, string>> = {
 
 const FORMAT_OF_FAMILY: Readonly<Record<Family, PortFormat>> = {
   PLN: 'pdf',
-  MOD: 'ifc',
-  ELM: 'liste',
-  REG: 'liste',
-  PRD: 'liste',
+  BIM: 'ifc',
+  LIS: 'liste',
   POS: 'gaeb',
   TXT: 'dokument',
   LV: 'gaeb',
   PRS: 'liste',
-  KOS: 'liste',
   TRM: 'liste',
   HIN: 'dokument',
   BEF: 'liste',
-  WFL: 'liste',
 };
 
 /**
@@ -103,10 +90,10 @@ export function portFormatLabel(kind: PortKind): string {
 }
 
 /**
- * A file a block reads or writes at its edge. With `kind` it is a connectable port (0058): a
+ * A file a block reads or writes at its edge. With `kind` it is a connectable port: a
  * wire of that kind feeds it, and without a wire the block reads the file it holds. Without `kind`
- * it is shown only — no block hands that file on yet. Connectable since C2: the IFC model
- * (`model`); since 0058 4b also PDF (`pdf`) and GAEB files (`gaeb`); since 4g schedules (`termine`).
+ * it is shown only — no block hands that file on yet. Connectable: the IFC model
+ * (`model`), PDF (`pdf`), GAEB files (on `lv`), tables (`list`) and schedules (`termine`).
  */
 export interface FilePort {
   /** What the file is: `IFC`, `X83`, `xlsx/csv`. */

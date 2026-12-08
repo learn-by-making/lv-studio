@@ -161,7 +161,7 @@ export function referenceProductsFromTable(table: ConvertedTable): ReferenceProd
  * Rows of a sheet or CSV → the list. The converter finds the header; the
  * headings this reader knows (`feldVonUeberschrift`) go along as
  * `erwarteteFelder`, so a list of names — text all the way down — does not
- * lose its header to a data row (decision 0017, Nachtrag 21. Oktober).
+ * lose its header to a data row.
  */
 export function referenceProductsFromRows(
   rows: readonly (readonly string[])[],

@@ -35,7 +35,7 @@ import {
   type Workflow,
 } from '@lv-studio/workflow';
 import type { LvWithFills, PriceFill } from './price-fill.js';
-import type { EstimatedPricesPayload } from './runners-module.js';
+import type { EstimatedPricesPayload } from './module-results.js';
 
 export type EstimateState = 'open' | 'confirmed';
 

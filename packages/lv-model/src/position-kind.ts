@@ -12,7 +12,7 @@ import { quantityMissing, netTotal, arithmeticAmount, totalOf } from './position
 import { type Position, type PositionKind, positionKinds } from './schema.js';
 
 /**
- * Reading the Positionsart of a position (gbn/7, widened in gbn/11 — 0047).
+ * Reading the Positionsart of a position.
  *
  * The word is what a printed LV says about the position. Which kinds count
  * towards the total is the sum rule's (`SumRule`, `kind-basis.ts`); how
@@ -325,7 +325,7 @@ export interface SpecialKindGroup {
 
 /**
  * Every live position whose kind an export does not write, grouped by kind
- * in the order of `positionKinds` — the GAEB report lists them (0047).
+ * in the order of `positionKinds` — the GAEB report lists them.
  */
 export function specialKindsByKind(positions: readonly Position[]): SpecialKindGroup[] {
   const out: SpecialKindGroup[] = [];

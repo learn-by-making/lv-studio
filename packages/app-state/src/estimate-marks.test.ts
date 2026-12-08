@@ -13,7 +13,7 @@ import {
   revokePrices,
 } from './estimate-marks.js';
 import { fillNullPrices, mergeLvParts, offersFrom, pricedLvOut } from './price-fill.js';
-import type { EstimatedPricesPayload } from './runners-module.js';
+import type { EstimatedPricesPayload } from './module-results.js';
 
 /** Schätzpreise bestätigen: confirmations on the SCH block, marks in the LV. */
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exampleStack } from './example.js';
-import { MIGRATIONS, migrate, parse, serialize, StackFormatError } from './file.js';
+import { MIGRATIONS, migrate, OLDER_FORMAT_REFUSAL, parse, serialize, StackFormatError } from './file.js';
 import { contentNamesToEnglish, stackNamesToEnglish, stackNamesToGerman } from './format-names.js';
 import { createStack } from './stack.js';
 import { STACK_FORMAT } from './types.js';
@@ -193,36 +193,16 @@ describe('lvprojekt/3: the field names in English (format step)', () => {
   it('the migration /2 → /3 renames every field of the file, and nothing inside a workflow, a content or a tool', () => {
     const step = MIGRATIONS.find((m) => m.from === 'lvprojekt/2');
     expect(step?.migrate(structuredClone(FILE_2))).toEqual(FILE_3);
-    // migrate() goes on to /4 (the Mengen workflow becomes the LV-Erstellung of its Gewerk) and to lvstudio/5.
-    expect(migrate(structuredClone(FILE_2)).format).toBe('lvstudio/5');
+    // migrate() goes on through the table to lvstudio/6, which is older than lvstudio/7: refused (KA2).
+    expect(() => migrate(structuredClone(FILE_2))).toThrow(OLDER_FORMAT_REFUSAL);
   });
 
-  it('an lvprojekt/2 file reads like the same file written as /3; the content comes out under gbn/18', () => {
-    const old = parse(JSON.stringify(FILE_2));
-    expect(old).toEqual(parse(JSON.stringify(FILE_3)));
-    expect(old.format).toBe('lvstudio/5');
-    expect(old.tracks[1]).toMatchObject({ id: 'maler/mengen', phase: 'lv-erstellung', steps: [] });
-    expect(old.tracks[1]?.lastRun).toBeUndefined();
-    expect(old.tracks[1]?.content).toEqual(CONTENT_18);
-    expect(old.tracks[1]?.notes[0]?.by).toBe('a. muster');
-    expect(old.hints?.[1]?.scope).toEqual({ track: 'maler/mengen' });
-    expect(old.moduleMemory?.['maler/mengen']?.flaechen).toMatchObject({ bridges: [] });
-    // Stored words stay German.
-    expect(old.openItems[0]).toMatchObject({ kind: 'frage', done: true });
-    expect(old.tracks[1]?.notes[0]?.kind).toBe('frage');
-  });
-
-  it('an lvprojekt/1 file goes through /2, /3 and /4 to lvstudio/5 and gets the four phases under the new names', () => {
+  it('a file of lvprojekt/1, /2 or /3 is refused with one German sentence, not migrated (KA2)', () => {
     const { phasen: _phases, ...withoutPhases } = FILE_2;
-    const s = parse(JSON.stringify({ ...withoutPhases, format: 'lvprojekt/1' }));
-    expect(s.format).toBe('lvstudio/5');
-    expect(s.phases.map((p) => [p.id, p.order])).toEqual([
-      ['lv-erstellung', 1],
-      ['vergabe', 2],
-      ['bau', 3],
-      ['projekt', 4],
-    ]);
-    expect(s.tracks.map((x) => x.trade)).toEqual([null, 'maler']);
+    expect(() => parse(JSON.stringify({ ...withoutPhases, format: 'lvprojekt/1' }))).toThrow(OLDER_FORMAT_REFUSAL);
+    expect(() => parse(JSON.stringify(FILE_2))).toThrow(OLDER_FORMAT_REFUSAL);
+    expect(() => parse(JSON.stringify(FILE_3))).toThrow(StackFormatError);
+    expect(() => parse(JSON.stringify(FILE_3))).toThrow(OLDER_FORMAT_REFUSAL);
   });
 
   it('a Spur content of gbn/16 or gbn/17 is lifted to gbn/18; an older or a newer one keeps its names', () => {
@@ -240,14 +220,14 @@ describe('lvprojekt/3: the field names in English (format step)', () => {
   });
 
   it('refuses a newer format with a German message, under either name', () => {
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/6' }))).toThrow(StackFormatError);
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/6' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/5/);
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvprojekt/6' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/5/);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/8' }))).toThrow(StackFormatError);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/8' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/7/);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvprojekt/8' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/7/);
   });
 
-  it('the version table ends at lvstudio/5, and the renaming is idempotent and reversible', () => {
-    expect(STACK_FORMAT).toBe('lvstudio/5');
-    expect(MIGRATIONS.at(-1)).toMatchObject({ from: 'lvprojekt/4', to: 'lvstudio/5' });
+  it('the format is lvstudio/7, the version table still ends at lvstudio/6, and the renaming is idempotent and reversible', () => {
+    expect(STACK_FORMAT).toBe('lvstudio/7');
+    expect(MIGRATIONS.at(-1)).toMatchObject({ from: 'lvstudio/5', to: 'lvstudio/6' });
     expect(stackNamesToEnglish(FILE_3)).toEqual(FILE_3);
     expect(stackNamesToEnglish(stackNamesToEnglish(FILE_2))).toEqual(stackNamesToEnglish(FILE_2));
     const { format: _f2, ...german } = FILE_2;
@@ -255,14 +235,51 @@ describe('lvprojekt/3: the field names in English (format step)', () => {
     expect(stackNamesToGerman(english)).toEqual(german);
   });
 
-  it('round trip: the demo stack written as /2 and read back is the stack, and saves as lvstudio/5 again', () => {
+  it('round trip: the demo stack saves as lvstudio/7 and reads back; written as /2 it is refused', () => {
     const s = exampleStack();
     const text = serialize(s);
-    expect(JSON.parse(text).format).toBe('lvstudio/5');
+    expect(JSON.parse(text).format).toBe('lvstudio/7');
+    expect(serialize(parse(text))).toBe(text);
     const asOld = { ...stackNamesToGerman(JSON.parse(text)), format: 'lvprojekt/2' };
     expect(JSON.stringify(asOld)).not.toContain('"tracks"');
-    expect(parse(JSON.stringify(asOld))).toEqual(parse(text));
-    expect(serialize(parse(JSON.stringify(asOld)))).toBe(serialize(parse(text)));
+    expect(() => parse(JSON.stringify(asOld))).toThrow(OLDER_FORMAT_REFUSAL);
+  });
+});
+
+describe('lvstudio/5 → /6: the LV-Erstellung and the old LV kinds back in their phase, the lock of a phase', () => {
+  type Raw = Record<string, unknown>;
+  /**
+   * Lindenhof as lvstudio/5 wrote it: Maler's LV-Erstellung put into the Vergabe, Grundlagen too, and
+   * a Lese-LV of its own (kept beside the LV track by an older file) in the Vergabe.
+   */
+  const file5 = (): Raw & { tracks: Raw[] } => {
+    const raw = JSON.parse(serialize(createStack({ name: 'Lindenhof', template: '2d', trades: ['Bodenbelag', 'Maler'], now: T }))) as Raw & { tracks: Raw[] };
+    const lv = raw.tracks.find((t) => t.id === 'maler/lv-erstellung') as Raw;
+    const ownProof: Raw = { ...lv, id: 'maler/leselv', phase: 'leselv', name: 'Lese-LV', phaseId: 'vergabe' };
+    return {
+      ...raw,
+      format: 'lvstudio/5',
+      tracks: [...raw.tracks.map((t) => (t.id === 'maler/lv-erstellung' || t.id === 'grundlagen' ? { ...t, phaseId: 'vergabe' } : t)), ownProof],
+    };
+  };
+
+  it('the migration drops the phaseId of an LV-Erstellung and of an old LV kind, nothing else; no workflow comes out locked', () => {
+    const before = file5();
+    const step = MIGRATIONS.find((m) => m.from === 'lvstudio/5');
+    const after = step?.migrate(structuredClone(before)) as Raw & { tracks: Raw[] };
+    expect(after.format).toBe('lvstudio/6');
+    const { phaseId: _gone, ...lvWithout } = before.tracks.find((t) => t.id === 'maler/lv-erstellung') as Raw;
+    expect(after.tracks.find((t) => t.id === 'maler/lv-erstellung')).toEqual(lvWithout);
+    const { phaseId: _gone2, ...proofWithout } = before.tracks.find((t) => t.id === 'maler/leselv') as Raw;
+    expect(after.tracks.find((t) => t.id === 'maler/leselv')).toEqual(proofWithout);
+    expect(after.tracks.find((t) => t.id === 'grundlagen')).toEqual(before.tracks.find((t) => t.id === 'grundlagen'));
+    expect(after.tracks.filter((t) => 'phaseLocked' in t)).toEqual([]);
+    expect({ ...after, tracks: null }).toEqual({ ...before, format: 'lvstudio/6', tracks: null });
+  });
+
+  it('a file of lvstudio/5 or /6 does not open: it is refused with one German sentence (KA2)', () => {
+    expect(() => parse(JSON.stringify(file5()))).toThrow(OLDER_FORMAT_REFUSAL);
+    expect(() => parse(JSON.stringify({ ...file5(), format: 'lvstudio/6' }))).toThrow(OLDER_FORMAT_REFUSAL);
   });
 });
 

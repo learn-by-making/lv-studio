@@ -8,7 +8,7 @@ import { dimensionText } from './sonnenhof.js';
  * generator identical). It is the dense counterpart of the small `sonnenhof.ts` excerpt: what an
  * office's CAD export of a ground floor carries, so plan tools are tested against a full sheet.
  *
- * What is on the sheet, after the research note of 03.11.2026 (German Werkplan practice; the
+ * What is on the sheet, after a research note on German Werkplan practice (the
  * norm texts themselves were not read, so details marked „unsicher" there are drawn the common
  * way and explained in the legend instead of claimed):
  * - every EG room of `Raumliste_Sonnenhof.csv` as a rectangle of exactly its listed width and depth

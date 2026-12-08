@@ -1,6 +1,5 @@
 /**
- * The Fahrplan of every Spur, from what the engine and the stack know
- * (decision 0025).
+ * The Fahrplan of every Spur, from what the engine and the stack know.
  *
  * `faktenAusStore()` counts the Mengen and Texte facts of the open workflow;
  * this file adds the facts of the other seven phases — Unterlagen, outputs,
@@ -19,7 +18,7 @@ import {
   isLvTrack,
 } from '@lv-studio/stapel';
 import { type WorkState, type ModuleFacts, moduleFactsFrom } from './work-state.js';
-import { type LvDatesInfo, lvDatesFrom, registerFrom } from './m3/index.js';
+import { type LvDatesInfo, lvDatesFrom, registerFrom } from './areas/index.js';
 import { factsFromStore, projectFrom, sourcesLoaded } from './stack-store.js';
 import type { useStore } from './store.js';
 
@@ -65,8 +64,8 @@ function projectThe(
 }
 
 /**
- * The facts of a Spur: the package's `WorkflowFacts` plus what round 3 adds
- * (0040) — the LV deadlines of the Spur's Gewerk from the project Terminplan.
+ * The facts of a Spur: the package's `WorkflowFacts` plus what the app adds:
+ * the LV deadlines of the Spur's Gewerk from the project Terminplan.
  * A layout shows `lvTermin.text`; without a Terminplan the field is absent.
  */
 export type TrackFacts = WorkflowFacts & { lvDate?: LvDatesInfo };
@@ -108,7 +107,7 @@ export function factsForTrack(
         withoutPrice: 0,
       };
   const project = projectThe(s, track, activeTrack);
-  // Module counts: the open engine's last run, else what the Spur kept (0029).
+  // Module counts: the open engine's last run, else what the Spur kept.
   const saved = (project?.workState as WorkState | undefined)?.moduleFacts ?? {};
   const fromRun = open ? moduleFactsFrom(s.moduleResults) : {};
   const module: ModuleFacts = { ...saved, ...fromRun };
@@ -136,7 +135,7 @@ export function factsForTrack(
         return {
           ...base,
           foundations: {
-            // The Grundlagenregister's current entries once there is one (0040), else the inputs.
+            // The Grundlagenregister's current entries once there is one, else the inputs.
             plans: registerPlans ?? count(inputs, 'plan'),
             roomLists: roomLists,
             costCalculations: count(inputs, 'kosten'),
@@ -169,7 +168,7 @@ export function factsForTrack(
           ...base,
           overarching: {
             positions: positions.length,
-            // Per step once a BE/Gerüst/Stundenlohn block ran (0040); without, the steps stay open.
+            // Per step once a BE/Gerüst/Stundenlohn block ran; without, the steps stay open.
             ...(module.overarchingPer ? { per: module.overarchingPer } : {}),
           },
         };
@@ -274,7 +273,7 @@ export function stepsForTrack(
   const open = activeTrack === undefined || activeTrack === trackId;
   if (!open && (isLvTrack(track) || track.phase === 'texte')) return track.steps;
   const workflow = open ? s.workflow : track.workflow;
-  // The LV deadline (`faktenFuerSpur(…).lvTermin`, 0040) is a fact beside the
+  // The LV deadline (`faktenFuerSpur(…).lvTermin`) is a fact beside the
   // steps, not a step: a deadline is not work, and a step would turn a finished
   // Spur into „zu tun“.
   return stepsFromWorkflow(workflow, factsForTrack(s, stack, trackId, activeTrack), track.phase);

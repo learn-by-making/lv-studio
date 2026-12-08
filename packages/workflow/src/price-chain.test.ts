@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { connectionProblem, type Workflow } from './workflow.js';
 
-// 0058 Nr. 3 (Preisspiegel gibt Preise) und 4d (In Preisdatenbank übernehmen) kamen auf zwei
-// Zweigen; hier, dass sie zusammenpassen.
+// Der Preisspiegel gibt Preise, „In Preisdatenbank übernehmen“ nimmt sie: hier, dass beide
+// zusammenpassen.
 describe('Preisspiegel → In Preisdatenbank übernehmen', () => {
   it('verbindet über Preise (PRS)', () => {
     const wf: Workflow = {

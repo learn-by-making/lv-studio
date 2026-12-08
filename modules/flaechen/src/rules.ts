@@ -195,7 +195,7 @@ export function defaultRules(): RuleSet {
     },
     // Empty on purpose. Whether the skirting interruption is the clear door
     // width or the width plus the frame reveal is an ATV question. Deriving a
-    // value from our own old flat placeholder (1,01 − 0,89 = 0,12) would be
+    // value from our own flat placeholder (1,01 − 0,89 = 0,12) would be
     // circular, so it stays empty: no allowance, clear width only.
     skirtingFrameAllowance: {
       label: 'Zuschlag je Türzarge auf die lichte Breite',

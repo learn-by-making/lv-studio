@@ -1,5 +1,5 @@
 /**
- * The block definition format `lvstudio-baustein/1` (decision 0043).
+ * The block definition format `lvstudio-baustein/1`.
  *
  * An own block is **data, not code**: a header (id, name, author, version,
  * ports) and a pipeline of parts the interpreter knows. Nothing in a
@@ -22,8 +22,12 @@ export const BLOCK_FORMAT_VERSION = 1;
 /** File ending of a shared block. */
 export const BLOCK_ENDING = '.lvbaustein.json';
 
-/** What an own block may read. Everything else arrives through other blocks. */
-export const ALLOWED_INPUTS = ['list', 'rooms'] as const satisfies readonly PortKind[];
+/**
+ * What an own block may read. Everything else arrives through other blocks. Both arrive on the one
+ * `list` wire since KA2: `rooms` is a Liste of Räume, `list` any other Liste (`asBlockDefinition`).
+ * The words stay, because files of `lvstudio-baustein/1` already write them.
+ */
+export const ALLOWED_INPUTS = ['list', 'rooms'] as const;
 /** What an own block may produce. Never `lv`: the LV is written by core's merge. */
 export const ALLOWED_OUTPUTS = [
   'positions',
@@ -207,7 +211,7 @@ export const PART_LABEL: Readonly<Record<PartKind, string>> = {
 export const VISIBILITIES = ['privat', 'team', 'oeffentlich'] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 /**
- * Old names of the levels (before 22.10.), still accepted for one release —
+ * Old names of the levels, still accepted for one release —
  * in a file and on the command line — with a hint: `buero` and `intern`
  * → `team`, `gemeinschaft` → `oeffentlich`. Never written.
  */
@@ -258,7 +262,7 @@ export interface OwnBlock {
   /** `1.0.0`. Same id and a higher version is an update, offered — never silently applied. */
   version: string;
   phase?: BlockPhase;
-  /** Sharing level, licence and tags (0043, „Teilen in drei Stufen"). Absent = privat. */
+  /** Sharing level, licence and tags. Absent = privat. */
   teilen?: Sharing;
   eingaenge: Input[];
   ausgaenge: Output[];

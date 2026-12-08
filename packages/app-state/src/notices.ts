@@ -11,7 +11,7 @@
  *    missing quantity or price is counted from the LV, never again from a module's line about it.
  *
  * Every message is sorted by a field its source set (`role` on a module warning or a finding, see
- * `MessageRole` in `@lv-studio/module-api`; absent: a task, as every warning was before), never by
+ * `MessageRole` in `@lv-studio/module-api`; absent: a task), never by
  * reading the German sentence.
  *
  * Tasks collected — nothing is judged anew:
@@ -24,8 +24,8 @@
  * - „nicht aktuell“ as one notice with the number of blocks;
  * - the project folder: files missing or changed, a refused write.
  *
- * Gone since: checks not applied for an empty threshold (an empty value is not a task) and
- * „same content, not loaded again“ after an import (the message line said it; plain information).
+ * Not collected: checks not applied for an empty threshold (an empty value is not a task) and
+ * „same content, not loaded again“ after an import (the message line says it; plain information).
  *
  * `projectNoticesOf` is pure (everything comes in as arguments); `projectNoticesNow` reads the stores.
  * An empty answer is an answer; nothing here throws.
@@ -43,6 +43,7 @@ import {
 import { hasQuantityAndPrice, type Position, quantityMissing } from '@lv-studio/lv-model';
 import type { PhaseKey } from '@lv-studio/stapel';
 import type { NavTarget } from './navigation.js';
+import { behaviourOf } from './blocks/index.js';
 import { type OpenMarks, openMarks } from './check-marks.js';
 import { type NodeMarks, type NodeWarningItem, type NodeWarningKind, nodeStates, runMarksOf } from './node-state.js';
 import { type LinkedCheck, useProjectFolder } from './project-folder.js';
@@ -140,12 +141,6 @@ const FROM_WARNING: Partial<Record<NodeWarningKind, ProjectNoticeKind>> = {
   befunde: 'befunde',
   checkpoint: 'checkpoint',
 };
-
-/**
- * The blocks that apply the project's rule values (`settings.rules`), by definition. The Mengencheck's
- * thresholds are not here: they have no way to be confirmed, so a task to confirm them could never go.
- */
-const RULE_BLOCKS: ReadonlySet<string> = new Set(['flaechengewerke']);
 
 /** A rule value as the settings keep it: only what this file reads. */
 export interface RuleValueState {
@@ -337,7 +332,7 @@ function collectRules(src: NoticeSources, out: ProjectNotice[]): void {
   if (open === 0) return;
   for (const level of levels(src.workflow)) {
     for (const block of executionOrder(level.workflow) ?? level.workflow.blocks) {
-      if (!RULE_BLOCKS.has(block.definition)) continue;
+      if (behaviourOf(block.definition)?.appliesRuleValues !== true) continue;
       const rid = [...level.path, block.id].join('/');
       out.push({ id: `regeln:${rid}`, kind: 'regeln', text: instanceLabel(block), count: open, target: targetOf(src.place, rid) });
     }

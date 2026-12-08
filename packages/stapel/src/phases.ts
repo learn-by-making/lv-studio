@@ -33,10 +33,10 @@ export const LV_CREATION_PHASE: PhaseDefinition = {
 /**
  * Every workflow kind a file may hold, in the order the Spuren feed each other (data-flow order):
  * the offered ones (`PHASES`) and the seven old LV kinds, which stay readable (a workflow of the
- * old kind that was put into another phase is not merged, P1b) but are no longer offered.
+ * old kind that was put into another phase is not merged) but are not offered.
  *
  * Steps and their order are taken from the Reiter prototype (PHASES array of
- * „lv-studio Reiter.dc.html“, 21 Oct 2026). Labels carry proper German
+ * „lv-studio Reiter.dc.html“). Labels carry proper German
  * capitalisation; an app that shows them in lower case does so itself.
  */
 export const ALL_PHASES: readonly PhaseDefinition[] = [
@@ -107,7 +107,7 @@ export const ALL_PHASES: readonly PhaseDefinition[] = [
     nr: '06',
     label: 'Übergeordnet',
     langLabel: 'Übergeordnete Positionen',
-    // A title inside each Gewerk's LV, not an LV of its own (decided 21 Oct).
+    // A title inside each Gewerk's LV, not an LV of its own.
     scope: 'gewerk',
     steps: [
       { id: 'baustelleneinrichtung', label: 'Baustelleneinrichtung' },
@@ -211,11 +211,38 @@ export function isPhaseKey(value: unknown): value is PhaseKey {
 
 /** The phases a new project starts with . */
 export const DEFAULT_PROCESS_PHASES: readonly ProcessPhase[] = [
-  { id: 'lv-erstellung', name: 'LV-Erstellung', order: 1 },
+  { id: 'lv-erstellung', name: 'Ausschreibung', order: 1 },
   { id: 'vergabe', name: 'Vergabe', order: 2 },
-  { id: 'bau', name: 'Bau', order: 3 },
+  { id: 'bau', name: 'Abrechnung', order: 3 },
   { id: 'projekt', name: 'projektweit', order: 4 },
 ];
+
+/**
+ * The default names before 6 Dec 2026, by phase id: a phase that still carries one of them unchanged
+ * gets today's default name on opening (`renameOldDefaultPhases`). The ids stay.
+ */
+export const OLD_DEFAULT_PHASE_NAMES: Readonly<Record<string, string>> = {
+  'lv-erstellung': 'LV-Erstellung',
+  bau: 'Bau',
+};
+
+/**
+ * The phases with an untouched old default name renamed to today's default (LV-Erstellung →
+ * Ausschreibung, Bau → Abrechnung). A name the planner changed, any other phase and the ids stay as
+ * they are. The same stack comes back when nothing is renamed.
+ */
+export function renameOldDefaultPhases<S extends Pick<ProjectStack, 'phases'>>(stack: S): S {
+  const phases = stack.phases;
+  if (!phases?.some((p) => OLD_DEFAULT_PHASE_NAMES[p.id] === p.name)) return stack;
+  return {
+    ...stack,
+    phases: phases.map((p) => {
+      if (OLD_DEFAULT_PHASE_NAMES[p.id] !== p.name) return p;
+      const now = DEFAULT_PROCESS_PHASES.find((d) => d.id === p.id);
+      return now ? { ...p, name: now.name } : p;
+    }),
+  };
+}
 
 /**
  * Which phase a workflow kind belongs to. The nine kinds of the LV work are LV-Erstellung, Export
@@ -237,11 +264,36 @@ export const PROCESS_PHASE_OF: Readonly<Record<PhaseKey, string>> = {
 };
 
 /**
+ * Whether a workflow kind's phase is fixed by the kind: the LV-Erstellung and every old LV kind that
+ * is part of it (`isOldLvKind`: Lese-LV, Texte, Mengen …, a workflow of its own from an older file)
+ * always belong to the Ausschreibung (`lv-erstellung`); they can be neither moved nor unlocked.
+ */
+export function phaseFixedByKind(phase: PhaseKey): boolean {
+  return phase === 'lv-erstellung' || isOldLvKind(phase);
+}
+
+/**
  * The phase a workflow (Spur) belongs to: the one it was put into (`phaseId`),
- * else the phase of its kind (`PROCESS_PHASE_OF`), as before.
+ * else the phase of its kind (`PROCESS_PHASE_OF`), as before. An LV-Erstellung or a workflow of an
+ * old LV kind is always in its kind's phase (`phaseFixedByKind`): a `phaseId` stored on it (a file
+ * from before `lvstudio/6`) is ignored.
  */
 export function phaseIdOfTrack(track: Pick<Track, 'phase' | 'phaseId'>): string {
+  if (phaseFixedByKind(track.phase)) return PROCESS_PHASE_OF[track.phase];
   return track.phaseId ?? PROCESS_PHASE_OF[track.phase];
+}
+
+/**
+ * Why a workflow's phase is locked: `kind` (the LV-Erstellung and the old LV kinds, always,
+ * `phaseFixedByKind`), `set`
+ * (the planner locked it, `Track.phaseLocked`), or `null` (it can be moved).
+ */
+export type PhaseLock = 'kind' | 'set' | null;
+
+/** The lock of a workflow's phase: the one answer to „may its phase change?“. */
+export function phaseLockOf(track: Pick<Track, 'phase' | 'phaseLocked'>): PhaseLock {
+  if (phaseFixedByKind(track.phase)) return 'kind';
+  return track.phaseLocked === true ? 'set' : null;
 }
 
 type WithPhases = Pick<ProjectStack, 'phases'> & { tracks?: readonly Pick<Track, 'phase' | 'phaseId'>[] };

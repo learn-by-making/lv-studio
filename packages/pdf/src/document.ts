@@ -52,7 +52,7 @@ export class Page {
 
   /**
    * Width and height in points. A4 portrait by default; the table writer
-   * passes them swapped for landscape (additive, 0042).
+   * passes them swapped for landscape.
    */
   constructor(
     readonly number: number,
@@ -147,7 +147,7 @@ export interface DocumentInfo {
   producer: string;
   /**
    * Further entries of the document information dictionary, written as hex
-   * strings of their UTF-8 bytes (0042: the marker and data that let a table
+   * strings of their UTF-8 bytes (the marker and data that let a table
    * PDF be read back without guessing). Keys must be plain PDF names.
    */
   extra?: Readonly<Record<string, string>>;

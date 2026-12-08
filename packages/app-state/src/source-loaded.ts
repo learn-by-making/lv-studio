@@ -102,11 +102,11 @@ export type OpenRun = 'full' | 'sources';
 
 /**
  * Opening a project or switching the Gewerk: opening never
- * changes the LV. Without `pendingSources` the open track is calculated as before (module results are
- * not saved, 0029, and a full run rebuilds the saved LV). With them, only the blocks that read a
+ * changes the LV. Without `pendingSources` the open track is calculated in full (module results are
+ * not saved, and a full run rebuilds the saved LV). With them, only the blocks that read a
  * pending source run (forced, as `sourceLoaded` runs them); every block behind them reads „veraltet“,
  * the main LV too, and the saved LV stays as it is. A pending source nothing reads any more is no
- * reason to keep the LV: then the track is calculated as before.
+ * reason to keep the LV: then the track is calculated in full.
  */
 export async function runOnOpenWith(get: Get, set: SetState): Promise<OpenRun | null> {
   const s = get();

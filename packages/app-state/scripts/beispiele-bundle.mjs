@@ -21,9 +21,9 @@
  *
  * Usage: node packages/app-state/scripts/beispiele-bundle.mjs [<out.ts> …] [--nur ordner1,ordner2]
  * `--nur` limits the bundle to some demo folders (a smaller page): the studio's
- * `build:single` and `build:demo` take only `lindenhof`, the one example the Beta
- * shows. Without an output path it writes the files of all apps that are
- * there (the studio, the frame, and the layouts before the Beta where present).
+ * `build:single` and `build:demo` take only `kita-lerchenbuehl` (KA3), the one example the release
+ * build shows. Without an output path it writes the files of all apps that are
+ * there (the studio, the frame, and the older layouts where present).
  * What is not there is not an error: a missing `beispiele/` or demo folder gives
  * fewer files, and `loadExample` reports a missing file; an example whose folder
  * is not bundled is not offered (`examplesOffered`).
@@ -53,9 +53,6 @@ const outArgs =
         ['frame', 'src/lib/beispiele-daten.gen.ts'],
         ['stapel', 'src/lib/beispiele-daten.gen.ts'],
         ['reiter', 'src/lib/beispiele-daten.gen.ts'],
-        ['tabelle', 'src/lib/beispiele-daten.gen.ts'],
-        ['klassisch', 'src/lib/beispiele-daten.gen.ts'],
-        ['explorer', 'src/lib/beispiele-daten.gen.ts'],
       ]
         // An app that is not in this copy of the repository (the public one has only the studio and the frame) gets nothing.
         .filter(([app]) => existsSync(join(apps, app, 'package.json')))
@@ -71,7 +68,7 @@ for (const dir of folders) {
   const full = join(root, dir);
   if (!(await stat(full)).isDirectory()) continue;
   for (const name of (await readdir(full)).sort()) {
-    // One level of subfolders (the Kranhafen post folder, decision 0040).
+    // One level of subfolders (the Kranhafen post folder).
     if ((await stat(join(full, name))).isDirectory()) {
       for (const sub of (await readdir(join(full, name))).sort()) {
         if (!EXT.test(sub) || /^LIESMICH/i.test(sub)) continue;
@@ -95,7 +92,7 @@ if (!nur || nur.has('sonnenhof')) {
     }
   }
 }
-// The example KG rule file (0054) both layouts offer as „Beispielregeln laden".
+// The example KG rule file both layouts offer as „Beispielregeln laden".
 if (!nur || nur.has('kg-regeln')) {
   const name = 'KG-Regeln_Beispiel_bauablauf-4d.kgregeln.json';
   try {

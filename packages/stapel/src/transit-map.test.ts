@@ -122,9 +122,9 @@ describe('the Fahrplan as a transit map', () => {
 
   it('a branch shows every fork: two sources joining one block stand at depth 0 in two lanes', () => {
     let w = emptyWorkflow('Probe');
-    const a = addBlock(w, 'raumliste');
+    const a = addBlock(w, 'liste', { listType: 'raeume' });
     w = a.workflow;
-    const b = addBlock(w, 'tuerliste');
+    const b = addBlock(w, 'liste', { listType: 'tueren' });
     w = b.workflow;
     const c = addBlock(w, 'flaechengewerke');
     w = c.workflow;

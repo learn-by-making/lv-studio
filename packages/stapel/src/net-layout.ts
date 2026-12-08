@@ -18,7 +18,7 @@ import { stationsOf, type TransitStation } from './transit-map.js';
 import type { NodeState, Track } from './types.js';
 
 /**
- * The Fahrplan of the frame after the draft „Netz fein“: one Workflow — the
+ * The Fahrplan of the frame: one Workflow — the
  * LV-Erstellung with all its Workflow nodes, or any other Spur — drawn as a reduced node graph.
  *
  * - Every LV block (LVZ) is **one long stop**, a capsule standing upright; each line that runs into
@@ -28,23 +28,42 @@ import type { NodeState, Track } from './types.js';
  *   lines run on into the node that takes them. Stops are keyed by their report id (`node/block`).
  * - Sources stand at the left (as late as their consumers allow), steps in between, and what goes out
  *   of a stop without going on (a file written, a check) is a **branch** to its right.
- * - Each piece of track belongs to a **line of one of the 14 families**: the family
+ * - Each piece of track belongs to a **line of one of the 10 families**: the family
  *   of the output it comes from (`PORT_FAMILY`), the same family and colour as the port and the wire
  *   in the Baukasten. Where two lines run into one step, one line runs on: the family of what
  *   that step gives. A line carries the family's three letters on a plaque where it starts.
+ *
+ * - Each stop's **name** stands where the lines cross it least (`labelSide`, `netLabelBox`): above
+ *   the stop, centred, or ending at it, or starting at it, or (not a capsule) below it.
  *
  * Pure: it places, it computes no state. A stop's state is the one its Spur remembers
  * (`stationsOf`); for the open Spur the caller passes what is not current (`runMarksOf().changed`)
  * and what was changed by hand. Rows and columns are grid units; the drawing scales them.
  */
 
-/** A line of the Fahrplan is a family of data: the same 14 as in the Baukasten, no others. */
-export type NetLine = Family;
+/**
+ * The neutral line (KB3): a stop without a family and without wires (IN, OUT, an AI block) rides it.
+ * It claims no family; the Fahrplan draws it grey, and the legend names it.
+ */
+export const NEUTRAL_LINE = 'neutral' as const;
 
-/** The lines a map uses, in the order of `FAMILIES`: what the legend „Linien“ lists, not all 14. */
+/** A line of the Fahrplan is a family of data (the same ten as in the Baukasten) or the neutral line. */
+export type NetLine = Family | typeof NEUTRAL_LINE;
+
+/** Is `line` one of the ten families (and so has letters and a colour)? */
+export function isFamilyLine(line: NetLine): line is Family {
+  return line !== NEUTRAL_LINE;
+}
+
+/**
+ * The lines a map uses, in the order of `FAMILIES`, the neutral line last: what the legend „Linien“
+ * lists, not all ten. The neutral line counts where a stop rides it.
+ */
 export function netLinesOf(map: NetMap): NetLine[] {
   const used = new Set<NetLine>([...map.segments.map((g) => g.line), ...map.stops.filter((s) => s.plaque).map((s) => s.line)]);
-  return FAMILIES.map((f) => f.code).filter((f) => used.has(f));
+  const neutral = map.stops.some((s) => s.line === NEUTRAL_LINE);
+  const lines: NetLine[] = FAMILIES.map((f) => f.code).filter((f) => used.has(f));
+  return neutral ? [...lines, NEUTRAL_LINE] : lines;
 }
 
 /** The shape of a stop: its station group, or the capsule of an LVZ. */
@@ -81,7 +100,18 @@ export interface NetStop {
   frozen: boolean;
   checkpoint: boolean;
   workBlock: boolean;
+  /** Where its name stands (`netLabelBox`): chosen so the lines cross it as little as possible. */
+  labelSide: NetLabelSide;
 }
+
+/**
+ * Where a stop's name stands: above it, `centre`d on it, ending at it (`left`), starting at it
+ * (`right`), or `below` it, centred (never for a capsule, whose file sign stands there).
+ */
+export type NetLabelSide = 'centre' | 'left' | 'right' | 'below';
+
+/** The sides tried for a name, in the order preferred when two cross as few lines. */
+export const NET_LABEL_SIDES: readonly NetLabelSide[] = ['centre', 'right', 'left', 'below'];
 
 export interface NetSegment {
   from: string;
@@ -116,6 +146,99 @@ export const NET_BEND = 0.3;
  * the frame draws it. Only used to keep a turn from running through a name.
  */
 export const NET_CHAR = 7 / 150;
+
+/* A name's box in grid units, as the frame draws it: rows of 38 px, columns of 150 px, type of 13 px. */
+const PX_X = 1 / 150;
+const PX_Y = 1 / 38;
+/** Above the baseline (the type's height) and below it (its descent). */
+const ASCENT = 10 * PX_Y;
+const DESCENT = 3 * PX_Y;
+
+/** The box a stop's name takes on one side, in grid units, with where its text is written. */
+export interface NetLabelBox {
+  x1: number;
+  x2: number;
+  y1: number;
+  y2: number;
+  /** Where the text is written: x (with `anchor`) and its baseline. */
+  textX: number;
+  baseline: number;
+  anchor: 'start' | 'middle' | 'end';
+}
+
+/** How many signs (✎ ⊗ ! ●) follow a stop's name; each takes a space and a character. */
+function signCount(s: Pick<NetStop, 'hand' | 'state' | 'stale' | 'fresh'>): number {
+  return Number(s.hand) + Number(s.state === 'fehler') + Number(s.stale || s.fresh);
+}
+
+/** The box of a stop's name on a side (default: the side chosen for it). */
+export function netLabelBox(
+  s: Pick<NetStop, 'kind' | 'column' | 'row' | 'rowEnd' | 'label' | 'hand' | 'state' | 'stale' | 'fresh' | 'labelSide'>,
+  side: NetLabelSide = s.labelSide,
+): NetLabelBox {
+  const width = (s.label.length + 2 * signCount(s)) * NET_CHAR;
+  const capsule = s.kind === 'kapsel';
+  const baseline = side === 'below' ? (capsule ? s.rowEnd + 36 * PX_Y : s.row + 22 * PX_Y) : s.row - (capsule ? 24 : 12) * PX_Y;
+  const near = 8 * PX_X;
+  const [x1, textX, anchor] =
+    side === 'left'
+      ? ([s.column + near - width, s.column + near, 'end'] as const)
+      : side === 'right'
+        ? ([s.column - near, s.column - near, 'start'] as const)
+        : ([s.column - width / 2, s.column, 'middle'] as const);
+  return { x1, x2: x1 + width, y1: baseline - ASCENT, y2: baseline + DESCENT, textX, baseline, anchor };
+}
+
+/** Whether the piece of track from `p` to `q` (at right angles) runs through a box. */
+function pieceCrosses(p: { x: number; y: number }, q: { x: number; y: number }, b: NetLabelBox): boolean {
+  const [xa, xb] = p.x < q.x ? [p.x, q.x] : [q.x, p.x];
+  const [ya, yb] = p.y < q.y ? [p.y, q.y] : [q.y, p.y];
+  return xa < b.x2 && xb > b.x1 && ya < b.y2 && yb > b.y1;
+}
+
+/** How many pieces of track run through a box. */
+function lineCrossings(segments: readonly NetSegment[], b: NetLabelBox): number {
+  let n = 0;
+  for (const g of segments) for (let i = 1; i < g.points.length; i++) if (pieceCrosses(g.points[i - 1] as { x: number; y: number }, g.points[i] as { x: number; y: number }, b)) n++;
+  return n;
+}
+
+/** How far a stop's shape reaches from its centre, in grid units (a capsule is 10 px wide and spans its rows). */
+const SHAPE = 7 * PX_X;
+
+/** Whether a box covers another stop's shape. */
+function coversStop(b: NetLabelBox, s: NetStop): boolean {
+  const top = s.row - (s.kind === 'kapsel' ? 14 : 7) * PX_Y;
+  const bottom = s.rowEnd + (s.kind === 'kapsel' ? 14 : 7) * PX_Y;
+  return s.column - SHAPE < b.x2 && s.column + SHAPE > b.x1 && top < b.y2 && bottom > b.y1;
+}
+
+const overlaps = (a: NetLabelBox, b: NetLabelBox) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+/**
+ * The side of each stop's name: the one the fewest pieces of track run through, then the one that
+ * covers the fewest other stops and names already placed, then the first of `NET_LABEL_SIDES`. Names
+ * are placed in the stops' order; a capsule's name stays above it.
+ */
+export function placeLabels(stops: readonly NetStop[], segments: readonly NetSegment[]): NetStop[] {
+  const placed: NetLabelBox[] = [];
+  return stops.map((s) => {
+    const sides = NET_LABEL_SIDES.filter((side) => side !== 'below' || s.kind !== 'kapsel');
+    const scores = sides.map((side) => {
+      const b = netLabelBox(s, side);
+      return { side, lines: lineCrossings(segments, b), covered: stops.filter((o) => o !== s && coversStop(b, o)).length + placed.filter((p) => overlaps(p, b)).length };
+    });
+    const best = scores.reduce((a, b) => (b.lines < a.lines || (b.lines === a.lines && b.covered < a.covered) ? b : a));
+    const chosen = { ...s, labelSide: best.side };
+    placed.push(netLabelBox(chosen));
+    return chosen;
+  });
+}
+
+/** How many pieces of track run through the names of a map, as placed: what `placeLabels` keeps low. */
+export function netLabelCrossings(map: Pick<NetMap, 'stops' | 'segments'>): number {
+  return map.stops.reduce((n, s) => n + lineCrossings(map.segments, netLabelBox(s)), 0);
+}
 
 interface Level {
   /** The node id, or `null` for the top level. */
@@ -243,7 +366,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
   const consumers = (id: string) => [...new Set(outs(id).map((e) => e.to))].filter((c) => !branchOf.has(c));
 
   // Columns: as early as the inputs demand, then as late as the consumers allow, so sources stand
-  // next to what they feed (as in the draft); branches one column after their stop.
+  // next to what they feed; branches one column after their stop.
   const asap = new Map<string, number>();
   for (const id of order) {
     if (branchOf.has(id)) continue;
@@ -271,7 +394,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
     );
     if (c[0] !== undefined) parent.set(id, c[0]);
   }
-  /** How many stops hang under a stop: the larger branch of the tree comes first, as in the draft. */
+  /** How many stops hang under a stop: the larger branch of the tree comes first. */
   const size = new Map<string, number>();
   const sizeOf = (id: string, seen: ReadonlySet<string>): number => {
     const known = size.get(id);
@@ -302,7 +425,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
     const last = Math.max(r, ...arrive);
     const capsule = isCapsule(id);
     // Branches go off to the right on rows of their own: off a capsule below its top row when it is
-    // long or its LV runs on (as in the draft), off another stop below its own row when it runs on.
+    // long or its LV runs on, off another stop below its own row when it runs on.
     const runsOn = parent.has(id);
     const bs = branches(id);
     const start = capsule ? (last > r || runsOn ? r + 1 : r) : runsOn ? r + 1 : r;
@@ -369,8 +492,9 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
     const out = outs(id);
     const firstOut = out[0];
     const into = ins(id);
-    // A stop without wires runs on the line of its own family (an LVZ: LV).
-    const line: NetLine = firstOut ? segLine(firstOut) : into[0] ? segLine(into[0]) : capsule ? 'LV' : (classificationOf(st.definition)?.family ?? 'WFL');
+    // A stop without wires runs on the line of its own family (an LVZ: LV); a block without a family
+    // on the neutral line (KB3), which claims no family.
+    const line: NetLine = firstOut ? segLine(firstOut) : into[0] ? segLine(into[0]) : capsule ? 'LV' : (classificationOf(st.definition)?.family ?? NEUTRAL_LINE);
     const plaque = capsule || !firstOut ? null : into.length === 0 ? 'before' : into.some((e) => segLine(e) === line) ? null : 'after';
     const stale = isStale(id);
     const file =
@@ -404,6 +528,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
       frozen: st.frozen,
       checkpoint: st.checkpoint,
       workBlock: st.workBlock,
+      labelSide: 'centre',
     };
   });
   const at = new Map(stops.map((s) => [s.rid, s]));
@@ -422,7 +547,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
     // A capsule is left at the height of what it runs into, and reached at the height a line comes in on.
     const ya = clamp(b.row, a);
     const yb = clamp(ya, b);
-    // A line joins the one it runs into just before the stop (as in the draft); a second way out of a
+    // A line joins the one it runs into just before the stop; a second way out of a
     // stop that hangs elsewhere in the tree turns just after it, clear of the names before the target.
     // Where the names of the stops passed would be crossed, the turn moves to a free place.
     const joins = parent.get(e.from) === e.to || branchOf.get(e.to) === e.from;
@@ -446,7 +571,7 @@ export function netLayout(track: Track, marks: NetMarks = {}): NetMap {
     return [{ from: e.from, to: e.to, kind: e.kind, line: segLine(e), stale: a.stale || a.fresh, points }];
   });
   return {
-    stops,
+    stops: placeLabels(stops, segments),
     segments,
     columns: stops.length === 0 ? 0 : Math.max(...stops.map((s) => s.column)) + 1,
     rows: stops.length === 0 ? 0 : Math.max(...stops.map((s) => s.rowEnd)) + 1,

@@ -531,7 +531,7 @@ export function checkAddOnWithoutBase(positions: readonly Position[]): QualityFi
     const how = isAddOn(p);
     if (!how) continue;
     const identifier = how === 'art' ? 'Positionsart Zulage' : 'Kurztext beginnt mit „Zulage"';
-    // The base set by key (gbn/11, 0047) is the answer when there is one.
+    // The base set by key is the answer when there is one.
     if (how === 'art' && p.addOnTo !== undefined) {
       if (addOnBase(p, all)) continue;
       const gone = positions.find((q) => q.key === p.addOnTo);
@@ -664,10 +664,10 @@ export function checkContingencyAlternative(positions: readonly Position[]): Qua
 }
 
 /**
- * Wahl groups (0047): a group needs exactly one Grundposition. None — the
+ * Wahl groups: a group needs exactly one Grundposition. None — the
  * bidder does not know what the alternatives replace, and the total holds
  * none of them; two — two alternatives are both in the total. A Wahlposition
- * whose role nobody set counts in the total (as before gbn/11) and is
+ * whose role nobody set counts in the total and is
  * reported with its group.
  */
 export function checkAlternativeGroups(positions: readonly Position[]): QualityFinding[] {
@@ -729,7 +729,7 @@ export function checkAlternativeGroups(positions: readonly Position[]): QualityF
   return out;
 }
 
-/** „Ausführung wie AB …" that points to an Ausführungsbeschreibung no longer in the LV (0047). */
+/** „Ausführung wie AB …" that points to an Ausführungsbeschreibung no longer in the LV. */
 export function checkExecutionAs(positions: readonly Position[]): QualityFinding[] {
   const out: QualityFinding[] = [];
   for (const p of live(positions)) {
@@ -759,7 +759,7 @@ export function checkExecutionAs(positions: readonly Position[]): QualityFinding
 
 /**
  * A Bedarfsposition ohne GP is not an error — the finding explains what it
- * means for the total, with the arithmetic amount kept out of it (0047).
+ * means for the total, with the arithmetic amount kept out of it.
  */
 export function checkContingencyWithoutTotal(positions: readonly Position[]): QualityFinding[] {
   const out: QualityFinding[] = [];

@@ -8,9 +8,7 @@ const OWN: BlockDefinition = {
   id: 'eigen:test.liste@1.0.0',
   name: 'Eigene Liste',
   description: 'Test',
-  maturity: 'experimental',
-  available: true,
-  icon: 'puzzle',
+  status: 'ready',
   inputs: ['list'],
   outputs: ['positions'],
 };
@@ -40,12 +38,14 @@ describe('Zusatzkatalog (eigene Bausteine, 0043)', () => {
       blocks: [
         { id: 'e', definition: OWN.id, config: {} },
         { id: 'lv', definition: 'lv', config: {} },
-        { id: 'r', definition: 'raumliste', config: {} },
+        { id: 'r', definition: 'liste', config: {} },
       ],
       connections: [{ from: 'e', to: 'lv', fromPort: 'positions', toPort: 'positions' }],
     };
     expect(connectionProblem(wf, 'e', 'lv')).toBe('Diese Verbindung besteht bereits.');
-    expect(connectionProblem(wf, 'r', 'e')).toContain('liefert Räume');
+    // A Liste fits the own block's input; the LV does not, and the reason says why.
+    expect(connectionProblem(wf, 'r', 'e')).toBeNull();
+    expect(connectionProblem(wf, 'lv', 'e')).toContain('liefert LV');
     const report = await runWorkflow(wf, {
       [OWN.id]: () => ({ positions: [{ titles: [], proposals: [], warnings: [] }] }),
     });

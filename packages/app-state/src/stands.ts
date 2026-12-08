@@ -1,5 +1,5 @@
 /**
- * The Stände of the imported inputs in the app (step 2c of the core rework, gbn/19).
+ * The Stände of the imported inputs in the app (gbn/19).
  *
  * Every import path writes a Stand through `standApply` (room list, door list, fixtures, free list,
  * Mengenfächer, IFC, a block's file); the pure rules are in `@lv-studio/core` (`appendStand`,
@@ -53,10 +53,15 @@ import {
   blockAt,
   blockWithId,
   fnv,
+  filePlugs,
+  holdsOneFile,
+  INPUT_NODE_ID,
   innerWorkflow,
-  SINGLE_FILE_BLOCKS,
+  workflowAtPath,
 } from '@lv-studio/workflow';
 import type { StoreApi } from 'zustand';
+import { behaviourOf } from './blocks/index.js';
+import { listTypeOf } from './liste-read.js';
 import { folderHooks } from './folder-hooks.js';
 import type { BlockFile } from './runners.js';
 import type { StoreState } from './store.js';
@@ -67,23 +72,27 @@ export { compareStands, contentDateFromName, defaultKeyColumns, type StandCompar
 /** The sentence for a file whose checksum equals the active Stand's. */
 export const SAME_CONTENT_TEXT = 'Die Datei ist inhaltlich gleich mit der aktuellen Version.';
 
-/**
- * Which slot a block type reads, as the code has it today (`sourcesLoaded` in stack-store.ts, the
- * runners): the room list, the door list, the fixtures, the IFC model, the free list of „Listen →
- * LV“ and the Mengenfächer's component list. Every other block reads no slot.
- */
-export const SLOT_OF_BLOCK: Readonly<Record<string, SlotSourceKind>> = {
-  raumliste: 'raumliste',
-  tuerliste: 'tuerliste',
-  einbauten: 'einbauten',
-  bim: 'ifc',
-  list2lv: 'liste',
-  mengenfaecher: 'mengenfaecher',
-};
-
 /** The source a block's file is: the block itself when it holds one file, else the file's name in it. */
 export function blockFileSource(definition: string, block: string, fileName: string): SourceRef {
-  return SINGLE_FILE_BLOCKS.has(definition) ? { kind: 'bausteindatei', block } : { kind: 'bausteindatei', block, file: fileName };
+  return holdsOneFile(definition) ? { kind: 'bausteindatei', block } : { kind: 'bausteindatei', block, file: fileName };
+}
+
+const PROJECT_SLOT: Readonly<Partial<Record<string, SlotSourceKind>>> = {
+  raeume: 'raumliste',
+  tueren: 'tuerliste',
+  bauteile: 'einbauten',
+};
+
+/**
+ * The slot of the project a block reads: its behaviour's `slot`, and for a „Liste“ of Räume,
+ * Türen or Bauteile the room list, door list or fixtures it reads while it holds no file
+ * (`fromProject`). So loading such a list through Quellen marks the Liste as one of its readers
+ * and changes its fingerprint, as it did for Raumliste, Türliste and Einbauten. Given whether or not
+ * the Liste holds a file: one that does runs again once more than it needs, never once too few.
+ */
+export function slotOfBlock(block: { definition: string; config?: Record<string, unknown> }): SlotSourceKind | undefined {
+  if (block.definition === 'liste') return PROJECT_SLOT[listTypeOf(block.config ?? {})];
+  return behaviourOf(block.definition)?.slot;
 }
 
 /**
@@ -94,11 +103,23 @@ export function sourcesOfBlock(workflow: Workflow, rid: string, blockFiles: Read
   const block = blockAt(workflow, rid);
   if (!block) return [];
   const out: SourceRef[] = [];
-  const slot = SLOT_OF_BLOCK[block.definition];
+  const slot = slotOfBlock(block);
   if (slot) out.push({ kind: slot });
   for (const f of blockFiles[block.id] ?? []) {
     const ref = blockFileSource(block.definition, block.id, f.name);
     if (!out.some((r) => sameSource(r, ref))) out.push(ref);
+  }
+  // KA3: the files of the Ablage that a plug of IN hands into this block are its sources too.
+  const level = workflowAtPath(workflow, rid.split('/').slice(0, -1));
+  for (const c of level.connections) {
+    if (c.to !== block.id) continue;
+    const input = level.blocks.find((b) => b.id === c.from && b.definition === INPUT_NODE_ID);
+    if (!input) continue;
+    for (const p of filePlugs(input.config)) {
+      if (p.kind !== c.fromPort || (c.plug !== undefined && c.plug !== p.index)) continue;
+      const ref = blockFileSource(INPUT_NODE_ID, input.id, p.file);
+      if (!out.some((r) => sameSource(r, ref))) out.push(ref);
+    }
   }
   return out;
 }
@@ -198,17 +219,17 @@ function sameStamps(a: SlotStamps, b: SlotStamps): boolean {
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 }
 
-/** The pseudo-file's stamp: the active Stand's checksum as before, the data stamp beside it. */
+/** The pseudo-file's stamp: the active Stand's checksum, the data stamp beside it. */
 function pseudoStamp(checksum: string | undefined, data: string | undefined): string | undefined {
   if (data === undefined) return checksum;
   return checksum ? `${checksum}+${data}` : `data:${data}`;
 }
 
-function blocksEverywhere(root: Workflow): { id: string; definition: string }[] {
-  const out: { id: string; definition: string }[] = [];
+function blocksEverywhere(root: Workflow): { id: string; definition: string; config: Record<string, unknown> }[] {
+  const out: { id: string; definition: string; config: Record<string, unknown> }[] = [];
   const walk = (w: Workflow) => {
     for (const b of w.blocks) {
-      out.push({ id: b.id, definition: b.definition });
+      out.push({ id: b.id, definition: b.definition, config: b.config });
       const inside = innerWorkflow(b);
       if (inside) walk(inside);
     }
@@ -228,7 +249,7 @@ const NO_STAMPS: SlotStamps = Object.freeze({});
  * The files each block holds as the fingerprint sees them, by plain block id: the block's own files,
  * a block file stamped with its active Stand's checksum, and for a source block of a slot a pseudo-file
  * `stand:<kind>` stamped with the active Stand's checksum and the slot's data stamp (`slotStampsOf`).
- * A slot with neither adds nothing; with only a checksum the stamp is the checksum, as before.
+ * A slot with neither adds nothing; with only a checksum the stamp is the checksum.
  * The same inputs give the same object (the marks are kept per object).
  */
 export function fingerprintFilesOf(
@@ -251,7 +272,7 @@ export function fingerprintFilesOf(
     });
   }
   for (const b of blocks) {
-    const slot = SLOT_OF_BLOCK[b.definition];
+    const slot = slotOfBlock(b);
     if (!slot) continue;
     const stamp = pseudoStamp(activeStand(stands, { kind: slot })?.checksum || undefined, stamps[slot]);
     if (!stamp) continue;

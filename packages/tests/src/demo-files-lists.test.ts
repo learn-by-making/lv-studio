@@ -466,11 +466,10 @@ describe('Wandliste_Sonnenhof_Rohbau.csv — Mengenfächer', () => {
     expect(byShort('Wandvolumen, KS-Wand 17,5').formula).toContain('0,175 m');
   });
 
-  // Fixed (was a bug): the formwork position groups by the *value* of the
-  // part column, so inner and outer SB2 faces share one position — fine — but
-  // its long text named only the first part column, „Schalqualität innen: SB2".
-  // It now names every part column its rows came from, and each breakdown row
-  // says which face it is.
+  // The formwork position groups by the *value* of the part column, so inner
+  // and outer SB2 faces share one position. Its long text therefore names every
+  // part column its rows came from, not only the first („Schalqualität innen:
+  // SB2"), and each breakdown row says which face it is.
   it('does not call a position that holds outer faces „innen"', () => {
     expect(byShort('Schalung, SB2').longText).toBe(
       'Schalqualität innen / Schalqualität außen: SB2',

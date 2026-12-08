@@ -288,7 +288,7 @@ export function workflowError(w: unknown, where: string): string[] {
 
 /** A workflow from the file, its blocks with settings (`config` defaults to `{}`). */
 function workflowFrom(stored: Record<string, unknown>, substituteName: string): Workflow {
-  // `positionen` and the `arten` of Eingang and Ausgang (before the format step) under today's names.
+  // `positionen` and the `arten` of Eingang and Ausgang (older files) under today's names.
   const w = workflowNamesToEnglish(stored);
   const blocks = (w.blocks as Record<string, unknown>[]).map((b): BlockInstance => {
     const config = isObj(b.config) ? { ...b.config } : {};

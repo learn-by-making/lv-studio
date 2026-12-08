@@ -1,4 +1,4 @@
-/** UI text of the LV-Studio host: the frame's name, the demo note, the note on an old layout's address. Impersonal (0014). */
+/** UI text of the LV-Studio host: the frame's name, the demo note, the note on an old layout's address. Impersonal. */
 export const T = {
   app: 'LV-Studio',
   demo: {

@@ -1,8 +1,8 @@
 /**
- * AVA-Datenaustausch (decision 0046): exchange log, changes since dispatch,
+ * AVA-Datenaustausch: exchange log, changes since dispatch,
  * sync status per position, Prüfliste, AVA profiles, Austausch-Paket and the
  * round-trip self test. Pure; the store actions live in
- * `packages/app-state/src/m5/ava-austausch.ts`.
+ * `packages/app-state/src/ava/ava-exchange.ts`.
  */
 export * from './comparison.js';
 export * from './comparison-protocol.js';

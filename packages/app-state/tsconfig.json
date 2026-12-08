@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rootDir": "src",
     "outDir": "dist",
     "noEmit": false
@@ -77,7 +78,7 @@
       "path": "../wandler"
     },
     {
-      "path": "../wandler/drehscheibe"
+      "path": "../drehscheibe"
     },
     {
       "path": "../rueckimport"

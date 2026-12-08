@@ -1,7 +1,6 @@
 /**
- * Bürohaus Lindenhof after Fassung 2: one Gewerk, Bodenbelag, whose
- * LV-Erstellung shows LV parts, repetition and a gap filler — the sketch of the proposal note
- * „Default-Spuren“, built from the demo files 01 and 08–12 of `beispiele/lindenhof/`.
+ * Bürohaus Lindenhof: one Gewerk, Bodenbelag, whose LV-Erstellung shows LV parts, repetition and
+ * a gap filler, built from the demo files 01 and 08–12 of `beispiele/lindenhof/`.
  *
  * ```
  * Planung auswerten   RAU (01) · TUE (11)
@@ -130,10 +129,18 @@ export function lindenhofWorkflow(id: string): Workflow {
     node(
       'wf-planning',
       'planning',
-      level('Planung auswerten', [block('raumliste', 'raumliste'), block('tuerliste', 'tuerliste'), boundary('ausgang', OUTPUT_NODE_ID, ['rooms', 'list'])], [
-        ['raumliste', 'ausgang', 'rooms'],
-        ['tuerliste', 'ausgang', 'list'],
-      ]),
+      level(
+        'Planung auswerten',
+        [
+          block('liste-raeume', 'liste', 'Raumliste', { listType: 'raeume' }),
+          block('liste-tueren', 'liste', 'Türliste', { listType: 'tueren' }),
+          boundary('ausgang', OUTPUT_NODE_ID, ['list']),
+        ],
+        [
+          ['liste-raeume', 'ausgang', 'list'],
+          ['liste-tueren', 'ausgang', 'list'],
+        ],
+      ),
     ),
     node(
       'wf-positions',
@@ -141,7 +148,6 @@ export function lindenhofWorkflow(id: string): Workflow {
       level(
         'Positionen',
         [
-          block('vorlagenbibliothek', 'vorlagenbibliothek'),
           block('gaeb-tabelle', 'gaeb-tabelle'),
           block('uebernehmen-bewerten', 'uebernehmen-bewerten'),
           block(I.positionList, 'lv', 'Positionsliste'),
@@ -150,7 +156,6 @@ export function lindenhofWorkflow(id: string): Workflow {
         [
           ['gaeb-tabelle', 'uebernehmen-bewerten', 'lv'],
           ['uebernehmen-bewerten', I.positionList, 'positions'],
-          ['vorlagenbibliothek', I.positionList, 'positions'],
           [I.positionList, 'ausgang-2', 'lv'],
         ],
       ),
@@ -161,14 +166,13 @@ export function lindenhofWorkflow(id: string): Workflow {
       level(
         'Mengen',
         [
-          boundary('eingang', INPUT_NODE_ID, ['rooms', 'list', 'lv']),
+          boundary('eingang', INPUT_NODE_ID, ['list', 'lv']),
           block('flaechengewerke', 'flaechengewerke'),
           block('list2lv', 'list2lv'),
           block(I.assign, 'assign-quantities', undefined, { assignments: {}, open: {} }),
           boundary('ausgang-3', OUTPUT_NODE_ID, ['lv', 'positions']),
         ],
         [
-          ['eingang', 'flaechengewerke', 'rooms'],
           ['eingang', 'flaechengewerke', 'list'],
           ['eingang', I.assign, 'lv'],
           ['flaechengewerke', I.assign, 'positions'],
@@ -252,13 +256,12 @@ export function lindenhofWorkflow(id: string): Workflow {
         'Ausgabe',
         [
           boundary('eingang-5', INPUT_NODE_ID, ['lv']),
-          block('tabelle-gaeb', 'tabelle-gaeb', undefined, { format: 'x83' }),
-          block('pdf-schreiben', 'pdf-schreiben'),
+          // GAEB X83 and the Bieter-PDF, as „GAEB schreiben“ and „PDF schreiben“ had them (KA2.4).
+          block('lv-ausgeben', 'lv-ausgeben', undefined, { formats: ['x83', 'bieter'] }),
           block('ava-austausch', 'ava-austausch'),
         ],
         [
-          ['eingang-5', 'tabelle-gaeb', 'lv'],
-          ['eingang-5', 'pdf-schreiben', 'lv'],
+          ['eingang-5', 'lv-ausgeben', 'lv'],
           // Versand to the AVA, Rundreise and Rücklauf of the offers (demo step 8).
           ['eingang-5', 'ava-austausch', 'lv'],
         ],
@@ -266,7 +269,6 @@ export function lindenhofWorkflow(id: string): Workflow {
     ),
   ];
   const top = level('LV-Erstellung', nodes, [
-    ['wf-planning', 'wf-quantities', 'rooms'],
     ['wf-planning', 'wf-quantities', 'list'],
     ['wf-positions', 'wf-quantities', 'lv'],
     ['wf-quantities', 'wf-part-floors', 'lv'],
@@ -336,7 +338,7 @@ export async function exampleLindenhof(h: LindenhofHelp): Promise<string | null>
     const r = await st().adoptDoorList(tableFrom(doors), doors.name, undefined, await standLoadOf(doors.bytes));
     if (!r.ok) h.notLoaded(trade, r.grund);
     else h.loaded(trade, doors.name);
-    // Loading does not run the chain; the example is built as before.
+    // Loading does not run the chain; the example runs it here.
     await st().generateLv();
   }
 
@@ -353,7 +355,8 @@ export async function exampleLindenhof(h: LindenhofHelp): Promise<string | null>
     const r = st().libraryImportGaeb({ name: template.name, inhalt: textFrom(template) }, { trade, tags: ['Büro-Vorlage'] });
     const entries = currentEntries(st().library).filter((e) => e.quelle.datei === template.name);
     if (r.ok && entries.length > 0) {
-      st().setBlockConfig('vorlagenbibliothek', { eintraege: entries.map((e) => e.id) });
+      // KA2.7: the library is in the Eigene Einstellungen; Übernehmen chooses the template from it.
+      st().setBlockConfig('uebernehmen-bewerten', { eintraege: entries.map((e) => e.id) });
       h.loaded(trade, template.name);
     } else h.notLoaded(trade, `${template.name}: ${r.ok ? 'kein Eintrag in der Bibliothek' : r.grund}`);
   }

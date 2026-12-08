@@ -7,7 +7,7 @@ import type { ProjectStack } from './types.js';
 /**
  * Schätzpreise bestätigen in the project file: the confirmations on the SCH block and
  * the kept Schätzpreise of the main LV are optional fields of a block; they go through save and open,
- * and a file without them — every file before 751 — opens as before. No new format (`lvstudio/5`).
+ * and a file without them opens as before. No new format (`lvstudio/5`).
  */
 
 const T = '2026-11-08T09:00:00.000Z';
@@ -38,7 +38,7 @@ describe('Schätzpreise confirmed in the file', () => {
     block.priceConfirmations = CONFIRMED;
     block.estimateFills = KEPT;
     const text = serialize(stack);
-    expect(JSON.parse(text).format).toMatch(/^lvstudio\/5$/);
+    expect(JSON.parse(text).format).toMatch(/^lvstudio\/7$/);
     const opened = innerBlock(parse(text));
     expect(opened.priceConfirmations).toEqual(CONFIRMED);
     expect(opened.estimateFills).toEqual(KEPT);

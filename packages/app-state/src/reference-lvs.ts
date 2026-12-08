@@ -16,7 +16,7 @@ import { importGaeb } from '@lv-studio/gaeb';
 import type { Position, Project } from '@lv-studio/lv-model';
 import { readX84X86AsLv } from '@lv-studio/rueckimport';
 import { fileKind, parse as parseStapel, trackTitle } from '@lv-studio/stapel';
-import { gaebOldHint } from './m3/quality.js';
+import { gaebOldHint } from './areas/quality.js';
 import { idbDelete, idbGet, idbPut, STORE_AUTOSAVE } from './storage/idb.js';
 import type { LvSource } from './zweites-lv.js';
 
@@ -109,7 +109,7 @@ export function referenceLvRead(file: string, text: string): ReferenceRead {
     const x = readX84X86AsLv(text, file);
     const lv = x?.lv ?? importGaeb(text, file);
     // A position the file has no quantity for carries 0 as a placeholder of the model; the mark
-    // says it is missing, so the reference shows „fehlt“ and never a 0 (decision 0023).
+    // says it is missing, so the reference shows „fehlt“ and never a 0.
     const withoutQuantity = new Set(lv.missingQuantity);
     const positions = lv.positions.map((p) => (withoutQuantity.has(p.key) ? { ...p, quantityMissing: true } : p));
     if (lv.positions.length === 0) return { ok: false, grund: `${file}: keine Positionen in der Datei.` };

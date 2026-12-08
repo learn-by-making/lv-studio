@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { serializeProject } from '@lv-studio/core';
 import { emptyProject } from '@lv-studio/lv-model';
-import { addNote, addTrack, fileKind, isProjectFileName, lastRunStates, catchUp, parse, publish, trackById } from '@lv-studio/stapel';
+import { addNote, addTrack, fileKind, isProjectFileName, lastRunStates, catchUp, OLDER_FORMAT_REFUSAL, parse, publish, trackById } from '@lv-studio/stapel';
 import { allBlocks } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStack, trackLastRun, followSteps } from './stack-store.js';
@@ -38,7 +38,7 @@ describe('useStapel', () => {
       'wf-prices',
       'wf-output',
     ]);
-    expect(allBlocks(engine().workflow).map((f) => f.block.definition)).toEqual(expect.arrayContaining(['raumliste', 'tuerliste', 'flaechengewerke', 'lv']));
+    expect(allBlocks(engine().workflow).map((f) => f.block.definition)).toEqual(expect.arrayContaining(['liste', 'flaechengewerke', 'lv']));
     expect(engine().project?.name).toBe('Bürohaus Lindenhof');
   });
 
@@ -57,7 +57,7 @@ describe('useStapel', () => {
     expect(st().openTrack('bodenbelag/lv-erstellung')).toBe(true);
     expect(engine().project?.positions.map((p) => p.key)).toEqual([key]);
     expect(engine().project?.info.bauherr).toBe('Lindenhof Grundstücks GmbH');
-    // The project comes back as it was; its working state is now folded in (gbn/7).
+    // The project comes back as it was; its working state is folded in (gbn/7).
     const { workState, ...back } = JSON.parse(serializeProject(engine().project!));
     const { workState: _leer, ...then } = JSON.parse(before);
     expect(back).toEqual(then);
@@ -72,6 +72,18 @@ describe('useStapel', () => {
     const s = st().stack!;
     expect(trackById(s, 'grundlagen').content).toBeUndefined();
     expect(trackById(s, 'maler/lv-erstellung').content).toBeUndefined();
+  });
+
+  it('a switch of the Spur is no save: unsaved work stays unsaved, a clean project stays clean', () => {
+    st().newProject('2d', 'Lindenhof', ['Bodenbelag', 'Maler']);
+    expect(engine().dirty).toBe(false);
+    st().openTrack('maler/lv-erstellung');
+    expect(engine().dirty).toBe(false);
+    engine().addManualPosition();
+    expect(engine().dirty).toBe(true);
+    st().openTrack('bodenbelag/lv-erstellung');
+    expect(engine().dirty).toBe(true);
+    expect(engine().saved).toBe(false);
   });
 
   it('the workflow edited in the Baukasten travels with its Spur', () => {
@@ -95,21 +107,21 @@ describe('useStapel', () => {
     expect(engine().project?.positions).toHaveLength(1);
   });
 
-  it('saves lvstudio/5; a file of lvprojekt/4 (a .lvprojekt) opens and saves as lvstudio/5', () => {
+  it('saves lvstudio/7; a file of lvprojekt/4 (a .lvprojekt) is refused with the German reason (KA2)', () => {
     st().newProject('2d', 'Lindenhof', ['Maler']);
     const text = st().saveStack();
-    expect(JSON.parse(text).format).toBe('lvstudio/5');
+    expect(JSON.parse(text).format).toBe('lvstudio/7');
     expect(isProjectFileName('Lindenhof.lvstudio')).toBe(true);
     expect(isProjectFileName('Lindenhof.LVPROJEKT')).toBe(true);
     expect(isProjectFileName('Lindenhof.gbn')).toBe(false);
     const old = JSON.stringify({ ...JSON.parse(text), format: 'lvprojekt/4' });
     expect(fileKind(old)).toBe('lvstudio');
     engine().newProject();
-    expect(st().loadStack(old, 'Lindenhof.lvprojekt').ok).toBe(true);
-    expect(JSON.parse(st().saveStack()).format).toBe('lvstudio/5');
+    expect(st().loadStack(old, 'Lindenhof.lvprojekt').ok).toBe(false);
+    expect(st().message).toContain(OLDER_FORMAT_REFUSAL);
   });
 
-  it('a Spur content of gbn/18 inside lvstudio/5 is lifted to the current gbn version on opening: Stand 1 of its room list, saved so', () => {
+  it('a Spur content of gbn/18 inside lvstudio/7 is lifted to the current gbn version on opening: Stand 1 of its room list, saved so', () => {
     st().newProject('2d', 'Lindenhof', ['Maler']);
     engine().addManualPosition();
     const saved = JSON.parse(st().saveStack()) as { tracks: { id: string; content?: Record<string, unknown> }[] };
@@ -135,7 +147,7 @@ describe('useStapel', () => {
     expect(trackById(parse(st().saveStack()), 'maler/lv-erstellung').content).toMatchObject({ schemaVersion: 'gbn/18' });
     engine().addManualPosition();
     const again = parse(st().saveStack());
-    expect(again.format).toBe('lvstudio/5');
+    expect(again.format).toBe('lvstudio/7');
     expect(trackById(again, 'maler/lv-erstellung').content).toMatchObject({ schemaVersion: 'gbn/22', stands: project?.stands });
   });
 
@@ -245,7 +257,7 @@ describe('useStapel', () => {
     expect(st().stack?.phases[0]?.name).toBe('Vorplanung');
     expect(st().phaseCreate('vergabe')).toBeNull();
     expect(st().message).toBe('Eine Phase „Vergabe“ gibt es schon.');
-    expect(st().phaseRemove('lv-erstellung')).toMatch(/^„LV-Erstellung“ enthält \d+ Workflows?: /);
+    expect(st().phaseRemove('lv-erstellung')).toMatch(/^„Ausschreibung“ enthält \d+ Workflows?: /);
     expect(st().phaseRemove('planung')).toBeNull();
     expect(st().message).toBeNull();
     expect(st().stack?.log.length).toBe(n + 4);
@@ -254,12 +266,21 @@ describe('useStapel', () => {
   it('puts a workflow into another phase; that phase then cannot be removed', () => {
     st().newProject('2d', 'Bürohaus Lindenhof', ['Bodenbelag']);
     st().phaseCreate('Kostenschätzung');
-    expect(st().workflowPhaseSet('bodenbelag/lv-erstellung', 'gibt-es-nicht')).toBe('Diese Phase ist nicht im Projekt.');
+    expect(st().workflowPhaseSet('grundlagen', 'gibt-es-nicht')).toBe('Diese Phase ist nicht im Projekt.');
     expect(st().message).toBe('Diese Phase ist nicht im Projekt.');
-    expect(st().workflowPhaseSet('bodenbelag/lv-erstellung', 'kostenschaetzung')).toBeNull();
-    expect(st().stack?.tracks.find((s) => s.id === 'bodenbelag/lv-erstellung')?.phaseId).toBe('kostenschaetzung');
-    expect(st().stack?.log.at(-1)?.what).toBe('Workflow „Bodenbelag · LV-Erstellung“ der Phase „Kostenschätzung“ zugeordnet (vorher „LV-Erstellung“)');
+    // The LV-Erstellung belongs to the Ausschreibung always: refused, said.
+    expect(st().workflowPhaseSet('bodenbelag/lv-erstellung', 'kostenschaetzung')).toBe('„Bodenbelag · LV-Erstellung“ ist eine LV-Erstellung und gehört immer zur Phase „Ausschreibung“.');
+    expect(st().workflowPhaseSet('grundlagen', 'kostenschaetzung')).toBeNull();
+    expect(st().stack?.tracks.find((s) => s.id === 'grundlagen')?.phaseId).toBe('kostenschaetzung');
+    expect(st().stack?.log.at(-1)?.what).toBe('Workflow „Grundlagen“ der Phase „Kostenschätzung“ zugeordnet (vorher „projektweit“)');
     expect(st().phaseRemove('kostenschaetzung')).toMatch(/^„Kostenschätzung“ enthält 1 Workflow: /);
+    // Locked, it stays where it is until unlocked.
+    expect(st().workflowPhaseLockSet('grundlagen', true)).toBeNull();
+    expect(st().stack?.tracks.find((s) => s.id === 'grundlagen')?.phaseLocked).toBe(true);
+    expect(st().workflowPhaseSet('grundlagen', 'projekt')).toBe('Die Phase von „Grundlagen“ ist gesperrt. Zum Ändern zuerst entsperren.');
+    expect(st().workflowPhaseLockSet('bodenbelag/lv-erstellung', false)).toMatch(/gehört immer zur Phase „Ausschreibung“/);
+    expect(st().workflowPhaseLockSet('grundlagen', false)).toBeNull();
+    expect(st().workflowPhaseSet('grundlagen', 'projekt')).toBeNull();
   });
 });
 
@@ -288,11 +309,10 @@ describe('openTrack with a node path', () => {
     await engine().generateLv();
     stop();
     const nodes = st().stack?.tracks.find((t) => t.id === lv)?.lastRun?.nodes ?? {};
-    expect(Object.keys(nodes)).toContain('wf-planning/raumliste');
+    expect(Object.keys(nodes)).toContain('wf-planning/liste-raeume');
     expect(nodes['wf-positions']?.state).not.toBe('fehler');
-    // Eigene Regeln and Bauteilvorgaben hold settings, they have no ports and nothing to run
-    expect(nodes['wf-positions/eigene-regeln']?.state).not.toBe('fehler');
-    expect(nodes['wf-positions/bauteilvorgaben']?.state).not.toBe('fehler');
+    // KA2.7: Eigene Regeln and Bauteilvorgaben are Eigene Einstellungen, no blocks of a new project.
+    expect(Object.keys(nodes).filter((k) => /\/(eigene-regeln|bauteilvorgaben|vorlagenbibliothek)$/.test(k))).toEqual([]);
   });
 });
 

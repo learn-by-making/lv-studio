@@ -1,5 +1,5 @@
 /**
- * AVA-Datenaustausch (decision 0046): what went to which AVA program, what came
+ * AVA-Datenaustausch: what went to which AVA program, what came
  * back, and where each position stands between the two.
  *
  * Everything here is about *this app's* side of the exchange. Nothing in this
@@ -129,15 +129,14 @@ export interface LvVersion {
   quelle: 'lv' | 'datei';
 }
 
-/* ------------------------------------------------- full content (0048) */
+/* -------------------------------------------------------- full content */
 
 /** Format marker of the full content of an exchanged LV (the base of the three-way comparison). */
 export const CONTENT_FORMAT = 'lvstudio-ava-inhalt/1' as const;
 
 /**
  * One position as it was sent (or as a returned file had it) — everything the
- * three-way comparison needs, texts in full. Decision 0048 reverses 0046 §2
- * („no copy of every text per dispatch“): without the texts the planner
+ * three-way comparison needs, texts in full: without the texts the planner
  * cannot see *what* the AVA changed, only *that* it did.
  */
 export interface ContentPosition {
@@ -147,7 +146,7 @@ export interface ContentPosition {
   /** Title part of the OZ. */
   titel: string;
   /**
-   * Positionsart as a plain string (the kinds are being widened, 0047);
+   * Positionsart as a plain string (the kinds are being widened);
    * `null` = not known — our GAEB reader reads no kind from a file.
    */
   art: string | null;
@@ -174,7 +173,7 @@ export interface LvContent {
   positionen: ContentPosition[];
 }
 
-/** Which side's value is pre-selected in a conflict (0048). Nothing is applied without the planner. */
+/** Which side's value is pre-selected in a conflict. Nothing is applied without the planner. */
 export type LeadingSystem = 'lvstudio' | 'ava' | 'nachVersand';
 export const LEADING_SYSTEMS = [
   'lvstudio',
@@ -273,21 +272,21 @@ export interface ExchangeProcess {
   /** Recorded after the fact (the file was sent before or outside this module). */
   nachgetragen?: boolean;
   /**
-   * The full content (0048): for `aus` the LV as sent, for an `ein` read as
-   * „bearbeitetes LV“ the file as read. Absent on records made before 0048 —
+   * The full content: for `aus` the LV as sent, for an `ein` read as
+   * „bearbeitetes LV“ the file as read. Absent on older records —
    * those allow only the fingerprint (`lvFassung`) as the base.
    */
   inhalt?: LvContent;
   /** For `ein`: read as an LV the AVA worked on (three-way comparison), not as a price return. */
   bearbeitet?: boolean;
   /**
-   * The sentence of its direction (`gaebNoteFor`): `aus` the written file, `ein` the reader (290,
-   * 776). A record from before holds the older sentence; the CSV asks `gaebNoteFor` again.
+   * The sentence of its direction (`gaebNoteFor`): `aus` the written file, `ein` the reader.
+   * An older record holds an older sentence; the CSV asks `gaebNoteFor` again.
    */
   hinweis: string;
 }
 
-/** The GAEB sentence of a dispatch (`aus`, the exporter) or of a return (`ein`, the reader), 290/776. */
+/** The GAEB sentence of a dispatch (`aus`, the exporter) or of a return (`ein`, the reader). */
 export function gaebNoteFor(direction: AvaDirection): string {
   return direction === 'aus' ? VIEWER_HINT : DRAFT_HINT;
 }
@@ -310,7 +309,7 @@ export interface ApplicationNote {
   angewendet: number;
   konflikte: number;
   text: string;
-  /** Per field what the planner decided in a three-way comparison (0048). */
+  /** Per field what the planner decided in a three-way comparison. */
   entscheidungen?: FieldDecision[];
 }
 
@@ -328,7 +327,7 @@ export interface FieldDecision {
 export interface AvaSettings {
   /** The Prüfliste stops a dispatch while a point is „auffällig“ — only when the planner wants it. */
   prueflisteBlockiert: boolean;
-  /** Which system leads in a conflict (pre-selection only, 0048). Absent = `nachVersand`. */
+  /** Which system leads in a conflict (pre-selection only). Absent = `nachVersand`. */
   fuehrend?: LeadingSystem;
 }
 

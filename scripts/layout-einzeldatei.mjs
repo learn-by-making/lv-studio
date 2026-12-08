@@ -1,11 +1,10 @@
 /**
- * Ein schlankes Layout (Tabelle, Klassisch — C½ Schritt 11) als eine HTML-Datei für die
- * Entwicklung: Vite legt alles als data-URI hinein, dieses Skript faltet Stil und Skript in die
- * Seite und bricht ab, wenn die Seite eine äußere Adresse enthielte. Ausgeliefert wird nur
- * `apps/studio/dist-single/lv-studio.html`; diese Dateien sind zum Ansehen eines Layouts allein.
+ * A tool app (PDF-Werkzeug, Wandler) as one HTML file: Vite puts everything in as data URIs,
+ * this script folds style and script into the page and stops if the page would contain an
+ * external address.
  *
- * Aufruf aus `apps/<layout>/scripts/build-single.mjs`:
- *   await einzeldatei({ appRoot, datei: 'lv-studio-tabelle.html' });
+ * Called from `apps/<app>/scripts/build-single.mjs`:
+ *   await einzeldatei({ appRoot, datei: 'lv-studio-pdf.html' });
  */
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

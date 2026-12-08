@@ -8,7 +8,10 @@
  * „Fußbodenaufbau" becomes `Fussbodenaufbau`, not `Fubodenaufbau`.
  */
 
-/** Longest relative path below the project folder (see decision 0016). */
+/**
+ * Longest relative path below the project folder: it leaves about 110 of Windows' 260 characters
+ * for the server share and the project folder.
+ */
 export const MAX_RELATIVE_PATH = 150;
 /** Longest single folder or file name. */
 export const MAX_SEGMENT = 60;

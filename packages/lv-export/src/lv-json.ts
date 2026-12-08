@@ -128,7 +128,7 @@ function quantityRows(p: Project['positions'][number]): LvJsonQuantityRow[] {
   }));
 }
 
-/** The Abrechnung's Auftrags-LV of a Spur (0056), read defensively from the Arbeitsstand. */
+/** The Abrechnung's Auftrags-LV of a Spur, read defensively from the Arbeitsstand. */
 interface ConstructionContract {
   auftragnehmer: string;
   datum: string | null;
@@ -161,7 +161,7 @@ export function lvJson(source: ExportSource, options: LvJsonOptions = {}): LvJso
     const { projekt: project } = e;
     const lvHints: string[] = [];
     const titleName = new Map(project.titles.map((t) => [t.key, t.name]));
-    // The same resolution the app uses (`kgJePosition`, 0054): planner entries only.
+    // The same resolution the app uses (`kgJePosition`): planner entries only.
     const kg = new Map(
       Object.entries(
         costGroupPerPosition(project.positions, project.titles, e.lvName, costAssignmentOf(project)),
@@ -171,7 +171,7 @@ export function lvJson(source: ExportSource, options: LvJsonOptions = {}): LvJso
       ]),
     );
     const withoutPrice: string[] = [];
-    // Without price files the Abrechnung's Auftrags-LV is the award (0056): the bidder chosen from
+    // Without price files the Abrechnung's Auftrags-LV is the award: the bidder chosen from
     // the Preisspiegel (an X84) or an X86. Price files given on the command line win.
     const agreement = contractOf(project);
     const contractUnitPrice = new Map((agreement?.positionen ?? []).map((x) => [x.oz, x.ep]));

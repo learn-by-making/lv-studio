@@ -1,7 +1,7 @@
 /**
  * The MCP server, transport-agnostic: one line in, zero or one line out.
  *
- * Dual-era (decision 0039):
+ * Dual-era:
  * - **modern, 2026-07-28** — every request carries `_meta` with
  *   `io.modelcontextprotocol/protocolVersion` and `…/clientCapabilities`; no
  *   handshake; `server/discover`; results carry `resultType: "complete"` and

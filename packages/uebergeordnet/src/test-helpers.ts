@@ -1,6 +1,6 @@
 /**
  * Test helpers: the demo files. Not exported from the package index; the
- * package itself takes plain rows and never reads a Bauzeitenplan (0034).
+ * package itself takes plain rows and never reads a Bauzeitenplan.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ export const WEIDENGRUND_BZP_2 =
 /**
  * Demo Bauzeitenplan → plain rows by the headings Gewerk / Beginn / Ende.
  * (termine's leseBauzeitenplan maps the first synonym column, which in the
- * Kranhafen plan is „Vorgang“, not „Gewerk“ — reported in 0034.)
+ * Kranhafen plan is „Vorgang“, not „Gewerk“.)
  */
 export function demoProcesses(file: string): Process[] {
   const sheet = readXlsx(new Uint8Array(readFileSync(join(EXAMPLES, file)))).sheets[0];

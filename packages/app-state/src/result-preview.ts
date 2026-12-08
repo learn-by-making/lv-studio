@@ -52,6 +52,29 @@ export type Preview =
   | { kind: 'lv'; name: string; titles: PreviewTitle[]; positions: PreviewPosition[]; more: number }
   | { kind: 'none'; reason: string };
 
+/**
+ * A search in a preview: the rows of a table, the lines of a text that hold `query` (case ignored, in
+ * German; an umlaut is taken as typed), with the number of hits and where each kept row or line stood
+ * (`at`, counted from 0 in the preview), so a sheet keeps its row numbers and a text its line numbers.
+ * Only what the preview shows is searched (not the rest of the file, `more`). Null for a kind that has
+ * no such search (a PDF, an LV, nothing to show) and for an empty query: the preview stays as it is.
+ */
+export function searchPreview(preview: Preview, query: string): { preview: Preview; hits: number; at: number[] } | null {
+  const q = query.trim().toLocaleLowerCase('de');
+  if (q === '') return null;
+  const holds = (text: string) => text.toLocaleLowerCase('de').includes(q);
+  if (preview.kind === 'table') {
+    const at = preview.rows.flatMap((r, i) => (r.some(holds) ? [i] : []));
+    return { preview: { ...preview, rows: at.map((i) => preview.rows[i] as string[]) }, hits: at.length, at };
+  }
+  if (preview.kind === 'text') {
+    const lines = preview.text.split('\n');
+    const at = lines.flatMap((l, i) => (holds(l) ? [i] : []));
+    return { preview: { ...preview, text: at.map((i) => lines[i]).join('\n') }, hits: at.length, at };
+  }
+  return null;
+}
+
 function tablePreview(header: string[], rows: string[][]): Preview {
   return { kind: 'table', header, rows: rows.slice(0, PREVIEW_MAX_ROWS), more: Math.max(0, rows.length - PREVIEW_MAX_ROWS) };
 }

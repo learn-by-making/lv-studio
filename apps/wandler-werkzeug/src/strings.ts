@@ -1,4 +1,4 @@
-/** Die Wörter des eigenständigen Wandlers. Unpersönlich (0014). */
+/** Die Wörter des eigenständigen Wandlers. Unpersönlich. */
 export const T = {
   name: 'LV-Studio Wandler',
   zeile: 'Excel, CSV, PDF, Word, GAEB, IFC umwandeln — offline, nichts verlässt den Rechner.',

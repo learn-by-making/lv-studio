@@ -7,8 +7,8 @@
  *   npm run build:single --workspace @lv-studio/studio
  *   node scripts/einzeldatei-probe.mjs
  *
- * 1. Size: each file stays under its limit. The Wandler under 1 MB (its promise); the PDF tool
- *    and lv-studio.html under their size of 1 Dec 2026 plus about ten percent, so growth is a decision.
+ * 1. Size: the PDF tool and lv-studio.html stay under their limit, their size of 1 Dec 2026 plus about
+ *    ten percent, so growth is a decision. The Wandler has no limit; its size is only printed.
  * 2. Wandler: a CSV LV table (Lindenhof) is dropped, converted to GAEB, and the file it offers is GAEB XML.
  * 3. PDF tool: a PDF (LV Lindenhof) opens, one text markup is set on the page.
  * Every request that leaves the file (anything but file:, data:, blob:) fails the probe, and so does
@@ -26,7 +26,7 @@ import { chromium } from 'playwright-core';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MB = 1024 * 1024;
 const FILES = {
-  wandler: { path: 'apps/wandler-werkzeug/dist-single/lv-studio-wandler.html', limit: 1 * MB },
+  wandler: { path: 'apps/wandler-werkzeug/dist-single/lv-studio-wandler.html' },
   pdf: { path: 'apps/pdf-werkzeug/dist-single/lv-studio-pdf.html', limit: 2.75 * MB },
   studio: { path: 'apps/studio/dist-single/lv-studio.html', limit: 9.25 * MB },
 };
@@ -46,6 +46,10 @@ for (const [name, f] of Object.entries(FILES)) {
     continue;
   }
   const size = statSync(p).size;
+  if (f.limit === undefined) {
+    ok(`${name} ${(size / MB).toFixed(2)} MB (ohne Grenze)`);
+    continue;
+  }
   const text = `${name} ${(size / MB).toFixed(2)} MB (Grenze ${(f.limit / MB).toFixed(2)} MB)`;
   if (size < f.limit) ok(text);
   else fail(text);

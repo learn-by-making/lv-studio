@@ -196,8 +196,8 @@ describe('stapelFuer', () => {
 describe('phases over the workflows (0058)', () => {
   it('the matrix columns run in four phases, project-wide at both ends; the Reiter mark where a phase starts', () => {
     const s = lindenhof();
-    expect(phaseGroups(s).map((g) => `${g.name} ${g.columns}`)).toEqual(['projektweit 1', 'LV-Erstellung 1', 'Vergabe 1', 'Bau 1', 'projektweit 1']);
-    expect(matrix(s).columns.find((c) => c.phase === 'bau')?.processPhase).toBe('Bau');
+    expect(phaseGroups(s).map((g) => `${g.name} ${g.columns}`)).toEqual(['projektweit 1', 'Ausschreibung 1', 'Vergabe 1', 'Abrechnung 1', 'projektweit 1']);
+    expect(matrix(s).columns.find((c) => c.phase === 'bau')?.processPhase).toBe('Abrechnung');
     const r = switches(s, null, 'maler').tabs;
     expect(r.filter((t) => t.groupStart).map((t) => t.phase)).toEqual(['lv-erstellung', 'vergabe', 'bau', 'offen']);
     expect(r[0]?.processPhase).toBe('projektweit');
@@ -335,7 +335,7 @@ describe('beispielStapel', () => {
     expect(trackState(s, 'maler/lv-erstellung')).toBe('fehlt');
     // No Vergabe reads the LV yet: a missing source holds nobody up.
     expect(taskGroups(s).map((g) => g.group)).toEqual(['nachziehen', 'offen']);
-    // The Gewerk's other workflows are nodes in its LV-Erstellung now: no other Spur has open work.
+    // The Gewerk's other workflows are nodes in its LV-Erstellung: no other Spur has open work.
     expect(switches(s, 'bodenbelag/lv-erstellung').othersOpen).toBe(false);
   });
 });

@@ -7,7 +7,7 @@
  * engine (`schritteAusStore`), and a Gewerk whose files are not in the demo
  * keeps an empty Spur that the Bericht names, with the reason.
  *
- * Shared by both apps (decision 0025). The files come in as a map
+ * Shared by both apps. The files come in as a map
  * `ordner/datei` → bytes; an app bundles them with
  * `packages/app-state/scripts/beispiele-bundle.mjs` and decodes the bundle with
  * `beispielDateienAusBase64`. A string value is taken as the file's text.
@@ -34,10 +34,12 @@ import {
 } from '@lv-studio/workflow';
 import {
   type ExampleSource,
+  asFile,
   blockEnsure,
   fixturesLoad,
   gaebLoad,
   inBlock,
+  listEnsure,
   listLoad,
   modelRoomsLoad,
   modelDoorsLoad,
@@ -48,6 +50,7 @@ import {
   doorListLoad,
   rowsFrom,
 } from './examples-sources.js';
+import { inOfBlock } from './ablage.js';
 import { exampleLindenhof, LINDENHOF_PROJECT_INFO } from './example-lindenhof.js';
 import { base64ToBytes } from './kette.js';
 import {
@@ -59,14 +62,15 @@ import {
   exampleKranhafenPost,
   exampleNordtorQuality,
   exampleWeidengrundDates,
-} from './m3/index.js';
-import { exampleKranhafenAva, exampleNordtorAva } from './m5/ava-exchange.js';
+} from './areas/index.js';
+import { exampleKranhafenAva, exampleNordtorAva } from './ava/ava-exchange.js';
 import { nordtorPositionKinds } from './position-kinds-example.js';
-import { priceDatabasePause } from './m6/price-database.js';
+import { priceDatabasePause } from './own-settings/price-database.js';
 import { projectFrom, stepsFromStore, useStack } from './stack-store.js';
 import { useStore } from './store.js';
 
 export type ExampleId =
+  | 'lerchenbuehl'
   | 'lindenhof'
   | 'sonnenhof'
   | 'kranhafen'
@@ -91,10 +95,20 @@ export interface ExampleProject {
 
 export const EXAMPLE_PROJECTS: readonly ExampleProject[] = [
   {
+    // KA3: the example behind „Beispiel laden“. Every file comes in at IN and lies in the Ablage.
+    id: 'lerchenbuehl',
+    name: 'Kita Lerchenbühl',
+    template: '2d',
+    folder: 'kita-lerchenbuehl',
+    shows:
+      'Ein LV Bodenbelag aus einem Workflow: Raumliste, Türliste und Grundriss an IN geladen, über „Liste“, „Flächengewerke“ und „Listen → LV“ zum LV und „LV ausgeben“; das gedruckte LV liegt in der Ablage',
+  },
+  {
     id: 'lindenhof',
     name: 'Bürohaus Lindenhof',
     template: '2d',
     folder: 'lindenhof',
+    beta: false,
     shows:
       'Ein LV Bodenbelag aus Workflows: Positionen aus dem Referenz-LV, Mengen aus Raum- und Türliste zugeordnet, zwei LV-Teile mit Preisen aus der Preisliste, Lücken gefüllt oder gemeldet',
   },
@@ -330,7 +344,7 @@ function nodesRemove(kinds: readonly WorkflowKind[]): void {
  * back), no room list from the Grundlagen.
  */
 function asListsTrack(track: string): void {
-  blocksRemove(['raumliste', 'tuerliste', 'modell-lesen', 'flaechengewerke']);
+  blocksRemove(['liste', 'modell-lesen', 'flaechengewerke']);
   const stack = sp().stack;
   const reason = stack?.tracks.find((s) => s.phase === 'grundlagen');
   if (!stack || !reason) return;
@@ -373,7 +387,7 @@ async function fill(
   finish(run, trade, track);
 }
 
-/** The helpers a round-3 area's demo step gets (0040). */
+/** The helpers an area's demo step gets. */
 function help(run: Run): ExampleHelp {
   return {
     folder: run.folder,
@@ -423,11 +437,11 @@ async function calculate(): Promise<void> {
   await st().generateLv();
 }
 
-/** The Kostenberechnung in the Grundlagen Spur (block „Kostenberechnung lesen“). */
+/** The Kostenberechnung in the Grundlagen Spur (a „Liste“ of Kosten). */
 async function foundationsCosts(run: Run, costCalculation: ExampleSource): Promise<void> {
   const track = open('grundlagen', null);
   if (!track) return;
-  await inBlock('kostenberechnung-lesen', costCalculation);
+  await inBlock('liste', costCalculation, { instanceId: listEnsure('kosten') });
   await calculate();
   const read = st().moduleResults.kostenberechnungen[0]?.kb;
   run.hinweise.push(
@@ -444,8 +458,9 @@ async function foundationsCosts(run: Run, costCalculation: ExampleSource): Promi
  * Spuren), wired with the LV into „Kostenabgleich“.
  */
 async function costCheckLoad(q: ExampleSource): Promise<string | null> {
-  await inBlock('kostenberechnung-lesen', q);
+  // The Kostenabgleich first: its node brings the „Liste“ of Kosten it reads (a Liste alone would go to Planung).
   blockEnsure('kostenabgleich');
+  await inBlock('liste', q, { instanceId: listEnsure('kosten') });
   await calculate();
   if (st().moduleResults.kostenabgleiche.length > 0) return null;
   const reason = st().runReport?.skipped.find((x) => x.label.includes('Kostenabgleich'))?.reason;
@@ -468,7 +483,58 @@ const COMPARISON_COST_CALCULATION = {
 const AREAS_HINT =
   'Flächengewerke rechnet je Raumliste ein LV mit allen Flächentiteln; die Aufteilung je Gewerk ist offen (0022), deshalb steht in jedem Flächengewerk dasselbe LV.';
 
-/* ---------- the six demos ---------- */
+/* ---------- the demos ---------- */
+
+/**
+ * Kita Lerchenbühl (KA3): one Vergabeeinheit, one LV. Every file is loaded at IN (into the Ablage,
+ * on a plug wired into the block that reads it): the room list into a „Liste“ of Räume, the door
+ * list into a „Liste“ of Türen, the ground-floor plan into the Plan-Ansicht; the printed LV lies in
+ * the Ablage on a plug of its own. Flächengewerke and „Listen → LV“ make the positions, the
+ * LV takes them, „LV ausgeben“ writes it. It runs through `runWorkflow()` like every chain.
+ */
+async function lerchenbuehl(run: Run): Promise<void> {
+  const trade = 'Bodenbelag';
+  sp().newProject('2d', 'Kita Lerchenbühl', [trade]);
+  const b = run.bericht(trade);
+  const track = open('lv-erstellung', trade);
+  if (!track) {
+    b.notLoaded.push(`Kein Workflow „LV-Erstellung“ für ${trade} im Projekt.`);
+    return;
+  }
+  // One Workflow from IN to the LV: the example has no texts and no prices; those nodes go.
+  nodesRemove(['texts', 'prices']);
+  const atIn = async (definition: string, instanceId: string, q: ExampleSource): Promise<void> => {
+    const r = await st().inFileLoad(definition, { name: q.name, inhalt: q.bytes }, { instanceId });
+    if (r.refused) b.notLoaded.push(r.refused);
+    else b.loaded.push(q.name);
+  };
+  const rooms = run.datei(/^01_Raumliste.*\.csv$/i, '01_Raumliste');
+  const doors = run.datei(/^02_Tuerliste.*\.csv$/i, '02_Tuerliste');
+  const plan = run.datei(/^03_Grundriss.*\.pdf$/i, '03_Grundriss EG');
+  const printed = run.datei(/^04_LV_.*gedruckt\.pdf$/i, '04_LV gedruckt');
+  const roomList = listEnsure('raeume');
+  if (rooms) await atIn('liste', roomList, rooms);
+  if (doors) {
+    await atIn('liste', listEnsure('tueren'), doors);
+    // „Listen → LV“ makes the door positions; its column mapping belongs to the door list.
+    await st().loadList(asFile(doors));
+    blockEnsure('list2lv');
+  }
+  if (plan) await atIn('plan-ansicht-pdf', blockEnsure('plan-ansicht-pdf'), plan);
+  if (printed) {
+    // The printed LV lies in the Ablage, on a plug of the IN of „Planung auswerten“ of its own.
+    const at = inOfBlock(st().workflow, roomList);
+    const reason = at ? await st().inFileAdd(at.path, at.inId, { name: printed.name, inhalt: printed.bytes }) : 'Kein IN gefunden.';
+    if (reason) b.notLoaded.push(`${printed.name}: ${reason}`);
+    else b.loaded.push(printed.name);
+  }
+  blockEnsure('lv-ausgeben');
+  await calculate();
+  run.hinweise.push(
+    'Alle Dateien sind an IN geladen und liegen in der Ablage; das gedruckte LV liest der Baustein „LV aus PDF lesen“, sobald er an seinen Stecker angeschlossen ist.',
+  );
+  finish(run, trade, track);
+}
 
 /**
  * Lindenhof after Fassung 2: one Gewerk, one LV, built from Workflow nodes with two LV parts
@@ -536,7 +602,7 @@ async function kranhafen(run: Run): Promise<void> {
   const model = { muster: /^01_.*\.ifc$/i, beschreibung: 'IFC-Modell Stand 05.10.' };
   const costCalculation = run.datei(/^05_Kostenberechnung.*\.xlsx$/i, '05_Kostenberechnung');
   if (costCalculation) await foundationsCosts(run, costCalculation);
-  // Round 3 (0040): Grundlagenregister with the plans, the IFC-Ansicht.
+  // Grundlagenregister with the plans, the IFC-Ansicht.
   await exampleKranhafenPlans(help(run));
   await exampleKranhafenIfc(help(run));
   for (const trade of ['Bodenbelag', 'Maler']) {
@@ -548,23 +614,22 @@ async function kranhafen(run: Run): Promise<void> {
       );
   }
   run.hinweise.push(AREAS_HINT);
-  // Trockenbau is filled by the PDF takeoff of the Grundlagen plan (0040, beispielKranhafenPlaene).
+  // Trockenbau is filled by the PDF takeoff of the Grundlagen plan (beispielKranhafenPlaene).
   {
     const b = run.bericht('Trockenbau');
     b.track = trackId('mengen', 'Trockenbau');
     b.positions = b.track ? positionsTheTrack(b.track) : 0;
     b.notLoaded.push(
-      'Wände aus dem Modell sind nicht als Trockenbau übernommen: welche Wände Trockenbau sind, wählt der Planer (Elementliste).',
+      'Wände aus dem Modell sind nicht als Trockenbau übernommen: welche Wände Trockenbau sind, wählt der Planer (Liste).',
     );
   }
   await fill(run, 'Türen', 'mengen', [{ ...model, schritt: modelDoorsLoad }], asListsTrack);
   run.hinweise.push(
     '02_Modell Stand 19.10. ist nicht geladen: es ist der Folgestand für den Modellvergleich.',
   );
-  // Round 3 (0040): the post folder as proposals. (The Gerüst from the outer walls stood here until
-  // the Bausteine of „Übergeordnete Positionen“ were retired.)
+  // The post folder as proposals.
   await exampleKranhafenPost(help(run));
-  // AVA-Datenaustausch (0046): Trockenbau sent once, then changed.
+  // AVA-Datenaustausch: Trockenbau sent once, then changed.
   await exampleKranhafenAva(help(run));
 }
 
@@ -621,7 +686,7 @@ const SHELL_LOT = /^rohbau$/i;
 
 /**
  * Weidengrund, Rohbau: the services of the Los as a planner configures them in the Leistungsfächer
- * (fictional). Since the Baustelleneinrichtung and the Gerüst were retired as Bausteine
+ * (fictional). The Baustelleneinrichtung and the Gerüst are retired as Bausteine, so
  * they are entered here, each as Nebenleistung, Besondere Leistung or Standardposition, with the
  * quantity the planner types; Stundenlohn is a normal position. A quantity nobody typed stays empty,
  * and the Leistungsfächer says that it made no position for it.
@@ -709,7 +774,7 @@ async function shellServices(run: Run, lot: TradeInput): Promise<void> {
   }
   // Into „Vorlagen“, the node of its kind; what that node also holds and Rohbau does not use goes.
   blockEnsure('leistungsfaecher');
-  blocksRemove(['vorlagenbibliothek', 'positionen-aus-datei']);
+  blocksRemove(['positionen-aus-datei']);
   useStore.setState({ services: SHELL_SERVICES.map((s) => ({ ...s, options: [...s.options] })), dirty: true, saved: false });
   await calculate();
   b.notLoaded.push(
@@ -783,22 +848,24 @@ async function weidengrund(run: Run): Promise<void> {
           : ''),
     );
   }
-  // Round 3 (0040): the Vergabeterminplan block.
+  // The Vergabeterminplan block.
   await exampleWeidengrundDates(help(run));
 }
 
 async function glashuette(run: Run): Promise<void> {
   sp().newProject('vorlagen', 'Atelierhaus Alte Glashütte', ['Maler', 'Bodenbelag']);
 
-  // Produkte (Maler): three manufacturer texts and the Leitfabrikat list → Neutralisieren.
+  // Produkte (Maler): three manufacturer texts and the Leitfabrikat list → „Herstellertexte neutralisieren“.
   const products = open('produkte', 'Maler');
   if (products) {
+    const neutralising = blockEnsure('herstellertexte-neutralisieren');
     const texts = run.alle(/^04_Herstellertext_.*\.txt$/i);
     if (texts.length === 0) run.fehlend.push(`${run.folder}/04_Herstellertext_*.txt`);
-    for (const q of texts) await inBlock('herstellertexte', q, { ersetzen: false });
+    for (const q of texts) {
+      await inBlock('herstellertexte-neutralisieren', q, { ersetzen: false, instanceId: neutralising });
+    }
     const list = run.datei(/^06_Leitfabrikate.*\.xlsx$/i, '06_Leitfabrikate');
-    if (list) await inBlock('leitfabrikat-liste', list);
-    blockEnsure('neutralisieren');
+    if (list) await inBlock('liste', list, { instanceId: listEnsure('produkte') });
     await calculate();
     const e = st().moduleResults;
     run.hinweise.push(
@@ -861,7 +928,7 @@ async function glashuette(run: Run): Promise<void> {
       run.hinweise.push(`Texte Maler: ${preliminaryNotes.name} als Vorbemerkung des Büros.`);
     }
   }
-  // Round 3 (0040): Produktmatrix from the research file, library and LV-Morph.
+  // Produktmatrix from the research file, library and LV-Morph.
   await exampleGlashuetteMatrix(help(run));
   await exampleGlashuetteTemplates(help(run));
 }
@@ -880,7 +947,7 @@ async function nordtor(run: Run): Promise<void> {
     if (r.grund) b.notLoaded.push(r.grund);
     else {
       b.loaded.push(lv.name);
-      // Positionsarten as an AVA knows them (0047), set through the store's actions.
+      // Positionsarten as an AVA knows them, set through the store's actions.
       run.hinweise.push(nordtorPositionKinds().text);
     }
     finish(run, 'Trockenbau', track);
@@ -895,7 +962,7 @@ async function nordtor(run: Run): Promise<void> {
     await inBlock('ava-rueckimport', bid);
     // The bidder's name is the planner's entry; the demo enters the one in the file name.
     const mirror = await inBlock('preisspiegel', bid, { rolle: 'Hanseklar Trockenbau' });
-    // Three more fictional offers (0063): the cheapest lacks a price, one has a discount typed by hand.
+    // Three more fictional offers: the cheapest lacks a price, one has a discount typed by hand.
     const further: [RegExp, string][] = [
       [/^09_Angebot.*\.x84$/i, 'Brandschutzbau Nord'],
       [/^10_Angebot.*\.x84$/i, 'Kaiser Innenausbau'],
@@ -905,7 +972,7 @@ async function nordtor(run: Run): Promise<void> {
       const d = run.datei(pattern, `Angebot ${role} X84`);
       if (d) await inBlock('preisspiegel', d, { rolle: role, ersetzen: false });
     }
-    // Fictional offers never go into the office's Preisdatenbank (0051).
+    // Fictional offers never go into the office's Preisdatenbank.
     st().setBlockConfig(mirror, { preisdatenbank: false, nachlaesse: { 'Deckenbau Elbe': { prozent: 3 } } });
     await calculate();
     const r = await st().reimportApply();
@@ -945,13 +1012,14 @@ async function nordtor(run: Run): Promise<void> {
     );
     pagesTrackFinish(read);
   }
-  // Round 3 (0040): the Qualitätsprüfung of the issued LV.
+  // The Qualitätsprüfung of the issued LV.
   await exampleNordtorQuality(help(run));
-  // AVA-Datenaustausch (0046): X83 sent, X84 and X86 back, sync status.
+  // AVA-Datenaustausch: X83 sent, X84 and X86 back, sync status.
   await exampleNordtorAva(help(run));
 }
 
 const LOADER: Record<ExampleId, (run: Run) => Promise<void>> = {
+  lerchenbuehl,
   lindenhof,
   sonnenhof,
   kranhafen,

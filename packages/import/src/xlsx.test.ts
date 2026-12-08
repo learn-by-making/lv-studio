@@ -165,7 +165,7 @@ describe('the header row under an office title block', () => {
     expect(choice.row).toBe(3);
     expect(rows[3]?.[0]).toBe('Gewerk');
     expect(choice.repeated).toEqual([]);
-    // The row the old rule took is named, with the values that gave it away.
+    // The price row that looks like a header is named, with the values that gave it away.
     expect(choice.reason).toMatch(/^Kopfzeile in Zeile 4 erkannt/);
     expect(choice.reason).toMatch(/Zeile 8 nicht genommen: „Bodenbelag“/);
   });

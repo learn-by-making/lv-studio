@@ -10,7 +10,7 @@ import { blockInsert } from './kette.js';
 import { useStore } from './store.js';
 
 /**
- * „Positionen aus Datei" (0054): an outside tool's file goes through the one path — block,
+ * „Positionen aus Datei": an outside tool's file goes through the one path — block,
  * chain, merge — and the manual layer behaves as for every module.
  */
 

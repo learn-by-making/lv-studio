@@ -1,7 +1,7 @@
 import type { Position, PositionKind, AlternativeRole } from './schema.js';
 
 /**
- * The questions every consumer asks about a Positionsart (gbn/11, 0047), in
+ * The questions every consumer asks about a Positionsart, in
  * one place without dependencies, so `position.ts` (totals) and
  * `position-kind.ts` (words, sums) can both ask without a cycle.
  */
@@ -51,14 +51,13 @@ export function alternativeRoleOf(position: Pick<Position, 'kind' | 'alternative
   return kindOf(position) === 'wahl' ? (position.alternativeRole ?? null) : null;
 }
 
-/* ---------- which kinds enter the net total (0047) ---------- */
+/* ---------- which kinds enter the net total ---------- */
 
 /**
- * The project's sum rule (0047). Two shares are never in the total, whatever
+ * The project's sum rule. Two shares are never in the total, whatever
  * this says: a Bedarfsposition **ohne** GP (it has no GP) and a Wahlposition
  * `alternativ` (it is offered instead of its Grundposition). The others are
- * decisions an office makes per project. Defaults (confirmed by J,
- * 2026-10-28): a Bedarfsposition mit GP forms its GP but stays **out** of the
+ * decisions an office makes per project. Defaults: a Bedarfsposition mit GP forms its GP but stays **out** of the
  * total — the footer shows it as its own share; Zulagen are in. Stundenlohn is
  * no kind of its own (gbn/12): it is a Grund- or a Bedarfsposition and counts
  * as that.

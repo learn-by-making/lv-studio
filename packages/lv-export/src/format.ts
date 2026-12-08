@@ -103,7 +103,7 @@ export interface LvJsonLv {
   /** What the planner should know about this LV's export (unmatched prices, open KG …). */
   hinweise: string[];
   /**
-   * The award as the Abrechnung records it (0056): contractor, date, where the prices came from.
+   * The award as the Abrechnung records it: contractor, date, where the prices came from.
    * Absent when the Spur has no Auftrags-LV.
    */
   auftrag?: { auftragnehmer: string; datum: string | null; quelle: string };

@@ -1,5 +1,5 @@
 /**
- * @lv-studio/plaene — three planned modules (decision 0031):
+ * @lv-studio/plaene — three planned modules:
  * - Grundlagenregister (Spur 01): `register/*`
  * - Plan-Ansicht PDF: `ansicht/*` (render model of a page)
  * - Mengen aus PDF-Plan (Spur 04): `mengen/*` (calibration, measuring,

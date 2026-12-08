@@ -1,4 +1,4 @@
-import { blockById } from './catalogue.js';
+import { type BlockId, blockById } from './catalogue.js';
 import { sharedKinds } from './ports.js';
 import {
   type BlockInstance,
@@ -14,7 +14,7 @@ import {
 } from './workflow.js';
 
 /**
- * Modules and the blocks they bring (decision 0025).
+ * Modules and the blocks they bring.
  *
  * A module of the plan („Flächengewerke", „Mengencheck") is what a planner
  * switches on or off per project; a block is what the chain runs. Both apps
@@ -29,13 +29,13 @@ export interface ModuleEntry {
   id: string;
   name: string;
   /** Catalogue block ids the module brings. */
-  blocks: string[];
+  blocks: BlockId[];
 }
 
 /** Modules with blocks, keyed by the module id the apps use. */
 export const MODULE_BLOCKS: Readonly<Record<string, ModuleEntry>> = {
-  quellen: { id: 'quellen', name: 'Quellen lesen', blocks: ['tuerliste', 'einbauten'] },
-  raeume: { id: 'raeume', name: 'Räume', blocks: ['raumliste', 'bim'] },
+  quellen: { id: 'quellen', name: 'Quellen lesen', blocks: [] },
+  raeume: { id: 'raeume', name: 'Räume', blocks: ['modell-liste'] },
   projektdaten: {
     id: 'projektdaten',
     name: 'Projektbeschreibung',
@@ -44,7 +44,8 @@ export const MODULE_BLOCKS: Readonly<Record<string, ModuleEntry>> = {
   flaechen: {
     id: 'flaechen',
     name: 'Flächengewerke',
-    blocks: ['flaechengewerke', 'eigene-regeln'],
+    // KA2.7: the own rule set is in the Eigene Einstellungen, no block of the module.
+    blocks: ['flaechengewerke'],
   },
   listen: { id: 'listen', name: 'Listen → LV', blocks: ['list2lv'] },
   mengenfaecher: { id: 'mengenfaecher', name: 'Mengenfächer', blocks: ['mengenfaecher'] },
@@ -55,7 +56,8 @@ export const MODULE_BLOCKS: Readonly<Record<string, ModuleEntry>> = {
   },
   mengencheck: { id: 'mengencheck', name: 'Mengencheck', blocks: ['mengencheck'] },
   texteditor: { id: 'texteditor', name: 'Texteditor', blocks: ['vorbemerkungen'] },
-  bauteilvorgaben: { id: 'bauteilvorgaben', name: 'Bauteilvorgaben', blocks: ['bauteilvorgaben'] },
+  // KA2.7: the catalogue is in the Eigene Einstellungen, no block of the module.
+  bauteilvorgaben: { id: 'bauteilvorgaben', name: 'Bauteilvorgaben', blocks: [] },
   neutralisieren: { id: 'neutralisieren', name: 'Neutralisieren', blocks: ['produktcheck'] },
   gliederung: { id: 'gliederung', name: 'LV-Strukturierung / Gliederung', blocks: ['lv-morph'] },
   'lv-pruefen': { id: 'lv-pruefen', name: 'LV prüfen', blocks: ['lv-qualitaet'] },
@@ -65,22 +67,20 @@ export const MODULE_BLOCKS: Readonly<Record<string, ModuleEntry>> = {
     name: 'BIM-Prüfung',
     blocks: ['bim-pruefung', 'modellvergleich'],
   },
-  informationsauswertung: {
-    id: 'informationsauswertung',
-    name: 'Informationsauswertung',
-    blocks: ['informationsauswertung', 'ifc-tabelle'],
-  },
   wandler: {
     id: 'wandler',
     name: 'Wandler',
-    blocks: ['gaeb-tabelle', 'tabelle-gaeb', 'excel-tabelle', 'wandler'],
+    // KA2.4: „GAEB schreiben“ went into „LV ausgeben“; a table to GAEB is the Wandler's.
+    // KA2.8: the Wandler is a Werkzeug in the right rail, no block of the module.
+    // KA3: „LV lesen“ went (IN reads a GAEB file as an LV).
+    blocks: [],
   },
   termine: { id: 'termine', name: 'Terminplan', blocks: ['vergabeterminplan'] },
 };
 
 /** The module a block belongs to, or undefined. */
 export function moduleOfBlock(definition: string): ModuleEntry | undefined {
-  return Object.values(MODULE_BLOCKS).find((m) => m.blocks.includes(definition));
+  return Object.values(MODULE_BLOCKS).find((m) => m.blocks.some((b) => b === definition));
 }
 
 /** What was taken out when a module was switched off, so switching it on restores it. */
@@ -173,7 +173,7 @@ export function switchModules(
     return { workflow, report: [`Modul „${moduleEntry}“ bringt keine Bausteine mit.`] };
   }
   const report: string[] = [];
-  const ownBlocks = new Set(item.blocks);
+  const ownBlocks = new Set<string>(item.blocks);
 
   if (!switchedOn) {
     const removed = workflow.blocks.filter((b) => ownBlocks.has(b.definition));

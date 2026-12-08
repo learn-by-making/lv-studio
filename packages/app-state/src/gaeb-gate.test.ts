@@ -138,7 +138,7 @@ describe('every path of the UI goes through it', () => {
     const prepared = (q: number | null): OutputPrepared => ({
       kind: 'ausgabe',
       block: 'g',
-      outputBlock: 'tabelle-gaeb',
+      outputBlock: 'lv-ausgeben',
       format: 'x83',
       formatLabel: 'X83',
       lv: lv(q),
@@ -147,7 +147,7 @@ describe('every path of the UI goes through it', () => {
     });
     const set = (q: number | null) =>
       useStore.setState({
-        workflow: { ...s().workflow, blocks: [{ id: 'g', definition: 'tabelle-gaeb', config: { format: 'x83' } }] },
+        workflow: { ...s().workflow, blocks: [{ id: 'g', definition: 'lv-ausgeben', config: { formats: ['x83'] } }] },
         runReport: { ran: ['g'], skipped: [], outputs: new Map([['g', { list: [prepared(q)] }]]), cyclic: false },
       });
     set(null);

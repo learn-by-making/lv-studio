@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { lvSums, sumsRuleNow } from './lv-actions.js';
 import { positionKindNotExportiert, useStore } from './store.js';
 
-/** The store actions for the Positionsarten as an AVA knows them (0047). */
+/** The store actions for the Positionsarten as an AVA knows them. */
 
 beforeEach(() => {
   useStore.getState().newProject();
@@ -90,7 +90,7 @@ describe('store: sums under the project rule', () => {
         ),
       },
     });
-    // Default (J, 2026-10-28): Bedarf mit GP forms its GP but stays out of the total.
+    // Default: Bedarf mit GP forms its GP but stays out of the total.
     expect(sumsRuleNow(s())).toEqual({ bedarfMitGp: false, zulage: true });
     const without = lvSums(s()).net;
     expect(lvSums(s()).notInSum).toContain('Bedarf mit GP');

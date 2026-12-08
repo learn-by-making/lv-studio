@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { importRooms, lvFrom, position, textOf } from './demo-helpers.js';
 
 /**
- * The engine gaps the demo-data agent found (0020) and 0023 closed, each run
- * against the demo file that showed it.
+ * Engine gaps that the demo files showed, each run against the demo file
+ * that showed it.
  */
 
 const GLASHUETTE = 'atelierhaus-glashuette/';

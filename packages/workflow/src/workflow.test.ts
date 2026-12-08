@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isBuilt } from './block-status.js';
 import { BLOCKS, blockById, searchBlocks } from './catalogue.js';
 import {
   addBlock,
@@ -29,41 +30,37 @@ describe('catalogue', () => {
   });
 
   it('marks exactly the blocks that have working code as available', () => {
-    const available = BLOCKS.filter((block) => block.available)
+    const available = BLOCKS.filter((block) => isBuilt(block))
       .map((block) => block.id)
       .sort();
     expect(available).toEqual([
       'assign-quantities',
       'aufmassvorlage',
       'ausgang',
-      'austausch-schreiben',
       'ava-austausch',
       'ava-rueckimport',
       'baustelleneinrichtung',
       'bauteilvorgaben',
       'bericht-schreiben',
-      'bim',
       'bim-pruefung',
       'eigene-regeln',
       'einarbeiten',
-      'einbauten',
-      'excel-tabelle',
+      'eingang',
       'flaechengewerke',
       'gaeb-tabelle',
       'geruest',
       'grundlagenregister',
-      'herstellertexte',
+      'herstellertexte-neutralisieren',
       'hinweistabelle',
       'ifc-ansicht',
-      'ifc-tabelle',
-      'informationsauswertung',
       'kostenabgleich',
-      'kostenberechnung-lesen',
       'kostengruppen-din276',
       'leistungsfaecher',
-      'leitfabrikat-liste',
       'list2lv',
+      'liste',
       'lv',
+      'lv-aus-pdf',
+      'lv-ausgeben',
       'lv-morph',
       'lv-qualitaet',
       'lv-vergleich',
@@ -71,11 +68,10 @@ describe('catalogue', () => {
       'mengencheck',
       'mengenfaecher',
       'modell-lesen',
+      'modell-liste',
       'modellvergleich',
-      'neutralisieren',
       'normverweise',
       'pdf-kommentare',
-      'pdf-schreiben',
       'plan-ansicht-pdf',
       'positionen-aus-datei',
       'preisdatenbank-uebernehmen',
@@ -83,18 +79,14 @@ describe('catalogue', () => {
       'preisspiegel',
       'produktcheck',
       'projektbeschreibung',
-      'raumliste',
       'schaetzpreise',
       'stundenlohn',
-      'tabelle-gaeb',
       'termine-lesen',
-      'tuerliste',
       'uebernehmen-bewerten',
       'vergabeterminplan',
       'vorbemerkungen',
       'vorlagenbibliothek',
       'wandler',
-      'weitere-formate',
     ]);
   });
 
@@ -102,10 +94,12 @@ describe('catalogue', () => {
     expect(searchBlocks('fliesen').map((b) => b.id)).toEqual([]);
     // Matches the contents of one block …
     expect(searchBlocks('abzugsregeln').map((b) => b.id)).toEqual(['flaechengewerke']);
+    // The description of „Eigene Regeln“ would match, but it is retired (KA2.7, Eigene Einstellungen): no search finds it.
+    expect(searchBlocks('abzugswerte').map((b) => b.id)).toEqual([]);
     // … and the description of another.
-    expect(searchBlocks('abzugswerte').map((b) => b.id)).toEqual(['eigene-regeln']);
-    expect(searchBlocks('räume').map((b) => b.id)).toContain('bim');
-    // The first three in catalogue order; the 0024 checks follow them.
+    expect(searchBlocks('Kostenberechnung').map((b) => b.id)).toContain('kostenabgleich');
+    expect(searchBlocks('räume').map((b) => b.id)).toContain('modell-liste');
+    // The first three in catalogue order; the BIM checks follow them.
     expect(
       searchBlocks('', 'BEF')
         .map((b) => b.id)
@@ -117,26 +111,26 @@ describe('catalogue', () => {
 describe('composing a workflow', () => {
   it('starts from the chain that works today', () => {
     const workflow = defaultWorkflow();
-    expect(workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'flaechengewerke', 'lv']);
+    expect(workflow.blocks.map((b) => b.id)).toEqual(['liste', 'flaechengewerke', 'lv']);
     expect(isRunnable(workflow)).toBe(true);
   });
 
   it('names a second instance of the same block', () => {
-    const first = addBlock(emptyWorkflow('x'), 'raumliste');
-    const second = addBlock(first.workflow, 'raumliste');
-    expect(second.instance.id).toBe('raumliste-2');
-    expect(nextInstanceId(second.workflow, 'raumliste')).toBe('raumliste-3');
+    const first = addBlock(emptyWorkflow('x'), 'liste');
+    const second = addBlock(first.workflow, 'liste');
+    expect(second.instance.id).toBe('liste-2');
+    expect(nextInstanceId(second.workflow, 'liste')).toBe('liste-3');
   });
 
   it('takes the connections with it when a block is removed', () => {
     const workflow = removeBlock(defaultWorkflow(), 'flaechengewerke');
-    expect(workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'lv']);
+    expect(workflow.blocks.map((b) => b.id)).toEqual(['liste', 'lv']);
     expect(workflow.connections).toEqual([]);
   });
 
   it('falls back to the catalogue name, and prefers a given label', () => {
     const workflow = defaultWorkflow();
-    expect(instanceLabel(workflow.blocks[0]!)).toBe('Raumliste');
+    expect(instanceLabel(workflow.blocks[0]!)).toBe('Liste');
     expect(instanceLabel({ ...workflow.blocks[0]!, label: 'Raumbuch EG' })).toBe('Raumbuch EG');
   });
 });
@@ -149,8 +143,8 @@ describe('what may connect to what', () => {
   });
 
   it('explains a mismatch instead of just refusing', () => {
-    const problem = connectionProblem(workflow, 'raumliste', 'lv');
-    expect(problem).toContain('liefert Räume');
+    const problem = connectionProblem(workflow, 'liste', 'lv');
+    expect(problem).toContain('liefert Liste');
     expect(problem).toContain('erwartet Positionen, Text');
   });
 
@@ -166,7 +160,7 @@ describe('what may connect to what', () => {
   });
 
   it('refuses a duplicate', () => {
-    expect(connectionProblem(workflow, 'raumliste', 'flaechengewerke')).toContain(
+    expect(connectionProblem(workflow, 'liste', 'flaechengewerke')).toContain(
       'besteht bereits',
     );
   });
@@ -181,7 +175,7 @@ describe('what may connect to what', () => {
   });
 
   it('ignores a connect() that would be invalid', () => {
-    const unchanged = connect(workflow, 'raumliste', 'lv');
+    const unchanged = connect(workflow, 'liste', 'lv');
     expect(unchanged.connections).toEqual(workflow.connections);
   });
 
@@ -197,7 +191,7 @@ describe('what may connect to what', () => {
   });
 
   it('disconnects without touching the blocks', () => {
-    const cut = disconnect(defaultWorkflow(), 'raumliste', 'flaechengewerke');
+    const cut = disconnect(defaultWorkflow(), 'liste', 'flaechengewerke');
     expect(cut.connections).toEqual([
       { from: 'flaechengewerke', to: 'lv', fromPort: 'positions', toPort: 'positions' },
     ]);
@@ -208,21 +202,21 @@ describe('what may connect to what', () => {
 describe('graph shape', () => {
   it('orders blocks from source to result', () => {
     const order = executionOrder(defaultWorkflow());
-    expect(order?.map((b) => b.id)).toEqual(['raumliste', 'flaechengewerke', 'lv']);
+    expect(order?.map((b) => b.id)).toEqual(['liste', 'flaechengewerke', 'lv']);
   });
 
   it('puts each block in a column behind its feeders', () => {
     const columns = graphColumns(defaultWorkflow());
-    expect(columns.get('raumliste')).toBe(0);
+    expect(columns.get('liste')).toBe(0);
     expect(columns.get('flaechengewerke')).toBe(1);
     expect(columns.get('lv')).toBe(2);
   });
 
   it('keeps a second source in the first column', () => {
-    const { workflow } = addBlock(defaultWorkflow(), 'bim');
-    const connected = connect(workflow, 'bim', 'flaechengewerke');
+    const { workflow } = addBlock(defaultWorkflow(), 'modell-liste');
+    const connected = connect(workflow, 'modell-liste', 'flaechengewerke');
     const columns = graphColumns(connected);
-    expect(columns.get('bim')).toBe(0);
+    expect(columns.get('modell-liste')).toBe(0);
     expect(columns.get('flaechengewerke')).toBe(1);
   });
 
@@ -230,9 +224,9 @@ describe('graph shape', () => {
     const broken: Workflow = {
       ...defaultWorkflow(),
       connections: [
-        { from: 'raumliste', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+        { from: 'liste', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
         { from: 'flaechengewerke', to: 'lv', fromPort: 'positions', toPort: 'positions' },
-        { from: 'lv', to: 'raumliste', fromPort: 'lv', toPort: 'lv' },
+        { from: 'lv', to: 'liste', fromPort: 'lv', toPort: 'lv' },
       ],
     };
     expect(executionOrder(broken)).toBeNull();
@@ -242,7 +236,7 @@ describe('graph shape', () => {
 
 describe('what stands between a workflow and a result', () => {
   it('blocks on a block that cannot run yet', () => {
-    // The Qualitätsprüfung is still planned (the Produktcheck runs since 0029).
+    // The Qualitätsprüfung is planned (the Produktcheck runs).
     const { workflow } = addBlock(defaultWorkflow(), 'qualitaetspruefung');
     const connected = connect(workflow, 'lv', 'qualitaetspruefung');
     const issues = workflowIssues(connected);
@@ -253,12 +247,12 @@ describe('what stands between a workflow and a result', () => {
   });
 
   it('only hints when a block is merely unconnected', () => {
-    const { workflow } = addBlock(defaultWorkflow(), 'bim');
+    const { workflow } = addBlock(defaultWorkflow(), 'modell-liste');
     const issues = workflowIssues(workflow);
-    // BIM is a source: it needs nothing, so it raises nothing.
+    // „Modell → Liste“ is a source: it needs nothing, so it raises nothing.
     expect(issues).toEqual([]);
 
-    const orphan = removeBlock(defaultWorkflow(), 'raumliste');
+    const orphan = removeBlock(defaultWorkflow(), 'liste');
     const hint = workflowIssues(orphan).find((i) => i.blockId === 'flaechengewerke');
     expect(hint?.level).toBe('hinweis');
     expect(hint?.text).toContain('keine Quelle');

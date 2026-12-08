@@ -10,7 +10,7 @@
  *
  * The finding shape follows `Finding` of `packages/check` (id, check, severity,
  * text, hint, at, evidence) so the check block can show both; the check ids
- * are this package's own until the Produktcheck moves there (decision 0027).
+ * are this package's own until the Produktcheck becomes a check block.
  */
 
 import { longTextOf, type Position, shortTextOf } from '@lv-studio/lv-model';

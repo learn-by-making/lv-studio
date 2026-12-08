@@ -1,12 +1,11 @@
 /**
- * Die LV-Tabelle als Modell (0055): Zeilen, Titel mit Summen, Spalten,
+ * Die LV-Tabelle als Modell: Zeilen, Titel mit Summen, Spalten,
  * Suche und Filter, Status, Bearbeitungsregeln und die Teile unter einer Position — einmal, für
- * jedes Layout. Ein Layout zeichnet nur noch das Raster; was eine Zeile ist, was gezeigt wird und
+ * jedes Layout. Ein Layout zeichnet nur das Raster; was eine Zeile ist, was gezeigt wird und
  * was eine Eingabe darf, steht hier.
  *
- * Bis 02.11.2026 lag das je Layout in `lib/derive.ts` und `lib/edit.ts` und war auseinandergelaufen:
- * Stapel hatte die Suche (Strg+F), Reiter den Filter nach Gewerk, „von Hand“, „aktualisiert“ und
- * „Konflikt“. Hier gilt die Vereinigung: beide filtern und suchen.
+ * Ein Modell für alle Layouts, damit sie nicht auseinanderlaufen: jedes sucht (Strg+F) und filtert
+ * (nach Gewerk, „von Hand“, „aktualisiert“, „Konflikt“).
  *
  * Rein: kein React, kein DOM. Wörter kommen nicht von hier — ein Status ist eine Art, kein Wort.
  */
@@ -198,7 +197,7 @@ export interface TitleGroup {
   positions: Position[];
   /** Netto des ganzen Titels; `null`, solange keine seiner Positionen einen Preis hat. */
   subtotal: number | null;
-  /** Anteile des Titels (0047): „davon …“ und „nicht in der Summe: …“. */
+  /** Anteile des Titels: „davon …“ und „nicht in der Summe: …“. */
   sums: SumBreakdown;
   /** Wie viele Positionen ohne Preis oder Menge die Summe nicht enthält. */
   luecken: ReturnType<typeof sumWithGaps>;
@@ -358,7 +357,7 @@ export function statusRequiredAttention(kind: StatusKind | null): boolean {
 /**
  * Fehlt, nicht null: das Kennzeichen des Motors (`mengeFehlt`, gbn/8) oder eine von Hand angelegte
  * Position, deren Menge noch niemand eingetragen hat. Eine Ausführungsbeschreibung oder ein
- * Textelement hat gar keine Menge (0047) — keine fehlende.
+ * Textelement hat gar keine Menge — keine fehlende.
  */
 export function quantityMissingInRow(p: Position): boolean {
   if (!hasQuantityAndPrice(p)) return false;
@@ -387,7 +386,7 @@ export function needsRelease(p: Position, field: EditField): boolean {
  * Wo der Editor eine Begründung zeigt. Pflicht ist sie nur für eine berechnete Menge
  * (`begruendungPflicht`); bei einer Menge, die in der Quelle fehlt, und beim EP ist sie angeboten und
  * fällt sonst auf den Satz des Layouts zurück. Eine Begründung lässt sich immer ändern, wenn der Wert
- * geändert wird (Punkt 8d): auch beim ersten Eintragen einer fehlenden Menge.
+ * geändert wird: auch beim ersten Eintragen einer fehlenden Menge.
  */
 export function showsJustification(p: Position, field: EditField): boolean {
   if (p.manual) return false;
@@ -512,14 +511,14 @@ export interface PartsLayout {
   longTextRow?: boolean;
   /** Die Position ist im Positionsfenster (Fokus). */
   fokus: boolean;
-  /** Es gibt eine Abgleichszeile der AVA (0046) zu dieser Position. */
+  /** Es gibt eine Abgleichszeile der AVA zu dieser Position. */
   comparison: boolean;
   /** Offene KI-Vorschläge zu dieser OZ. */
   ai: number;
 }
 
 /**
- * Die Teile unter einer Position (Vereinigung beider Layouts, 02.11.2026): Aufschlüsselung,
+ * Die Teile unter einer Position (für alle Layouts): Aufschlüsselung,
  * Quelle, Werte von Hand, Konflikte, Preis von Hand, Abgleichsstand der AVA, KI-Vorschläge.
  * Ein Konflikt — Feld, Preis oder Positionsart — steht immer offen: er will entschieden werden.
  * Im Fokus ersetzt das Positionsfenster alles außer der Begründung.
@@ -577,7 +576,7 @@ export interface LvPositionsRow {
   kind: PositionKind;
   shortText: string;
   longText: string;
-  /** Verweise einer Zulage oder „Ausführung wie“ (0047), je eine Zeile. */
+  /** Verweise einer Zulage oder „Ausführung wie“, je eine Zeile. */
   verweise: string[];
   /** `null`: fehlt (nie 0) oder die Art hat keine Menge (`mitMengeUndPreis`). */
   quantity: number | null;

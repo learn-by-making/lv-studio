@@ -1,4 +1,4 @@
-import type { PortKind } from './catalogue.js';
+import type { BlockId, PortKind } from './catalogue.js';
 import { INPUT_NODE_ID, OUTPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
 import type { Retirement } from './retired.js';
 import { type BlockInstance, type Connection, connect, connectionProblem, emptyWorkflow, type Workflow } from './workflow.js';
@@ -37,7 +37,7 @@ export interface WorkflowKindDefinition {
   /** No working blocks yet (LV-Gliederung): it can be placed, it cannot do anything. */
   planned?: boolean;
   /**
-   * No longer offered: the reason, in German. Never in a new project and not
+   * Not offered: the reason, in German. Never in a new project and not
    * in „+ Workflow“ (`kindOffered`, `retired.ts`); a node of the kind in a saved project keeps its
    * label, tab and stations and runs as before. The template stays for old files and tests.
    */
@@ -58,8 +58,26 @@ export interface WorkflowKindDefinition {
   template(): Workflow;
 }
 
-/** A wire in a template: from, to, and the kind when the two share more than one. */
-type TemplateWire = readonly [string, string, PortKind?];
+/** A wire in a template: from, to (a block of the template, or its IN or OUT), and the kind when the two share more than one. */
+type TemplateWire = readonly [TemplateEnd, TemplateEnd, PortKind?];
+
+/**
+ * In a template a block's instance id is its catalogue id, or the id of a `TemplateBlock` where a
+ * template holds two blocks of one kind (two Listen of different Listenart).
+ */
+type TemplateEnd = BlockId | typeof INPUT_NODE_ID | typeof OUTPUT_NODE_ID | `${BlockId}-${string}`;
+
+/** A block of a template with an instance id and a config of its own. */
+interface TemplateBlock {
+  id: `${BlockId}-${string}` | BlockId;
+  definition: BlockId;
+  config: Record<string, unknown>;
+}
+
+/** A Liste of one Listenart in a template (KA2): the Listenart is only a preset. */
+function listOf(listType: string, id: TemplateBlock['id'] = `liste-${listType}`): TemplateBlock {
+  return { id, definition: 'liste', config: { listType } };
+}
 
 /**
  * Build the inside of a workflow kind from catalogue blocks. The Eingang (`eingang`) has a plug per
@@ -68,10 +86,10 @@ type TemplateWire = readonly [string, string, PortKind?];
  * wire must pass `connectionProblem()`, or this throws: a template that cannot be built is a
  * programming error, and the test of every kind catches it.
  */
-function inside(name: string, takes: readonly PortKind[], gives: readonly PortKind[], blocks: readonly string[], wires: readonly TemplateWire[]): Workflow {
+function inside(name: string, takes: readonly PortKind[], gives: readonly PortKind[], blocks: readonly (BlockId | TemplateBlock)[], wires: readonly TemplateWire[]): Workflow {
   const all: BlockInstance[] = [
     ...(takes.length > 0 ? [{ id: INPUT_NODE_ID, definition: INPUT_NODE_ID, config: { plugs: takes.map((kind) => ({ kind })) } }] : []),
-    ...blocks.map((definition): BlockInstance => ({ id: definition, definition, config: {} })),
+    ...blocks.map((b): BlockInstance => (typeof b === 'string' ? { id: b, definition: b, config: {} } : { ...b, config: { ...b.config } })),
     ...(gives.length > 0 ? [{ id: OUTPUT_NODE_ID, definition: OUTPUT_NODE_ID, config: { plugs: gives.map((kind) => ({ kind })) } }] : []),
   ];
   let wf: Workflow = { ...emptyWorkflow(name), id: 'workflow', blocks: all };
@@ -98,42 +116,40 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
     purpose: 'Räume, Bauteillisten und das Modell aus den Unterlagen der Planung lesen.',
     inNewProject: true,
     takes: [],
-    gives: ['rooms', 'list', 'model'],
+    gives: ['list'],
     template: () =>
-      inside('Planung auswerten', [], ['rooms', 'list', 'model'], ['raumliste', 'tuerliste', 'modell-lesen'], [
-        ['raumliste', A, 'rooms'],
-        ['tuerliste', A, 'list'],
-        ['modell-lesen', A, 'model'],
+      // KA3: the files come in at IN (into the Ablage); „Modell lesen“ went, IN reads an IFC model.
+      inside('Planung auswerten', [], ['list'], [listOf('raeume'), listOf('tueren')], [
+        ['liste-raeume', A, 'list'],
+        ['liste-tueren', A, 'list'],
       ]),
   },
   {
     kind: 'reference-lvs',
     label: 'Referenz-LVs',
-    purpose: 'Frühere LVs lesen, vergleichen und Positionen daraus übernehmen.',
+    purpose: 'Frühere LVs lesen, vergleichen und Positionen daraus übernehmen, auch Vorlagen aus der Vorlagenbibliothek.',
     inNewProject: false,
     takes: [],
     gives: ['positions'],
     template: () =>
-      inside('Referenz-LVs', [], ['positions'], ['gaeb-tabelle', 'uebernehmen-bewerten', 'lv-vergleich'], [
-        ['gaeb-tabelle', 'lv-vergleich', 'lv'],
-        ['gaeb-tabelle', 'uebernehmen-bewerten', 'lv'],
+      // KA3: „LV lesen“ went; a GAEB file loaded at IN is an LV, wired into „Übernehmen“ and the Vergleich.
+      inside('Referenz-LVs', [], ['positions'], ['uebernehmen-bewerten', 'lv-vergleich'], [
         ['uebernehmen-bewerten', A, 'positions'],
       ]),
   },
   {
     kind: 'templates',
     label: 'Vorlagen',
-    purpose: 'Positionen und Texte aus der Vorlagenbibliothek und aus Positionsdateien.',
+    purpose: 'Positionen und Texte aus Positionsdateien (an IN geladen) und dem Leistungsfächer; Vorlagen aus der Vorlagenbibliothek wählt „Übernehmen“.',
     inNewProject: false,
     takes: [],
     gives: ['positions', 'text'],
     template: () =>
-      inside('Vorlagen', [], ['positions', 'text'], ['vorlagenbibliothek', 'positionen-aus-datei', 'leistungsfaecher'], [
-        ['vorlagenbibliothek', 'leistungsfaecher', 'positions'],
+      // KA2.7: the Vorlagenbibliothek is in the Eigene Einstellungen; „Übernehmen“ (Referenz-LVs) chooses from it.
+      // KA3: „Positionen aus Datei“ went; IN reads a positions file as Positionen.
+      inside('Vorlagen', [], ['positions', 'text'], ['leistungsfaecher'], [
         ['leistungsfaecher', A, 'positions'],
         ['leistungsfaecher', A, 'text'],
-        ['vorlagenbibliothek', A, 'text'],
-        ['positionen-aus-datei', A, 'positions'],
       ]),
   },
   {
@@ -142,13 +158,12 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
     purpose: 'Leitfabrikate und Herstellertexte, neutralisiert.',
     inNewProject: false,
     takes: [],
-    gives: ['products', 'text'],
+    gives: ['list', 'text'],
     template: () =>
-      inside('Produkte', [], ['products', 'text'], ['leitfabrikat-liste', 'herstellertexte', 'neutralisieren'], [
-        ['leitfabrikat-liste', 'neutralisieren', 'products'],
-        ['herstellertexte', 'neutralisieren', 'text'],
-        ['leitfabrikat-liste', A, 'products'],
-        ['neutralisieren', A, 'text'],
+      inside('Produkte', [], ['list', 'text'], [listOf('produkte'), 'herstellertexte-neutralisieren'], [
+        ['liste-produkte', 'herstellertexte-neutralisieren', 'list'],
+        ['liste-produkte', A, 'list'],
+        ['herstellertexte-neutralisieren', A, 'text'],
       ]),
   },
   {
@@ -168,18 +183,18 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
     inNewProject: true,
     takes: ['positions'],
     gives: ['positions'],
-    template: () => inside('Positionen', ['positions'], ['positions'], ['eigene-regeln', 'bauteilvorgaben'], [[E, A, 'positions']]),
+    // KA2.7: Eigene Regeln and Bauteilvorgaben are in the Eigene Einstellungen, no blocks of the template.
+    template: () => inside('Positionen', ['positions'], ['positions'], [], [[E, A, 'positions']]),
   },
   {
     kind: 'quantities',
     label: 'Mengen',
     purpose: 'Mengen aus Räumen und Listen rechnen, mit Rechenweg.',
     inNewProject: true,
-    takes: ['rooms', 'list'],
+    takes: ['list'],
     gives: ['positions'],
     template: () =>
-      inside('Mengen', ['rooms', 'list'], ['positions'], ['flaechengewerke'], [
-        [E, 'flaechengewerke', 'rooms'],
+      inside('Mengen', ['list'], ['positions'], ['flaechengewerke'], [
         [E, 'flaechengewerke', 'list'],
         ['flaechengewerke', A, 'positions'],
       ]),
@@ -260,31 +275,34 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
     takes: ['lv'],
     gives: ['findings'],
     template: () =>
-      inside('Kostenabgleich', ['lv'], ['findings'], ['kostenberechnung-lesen', 'kostengruppen-din276', 'kostenabgleich'], [
+      inside('Kostenabgleich', ['lv'], ['findings'], [listOf('kosten'), 'kostengruppen-din276', 'kostenabgleich'], [
         [E, 'kostengruppen-din276', 'lv'],
-        ['kostenberechnung-lesen', 'kostengruppen-din276', 'costs'],
+        ['liste-kosten', 'kostengruppen-din276', 'list'],
         // The Kostenabgleich needs the Kostenberechnung itself; the Kostengruppen bring the assignment.
-        ['kostenberechnung-lesen', 'kostenabgleich', 'costs'],
+        ['liste-kosten', 'kostenabgleich', 'list'],
         [E, 'kostenabgleich', 'lv'],
-        ['kostengruppen-din276', 'kostenabgleich', 'costs'],
+        ['kostengruppen-din276', 'kostenabgleich', 'list'],
         ['kostenabgleich', A, 'findings'],
       ]),
   },
   {
     kind: 'output',
     label: 'Ausgabe',
-    purpose: 'Das LV als GAEB-Datei und als PDF schreiben, an die AVA geben und zurücklesen.',
+    purpose: 'Das LV in den angehakten Formaten ausgeben (GAEB, PDF …), an die AVA geben und zurücklesen.',
     inNewProject: true,
     takes: ['lv'],
-    gives: ['gaeb'],
-    // Revision 2: the AVA-Datenaustausch (Versand, Rundreise, Rücklauf) is a station.
+    // KA2.4: „LV ausgeben“ hands nothing on a wire (it took a list to GAEB before; that is the
+    // Wandler's now), so the Ausgabe gives nothing either; its results are files.
+    gives: [],
+    // Revision 2: the AVA-Datenaustausch (Versand, Rundreise, Rücklauf) is a station. KA2.4 put one
+    // „LV ausgeben“ (GAEB X83 and Bieter-PDF ticked, as GAEB and PDF schreiben were) in place of the
+    // two. Files before the stack format lvstudio/7 are refused, so no stored Ausgabe needs lifting:
+    // the revision stays, and `TEMPLATE_UPGRADES` still only adds the AVA-Datenaustausch.
     revision: 2,
     template: () =>
-      inside('Ausgabe', ['lv'], ['gaeb'], ['tabelle-gaeb', 'pdf-schreiben', 'ava-austausch'], [
-        [E, 'tabelle-gaeb', 'lv'],
-        [E, 'pdf-schreiben', 'lv'],
+      inside('Ausgabe', ['lv'], [], [{ id: 'lv-ausgeben', definition: 'lv-ausgeben', config: { formats: ['x83', 'bieter'] } }, 'ava-austausch'], [
+        [E, 'lv-ausgeben', 'lv'],
         [E, 'ava-austausch', 'lv'],
-        ['tabelle-gaeb', A, 'gaeb'],
       ]),
   },
   {
@@ -349,7 +367,7 @@ export function nodeRevision(block: BlockInstance): number {
 export interface TemplateUpgrade {
   kind: WorkflowKind;
   revision: number;
-  definition: string;
+  definition: BlockId;
   takes: PortKind;
 }
 

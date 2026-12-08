@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINDENHOF_IDS } from './example-lindenhof.js';
 import { loadExample } from './examples.js';
 import { tableFrom } from './examples-sources.js';
+import { listenAt, type ListeOnWire } from './liste-read.js';
 import { lvStale, refreshAll, refreshNode, runMarksNow, runOnOpen, sourceLoaded } from './refresh.js';
 import { nodeState } from './node-state.js';
 import { projectForRecord, readersOf } from './source-loaded.js';
@@ -37,6 +38,8 @@ for (const name of readdirSync(LINDENHOF)) {
 const MAIN = `wf-lv-assembly/${LINDENHOF_IDS.main}`;
 
 const s = () => useStore.getState();
+/** The rooms the Liste of Räume (block `liste`) put on the wire in the last run. */
+const shownRooms = () => listenAt(s().runReport?.outputs.get('liste'), 'raeume')[0]?.read?.rooms ?? [];
 const positions = () => s().project?.positions ?? [];
 const generations = () => (s().project?.log ?? []).filter((l) => l.kind === 'generation').length;
 /** What ran in the last run, not passed on from an earlier one. */
@@ -66,15 +69,15 @@ describe('generateLv with force', () => {
     const lv = s().project?.positions;
     const before = s().runReport;
     // Without force nothing about the block changed, so nothing runs again.
-    await refreshNode('raumliste');
+    await refreshNode('liste');
     expect(fresh()).toEqual([]);
-    await s().generateLv({ target: 'raumliste', force: true });
-    expect(fresh()).toEqual(['raumliste']);
+    await s().generateLv({ target: 'liste', force: true });
+    expect(fresh()).toEqual(['liste']);
     expect(s().project?.positions).toBe(lv);
     expect(s().runReport?.outputs.get('lv')).toBe(before?.outputs.get('lv'));
     expect(s().runReport?.outputs.get('flaechengewerke')).toBe(before?.outputs.get('flaechengewerke'));
     const changed = runMarksNow().changed;
-    expect(changed.has('raumliste')).toBe(false);
+    expect(changed.has('liste')).toBe(false);
     expect(changed.has('flaechengewerke')).toBe(true);
     expect(changed.has('lv')).toBe(true);
     expect(lvStale().stale).toBe(true);
@@ -125,7 +128,7 @@ describe('data stamp per slot', () => {
     expect(runMarksNow().changed.size).toBe(0);
     const rooms = s().rooms.map((r, i) => (i === 0 ? { ...r, floorArea: (r.floorArea ?? 0) + 1 } : r));
     useStore.setState({ rooms });
-    expect([...runMarksNow().changed].sort()).toEqual(expect.arrayContaining(['flaechengewerke', 'lv', 'raumliste']));
+    expect([...runMarksNow().changed].sort()).toEqual(expect.arrayContaining(['flaechengewerke', 'liste', 'lv']));
     expect(lvStale().stale).toBe(true);
   });
 
@@ -148,12 +151,11 @@ describe('sourceLoaded', () => {
     // The import alone runs nothing.
     expect(positions()).toEqual(lv);
     const r = await sourceLoaded({ kind: 'raumliste' });
-    expect(r.readers).toEqual(['raumliste']);
-    expect(r.refreshed).toEqual(['raumliste']);
+    expect(r.readers).toEqual(['liste']);
+    expect(r.refreshed).toEqual(['liste']);
     expect(r.stale).toEqual(expect.arrayContaining(['flaechengewerke', 'lv']));
     expect(r.pending).toBe(true);
-    const shown = s().runReport?.outputs.get('raumliste')?.rooms as { number: string; floorArea: number }[];
-    expect(shown.find((x) => x.number === 'U.01')?.floorArea).toBe(35.4);
+    expect(shownRooms().find((x) => x.number === 'U.01')?.floorArea).toBe(35.4);
     expect(positions()).toEqual(lv);
     expect(generations()).toBe(logged);
     expect(s().pendingSources).toEqual([{ kind: 'raumliste' }]);
@@ -187,10 +189,11 @@ describe('sourceLoaded', () => {
     const door = readersOf(s(), { kind: 'tuerliste' });
     expect(door).toHaveLength(1);
     expect(fresh()).toEqual(door);
-    expect(s().runReport?.outputs.get(door[0] as string)?.list).toHaveLength(1);
+    expect((s().runReport?.outputs.get(door[0] as string)?.list?.[0] as ListeOnWire | undefined)?.listType).toBe('tueren');
     const fixtures = source('Einbauten.csv', FIXTURES);
     await s().adoptFixtureList(tableFrom(fixtures), fixtures.name, undefined, await standLoadOf(fixtures.bytes));
     const fixture = readersOf(s(), { kind: 'einbauten' });
+    expect(fixture).toHaveLength(1);
     expect(fresh()).toEqual(fixture);
     expect(positions()).toEqual(lv);
     expect(generations()).toBe(logged);
@@ -206,7 +209,7 @@ describe('sourceLoaded', () => {
     s().addBlockToWorkflow('list2lv');
     s().loadDemoWallList();
     await s().generateFansNow();
-    const id = await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung A' });
+    const id = await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung A' });
     await s().generateLv();
     const lv = structuredClone(positions());
     const logged = generations();
@@ -214,7 +217,7 @@ describe('sourceLoaded', () => {
     const cases: SourceRef[] = [{ kind: 'liste' }, { kind: 'mengenfaecher' }, { kind: 'bausteindatei', block: id, file: 'Text.txt' }];
     await s().loadList(file('Liste.csv', DOORS));
     s().adoptComponentList(tableFrom(source('Waende.csv', 'Bauteil;Fläche m²\nSTB-Wand 25;12,5\n')), 'Waende.csv');
-    await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
+    await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
     for (const ref of cases) {
       const r = await sourceLoaded(ref);
       expect(r.readers).toHaveLength(1);
@@ -224,7 +227,8 @@ describe('sourceLoaded', () => {
     await s().adoptBimRooms();
     const bim = readersOf(s(), { kind: 'ifc' });
     expect(bim).toHaveLength(1);
-    expect(s().runReport?.outputs.get(bim[0] as string)?.rooms?.length).toBeGreaterThan(0);
+    const bimRooms = listenAt(s().runReport?.outputs.get(bim[0] as string), 'raeume')[0]?.read?.rooms;
+    expect(bimRooms?.length).toBeGreaterThan(0);
     expect(positions()).toEqual(lv);
     expect(generations()).toBe(logged);
     expect(s().pendingSources.map((x) => x.kind)).toEqual(expect.arrayContaining(['liste', 'mengenfaecher', 'ifc']));
@@ -346,13 +350,12 @@ describe('opening a project keeps a stale LV', () => {
     reopen();
     expect(s().pendingSources).toEqual([{ kind: 'raumliste' }]);
     expect(await runOnOpen()).toBe('sources');
-    expect(fresh()).toEqual(['raumliste']);
+    expect(fresh()).toEqual(['liste']);
     expect(positions()).toEqual(lv);
     expect(generations()).toBe(logged);
-    const shown = s().runReport?.outputs.get('raumliste')?.rooms as { number: string; floorArea: number }[];
-    expect(shown.find((x) => x.number === 'U.01')?.floorArea).toBe(35.4);
+    expect(shownRooms().find((x) => x.number === 'U.01')?.floorArea).toBe(35.4);
     const changed = runMarksNow().changed;
-    expect(changed.has('raumliste')).toBe(false);
+    expect(changed.has('liste')).toBe(false);
     expect(changed.has('flaechengewerke')).toBe(true);
     expect(lvStale()).toEqual({ stale: true, pending: [{ source: { kind: 'raumliste' }, label: 'Raumliste', fileName: 'Raumliste V2.csv' }] });
     // The export record names the file the LV was calculated from, not the newer one.

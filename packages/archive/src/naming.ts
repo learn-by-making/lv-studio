@@ -2,8 +2,8 @@ import type { OutputPurpose } from '@lv-studio/lv-model';
 
 /**
  * What a produced file is called. Where it goes is the Ablage's business (`packages/ablage`,
- * `outputFilingEntry`): since the linked project folder the old folders `eingang/`,
- * `ausgang/`, `versendet/` and `schnittstelle/` are gone; „versendet“ is a fact in the record
+ * `outputFilingEntry`): the linked project folder has no folders `eingang/`, `ausgang/`,
+ * `versendet/` or `schnittstelle/`; „versendet“ is a fact in the record
  * (`OutputRecord.sentAt`), not a place.
  */
 

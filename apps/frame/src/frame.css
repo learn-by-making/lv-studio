@@ -1,157 +1,87 @@
 /*
- * The layout "frame", skin „Bogen“: bright sheets
- * on a grey-warm ground, every docked part a sheet, floating windows higher. Very few colours: one
- * pastel highlight (in two strengths of the same hue: a fill and its line), the ink, greys; only the
- * Fahrplan's lines and the four groups of Bausteine have colours of their own. A state
- * is never colour alone: a word, the weight, a line or a dashed border goes with it.
+ * The layout "frame": its structure. Every rule of the frame is here, and it reads its look (colours,
+ * shadows, corners, type) from the tokens of a skin file: skin-standard.css („Standard“) sets them
+ * on `:root`, and another skin would set the same names under `:root[data-skin='<name>']`. So a new
+ * look costs one file of tokens, not a copy of this one. No colour, no font family and no size of
+ * text is written here (a size left in px is a sign's in its fixed box); skin.test.ts fails on a
+ * colour or a font family, or if a token read here is defined nowhere.
  *
- * Motion: Bogen's motion at the slow speed of its switch „Zeitlupe“, fixed. Every duration is
- * multiplied by --fr-zl; change that one line to change the speed. Motion only where a window docks
- * or opens (it is mounted anew there); none on selecting, switching a tab or from the keyboard;
- * reduced motion fades only.
+ * Motion: none for windows. A window docks, opens, floats and closes without an entrance, a slide or
+ * a fade. What moves is small: a pressed button gives way, the list of Hinweise opened from the
+ * pointer appears (every duration is multiplied by --fr-zl), and the colours fade when light and dark
+ * are switched; reduced motion fades only.
  *
  * Scoped to <html data-layout="frame"> by apps/studio/vite.config.ts (`scopeLayouts`).
  */
 
 :root {
-  /* The one place for the speed: 5 = Bogen's „Zeitlupe“, 1 = Bogen's normal speed. */
+  /* The one place for the speed: 5 = slow (as shipped), 1 = five times as fast. */
   --fr-zl: 5;
-
-  --fr-grund: #e7e5e0;
-  --fr-blatt: #fffefb;
-  --fr-titel: #f6f4ef;
-  --fr-tinte: #23252b;
-  --fr-leise: #63615a;
-  --fr-linie: #ebe8e1;
-  --fr-kante: #cfcbc1;
-  /* The highlight: pastel, a fill and its line. */
-  --fr-wahl: #dde3f7;
-  --fr-wahl-linie: #9aa7d6;
+  /* the gap between the windows */
+  --fr-spalt: 4px;
+  /* the frame's sizes: the top bar, a rail closed and open, the status line */
+  --fr-kopf-hoehe: 26px;
+  /* a window's head (title line), and the buttons in it */
+  --fr-fensterkopf: 22px;
   /*
-   * Keyboard focus: a darker step of the highlight's line, same hue. #9aa7d6 measured only
-   * 2.35 : 1 on the sheet; this one is 4.13 : 1 on the sheet, 3.31 on the ground, 3.26 on the highlight.
+   * The kit inside the windows (the design's base measures): a tree's row, a field, a button, a row of
+   * tabs, the type line of „Eigenschaften“; the column of the fields' names (narrow, normal, wide);
+   * a tree's indent per level and its first one.
    */
-  --fr-fokus: #6a79b8;
+  --fr-zeile: 20px;
+  --fr-feld-hoehe: 20px;
+  --fr-knopf: 24px;
+  --fr-reiter: 22px;
+  --fr-typ: 28px;
+  --fr-feld-name: 104px;
+  --fr-feld-name-schmal: 84px;
+  --fr-feld-name-breit: 128px;
+  --fr-baum-stufe: 13px;
   /*
-   * The one red: only for a missing value („–“) and the Prüfmarken. Muted for Bogen;
-   * 6.3 : 1 on the sheet, 5.5 : 1 on its own light ground.
+   * The Baukasten's Baustein (the design's node): its head, a row of a port or a file, the plaque of
+   * its code and the small one of its data, the sign of its kind; how far a square wire runs out of its
+   * port before it turns.
    */
-  --fr-fehlt: #a8392e;
-  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
-
-  /* What the shared LV grid reads (lv-grid.css): the frame's own colours, nothing new. */
-  --ink: var(--fr-tinte);
-  --quiet: var(--fr-leise);
-  --paper: var(--fr-blatt);
-  --line: var(--fr-kante);
-  --line-strong: var(--fr-leise);
-  --head: var(--fr-grund);
-  --title-row: var(--fr-titel);
-  --mark: var(--fr-wahl);
-  --mark-edge: var(--fr-wahl-linie);
-  --focus: var(--fr-fokus);
-  --missing: var(--fr-fehlt);
-  --missing-ground: var(--fr-fehlt-grund);
-
-  --fr-r: 10px;
-  --fr-r-klein: 6px;
-  --fr-spalt: 10px;
-  --fr-blatt-schatten: 0 0 0 1px #23252b10, 0 1px 2px #23252b14, 0 2px 6px #23252b0a;
-  --fr-schwebe-schatten: 0 1px 2px #23252b1f, 0 8px 18px #23252b1c, 0 30px 70px #23252b3d;
-  --fr-pop-schatten: 0 0 0 1px #23252b14, 0 1px 2px #23252b1a, 0 12px 30px #23252b30;
-  /* the light edge on top of a floating window, the veil behind the palette */
-  --fr-schwebe-kante: #fff;
-  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
-  /* the Baukasten: its wires, a node's border and shadow */
-  --fr-kabel: #8c887d;
-  --fr-knoten-kante: #b8b3a7;
-  --fr-knoten-schatten: 0 1px 2px #23252b14;
+  --fr-knoten-kopf: 22px;
+  --fr-knoten-zeile: 16px;
+  --fr-knoten-plakette: 15px;
+  --fr-knoten-plakette-klein: 13px;
+  --fr-knoten-zeichen: 12px;
+  --fr-knoten-punkt: 9px;
+  /* „Baustein einfügen“: its width, and the narrowest a column of a group of families may get */
+  --fr-einfuegen-breite: 760px;
+  --fr-einfuegen-spalte: 168px;
+  /* a file preview: the height of a sheet's row, the width of its row numbers and of a text's line numbers */
+  --fr-vorschau-zeile: 19px;
+  --fr-vorschau-nummer: 30px;
+  /* the width of the search field in a head */
+  --fr-suche: 150px;
+  --fr-baum-rand: 4px;
+  --fr-leiste: 44px;
+  --fr-leiste-offen: 156px;
+  --fr-status-hoehe: 20px;
   /*
-   * The exception to the few colours: the Fahrplan's lines and the four groups of
-   * Bausteine, after drafts 14/15. Never alone: a line has its number and name, a group its shape
-   * and word. Text on a plaque or code tab is the sheet's colour (white on each: 4.6 : 1 or more).
+   * One axis for the top bar and the rails: ☰ and the full screen stand each in a corner as wide as a
+   * closed rail (`--fr-ecke`), centred, so they share the centre line of the rail's signs below; every
+   * sign of the bar and the rails is one size (`--fr-symbol`), on a button of the bar (`--fr-zeichen`)
+   * or of a rail (`--fr-leiste-knopf`). An open rail keeps its signs on that line: the padding beside a
+   * sign is half of what the closed rail leaves around it (`--fr-leiste-rand`).
    */
-  --fr-plakette: #fffefb;
-  /* the six lines of the Fahrplan: the draft's skin „Netz“; K a step darker for its plaque */
-  /* what the shared grid's small sheets and the Baukasten's node marks (kit-window.css) read */
-  --pop-shadow: var(--fr-pop-schatten);
-  --kn-fg: var(--fr-tinte);
-  --kn-bg: var(--fr-blatt);
-  --kn-linie: var(--fr-kante);
-  --kn-leise: var(--fr-leise);
+  --fr-ecke: var(--fr-leiste);
+  --fr-symbol: 16px;
+  --fr-zeichen: 22px;
+  --fr-leiste-knopf: 30px;
+  --fr-leiste-rand: calc((var(--fr-leiste) - var(--fr-symbol)) / 2);
+  /* the placeholder logo at the foot of the left rail, and how high an own logo may be (its width is the closed rail's) */
+  --fr-logo: 24px;
+  --fr-logo-hoch: 88px;
+  /* the gap between two pieces of the top bar (the corners take it back, so they stay exact) */
+  --fr-kopf-abstand: 2px;
 
   --fr-aus: cubic-bezier(0.23, 1, 0.32, 1);
-  --fr-schub: cubic-bezier(0.32, 0.72, 0, 1);
-  --fr-t-rein: calc(280ms * var(--fr-zl));
-  --fr-t-auf: calc(200ms * var(--fr-zl));
-  --fr-t-blende: calc(140ms * var(--fr-zl));
 
   /* No WindowFrame comes above the top bar and the tabs. */
   --window-top: 0px;
-  color-scheme: light;
-}
-
-/*
- * Bogen in the evening: the same idea with the light gone down. A dark warm-grey ground,
- * the docked sheets one step lighter, floating windows and small sheets one step more; the ink a soft
- * off-white; the same single pastel highlight (the same hue, tuned for dark); the one red softened.
- * No pure black, no pure white, no new hue. Measured (WCAG): ink on sheet 11.7 : 1, quiet on sheet
- * 6.3, quiet on the highlight 4.7, quiet on a floating sheet 5.6, red on sheet 6.2, red on its own
- * ground 5.0, the highlight's line (focus, cursor row) on sheet 5.7, wires 4.7, Fahrplan's soft line 3.2.
- * Set by the frame's light/dark sign on <html data-frame-theme="dunkel">.
- */
-:root[data-frame-theme='dunkel'] {
-  --fr-grund: #1c1b19;
-  --fr-blatt: #272624;
-  --fr-titel: #22211f;
-  --fr-tinte: #e6e2da;
-  --fr-leise: #aca79d;
-  --fr-linie: #353330;
-  --fr-kante: #4a4743;
-  --fr-wahl: #343a50;
-  --fr-wahl-linie: #8f9dd0;
-  /* in the evening the highlight's line itself is clear enough for the focus (5.7 : 1) */
-  --fr-fokus: var(--fr-wahl-linie);
-  --fr-fehlt: #e3907f;
-  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 12%, var(--fr-blatt));
-  /* one step above the docked sheets: floating windows, panels, menus and lists */
-  --fr-schwebe-blatt: #302f2c;
-
-  --fr-blatt-schatten: 0 0 0 1px #fffaf00d, 0 1px 2px #0c0b0a59, 0 2px 6px #0c0b0a33;
-  --fr-schwebe-schatten: 0 0 0 1px #fffaf012, 0 1px 2px #0c0b0a66, 0 8px 18px #0c0b0a59, 0 30px 70px #0c0b0a8c;
-  --fr-pop-schatten: 0 0 0 1px #fffaf014, 0 1px 2px #0c0b0a66, 0 12px 30px #0c0b0a73;
-  --fr-schwebe-kante: #fffaf00f;
-  --fr-schleier: #0c0b0a80;
-  --fr-kabel: #8f8a80;
-  --fr-knoten-kante: #76726a;
-  --fr-knoten-schatten: 0 1px 2px #0c0b0a59;
-  --fr-plakette: #1c1b19;
-  /* the six lines in the evening: the draft's skin „Abend“ */
-  color-scheme: dark;
-}
-
-/* Floating sheets read the lighter sheet; the shared grid's paper and the node marks with them. */
-:root[data-frame-theme='dunkel'] [data-window-mode='float'],
-:root[data-frame-theme='dunkel'] [data-window-mode='large'],
-:root[data-frame-theme='dunkel'] [data-window-mode='max'],
-:root[data-frame-theme='dunkel'] [data-window-mode='min'],
-:root[data-frame-theme='dunkel'] [data-dock-panel] > [data-window],
-:root[data-frame-theme='dunkel'] .fr-menu-liste,
-:root[data-frame-theme='dunkel'] .fr-lv-liste,
-:root[data-frame-theme='dunkel'] [data-top-tabs-more-list],
-:root[data-frame-theme='dunkel'] .fr-palette,
-:root[data-frame-theme='dunkel'] .fr-nachricht,
-:root[data-frame-theme='dunkel'] [data-notices-list],
-:root[data-frame-theme='dunkel'] [data-station-group-list],
-:root[data-frame-theme='dunkel'] [data-status-more],
-:root[data-frame-theme='dunkel'] [data-transit-legend],
-:root[data-frame-theme='dunkel'] [data-knoten-parameter],
-:root[data-frame-theme='dunkel'] [data-erstelldialog] {
-  --fr-blatt: var(--fr-schwebe-blatt);
-  --fr-titel: #2b2a27;
-  --paper: var(--fr-schwebe-blatt);
-  --title-row: #2b2a27;
-  --kn-bg: var(--fr-schwebe-blatt);
 }
 
 /* Only a press on the sign fades the colours (layout.tsx sets the attribute for a moment); never with reduced motion. */
@@ -177,7 +107,7 @@ body {
 body {
   background: var(--fr-grund);
   color: var(--fr-tinte);
-  font: 400 13.5px/1.45 'Inter Tight', Inter, system-ui, sans-serif;
+  font: var(--fr-gewicht-normal) var(--fr-groesse-text)/var(--fr-zeile-text) var(--fr-schrift);
   font-variant-numeric: tabular-nums;
 }
 
@@ -196,12 +126,15 @@ body {
 
 /* ---------- the frame ---------- */
 
+/*
+ * The frame: a dark top bar across, a dark rail at each side of the work area, a dark status line
+ * under it (all on `--fr-rahmen`); between them the light work area with its windows.
+ */
 [data-dock-frame] {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px;
   box-sizing: border-box;
   background: var(--fr-grund);
 }
@@ -224,21 +157,28 @@ body {
   user-select: none;
 }
 
+/* the rails and the work area, side by side */
+[data-dock-body] {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 /*
- * The top bar: „LV-Studio ▾“ at the left; at the right Hinweise, the search, the
- * three window switches, the full-screen sign — and, as the bar's last piece, the host's layout
- * switch (it carries only the layout choice here), placed into the bar by --ss-*.
+ * The top bar: ☰, the program's name, the Workflow tabs and their plus at the left; at the right
+ * Fahrplan and Baukasten (labelled, equal) | undo, redo, save | light/dark, full screen. No path, no
+ * user. The host's layout switch (it carries only the layout choice here) sits over its right padding.
  */
 [data-dock-top] {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 40px;
-  margin-bottom: var(--fr-spalt);
-  padding: 0 calc(var(--studio-schalter-breite, 0px) + 14px) 0 6px;
-  background: var(--fr-blatt);
-  border-radius: var(--fr-r);
-  box-shadow: var(--fr-blatt-schatten);
+  gap: var(--fr-kopf-abstand);
+  height: var(--fr-kopf-hoehe);
+  padding: 0 var(--studio-schalter-breite, 0px) 0 0;
+  background: var(--fr-rahmen);
+  border-bottom: 1px solid var(--fr-rahmen-grenze);
+  color: var(--fr-rahmen-text);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -249,85 +189,147 @@ body {
 }
 
 [data-dock-end],
-[data-dock-toggles] {
+[data-dock-toggles],
+[data-frame-actions] {
   display: flex;
   flex: none;
   align-items: center;
   gap: 2px;
 }
 
-/*
- * One row that never overlaps. Only the left place shrinks: the menu stays; after it the
- * LV's name and the Workflow tabs are the flexible elements. Everything at the right keeps its width
- * (before, the two signs were squeezed to 18 px and the row ran under the host's layout switch, which
- * stands fixed over the bar's right padding). When the width shrinks, the pieces give way in a fixed
- * order, by the media queries further down: 1. the search keeps only its sign, 2. the window switches
- * show their first letter, 3. „Hinweise“ its short form with the count; then
- * 4. the tabs shrink like a browser's to their smallest width, and those that still do not fit go into
- * the list behind the last visible one (`TopTabs` measures), 5. last, the LV's name is cut with „…“
- * down to its smallest width. Never: the menu, the open tab, the plus, light/dark, full screen.
- * Media queries, not container queries: a size container would hold the fixed menus of the bar
- * („LV-Studio ▾“, „Hinweise“) inside the bar and cut them off.
- */
-/* the menu, the LV and the tabs stand in the bar's own row, so they can shrink, never below their smallest width */
-[data-dock-brand] {
+[data-dock-brand],
+[data-dock-tail] {
   display: contents;
 }
 
 .fr-menu,
-[data-dock-end] > *,
 [data-dock-toggles] > button,
+[data-frame-actions],
 [data-frame-theme-button],
 [data-dock-fullscreen] {
   flex: none;
 }
 
-/*
- * The LV's name with „▾“; the last piece to give way, cut with „…“ down to 76 px. A very long name
- * stops at 260 px (cut there too, the full name on pointing), so it does not push the tabs to their smallest.
- */
-[data-frame-lv] {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 76px;
-  max-width: 260px;
+/* the full screen in the corner above the right rail, centred on its axis: light/dark ends where the corner begins */
+[data-dock-fullscreen] {
+  margin: 0 calc((var(--fr-ecke) - var(--fr-zeichen)) / 2);
+  margin-left: calc((var(--fr-ecke) - var(--fr-zeichen)) / 2 - var(--fr-kopf-abstand));
 }
 
-[data-frame-lv-button] {
-  min-width: 0;
-  max-width: 100%;
-  color: var(--fr-tinte);
-  font-weight: 600;
-}
-
-[data-frame-lv-button] > [aria-hidden] {
+/* every sign of the bar and the rails one size (the sign's own box says 16 or 13; this rules) */
+[data-dock-top] button > svg,
+[data-rail] button > svg {
   flex: none;
-  color: var(--fr-leise);
-  font-weight: 400;
+  width: var(--fr-symbol);
+  height: var(--fr-symbol);
 }
 
-[data-frame-lv-name] {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* ☰ in the corner above the left rail, centred on the rail's axis */
+.fr-menu {
+  display: flex;
+  justify-content: center;
+  width: var(--fr-ecke);
+  margin-right: calc(-1 * var(--fr-kopf-abstand));
+}
+
+/* the program's name: bright and bold, from the left edge of the work area (right beside the corner) */
+.fr-name {
+  flex: none;
+  margin: 0 10px 0 0;
+  color: var(--fr-rahmen-hell);
+  font-weight: var(--fr-gewicht-fett);
+  letter-spacing: 0.02em;
+}
+
+/* the signs of the bar: ☰, undo, redo, save, light/dark, full screen — squares of one size */
+.fr-menu-knopf,
+.fr-zeichen-knopf,
+[data-dock-fullscreen] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--fr-zeichen);
+  height: var(--fr-zeichen);
+  padding: 0;
+  border: 0;
+  border-radius: var(--fr-r-fein);
+  background: none;
+  color: var(--fr-rahmen-text);
+  cursor: pointer;
+}
+
+.fr-menu-knopf[aria-expanded='true'],
+[data-dock-fullscreen][aria-pressed='true'] {
+  background: var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
+}
+
+.fr-zeichen-knopf:disabled,
+[data-dock-fullscreen]:disabled {
+  color: var(--fr-rahmen-leise);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* a thin rule between the groups of the right side: Fahrplan, Baukasten | undo, redo, save | light/dark, full screen */
+[data-frame-actions],
+[data-frame-theme-button] {
+  position: relative;
+  margin-left: 13px;
+}
+
+[data-frame-actions]::before,
+[data-frame-theme-button]::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--fr-rahmen-linie);
+}
+
+/* Fahrplan and Baukasten: a sign and the word in a framed button, equal; the open one bright on the line's ground */
+[data-dock-toggles] > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  margin-right: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--fr-rahmen-knopf);
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-rahmen-text);
+  cursor: pointer;
+}
+
+[data-dock-toggles] > button[aria-pressed='true'] {
+  background: var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-dock-toggle-short] {
+  display: none;
 }
 
 /*
- * The Workflow tabs. The row takes the free width of the bar (`flex: 1 1 0`, so its width never
- * follows its content: `TopTabs` measures it to decide how many tabs stand in it) and never less than
- * the open tab, the list's button and the plus; the free space at the right of the bar is no longer a
- * second taker of the width.
+ * The Workflow tabs: one segment per Workflow on the dark bar, a hairline between them; the open one
+ * stands on the work area's ground in ink and bold (never colour alone). The row takes the free
+ * width (`flex: 1 1 0`, so its width never follows its content: `TopTabs` measures it to decide how
+ * many tabs stand in it) and never less than the open tab, the list's button and the plus.
  */
 [data-top-tabs] {
   --top-tab-min: 72px;
-  --top-tabs-more: 44px;
+  --top-tabs-more: 40px;
   --top-tab-group: 9px;
   display: flex;
   flex: 1 1 0;
-  align-items: center;
-  gap: 2px;
-  min-width: calc(var(--top-tab-min) + var(--top-tabs-more) + 36px);
+  align-self: stretch;
+  align-items: stretch;
+  min-width: calc(var(--top-tab-min) + var(--top-tabs-more) + 32px);
   margin-left: 6px;
   overflow: hidden;
 }
@@ -339,36 +341,35 @@ body {
 [data-top-tabs-list] {
   display: flex;
   flex: 0 1 auto;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
   min-width: 0;
   overflow: hidden;
 }
 
 [data-top-tabs-list] > [data-top-tab],
-[data-top-tabs-more-button] {
+[data-top-tabs-more-button],
+[data-top-tabs-after] [data-frame-add-workflow-button] {
   position: relative;
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: var(--top-tab-min);
   max-width: 220px;
-  height: 28px;
-  padding: 0 10px;
+  height: 100%;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--fr-r-klein) var(--fr-r-klein) 0 0;
+  border-left: 1px solid var(--fr-rahmen-fuge);
+  border-radius: 0;
   background: none;
-  color: var(--fr-leise);
+  color: var(--fr-rahmen-leise);
   cursor: pointer;
-  transition: background-color 140ms var(--fr-aus);
 }
 
 [data-top-tabs-more-button] {
   flex: none;
   min-width: var(--top-tabs-more);
   justify-content: center;
-  border-radius: var(--fr-r-klein);
 }
 
 [data-top-tab-label] {
@@ -378,14 +379,13 @@ body {
   white-space: nowrap;
 }
 
-/* the open tab: weight and a line under it, never colour alone */
 [data-top-tabs-list] > [data-top-tab][aria-selected='true'] {
+  background: var(--fr-grund);
   color: var(--fr-tinte);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
+  font-weight: var(--fr-gewicht-mittel);
 }
 
-/* where the phase changes: a small gap with a thin rule */
+/* where the phase changes: a small gap */
 [data-top-tabs-list] > [data-top-tab][data-group-start] {
   margin-left: var(--top-tab-group);
 }
@@ -394,25 +394,10 @@ body {
   margin-left: 0;
 }
 
-[data-top-tabs-list] > [data-top-tab][data-group-start]:first-child::before {
-  content: none;
-}
-
-[data-top-tabs-list] > [data-top-tab][data-group-start]::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: 7px;
-  bottom: 7px;
-  width: 1px;
-  background: var(--fr-linie);
-}
-
 /* a Workflow that needs work: the sign beside the name (and the words in its name) */
 [data-top-tab-work] {
   flex: none;
-  color: var(--fr-wahl-linie);
-  font-weight: 700;
+  font-weight: var(--fr-gewicht-fett);
 }
 
 [data-top-tabs-after] {
@@ -420,76 +405,352 @@ body {
   flex: none;
 }
 
+/* the plus: the last segment, its line at the right too */
+[data-top-tabs-after] [data-frame-add-workflow-button] {
+  min-width: 0;
+  padding: 0 8px;
+  border-right: 1px solid var(--fr-rahmen-fuge);
+}
+
+[data-top-tabs-after] [data-frame-add-workflow-button][aria-expanded='true'] {
+  background: var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fr-menu-knopf:hover,
+  .fr-zeichen-knopf:not(:disabled):hover,
+  [data-dock-fullscreen]:not(:disabled):hover,
+  [data-dock-toggles] > button:hover,
+  [data-top-tabs-list] > [data-top-tab]:not([aria-selected='true']):hover,
+  [data-top-tabs-more-button]:hover,
+  [data-top-tabs-after] [data-frame-add-workflow-button]:hover {
+    background: var(--fr-rahmen-linie);
+    color: var(--fr-rahmen-hell);
+  }
+
+  [data-top-tabs-more-list] > button:hover,
+  .fr-lv-liste [role='option']:hover,
+  .fr-menu-liste > button:not(:disabled):hover,
+  [data-frame-menu-recent] > button:hover,
+  .fr-plus-gruppe > button:not(:disabled):hover {
+    background: var(--fr-titel);
+    color: var(--fr-tinte);
+  }
+}
+
 /*
- * The Workflows as index cards: „Unterlagen“ and „Offene Punkte“ stay flat words;
- * a Workflow (LV-Erstellung, Vergabe, Abrechnung) stands on the bar's lower edge as a card with a
- * coloured top edge, and the plus behind it is an empty card drawn dashed. The open card is white and
- * bold and has a shadow; a closed one is tinted. Never colour alone: the open one has weight and shadow.
+ * The bar gives way before a tab is cut: Fahrplan and Baukasten keep only their sign — by the
+ * window's width here, and by how wide the tabs are (`useGiveWay` in layout.tsx sets data-frame-give
+ * on the bar). Their word stays their name. Below 760 px the bar scrolls sideways; what scrolls is cut
+ * off before the host's layout switch, never under it.
  */
-[data-dock-top]:has([data-top-tabs]) {
+@media (max-width: 1099px) {
+  [data-dock-toggle-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+[data-dock-top][data-frame-give] [data-dock-toggle-word] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 759px) {
+  [data-dock-top] {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    clip-path: inset(-12px var(--studio-schalter-breite, 0px) -12px -12px);
+  }
+
+  /* ☰ and the full screen never move: the rest of the bar scrolls between them */
+  .fr-menu,
+  [data-dock-fullscreen] {
+    position: sticky;
+    z-index: 1;
+    background: var(--fr-rahmen);
+  }
+
+  .fr-menu {
+    left: 0;
+  }
+
+  [data-dock-fullscreen] {
+    right: 0;
+    box-shadow: 0 0 0 calc((var(--fr-ecke) - var(--fr-zeichen)) / 2) var(--fr-rahmen);
+  }
+}
+
+/* the host's switch: only the layout choice, sitting as the last piece of the top bar */
+.studio-schalter {
+  --ss-oben: 2px;
+  --ss-rechts: 6px;
+  --ss-hoehe: 22px;
+  --ss-radius: var(--fr-r-klein);
+  --ss-bg: transparent;
+  --ss-rand: 0;
+  --ss-schatten: none;
+  --ss-fg: var(--fr-rahmen-text);
+  --ss-muted: var(--fr-rahmen-leise);
+  --ss-accent: var(--fr-rahmen-hell);
+  --ss-menue-bg: var(--fr-blatt);
+  --ss-schrift: var(--fr-gewicht-normal) var(--fr-groesse-schalter) / var(--fr-zeile-schalter) var(--fr-schrift);
+}
+
+/*
+ * ---------- the two side rails ----------
+ * A dark column of signs, as wide as the corners of the top bar; opened, wider with the names beside
+ * the signs. Every sign stays on the column's centre line, closed or open: open, the left rail shows
+ * sign then name, the right rail name then sign at its right edge. The first button opens and closes
+ * it (its sign only, the name is its tooltip). A sign is marked only while what it opens is seen: a
+ * ground and a line on the side towards the work area (never colour alone). Closed, the name shows
+ * beside the sign after a short wait when it is pointed at or focused.
+ */
+[data-rail] {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: var(--fr-leiste);
+  padding: 4px 0;
+  box-sizing: border-box;
+  background: var(--fr-rahmen);
+  color: var(--fr-rahmen-leise);
+}
+
+[data-rail][data-rail-open] {
+  align-items: stretch;
+  width: var(--fr-leiste-offen);
+}
+
+/* The rail glides open and shut; the work area gives way through the flex row. With reduced motion it changes at once. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-rail] {
+    transition: width 200ms var(--fr-aus);
+  }
+}
+
+[data-rail-line] {
+  flex: none;
+  width: var(--fr-zeichen);
+  height: 1px;
+  margin: 4px 0;
+  background: var(--fr-rahmen-linie);
+}
+
+[data-rail][data-rail-open] [data-rail-line] {
+  width: auto;
+  margin: 4px var(--fr-leiste-rand);
+}
+
+[data-rail-space] {
+  flex: 1;
+}
+
+[data-rail-expand],
+[data-rail-item],
+[data-rail-slot] [data-notices-button] {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: var(--fr-leiste-knopf);
+  height: var(--fr-leiste-knopf);
+  padding: 0;
+  border: 0;
+  border-radius: var(--fr-r-fein);
+  background: none;
+  color: var(--fr-rahmen-leise);
+  cursor: pointer;
+}
+
+[data-rail-expand] {
+  height: var(--fr-kopf-hoehe);
+}
+
+/* open: the button fills the rail and its sign keeps the closed rail's centre line */
+[data-rail][data-rail-open] :is([data-rail-expand], [data-rail-item], [data-rail-slot] [data-notices-button]) {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 var(--fr-leiste-rand);
+  border-radius: 0;
+}
+
+[data-rail='right'][data-rail-open] :is([data-rail-expand], [data-rail-item], [data-rail-slot] [data-notices-button]) {
+  flex-direction: row-reverse;
+}
+
+[data-rail][data-rail-open] [data-rail-slot] [data-notices] {
+  display: block;
+}
+
+[data-rail-item][data-rail-marked],
+[data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  background: var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
+  box-shadow: inset 2px 0 0 var(--fr-rahmen-text);
+}
+
+[data-rail='right'] [data-rail-item][data-rail-marked],
+[data-rail='right'] [data-rail-slot] [data-notices-button][aria-expanded='true'] {
+  box-shadow: inset -2px 0 0 var(--fr-rahmen-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-rail-expand]:hover,
+  [data-rail-item]:hover,
+  [data-rail-slot] [data-notices-button]:hover {
+    color: var(--fr-rahmen-hell);
+  }
+}
+
+/* the name: beside the sign in the open rail; closed, a small dark label beside the rail */
+[data-rail-label],
+[data-rail-slot] [data-notices-word] {
+  white-space: nowrap;
+}
+
+/* the fold sign's name is a tooltip only, in the closed and in the open rail */
+[data-rail]:not([data-rail-open]) :is([data-rail-label], [data-notices-word]),
+[data-rail-expand] [data-rail-label] {
+  position: absolute;
+  top: 50%;
+  z-index: 96;
+  padding: 2px 7px;
+  background: var(--fr-rahmen);
+  box-shadow: 0 0 0 1px var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
+  font-size: var(--fr-groesse-klein);
+  font-weight: var(--fr-gewicht-normal);
+  letter-spacing: normal;
+  text-transform: none;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-50%);
+}
+
+[data-rail='left']:not([data-rail-open]) :is([data-rail-label], [data-notices-word]),
+[data-rail='left'] [data-rail-expand] [data-rail-label] {
+  left: calc(100% + 10px);
+}
+
+[data-rail='right']:not([data-rail-open]) :is([data-rail-label], [data-notices-word]),
+[data-rail='right'] [data-rail-expand] [data-rail-label] {
+  right: calc(100% + 10px);
+}
+
+[data-rail]:not([data-rail-open]) :is([data-rail-expand], [data-rail-item], [data-notices-button]):is(:hover, :focus-visible) :is([data-rail-label], [data-notices-word]),
+[data-rail-expand]:is(:hover, :focus-visible) [data-rail-label] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 80ms ease 300ms,
+    visibility 0s linear 300ms;
+}
+
+/* „Hinweise“ in the rail: the number of tasks on the sign's corner (with the sign, never colour alone) */
+[data-rail-slot] [data-notices] {
   position: relative;
 }
 
-[data-dock-top]:has([data-top-tabs])::after {
-  content: '';
+[data-rail-slot] [data-notices]:not([data-notices-empty]) [data-notices-button] {
+  color: var(--fr-rahmen-text);
+}
+
+[data-notices-count] {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--fr-linie);
-  pointer-events: none;
+  top: 2px;
+  left: 17px;
+  min-width: 13px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--fr-rahmen-text);
+  color: var(--fr-rahmen);
+  font-size: var(--fr-groesse-code);
+  font-weight: var(--fr-gewicht-fett);
+  line-height: 13px;
+  text-align: center;
 }
 
-[data-top-tabs],
-[data-top-tabs-list] {
+/* open, the words say the number: no second one */
+[data-rail][data-rail-open] [data-notices-count] {
+  display: none;
+}
+
+/*
+ * The logo at the foot of the left rail, at its left edge: the placeholder centred on the rail's axis
+ * in a box as wide as the closed rail, or the planner's own picture filling that width (closed and
+ * open alike, never higher than --fr-logo-hoch); beside it the word, only while the rail is open.
+ */
+[data-rail-foot] {
+  display: flex;
   align-self: stretch;
+  justify-content: flex-start;
+  margin-top: 4px;
 }
 
-[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen']) {
-  --fr-karte: hsl(218 40% 56%);
-  z-index: 1;
-  align-self: flex-end;
-  height: 32px;
-  padding: 0 14px 0 12px;
-  border: 1px solid var(--fr-kante);
-  border-bottom: 0;
-  border-radius: 9px 9px 0 0;
-  background: color-mix(in srgb, var(--fr-karte) 8%, var(--fr-titel));
-  color: var(--fr-tinte);
-  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--fr-karte) 55%, transparent);
+[data-frame-logo] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--fr-rahmen-text);
 }
 
-[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen'])[aria-selected='true'] {
-  background: var(--fr-blatt);
-  box-shadow:
-    inset 0 3px 0 var(--fr-karte),
-    0 -2px 6px #23252b12;
+[data-frame-logo-box] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--fr-leiste);
+  min-height: var(--fr-leiste-knopf);
 }
 
-[data-top-tabs-list] > [data-top-tab]:not([data-top-tab='grundlagen'], [data-top-tab='offen'])[data-group-start]::before {
-  top: 9px;
-  bottom: 11px;
-  background: var(--fr-kante);
+[data-frame-logo-placeholder] {
+  width: var(--fr-logo);
+  height: var(--fr-logo);
 }
 
-[data-top-tabs-after] {
-  align-self: flex-end;
+[data-frame-logo-image] {
+  display: block;
+  width: var(--fr-leiste);
+  height: auto;
+  max-height: var(--fr-logo-hoch);
+  object-fit: contain;
+  object-position: left center;
 }
 
-[data-top-tabs-after] [data-frame-add-workflow-button].fr-oben-knopf {
-  height: 28px;
-  margin-left: 4px;
-  border: 1px dashed var(--fr-kante);
-  border-bottom: 0;
-  border-radius: 9px 9px 0 0;
-  color: var(--fr-leise);
+[data-frame-logo-word] {
+  min-width: 0;
+  padding-right: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* the page „Unterlagen“: its title, what is loaded, a rule, then the Ablage */
+[data-rail]:not([data-rail-open]) [data-frame-logo-word] {
+  display: none;
+}
+
+
+/* the page „Dateien“: its title, what is loaded, a rule, then the Ablage */
 .fr-seitentitel {
   margin: 0 0 6px;
-  font-size: 1.35em;
+  font-size: var(--fr-groesse-titel);
 }
 
 [data-frame-documents] > [data-loaded-stands] {
@@ -498,17 +759,11 @@ body {
   border-bottom: 1px solid var(--fr-linie);
 }
 
-[data-frame-add-workflow-button] {
-  padding: 0 9px;
-  font-size: 16px;
-  line-height: 1;
-}
-
-/* the lists of the top bar's left: under their button, over everything */
+/* the lists of the top bar's left (the LV list, the tabs beyond the bar): under the bar, over everything */
 .fr-lv-liste,
 [data-top-tabs-more-list] {
   position: fixed;
-  top: 50px;
+  top: calc(var(--fr-kopf-hoehe) + 4px);
   z-index: 95;
   display: grid;
   min-width: 220px;
@@ -554,6 +809,10 @@ body {
   cursor: default;
 }
 
+.fr-lv-liste {
+  left: 4px;
+}
+
 [data-frame-lv-tick] {
   flex: none;
   width: 1ch;
@@ -596,98 +855,15 @@ body {
   margin: 0;
 }
 
-/* a word with a short form: the short one only where the bar is narrow (below); the long one stays the name */
-[data-frame-word='kurz'],
-[data-dock-toggle-short],
-[data-notices-short] {
-  display: none;
-}
-
-[data-dock-tail] {
-  display: contents;
-}
-
-/* a thin rule between the groups of the right side: the window switches | light/dark and full screen */
-[data-dock-toggles],
-[data-frame-theme-button] {
-  position: relative;
-  margin-left: 9px;
-}
-
-[data-dock-fullscreen] {
-  margin-left: 2px;
-}
-
-[data-dock-toggles]::before,
-[data-frame-theme-button]::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: 7px;
-  bottom: 7px;
-  width: 1px;
-  background: var(--fr-linie);
-}
-
-/* the pressables of the top bar: quiet text buttons, 28 px high */
-.fr-menu-knopf,
-.fr-oben-knopf,
-[data-notices-button],
-.fr-suche,
-[data-dock-toggles] > button,
-[data-frame-theme-button],
-[data-dock-fullscreen] {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--fr-r-klein);
-  background: none;
-  color: var(--fr-leise);
-  cursor: pointer;
-  transition:
-    transform 140ms var(--fr-aus),
-    background-color 140ms var(--fr-aus);
-}
-
-.fr-menu-knopf:active,
-.fr-oben-knopf:active,
-[data-notices-button]:active,
-.fr-suche:active,
-[data-dock-toggles] > button:active,
-[data-frame-theme-button]:active,
-[data-dock-fullscreen]:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-.fr-menu-knopf {
-  color: var(--fr-tinte);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.fr-menu-knopf > span {
-  color: var(--fr-leise);
-  font-weight: 400;
-  font-size: 11px;
-}
-
-.fr-menu-knopf[aria-expanded='true'] {
-  background: var(--fr-titel);
-}
-
-/* the menu „LV-Studio ▾“: a small sheet under its button */
+/* the menu ☰ and the LV list: a small sheet under the bar at its left */
 .fr-menu {
   position: relative;
 }
 
 .fr-menu-liste {
   position: fixed;
-  top: 50px;
-  left: 14px;
+  top: calc(var(--fr-kopf-hoehe) + 4px);
+  left: 4px;
   z-index: 95;
   display: grid;
   min-width: 200px;
@@ -713,6 +889,16 @@ body {
   cursor: default;
 }
 
+/* a fact in a menu (nothing left to add, the folder linked): a quiet line, no button */
+.fr-menu-liste > [data-frame-menu-note] {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  color: var(--fr-leise);
+}
+
 /* the plus: a line under the Workflows not made yet, then „Aus der Palette“ and the file; the same line between the menu's groups */
 .fr-menu-linie,
 .fr-plus-linie {
@@ -728,7 +914,7 @@ body {
 .fr-plus-gruppe-wort {
   padding: 4px 10px 2px;
   color: var(--fr-leise);
-  font-size: 11.5px;
+  font-size: var(--fr-groesse-klein);
 }
 
 .fr-plus-gruppe > button {
@@ -749,46 +935,16 @@ body {
   background: var(--fr-titel);
   box-shadow: inset 0 0 0 1px var(--fr-kante);
   color: var(--fr-tinte);
-  font-size: 11.5px;
+  font-size: var(--fr-groesse-marke);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
 }
 
-/*
- * „Hinweise“: without notices the quiet word; with notices the sign and the count in ink,
- * the sign in a small ring — the number and the sign say it, the weight repeats it, no colour of its own.
- */
-[data-notices] {
-  position: relative;
-}
-
-[data-notices]:not([data-notices-empty]) > [data-notices-button] {
-  color: var(--fr-tinte);
-  font-weight: 600;
-}
-
-[data-notices-sign] {
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-[data-notices-button][aria-expanded='true'] {
-  background: var(--fr-titel);
-}
-
 /* the list: a small sheet under the button, its right edge at the button's */
 [data-notices-list] {
   position: fixed;
-  top: var(--notices-top, 50px);
+  top: var(--notices-top, 30px);
   right: var(--notices-right, 16px);
   z-index: 95;
   width: min(440px, calc(100vw - 32px));
@@ -828,7 +984,7 @@ body {
   margin: 0;
   padding: 7px 10px 2px;
   color: var(--fr-leise);
-  font-size: 11.5px;
+  font-size: var(--fr-groesse-klein);
 }
 
 [data-notices-other] > button {
@@ -838,7 +994,7 @@ body {
   border-radius: var(--fr-r-klein);
   background: none;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
   color: var(--fr-tinte);
   cursor: pointer;
 }
@@ -860,7 +1016,7 @@ body {
   border-radius: var(--fr-r-klein);
   background: none;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
   line-height: 1.4;
 }
 
@@ -904,7 +1060,7 @@ body {
   margin: 0;
   padding: 4px 10px 2px;
   color: var(--fr-tinte);
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
   font-weight: 600;
 }
 
@@ -923,7 +1079,7 @@ body {
   color: var(--fr-tinte);
   text-align: left;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
   line-height: 1.4;
 }
 
@@ -968,369 +1124,37 @@ body {
   }
 }
 
-/* The Beta mark beside „Hinweise“, a quiet word with its line */
+/* The Beta mark in the status line, a quiet word with its line */
 .fr-beta {
   align-self: center;
-  margin: 0 6px;
   padding: 0 6px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--fr-kante);
-  color: var(--fr-leise);
-  font: 500 11px/18px 'Inter Tight', Inter, system-ui, sans-serif;
+  border-radius: var(--fr-r-fein);
+  box-shadow: inset 0 0 0 1px var(--fr-rahmen-knopf);
+  color: var(--fr-rahmen-text);
+  font: var(--fr-gewicht-mittel) var(--fr-groesse-marke)/var(--fr-zeile-marke) var(--fr-schrift);
   white-space: nowrap;
 }
 
-/* the search: field-like, its key at the right */
-.fr-suche {
-  min-width: 210px;
-  justify-content: space-between;
-  margin: 0 4px;
-  padding: 0 6px 0 10px;
-  background: var(--fr-titel);
-  box-shadow: inset 0 0 0 1px var(--fr-linie);
-}
-
-[data-frame-search-word] {
-  flex: 1;
-  text-align: left;
-}
-
-
-.fr-suche kbd {
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--fr-blatt);
-  box-shadow: inset 0 0 0 1px var(--fr-kante);
-  color: var(--fr-leise);
-  font: 500 11px/18px 'Inter Tight', Inter, system-ui, sans-serif;
-}
-
-/* the three window switches: equal, plain words; an open window's word has weight and a line under it */
-[data-dock-toggles] > button[aria-pressed='true'] {
-  color: var(--fr-tinte);
-  font-weight: 600;
-}
-
-[data-dock-toggles] > button::after {
-  content: '';
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 2px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--fr-wahl-linie);
-  opacity: 0;
-}
-
-[data-dock-toggles] > button[aria-pressed='true']::after {
-  opacity: 1;
-}
-
-/* light/dark and full screen: signs, always there */
-[data-frame-theme-button],
-[data-dock-fullscreen] {
-  width: 30px;
-  padding: 0;
-  justify-content: center;
-}
-
-[data-dock-fullscreen][aria-pressed='true'] {
-  background: var(--fr-wahl);
-  color: var(--fr-tinte);
-}
-
-[data-dock-fullscreen]:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  [data-top-tabs-list] > [data-top-tab]:hover,
-  [data-top-tabs-more-button]:hover,
-  [data-top-tabs-more-list] > button:hover,
-  .fr-lv-liste [role='option']:hover,
-  .fr-menu-knopf:hover,
-  .fr-oben-knopf:hover,
-  [data-notices-button]:hover,
-  [data-dock-toggles] > button:hover,
-  [data-frame-theme-button]:hover,
-  [data-dock-fullscreen]:not(:disabled):hover,
-  .fr-menu-liste > button:not(:disabled):hover,
-  .fr-plus-gruppe > button:not(:disabled):hover {
-    background: var(--fr-titel);
-    color: var(--fr-tinte);
-  }
-
-  .fr-suche:hover {
-    box-shadow: inset 0 0 0 1px var(--fr-kante);
-    color: var(--fr-tinte);
-  }
-}
-
-/* the host's switch: only the layout choice, sitting as the last piece of the top bar */
-.studio-schalter {
-  --ss-oben: 14px;
-  --ss-rechts: 16px;
-  --ss-hoehe: 28px;
-  --ss-radius: 6px;
-  --ss-bg: transparent;
-  --ss-rand: 0;
-  --ss-schatten: none;
-  --ss-fg: var(--fr-leise);
-  --ss-muted: var(--fr-leise);
-  --ss-accent: var(--fr-wahl-linie);
-  --ss-menue-bg: var(--fr-blatt);
-  --ss-schrift: 400 12.5px / 1.3 'Inter Tight', Inter, system-ui, sans-serif;
-}
-
 /*
- * ---------- the window „Stationen“ (before: the tabs on top) ----------
- * Docked at the top or the bottom it shows two rows (the Stationen as tabs built like a browser's, the
- * Bausteine of the open one under them), its title line standing at the left end as a narrow column
- * with the Workflow's name; at a side or floating one vertical list (`data-tab-orientation`).
+ * ---------- the window „Stationen“ (the Workflow) ----------
+ * Docked at the left or floating: one vertical list, the open Station unfolded (`data-tab-orientation`).
  */
 
-/* half width: the buttons of the top bar sit closer */
-[data-dock-narrow] [data-dock-top] :is(.fr-menu-knopf, .fr-oben-knopf, [data-notices-button], .fr-suche, [data-dock-toggles] > button, [data-frame-theme-button], [data-dock-fullscreen]) {
-  padding: 0 6px;
-}
-
-[data-dock-narrow] [data-dock-top] :is([data-frame-theme-button], [data-dock-fullscreen]) {
-  padding: 0;
-}
-
-/*
- * The top bar gives way, in this order. The widths are the window's: the bar is the window less
- * its margins and the host's layout switch at its right end.
- * 1. the search keeps only its sign; its words and „Strg K“ stay in its name and tooltip
- */
-@media (max-width: 1319px) {
-  .fr-suche {
-    min-width: 0;
-    gap: 8px;
-  }
-
-  [data-frame-search-word] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  [data-frame-search] kbd {
-    display: none;
-  }
-}
-
-/* 2. the four window switches: their first letter; the word stays their name, `aria-pressed` their state */
-@media (max-width: 1139px) {
-  [data-dock-toggle-word] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  [data-dock-toggle-short] {
-    display: inline;
-    min-width: 1ch;
-    text-align: center;
-  }
-}
-
-/* 3. „Hinweise“: the short form, the count stays */
-@media (max-width: 839px) {
-  [data-notices-word] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  [data-notices-short] {
-    display: inline;
-  }
-
-  /* with notices the ringed sign stands before the count; the short form repeats no sign */
-  [data-notices]:not([data-notices-empty]) [data-notices-short] {
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-/*
- * The same three steps, chosen by how wide the Workflow tabs are (`useGiveWay` in layout.tsx sets
- * data-frame-give 1, 2 or 3 on the bar): the right side gives way before a tab is cut, at any width;
- * step 4 also hides the tab „Ablage“.
- */
-[data-dock-top][data-frame-give] .fr-suche {
-  min-width: 0;
-  gap: 8px;
-}
-
-[data-dock-top][data-frame-give] [data-frame-search-word],
-[data-dock-top]:is([data-frame-give='2'], [data-frame-give='3'], [data-frame-give='4']) [data-dock-toggle-word],
-[data-dock-top]:is([data-frame-give='3'], [data-frame-give='4']) [data-notices-word] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-[data-dock-top][data-frame-give] [data-frame-search] kbd {
-  display: none;
-}
-
-[data-dock-top]:is([data-frame-give='2'], [data-frame-give='3'], [data-frame-give='4']) [data-dock-toggle-short] {
-  display: inline;
-  min-width: 1ch;
-  text-align: center;
-}
-
-[data-dock-top]:is([data-frame-give='3'], [data-frame-give='4']) [data-notices-short] {
-  display: inline;
-}
-
-/*
- * 4. and 5. the tabs shrink and overflow, then the LV's name is cut with „…“ (the flex rules above). Below 880 px
- * (before step 2: 720 px; the open tab, the list's button and the plus need about 150 px more) the bar
- * scrolls sideways; what scrolls is cut off before the host's layout switch, never under it.
- */
-@media (max-width: 879px) {
-  [data-dock-top] {
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    clip-path: inset(-12px calc(var(--studio-schalter-breite, 0px) + 10px) -12px -12px);
-  }
-}
-
+/* the sorting switch in its bar under the head, then the list reaching the edges like the kit's trees */
 [data-window='stationen'] [data-window-body] {
-  padding: 6px 6px 10px;
-}
-
-[data-dock-in='top'] > [data-window='stationen'] [data-window-body],
-[data-dock-in='bottom'] > [data-window='stationen'] [data-window-body] {
-  padding: 4px 6px;
-}
-
-/* top or bottom: the title line at the left end, the name above the place buttons */
-[data-dock-in='top'] > [data-window='stationen'],
-[data-dock-in='bottom'] > [data-window='stationen'] {
-  flex-direction: row;
-}
-
-[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar],
-[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] {
-  flex: none;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  width: 184px;
-  height: auto;
-  padding: 4px 6px 4px 12px;
-  border-bottom: 0;
-  border-right: 1px solid var(--fr-linie);
-}
-
-[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar] [data-window-title],
-[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] [data-window-title] {
-  flex: none;
-  max-width: 100%;
-}
-
-[data-dock-in='top'] > [data-window='stationen'] > [data-window-bar] [data-window-buttons],
-[data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] [data-window-buttons] {
-  flex-wrap: wrap;
-}
-
-[data-dock-in='top'] > [data-window='stationen'] [data-window-buttons] > button,
-[data-dock-in='bottom'] > [data-window='stationen'] [data-window-buttons] > button {
-  width: 22px;
-  height: 22px;
-  line-height: 22px;
-  font-size: 13px;
-}
-
-[data-dock-in='top'] > [data-window='stationen'] [data-window-buttons] > [data-window-popout],
-[data-dock-in='bottom'] > [data-window='stationen'] [data-window-buttons] > [data-window-popout] {
-  margin-left: 4px;
+  padding: 0;
 }
 
 /*
- * At a side, floating or as a panel: the title line of „Stationen“ keeps the name and the dock's signs
- * on its first line; „Stationen | Kategorie“ stands on a line of its own under them.
+ * At a side or floating: one vertical list, the open Station unfolded, in the kit's tree measures: rows
+ * of 20 px, a Workflow node at the first indent, its groups and Bausteine one and two steps in.
  */
-:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] > [data-window-bar] {
-  flex-wrap: wrap;
-  column-gap: 1px;
-  row-gap: 2px;
-  height: auto;
-  min-height: 32px;
-  padding-top: 3px;
-  padding-bottom: 3px;
-}
-
-:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-window-title] {
-  margin-right: 7px;
-}
-
-:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-window-buttons] {
-  display: contents;
-}
-
-:is([data-dock-in='left'], [data-dock-in='right'], [data-dock-in='float'], [data-dock-panel]) > [data-window='stationen'] [data-dock-window-bar] {
-  order: 9;
-  flex-basis: 100%;
-  margin: 0 0 1px -4px;
-}
-
-/* half width: the narrow column holds the seven signs on one line under the name */
-[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] > [data-window-bar] {
-  padding-left: 4px;
-  padding-right: 2px;
-}
-
-[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] [data-window-title] {
-  padding-left: 6px;
-}
-
-[data-dock-narrow] :is([data-dock-in='left'], [data-dock-in='right']) > [data-window='stationen'] [data-window-buttons] > [data-window-popout] {
-  margin-left: 0;
-}
-
-/* the row of Stationen inside the window: no sheet of its own, a hairline under the tabs */
-[data-tab-orientation='row'] [data-tab-row='workflows'] {
-  padding: 0 4px;
-  min-height: 30px;
-}
-
-[data-tab-orientation='row'] [data-tab-row='workflows'] > button {
-  height: 28px;
-}
-
-[data-tab-orientation='row'] [data-tab-row='stations'] {
-  border: 0;
-  border-radius: 0;
-  padding: 3px 4px 0;
-}
-
-/* half width, top or bottom: the title line takes less room */
-[data-dock-narrow] [data-dock-in='top'] > [data-window='stationen'] > [data-window-bar],
-[data-dock-narrow] [data-dock-in='bottom'] > [data-window='stationen'] > [data-window-bar] {
-  width: 136px;
-}
-
-/* at a side or floating: one vertical list, the open Station unfolded */
 [data-tab-orientation='column'] {
+  --fr-spalte-rand: calc(var(--fr-baum-rand) + 4px);
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
+  padding: 3px 0;
 }
 
 [data-tab-orientation='column'] [data-workflow-tab] {
@@ -1338,10 +1162,10 @@ body {
   align-items: center;
   gap: 6px;
   width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  height: var(--fr-zeile);
+  padding: 0 6px 0 var(--fr-spalte-rand);
   border: 0;
-  border-radius: var(--fr-r-klein);
+  border-radius: 0;
   background: none;
   color: var(--fr-tinte);
   text-align: left;
@@ -1372,10 +1196,9 @@ body {
   flex-direction: column;
   align-items: stretch;
   gap: 0;
-  margin: 2px 0 6px 12px;
-  padding: 0 0 0 6px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-left: 1px solid var(--fr-linie);
   border-radius: 0;
   background: none;
   overflow: visible;
@@ -1389,21 +1212,31 @@ body {
 }
 
 [data-tab-orientation='column'] [data-tab-row='stations'] > [data-station-group] + [data-station-group] {
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
+/* a group's word: a heading row of the tree, one step in */
 [data-tab-orientation='column'] [data-station-group-name] {
-  margin: 3px 0 1px 8px;
+  display: flex;
+  align-items: center;
+  height: var(--fr-zeile);
+  margin: 0;
+  padding-left: calc(var(--fr-spalte-rand) + var(--fr-baum-stufe));
+  color: var(--fr-gruppe);
+  font-size: var(--fr-groesse-text);
+  font-weight: var(--fr-gewicht-mittel);
+  letter-spacing: 0;
 }
 
 [data-tab-orientation='column'] [data-tab-row='stations'] [data-lv-station] {
   display: flex;
   align-items: center;
   width: 100%;
-  height: 26px;
-  padding: 0 8px;
+  height: var(--fr-zeile);
+  padding: 0 6px 0 calc(var(--fr-spalte-rand) + 2 * var(--fr-baum-stufe));
+  border-radius: 0;
   text-align: left;
 }
 
@@ -1425,12 +1258,9 @@ body {
   flex-basis: 100%;
 }
 
-[data-dock-narrow] [data-dock-in='left'] [data-window-buttons] > button,
-[data-dock-narrow] [data-dock-in='right'] [data-window-buttons] > button {
-  width: 22px;
-  height: 22px;
-  line-height: 22px;
-  font-size: 13px;
+/* the fold arrow keeps the name on its line */
+[data-dock-narrow] [data-dock-in] > [data-window] > [data-window-bar] > [data-window-fold] + [data-window-title] {
+  flex-basis: calc(100% - var(--fr-baum-stufe) - 4px);
 }
 
 [data-dock-narrow] [data-dock-in='left'] [data-window-buttons] > [data-window-popout],
@@ -1438,10 +1268,6 @@ body {
   margin-left: 2px;
 }
 
-[data-dock-narrow] [data-tab-orientation='column'] [data-tab-row='stations'] {
-  margin-left: 6px;
-  padding-left: 4px;
-}
 
 /*
  * ---------- the view „Kategorie“ of „Stationen“ ----------
@@ -1449,35 +1275,37 @@ body {
  * At a side: the four words under each other with their Bausteine; a group without one keeps its word
  * and a dash. At the top or bottom: the words as the first row, the chosen word's Bausteine as the second.
  * A long name is cut with „…“ (the full name on pointing); the Station's name goes first.
+ * The view „Datenart“ is the same column: each family's heading alone in its row, its Bausteine below.
  */
-[data-tab-view='kategorie'][data-tab-orientation='column'] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] {
   gap: 0;
 }
 
-[data-tab-view='kategorie'][data-tab-orientation='column'] > [data-category-group] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] > [data-category-group] {
   display: flex;
   flex-direction: column;
   align-items: stretch;
 }
 
-[data-tab-view='kategorie'][data-tab-orientation='column'] > [data-category-group] + [data-category-group] {
-  margin-top: 6px;
-  padding-top: 4px;
-  border-top: 1px solid var(--fr-linie);
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] > [data-category-group] + [data-category-group] {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
-[data-tab-view='kategorie'][data-tab-orientation='column'] [data-station-group-name] {
-  margin: 3px 0 2px 8px;
+/* Bausteinart and Datenart: each kind a heading row alone at the first indent, its Bausteine one step in, each in a row of its own */
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] [data-station-group-name] {
+  padding-left: var(--fr-spalte-rand);
 }
 
-[data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] [data-lv-station] {
   display: flex;
   align-items: center;
   width: 100%;
-  height: 26px;
-  padding: 0 8px;
+  height: var(--fr-zeile);
+  padding: 0 6px 0 calc(var(--fr-spalte-rand) + var(--fr-baum-stufe));
   border: 0;
-  border-radius: var(--fr-r-klein);
+  border-radius: 0;
   background: none;
   color: var(--fr-leise);
   text-align: left;
@@ -1485,21 +1313,21 @@ body {
   cursor: pointer;
 }
 
-[data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station][aria-current='true'] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] [data-lv-station][aria-current='true'] {
   background: var(--fr-wahl);
   color: var(--fr-tinte);
   font-weight: 600;
   box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
 }
 
-[data-tab-view='kategorie'] [data-lv-station] [data-tab-label] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart']) [data-lv-station] [data-tab-label] {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-[data-tab-view='kategorie'] [data-lv-station] :is([data-tab-mark], [data-tab-state]) {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart']) [data-lv-station] :is([data-tab-mark], [data-tab-state]) {
   flex: none;
 }
 
@@ -1511,14 +1339,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fr-leise);
-  font-size: 11px;
+  font-size: var(--fr-groesse-klein);
   font-weight: 400;
 }
 
 [data-category-empty] {
-  padding: 0 8px;
+  padding: 0 6px 0 calc(var(--fr-baum-rand) + 4px + var(--fr-baum-stufe));
   color: var(--fr-leise);
-  line-height: 26px;
+  line-height: var(--fr-zeile);
 }
 
 [data-tab-row='categories'] {
@@ -1540,7 +1368,7 @@ body {
   padding: 0 18px;
   border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: var(--fr-r-reiter) var(--fr-r-reiter) 0 0;
   background: transparent;
   color: var(--fr-leise);
   white-space: nowrap;
@@ -1573,7 +1401,7 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  [data-tab-view='kategorie'][data-tab-orientation='column'] [data-lv-station]:not([aria-current='true']):hover,
+  :is([data-tab-view='kategorie'], [data-tab-view='datenart'])[data-tab-orientation='column'] [data-lv-station]:not([aria-current='true']):hover,
   [data-tab-row='categories'] > button:not([aria-selected='true']):hover {
     background: var(--fr-titel);
     color: var(--fr-tinte);
@@ -1607,7 +1435,7 @@ body {
   padding: 0 18px;
   border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: var(--fr-r-reiter) var(--fr-r-reiter) 0 0;
   background: transparent;
   color: var(--fr-leise);
   white-space: nowrap;
@@ -1671,7 +1499,7 @@ body {
 [data-station-group-name] {
   margin-right: 4px;
   color: var(--fr-leise);
-  font-size: 11px;
+  font-size: var(--fr-groesse-kopf);
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -1734,7 +1562,7 @@ body {
   border-radius: 8px;
   background: var(--fr-titel);
   box-shadow: inset 0 0 0 1px var(--fr-kante);
-  font-size: 11px;
+  font-size: var(--fr-groesse-marke);
   line-height: 16px;
   text-align: center;
 }
@@ -1769,7 +1597,7 @@ body {
 [data-tab-state] {
   display: none;
   margin-left: 6px;
-  font-size: 12px;
+  font-size: var(--fr-groesse-klein);
 }
 
 [data-lv-station][data-state='fehler'] [data-tab-state],
@@ -1791,7 +1619,7 @@ body {
 
 [data-tab-mark] {
   margin-left: 6px;
-  font-size: 12px;
+  font-size: var(--fr-groesse-klein);
   font-weight: 500;
   color: var(--fr-tinte);
 }
@@ -1829,7 +1657,9 @@ body {
   position: relative;
   flex: 1;
   display: grid;
+  min-width: 0;
   min-height: 0;
+  padding: var(--fr-spalt);
   grid-template-columns: var(--dock-left, 0px) minmax(0, 1fr) var(--dock-right, 0px);
   grid-template-rows: var(--dock-top, 0px) minmax(0, 1fr) var(--dock-bottom, 0px);
   grid-template-areas:
@@ -1854,6 +1684,105 @@ body {
   inset: 0;
   overflow: auto;
   padding: 14px 20px 28px;
+}
+
+/* the middle's head: the work window's tools, its Vollbild at the right */
+[data-dock-middle-head] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: var(--fr-fensterkopf);
+  padding: 0 2px 0 8px;
+  background: var(--fr-kopf-grund);
+  border-bottom: 1px solid var(--fr-kante);
+}
+
+[data-dock-middle-headed] > [data-dock-middle-body] {
+  top: calc(var(--fr-fensterkopf) + 1px);
+}
+
+[data-dock-middle-tools] {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/*
+ * What the middle shows, the word at the start of its head, never shrinks and is never cut: the
+ * view's tools in the slot beside it take the rest of the head and give way. When they do not fit,
+ * they scroll sideways inside the slot, on the head's one row and without a scroll bar (the focus, a
+ * swipe or Shift with the wheel reach them).
+ */
+[data-dock-middle-tools] > [data-window-title] {
+  flex: none;
+}
+
+[data-frame-middle-slot] {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* what a view draws into the slot fills it and never shrinks below its own width: it scrolls instead */
+[data-frame-middle-slot] > * {
+  flex: 1 0 auto;
+}
+
+[data-dock-middle-buttons] {
+  flex: none;
+  display: flex;
+  margin-left: 4px;
+  padding-left: 2px;
+  border-left: 1px solid var(--fr-linie);
+}
+
+[data-dock-middle-buttons] > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fr-fensterkopf);
+  height: var(--fr-fensterkopf);
+  padding: 0;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+}
+
+[data-dock-middle-buttons] > button[aria-pressed='true'] {
+  background: var(--fr-wahl);
+  color: var(--fr-tinte);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-dock-middle-buttons] > button:not([aria-pressed='true']):hover {
+    background: var(--fr-grund);
+    color: var(--fr-tinte);
+  }
+}
+
+/* the left zone over the middle: no column of its own, it lies over the middle's left edge */
+[data-dock-work][data-dock-left-overlay] > [data-dock-zone='left'] {
+  position: absolute;
+  z-index: 35;
+  top: var(--fr-spalt);
+  bottom: var(--fr-spalt);
+  left: var(--fr-spalt);
+  width: var(--dock-left-over, 320px);
+  margin: 0;
+  box-shadow: var(--fr-schwebe-schatten);
 }
 
 [data-dock-zone] {
@@ -1906,6 +1835,12 @@ body {
 [data-dock-split] {
   flex: none;
   position: relative;
+}
+
+/* beside a folded window: the gap alone, nothing to drag */
+[data-dock-gap] {
+  flex: none;
+  height: var(--fr-spalt);
 }
 
 [data-dock-zone='left'] > [data-dock-split],
@@ -1962,7 +1897,7 @@ body {
 [data-dock-split]::after {
   content: '';
   position: absolute;
-  border-radius: 1px;
+  border-radius: var(--fr-r-strich);
   background: var(--fr-kante);
   opacity: 0;
 }
@@ -1991,21 +1926,12 @@ body {
   outline: none;
 }
 
-[data-dock-grip]:hover::after,
-[data-dock-split]:hover::after {
-  opacity: 1;
-}
-
 [data-dock-grip]:focus-visible::after {
   opacity: 1;
   background: var(--fr-fokus);
 }
 
-[data-dock-frame][data-dock-resizing] [data-dock-grip]:active::after,
-[data-dock-frame][data-dock-resizing] [data-dock-split]:active::after {
-  opacity: 1;
-  background: var(--fr-wahl-linie);
-}
+/* The gaps carry no grip line: the cursor says they move. Only the keyboard's focus shows a line. */
 
 /* a window large over the middle; at half width a side window as a panel over the middle */
 [data-dock-large-slot] {
@@ -2111,7 +2037,7 @@ body {
 
 [data-window-mode='float'] {
   position: fixed;
-  border-radius: 12px;
+  border-radius: var(--fr-r-schwebe);
   box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
 }
 
@@ -2131,7 +2057,7 @@ body {
 [data-frame-menu-window] > [data-window-mode='max'] {
   position: fixed;
   inset: 50px 8px 44px;
-  border-radius: 12px;
+  border-radius: var(--fr-r-schwebe);
   box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
 }
 
@@ -2149,7 +2075,7 @@ body {
   bottom: 52px;
   left: calc(16px + var(--window-slot, 0) * 236px);
   width: 220px;
-  border-radius: 12px;
+  border-radius: var(--fr-r-schwebe);
   box-shadow: var(--fr-schwebe-schatten), inset 0 1px 0 var(--fr-schwebe-kante);
 }
 
@@ -2157,40 +2083,87 @@ body {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 4px 0 12px;
-  background: var(--fr-titel);
-  border-bottom: 1px solid var(--fr-linie);
+  gap: 2px;
+  height: var(--fr-fensterkopf);
+  padding: 0 2px 0 8px;
+  background: var(--fr-kopf-grund);
+  border-bottom: 1px solid var(--fr-kante);
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
 
+/*
+ * The head's words (the shared WindowHead), top left and small: the window's name in the head's
+ * weight, then what it shows now, quiet and plain. A long subject is cut, never the name.
+ */
 [data-window-title] {
-  flex: 1;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: baseline;
   min-width: 0;
-  font-weight: 600;
+  margin-right: 6px;
+  font-size: var(--fr-groesse-kopf);
+  line-height: var(--fr-zeile-kopf);
   white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-window-name] {
+  flex: none;
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-window-subject] {
+  min-width: 0;
+  margin-left: 4px;
+  color: var(--fr-leise);
+  font-weight: var(--fr-gewicht-normal);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-[data-window-buttons] {
+/* the middle has no name: what it shows stands alone at the start of its head */
+[data-dock-middle-tools] > [data-window-title] > [data-window-subject]:first-child {
+  margin-left: 0;
+}
+
+/* the window's own tools after the title; the space pushes the group of buttons to the right */
+[data-window-tools] {
+  flex: 1 1 auto;
   display: flex;
-  gap: 1px;
+  align-items: center;
+  min-width: 0;
+}
+
+[data-window-space] {
+  flex: 1 1 auto;
+}
+
+/* the group at the right: lock · dock sides · schwebend · ⧉ · Vollbild · ×, set off by a thin line */
+[data-window-buttons] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-left: 4px;
+  padding-left: 2px;
+  border-left: 1px solid var(--fr-linie);
 }
 
 [data-window-buttons] > button {
-  width: 26px;
-  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fr-fensterkopf);
+  height: var(--fr-fensterkopf);
   padding: 0;
   border: 0;
   border-radius: var(--fr-r-klein);
   background: none;
   color: var(--fr-leise);
-  font-size: 14px;
-  line-height: 26px;
+  font-size: var(--fr-groesse-schalter);
+  line-height: 1;
   text-align: center;
   cursor: pointer;
 }
@@ -2202,65 +2175,24 @@ body {
   box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
 }
 
-[data-window-buttons] > [data-window-popout] {
-  margin-left: 6px;
-}
-
-/* a window's own controls in its title line (the Fahrplan's „Legende“), before the dock's signs */
+/* a window's own controls in its title line (the Fahrplan's „Legende“), right after the title */
 [data-dock-window-bar] {
   display: inline-flex;
-  margin-right: 6px;
-}
-
-/* „Stationen | Kategorie“ in the title line of „Stationen“: two buttons drawn like „Legende“ */
-[data-frame-stations-view] {
-  display: inline-flex;
-  gap: 1px;
-}
-
-[data-dock-window-bar] > button,
-[data-frame-stations-view] > button {
-  white-space: nowrap;
-}
-
-[data-frame-stations-view] > button {
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--fr-r-klein);
-  background: none;
-  color: var(--fr-leise);
-  font-size: 12px;
-  cursor: pointer;
-  transition: transform 140ms var(--fr-aus);
-}
-
-[data-frame-stations-view] > button[aria-pressed='true'] {
-  background: var(--fr-wahl);
-  color: var(--fr-tinte);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--fr-wahl-linie);
-}
-
-[data-frame-stations-view] > button:active {
-  transform: scale(0.94);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  [data-frame-stations-view] > button:not([aria-pressed='true']):hover {
-    background: var(--fr-grund);
-    color: var(--fr-tinte);
-  }
+  align-items: center;
 }
 
 [data-dock-window-bar] > button {
-  height: 24px;
+  white-space: nowrap;
+}
+
+[data-dock-window-bar] > button {
+  height: 20px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--fr-r-klein);
   background: none;
   color: var(--fr-leise);
-  font-size: 12px;
+  font-size: var(--fr-groesse-schalter);
   cursor: pointer;
   transition: transform 140ms var(--fr-aus);
 }
@@ -2300,6 +2232,37 @@ body {
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+/* folded in a side column: the head alone */
+[data-window-content][hidden] {
+  display: none;
+}
+
+/* the arrow before the name of a window in a side column: it folds the window to its head */
+button[data-window-fold] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--fr-baum-stufe);
+  height: var(--fr-fensterkopf);
+  margin: 0 2px 0 -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button[data-window-fold]:hover {
+    color: var(--fr-tinte);
+  }
+}
+
+[data-window-folded] > [data-window-bar] {
+  border-bottom: 0;
 }
 
 [data-window-body] {
@@ -2391,71 +2354,7 @@ body {
   cursor: sw-resize;
 }
 
-/* ---------- motion: docking and opening only ---------- */
-
-@keyframes fr-von-links {
-  from {
-    clip-path: inset(0 62% 0 0);
-    transform: translateX(-14px);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    clip-path: inset(0);
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes fr-von-rechts {
-  from {
-    clip-path: inset(0 0 0 62%);
-    transform: translateX(14px);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    clip-path: inset(0);
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes fr-von-unten {
-  from {
-    clip-path: inset(62% 0 0 0);
-    transform: translateY(14px);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    clip-path: inset(0);
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes fr-von-oben {
-  from {
-    clip-path: inset(0 0 62% 0);
-    transform: translateY(-14px);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    clip-path: inset(0);
-    transform: none;
-    opacity: 1;
-  }
-}
+/* ---------- motion: only the list of Hinweise opened from the pointer; windows never move in ---------- */
 
 @keyframes fr-auf {
   from {
@@ -2477,89 +2376,44 @@ body {
   }
 }
 
-/*
- * Only a window mounted after the first paint, from the pointer, enters (`data-dock-enter`, decided once
- * at mounting): a later key press or click never replays an entrance.
- */
-[data-dock-in='left'][data-dock-enter] > [data-window],
-[data-dock-panel='left'][data-dock-enter] > [data-window] {
-  animation: fr-von-links var(--fr-t-rein) var(--fr-schub) both;
-}
-
-[data-dock-in='right'][data-dock-enter] > [data-window],
-[data-dock-panel='right'][data-dock-enter] > [data-window] {
-  animation: fr-von-rechts var(--fr-t-rein) var(--fr-schub) both;
-}
-
-[data-dock-in='bottom'][data-dock-enter] > [data-window] {
-  animation: fr-von-unten var(--fr-t-rein) var(--fr-schub) both;
-}
-
-[data-dock-in='top'][data-dock-enter] > [data-window] {
-  animation: fr-von-oben var(--fr-t-rein) var(--fr-schub) both;
-}
-
-[data-dock-in='float'][data-dock-enter] > [data-window] {
-  animation: fr-auf var(--fr-t-auf) var(--fr-aus) both;
-  transform-origin: top center;
-}
-
-[data-dock-large-slot][data-dock-enter] > [data-window] {
-  animation: fr-auf var(--fr-t-auf) var(--fr-aus) both;
-}
-
-[data-dock-frame][data-dock-ready]:not([data-dock-input='key']) [data-dock-landing] {
-  animation: fr-blende var(--fr-t-blende) ease both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-dock-in][data-dock-enter] > [data-window],
-  [data-dock-panel][data-dock-enter] > [data-window],
-  [data-dock-large-slot][data-dock-enter] > [data-window] {
-    animation: fr-blende var(--fr-t-blende) ease both;
-  }
-}
-
-/* ---------- the status line: the project at the left, sum and what is open at the right ---------- */
-
-[data-dock-status] {
-  margin-top: var(--fr-spalt);
-}
+/* ---------- the status line: VE and LP at the left, the last message, sum and what is open at the right ---------- */
 
 [data-status-line] {
   position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 28px;
-  padding: 0 14px;
-  background: var(--fr-blatt);
-  border-radius: var(--fr-r);
-  box-shadow: var(--fr-blatt-schatten);
-  color: var(--fr-leise);
-  font-size: 12.5px;
+  height: var(--fr-status-hoehe);
+  padding: 0 10px;
+  background: var(--fr-rahmen);
+  color: var(--fr-rahmen-leise);
+  font-size: var(--fr-groesse-klein);
   white-space: nowrap;
 }
 
 [data-status-part='ort'] {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-status-place='ve'] {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--fr-rahmen-text);
+  font-weight: var(--fr-gewicht-mittel);
 }
 
-[data-status-part='ort'] [aria-hidden] {
-  color: var(--fr-kante);
-}
-
-[data-status-path-step='last'] {
-  color: var(--fr-tinte);
-  font-weight: 600;
+[data-status-place='lp'] {
+  flex: none;
 }
 
 [data-status-part='zustand'],
 [data-status-part='stand'] {
   padding-left: 12px;
-  border-left: 1px solid var(--fr-linie);
+  border-left: 1px solid var(--fr-rahmen-linie);
 }
 
 [data-status-space] {
@@ -2567,12 +2421,12 @@ body {
 }
 
 [data-status-part='summe'] b {
-  color: var(--fr-tinte);
-  font-weight: 650;
+  color: var(--fr-rahmen-text);
+  font-weight: var(--fr-gewicht-mittel);
 }
 
 [data-status-part='offen'] {
-  color: var(--fr-tinte);
+  color: var(--fr-rahmen-text);
 }
 
 [data-status-said] {
@@ -2586,41 +2440,36 @@ body {
   display: none;
 }
 
-[data-status-line]:not([data-narrow]) [data-status-said] {
-  padding-left: 12px;
-  border-left: 1px solid var(--fr-linie);
+[data-status-said] {
+  color: var(--fr-rahmen-text);
 }
 
 [data-status-part='mehr'] {
-  height: 22px;
+  height: 16px;
   padding: 0 8px;
-  border: 0;
+  border: 1px solid var(--fr-rahmen-knopf);
   border-radius: var(--fr-r-klein);
-  background: var(--fr-titel);
-  box-shadow: inset 0 0 0 1px var(--fr-linie);
+  background: none;
+  color: var(--fr-rahmen-text);
   cursor: pointer;
-  transition: transform 140ms var(--fr-aus);
-}
-
-[data-status-part='mehr']:active {
-  transform: scale(0.97);
 }
 
 [data-status-part='mehr'][aria-expanded='true'] {
-  background: var(--fr-wahl);
-  color: var(--fr-tinte);
+  background: var(--fr-rahmen-linie);
+  color: var(--fr-rahmen-hell);
 }
 
 /*
- * „Beispiel-Oberfläche“ at the right end: small and quiet, after a hairline; it keeps its place —
- * the path at the left is what shortens — and says „Beispiel“ where the line is narrow.
+ * At the right end the Beta mark with the version, then „Beispiel-Oberfläche“: small and quiet; they
+ * keep their place — the VE at the left is what shortens — and „Beispiel“ where the line is narrow.
  */
 [data-status-part='ende'] {
+  display: flex;
   flex: none;
-  padding-left: 12px;
-  border-left: 1px solid var(--fr-linie);
-  color: var(--fr-leise);
-  font-size: 11.5px;
+  align-items: center;
+  gap: 14px;
+  color: var(--fr-rahmen-leise);
+  font-size: var(--fr-groesse-klein);
   letter-spacing: 0.01em;
 }
 
@@ -2669,7 +2518,13 @@ body {
   background: var(--fr-blatt);
   border-radius: var(--fr-r);
   box-shadow: var(--fr-pop-schatten);
+  color: var(--fr-leise);
   white-space: normal;
+}
+
+/* the panel is a light sheet: its words in the window's ink */
+[data-status-more] :is([data-status-place], [data-status-part], [data-status-said]) {
+  color: var(--fr-tinte);
 }
 
 [data-status-more] [data-status-part] {
@@ -2696,7 +2551,7 @@ body {
   overflow: auto;
   padding: 12px 14px;
   background: var(--fr-blatt);
-  border-radius: 12px;
+  border-radius: var(--fr-r-schwebe);
   box-shadow: var(--fr-schwebe-schatten);
 }
 
@@ -2737,6 +2592,467 @@ body {
 
 /* No entrance: the palette is mostly opened from the keyboard (Strg+K), and the keyboard gets no motion. */
 
+/*
+ * ---------- the kit inside the windows (controls/kit.tsx) ----------
+ * Measured from the design's reference screens: buttons 24 px (the main one dark, the others light with
+ * a line), segments and fields 20 px, rows 20 px, tabs 22 px, names right and values left. A value to
+ * edit is white with a line, a value set or computed grey in the plain ink. Never colour alone: the
+ * pressed segment and the open tab are bold, the current row has its line and is bold, a button that
+ * cannot act has a dashed line.
+ */
+
+button[data-kit-button] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--fr-knopf);
+  padding: 0 12px;
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-feld);
+  color: var(--fr-tinte);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button[data-kit-button='primary'] {
+  padding: 0 14px;
+  border-color: var(--fr-primaer);
+  background: var(--fr-primaer);
+  color: var(--fr-primaer-text);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+button[data-kit-button='link'] {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fr-leise);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--fr-feld-linie);
+}
+
+[data-kit-button][data-kit-size='small'] {
+  height: var(--fr-feld-hoehe);
+  padding: 0 8px;
+}
+
+[data-kit-button][aria-pressed='true'] {
+  background: var(--fr-gedrueckt);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-button]:disabled {
+  border-style: dashed;
+  border-color: var(--fr-aus-linie);
+  background: var(--fr-aus-grund);
+  color: var(--fr-aus-text);
+  cursor: default;
+}
+
+[data-kit-button='link']:disabled {
+  background: none;
+  text-decoration-style: dashed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-kit-button='secondary']:not(:disabled):not([aria-pressed='true']):hover {
+    background: var(--fr-kopf-grund);
+  }
+
+  [data-kit-button='link']:not(:disabled):hover {
+    color: var(--fr-tinte);
+  }
+}
+
+[data-kit-segments] {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+[data-kit-segments='wide'] {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  width: 100%;
+}
+
+button[data-kit-segment] {
+  height: var(--fr-feld-hoehe);
+  padding: 0 10px;
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: 0;
+  background: var(--fr-feld);
+  color: var(--fr-leise);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* neighbours share one line: each after the first steps back over it, the pressed one lies on top */
+[data-kit-segment] + [data-kit-segment] {
+  margin-left: -1px;
+}
+
+[data-kit-segment][aria-pressed='true'] {
+  position: relative;
+}
+
+[data-kit-segment]:first-child {
+  border-radius: var(--fr-r-klein) 0 0 var(--fr-r-klein);
+}
+
+[data-kit-segment]:last-child {
+  border-radius: 0 var(--fr-r-klein) var(--fr-r-klein) 0;
+}
+
+/* filling the row; where the row is too narrow for every word, they wrap instead of cutting a word */
+[data-kit-segments='wide'] > [data-kit-segment] {
+  flex: 1 0 auto;
+}
+
+[data-kit-segment][aria-pressed='true'] {
+  background: var(--fr-gedrueckt);
+  color: var(--fr-tinte);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-segments='wide'] > [data-kit-segment][aria-pressed='true'] {
+  border-color: var(--fr-gedrueckt-linie);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-kit-segment]:not([aria-pressed='true']):hover {
+    color: var(--fr-tinte);
+  }
+}
+
+[data-kit-bar] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--fr-trenn);
+}
+
+[data-kit-tabs] {
+  flex: none;
+  display: flex;
+  height: var(--fr-reiter);
+  border-bottom: 1px solid var(--fr-kante);
+  background: var(--fr-titel);
+}
+
+button[data-kit-tab] {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-right: 1px solid var(--fr-trenn);
+  background: none;
+  color: var(--fr-leise);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-kit-tab][aria-selected='true'] {
+  margin-bottom: -1px;
+  background: var(--fr-blatt);
+  color: var(--fr-tinte);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-kit-tab]:not([aria-selected='true']):hover {
+    color: var(--fr-tinte);
+  }
+}
+
+[data-kit-fields] {
+  --fr-feld-namen: var(--fr-feld-name);
+  display: grid;
+  grid-template-columns: var(--fr-feld-namen) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  padding: 6px 8px;
+}
+
+[data-kit-fields='narrow'] {
+  --fr-feld-namen: var(--fr-feld-name-schmal);
+}
+
+[data-kit-fields='wide'] {
+  --fr-feld-namen: var(--fr-feld-name-breit);
+}
+
+[data-kit-field] {
+  display: contents;
+}
+
+[data-kit-field-name] {
+  min-width: 0;
+  color: var(--fr-leise);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+[data-kit-field-value] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--fr-feld-hoehe);
+  text-align: left;
+}
+
+[data-kit-field-value='set'] {
+  display: block;
+  padding: 0 6px;
+  border: 1px solid var(--fr-gesetzt-linie);
+  background: var(--fr-gesetzt);
+  line-height: calc(var(--fr-feld-hoehe) - 2px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-kit-field-value] > :is(input, select, textarea) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--fr-feld-hoehe);
+  padding: 0 6px;
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-feld);
+  color: var(--fr-tinte);
+  font: inherit;
+}
+
+[data-kit-field-value] > select {
+  padding-right: 2px;
+}
+
+[data-kit-field-value] > :is(input, select):disabled {
+  border-color: var(--fr-gesetzt-linie);
+  background: var(--fr-gesetzt);
+  color: var(--fr-tinte);
+  opacity: 1;
+}
+
+[data-kit-field-value] > [data-kit-segments='wide'] {
+  flex: 1 1 auto;
+}
+
+/* more choices than fit keep their words whole and wrap */
+[data-kit-field-value] > [data-kit-segments=''] {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* the one search: a field with the magnifier in it, the hits quiet after it */
+[data-kit-search] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-kit-search-sign] {
+  position: absolute;
+  left: 6px;
+  color: var(--fr-leise);
+  pointer-events: none;
+}
+
+[data-kit-search] > input {
+  width: var(--fr-suche);
+  min-width: 0;
+  height: var(--fr-feld-hoehe);
+  padding: 0 6px 0 22px;
+  box-sizing: border-box;
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-feld);
+  color: var(--fr-tinte);
+  font: inherit;
+}
+
+[data-kit-search-count] {
+  color: var(--fr-leise);
+  font-size: var(--fr-groesse-klein);
+  white-space: nowrap;
+}
+
+/* in the LV list it fills the list's width */
+.fr-lv-liste > [data-kit-search] {
+  display: flex;
+  margin-bottom: 4px;
+}
+
+.fr-lv-liste > [data-kit-search] > input {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+[data-kit-field-group] {
+  grid-column: 1 / -1;
+  margin: 8px 0 2px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--fr-trenn);
+  color: var(--fr-gruppe);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-fields] > :not([data-kit-field], [data-kit-field-group]) {
+  grid-column: 1 / -1;
+}
+
+[data-kit-tree] {
+  padding: 3px 0;
+}
+
+[data-kit-tree-row] {
+  --fr-tiefe: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--fr-zeile);
+  padding: 0 6px 0 calc(var(--fr-baum-rand) + (var(--fr-tiefe) - 1) * var(--fr-baum-stufe));
+  white-space: nowrap;
+}
+
+[data-kit-tree-row][data-depth='2'] { --fr-tiefe: 2; }
+[data-kit-tree-row][data-depth='3'] { --fr-tiefe: 3; }
+[data-kit-tree-row][data-depth='4'] { --fr-tiefe: 4; }
+[data-kit-tree-row][data-depth='5'] { --fr-tiefe: 5; }
+[data-kit-tree-row][data-depth='6'] { --fr-tiefe: 6; }
+
+[data-kit-tree-row='head'] {
+  color: var(--fr-gruppe);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-tree-row][data-kit-current] {
+  background: var(--fr-wahl);
+  box-shadow: inset 2px 0 0 var(--fr-wahl-linie);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-tree-row][data-kit-marked] {
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+button[data-kit-tree-toggle],
+[data-kit-tree-space] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: var(--fr-zeile);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fr-leise);
+}
+
+[data-kit-tree-toggle] {
+  cursor: pointer;
+}
+
+[data-kit-tree-mark] {
+  flex: none;
+  width: 3px;
+  height: 12px;
+  margin-right: 2px;
+  background: var(--fr-fam);
+}
+
+[data-kit-tree-label] {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button[data-kit-tree-label] {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-kit-tree-meta] {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--fr-leise);
+  font-weight: var(--fr-gewicht-normal);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-kit-tree-row]:not([data-kit-current]):has(> button[data-kit-tree-label]):hover {
+    background: var(--fr-kopf-grund);
+  }
+}
+
+[data-kit-type] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--fr-typ);
+  padding: 0 8px;
+  border-bottom: 1px solid var(--fr-trenn);
+  background: var(--fr-feld);
+}
+
+[data-kit-plaque] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 2px;
+  border-radius: var(--fr-r-code);
+  background: var(--fr-fam);
+  color: var(--fr-plakette);
+  font-size: var(--fr-groesse-code);
+  font-weight: var(--fr-gewicht-fett);
+  line-height: var(--fr-zeile-code);
+}
+
+[data-kit-type-kind] {
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kit-type-name] {
+  min-width: 0;
+  color: var(--fr-leise);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-kit-note] {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--fr-leise);
+}
+
 /* ---------- the contents ---------- */
 
 [data-frame-messages] {
@@ -2776,7 +3092,7 @@ body {
 
 .fr-leer h2 {
   margin: 4px 0 6px;
-  font-size: 18px;
+  font-size: var(--fr-groesse-titel);
   font-weight: 600;
 }
 
@@ -2792,34 +3108,44 @@ body {
 }
 
 /* the plain controls of the shared parts (plainDesign, prefix fr) */
+/* drawn like the kit's buttons: light with a line, the main one dark, pressed by ground and weight */
 .fr-k {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  min-height: var(--fr-knopf);
   padding: 0 12px;
-  border: 1px solid var(--fr-kante);
+  border: 1px solid var(--fr-feld-linie);
   border-radius: var(--fr-r-klein);
-  background: var(--fr-blatt);
+  background: var(--fr-feld);
   cursor: pointer;
 }
 
 .fr-k[aria-pressed='true'] {
-  background: var(--fr-wahl);
-  border-color: var(--fr-wahl-linie);
+  background: var(--fr-gedrueckt);
   font-weight: 600;
 }
 
 .fr-k:disabled {
-  color: var(--fr-leise);
   border-style: dashed;
+  border-color: var(--fr-aus-linie);
+  background: var(--fr-aus-grund);
+  color: var(--fr-aus-text);
   cursor: default;
 }
 
-.fr-k-haupt {
-  background: var(--fr-wahl);
-  border-color: var(--fr-wahl-linie);
+.fr-k.fr-k-haupt {
+  padding: 0 14px;
+  background: var(--fr-primaer);
+  border-color: var(--fr-primaer);
+  color: var(--fr-primaer-text);
   font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fr-k:not(.fr-k-haupt, .fr-k-link, :disabled, [aria-pressed='true']):hover {
+    background: var(--fr-kopf-grund);
+  }
 }
 
 .fr-k-link {
@@ -2849,21 +3175,21 @@ body {
 
 .fr-feld > span {
   color: var(--fr-leise);
-  font-size: 12px;
+  font-size: var(--fr-groesse-text);
 }
 
 .fr-feld input,
 .fr-feld select,
 .fr-feld textarea {
-  min-height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--fr-kante);
+  min-height: var(--fr-feld-hoehe);
+  padding: 0 6px;
+  border: 1px solid var(--fr-feld-linie);
   border-radius: var(--fr-r-klein);
-  background: var(--fr-blatt);
+  background: var(--fr-feld);
 }
 
 .fr-feld textarea {
-  padding: 6px 8px;
+  padding: 3px 6px;
 }
 
 .fr-breit {
@@ -2876,7 +3202,7 @@ body {
 
 .fr-abschnitt > h2 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--fr-groesse-kopf);
   font-weight: 600;
 }
 
@@ -2896,7 +3222,7 @@ body {
 .fr-tabelle th {
   color: var(--fr-leise);
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-klein);
   border-bottom-color: var(--fr-kante);
 }
 
@@ -2910,7 +3236,7 @@ body {
 }
 
 .fr-klein {
-  font-size: 12px;
+  font-size: var(--fr-groesse-klein);
 }
 
 .fr-stark {
@@ -2961,26 +3287,76 @@ body {
 }
 
 [data-properties] {
-  font-size: 13px;
+  font-size: var(--fr-groesse-text);
 }
 
 [data-properties] section {
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
-[data-properties] dl {
+/*
+ * „Eigenschaften“ in the kit's form: the type line and the tabs reach the edges, then the values with
+ * the names right and the values left — every fact a set value on grey ground, every control a white
+ * field, a group's heading with its fine line.
+ */
+[data-window='eigenschaften'] [data-window-body] {
+  padding: 0;
+}
+
+[data-window='eigenschaften'] [data-properties] {
+  padding-bottom: 12px;
+}
+
+[data-window='eigenschaften'] :is([data-properties-panel], [data-properties-kind='block'], [data-properties-kind='none'], [data-properties-kind='missing'], [data-properties-kind='position'] > [data-properties]) {
+  padding: 6px 8px;
+}
+
+[data-window='eigenschaften'] :is([data-properties-kind='workflow'], [data-properties-kind='ve']) > [data-kit-note] {
+  padding-left: calc(var(--fr-feld-name) + 16px);
+}
+
+[data-properties] dl,
+[data-window='eigenschaften'] [data-lv-row-details] dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 3px 10px;
+  grid-template-columns: var(--fr-feld-name) minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
   margin: 4px 0 0;
 }
 
 [data-properties] dt {
   color: var(--fr-leise);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
-[data-properties] dd {
+[data-properties] dd,
+[data-window='eigenschaften'] [data-lv-row-details] dd {
+  min-width: 0;
+  min-height: var(--fr-feld-hoehe);
   margin: 0;
+  padding: 0 6px;
+  border: 1px solid var(--fr-gesetzt-linie);
+  background: var(--fr-gesetzt);
+  line-height: calc(var(--fr-feld-hoehe) - 2px);
+  overflow-wrap: anywhere;
+}
+
+[data-properties] h3 {
+  margin: 10px 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--fr-trenn);
+  color: var(--fr-gruppe);
+  font-size: var(--fr-groesse-text);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-window='eigenschaften'] [data-lv-row-details] {
+  gap: 0;
+}
+
+[data-properties] .fr-reihe {
+  margin: 6px 0;
 }
 
 [data-properties] ul {
@@ -2990,36 +3366,147 @@ body {
 }
 
 /*
- * ---------- the Fahrplan (shared NetMapView): the reduced node graph of the draft „Netz fein“ ----------
+ * „Eigenschaften“ fits its window, not the screen (07.12.2026). The window's body is a size container.
+ * Its first line, above the tabs, says the kind and the number: a position's OZ strong, in tabular
+ * figures. Narrow (docked at a side, ~340 px and less) everything stands in one column and a long
+ * value wraps; wide (docked at the bottom, floating) a position's groups (Position · Menge · Preis)
+ * and its sections flow into two or three columns, as in the screen AnsichtEigenschaftenUnten.
+ */
+[data-window='eigenschaften'] [data-window-body] {
+  container: eigenschaften / inline-size;
+}
+
+[data-kit-type-number] {
+  flex: none;
+  font-weight: var(--fr-gewicht-fett);
+  font-variant-numeric: tabular-nums;
+}
+
+/* a part never makes the window wider than it is: its column is the window's width */
+[data-window='eigenschaften'] :is([data-lv-row-details], [data-properties-panel]) > * {
+  min-width: 0;
+}
+
+[data-window='eigenschaften'] [data-properties-kind='position'] [data-properties-panel] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  column-gap: 16px;
+}
+
+[data-window='eigenschaften'] [data-lv-part='werte'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+}
+
+[data-window='eigenschaften'] [data-lv-part='werte'] > [data-kit-fields] {
+  padding: 0;
+}
+
+/* a long value (a Kurztext) wraps in its grey field instead of being cut */
+[data-window='eigenschaften'] [data-lv-part='werte'] [data-kit-field-value='set'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container eigenschaften (min-width: 560px) {
+  [data-window='eigenschaften'] [data-properties-kind='position'] [data-properties-panel] {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+
+  [data-window='eigenschaften'] [data-lv-part='werte'] {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}
+
+/*
+ * ---------- the Fahrplan (shared NetMapView): the reduced node graph as a line map ----------
  *
- * Drawn as the draft draws it: the track 5 px in the colour of its line (M S P T K L, by the kind of
+ * Drawn as a line map: the track 5 px in the colour of its line (M S P T K L, by the kind of
  * data), at right angles, dotted where it starts at a stop that is not current; the stops in ink —
  * ○ a source, ◇ computed, □ work, ■ output — and the LVZ as one long capsule. A line's letter stands
  * on its plaque, so the colour is never alone; signs (✎ ! ● ⊗) follow a stop's name, its words are in
  * its label and in the legend. The stop shown now is ringed and bold.
  */
 
+/* the map fits its window: the window's body is a column, the map takes what the legend leaves */
+[data-window='fahrplan'] [data-window-content] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-window='fahrplan'] [data-window-content][hidden] {
+  display: none;
+}
+
+[data-window='fahrplan'] [data-window-body],
+[data-window='fahrplan'] [data-dock-window-body] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* the row under the head: „Ebene: Projekt › VE › Workflow“, the Workflow drawn in bold */
+[data-net-level] {
+  flex: none;
+}
+
+[data-net-level] nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-net-level-word],
+[data-net-level-sep],
+[data-net-level-step] {
+  color: var(--fr-leise);
+}
+
+[data-net-level-step='workflow'] {
+  color: var(--fr-tinte);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
 [data-net-map] {
   position: relative;
-  min-height: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 
 [data-net-scroll] {
-  overflow-x: auto;
-  padding: 0 10px 8px 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 [data-net] {
   display: block;
   flex: none;
-  font-size: 13px;
+  font-size: var(--fr-groesse-text);
   overflow: visible;
 }
 
-/* the lines are the 14 families: the colour of the family (`--fr-fam` from `data-fam`), its letters on the plaque */
+/* the lines are the ten families: the colour of the family (`--fr-fam` from `data-fam`), its letters on the plaque */
 [data-net] [data-fam],
 [data-plaque-key][data-fam] {
   --linie: var(--fr-fam);
+}
+
+/* the neutral line (KB3): a stop without a family and without wires claims none, it rides grey */
+[data-net] [data-line='neutral'],
+[data-plaque-key][data-line='neutral'] {
+  --linie: var(--fr-leise);
 }
 
 [data-segment] {
@@ -3096,7 +3583,7 @@ body {
 
 [data-plaque] text {
   fill: var(--fr-fam-ink);
-  font-size: 11px;
+  font-size: var(--fr-groesse-code);
   font-weight: 700;
 }
 
@@ -3134,7 +3621,7 @@ body {
   border-radius: var(--fr-r-klein);
   box-shadow: var(--fr-pop-schatten);
   color: var(--fr-leise);
-  font-size: 12px;
+  font-size: var(--fr-groesse-klein);
   line-height: 22px;
 }
 
@@ -3160,10 +3647,10 @@ body {
   display: inline-block;
   width: 30px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--fr-r-fein);
   background: var(--linie);
   color: var(--fr-fam-ink);
-  font-size: 11px;
+  font-size: var(--fr-groesse-code);
   font-weight: 700;
   line-height: 16px;
   text-align: center;
@@ -3193,7 +3680,7 @@ body {
 
 [data-stop-key='kapsel'] {
   height: 18px;
-  border-radius: 6px;
+  border-radius: var(--fr-r-klein);
 }
 
 [data-sign-key] {
@@ -3218,7 +3705,7 @@ body {
   height: 13px;
   margin: 0 4px;
   border: 1.2px solid var(--fr-tinte);
-  border-radius: 0 4px 0 0;
+  border-radius: 0 var(--fr-r-fein) 0 0;
   background: var(--fr-blatt);
 }
 
@@ -3228,22 +3715,17 @@ body {
 
 /* ---------- the Baukasten (shared KitGraph): greys, with the family colours below for ports, wires and the code ---------- */
 
-/* The graph fills its window however tall the window is: every box from the window's scroll area down
-   to the graph is a column that grows. `height: 100%` alone resolved against boxes of automatic
-   height, so the drawing kept its least height (260px) and the rest of the window stayed empty.
-   `flex: 1 0 auto` keeps the content's own height as the floor: a short window scrolls. */
-[data-window='baukasten'] [data-window-content],
-[data-window='baukasten'] [data-window-body],
-[data-window='baukasten'] [data-dock-window-body],
-[data-window='baukasten'] [data-kit-window] {
+/* The graph fills the middle however tall it is: the middle's body and the kit are columns that grow.
+   `flex: 1 0 auto` keeps the content's own height as the floor: a short middle scrolls. */
+[data-dock-middle-body]:has(> [data-frame-kit]) {
   display: flex;
   flex-direction: column;
 }
 
-[data-window='baukasten'] [data-window-body],
-[data-window='baukasten'] [data-dock-window-body],
-[data-window='baukasten'] [data-kit-window] {
+[data-frame-kit] {
+  display: flex;
   flex: 1 0 auto;
+  flex-direction: column;
 }
 
 [data-bk-graph] {
@@ -3265,6 +3747,78 @@ body {
   border: 1px solid var(--fr-linie);
   border-radius: var(--fr-r-klein);
   background: var(--fr-titel);
+}
+
+/* In the middle the plane reaches the window's edges, as in the design: above it one quiet row with
+   the level (Projekt › Workflow › …) and the search over the levels; under it the line of hints. */
+[data-dock-middle-body]:has(> [data-frame-kit]) {
+  padding: 0;
+}
+
+/* The LV table, too, sits flush in its window, as in the design; a line above or below it keeps a margin. */
+[data-dock-middle-body]:has(> [data-lv-grid]) {
+  padding: 0;
+}
+[data-dock-middle-body]:has(> [data-lv-grid]) > :not([data-lv-grid]) {
+  margin: 6px 8px;
+}
+
+[data-frame-kit] [data-bk-graph] {
+  gap: 0;
+}
+
+[data-frame-kit] [data-bk-graph-rahmen] {
+  border: 0;
+  border-radius: 0;
+}
+
+[data-frame-kit] [data-workflow-ebene] {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--fr-trenn);
+  background: var(--fr-blatt);
+}
+
+[data-frame-kit] [data-workflow-ebene] > * + * {
+  margin-top: 2px;
+}
+
+[data-level-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: var(--fr-zeile);
+}
+
+[data-level-crumbs] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-baustein-suche] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+[data-baustein-suche] .fr-feld {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+[data-frame-kit] [data-bk-bilanz] {
+  padding: 2px 8px;
+}
+
+[data-frame-kit] [data-bk-zeile-graph] {
+  padding: 3px 8px;
+  border-top: 1px solid var(--fr-trenn);
+  background: var(--fr-blatt);
+  color: var(--fr-leise);
 }
 
 [data-bk-flaeche] {
@@ -3312,19 +3866,19 @@ body {
   position: absolute;
   z-index: 2;
   box-sizing: border-box;
-  padding: 0 0 6px;
-  background: var(--fr-blatt);
+  padding: 0;
+  background: var(--fr-knoten-grund);
   border: 1px solid var(--fr-knoten-kante);
-  border-radius: 8px;
+  border-radius: var(--fr-r-knoten);
   box-shadow: var(--fr-knoten-schatten);
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-klein);
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
 
 [data-bk-ebene] [data-node][data-gewaehlt] {
-  box-shadow: 0 0 0 3px var(--fr-wahl-linie);
+  box-shadow: 0 0 0 2px var(--fr-wahl-linie);
 }
 
 [data-bk-ebene] [data-node][data-zustand='fehler'] {
@@ -3336,7 +3890,13 @@ body {
   outline: 2px dashed var(--fr-tinte);
 }
 
-[data-bk-ebene] [data-node][data-zustand='wartet'],
+/* A waiting block (the run has not passed through it) keeps the solid frame of every block (07.12.2026):
+   it says so by its ◌ and the word „wartet“ in its state line, and no file lies in it yet. */
+[data-bk-ebene] [data-node][data-zustand='wartet'] {
+  color: var(--fr-leise);
+}
+
+/* A planned block („in Vorbereitung“) keeps its dashed frame. */
 [data-bk-ebene] [data-node][data-geplant] {
   border-style: dashed;
   color: var(--fr-leise);
@@ -3346,13 +3906,17 @@ body {
   opacity: 0.6;
 }
 
+/* the head: the code's plaque, the name, the sign of the kind; a line under it */
 [data-kn-kopf] {
   position: relative;
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  /* Room under the marks on the border (↻, ⤓), so the sign „!“ below them stays clear. */
-  padding: 14px 8px 3px;
+  align-items: center;
+  gap: 5px;
+  height: var(--fr-knoten-kopf);
+  padding: 0 5px;
+  border-bottom: 1px solid var(--fr-knoten-kante);
+  font-size: var(--fr-groesse-kopf);
+  font-weight: var(--fr-gewicht-mittel);
 }
 
 [data-kn-oeffnen] {
@@ -3361,7 +3925,7 @@ body {
   padding: 0;
   border: 0;
   background: none;
-  font-weight: 600;
+  font-weight: var(--fr-gewicht-mittel);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -3370,67 +3934,119 @@ body {
 }
 
 [data-node-code] {
-  position: absolute;
-  top: -9px;
-  left: 8px;
-  padding: 0 5px;
-  border-radius: 3px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--fr-knoten-plakette);
+  padding: 0 4px;
+  border-radius: var(--fr-r-code);
   background: var(--fr-tinte);
   color: var(--fr-blatt);
-  font: 700 10px/15px ui-monospace, Consolas, monospace;
+  font: var(--fr-gewicht-fett) var(--fr-groesse-code)/var(--fr-zeile-code) var(--fr-schrift);
   letter-spacing: 0.04em;
 }
 
-[data-bk-ebene] [data-node] > div:not([data-kn-kopf]):not([data-kn-ports]):not([data-kn-anhaengen]):not([data-node-code]):not([data-work-bar]) {
-  padding: 0 8px;
-}
-
-/* An Arbeitsbaustein's bar stands above its head. Its marks (↻, ⤓) stay on the node's top border as on
-   every other node, not on the head below the bar, and the bar starts under the code tab. */
-[data-bk-ebene] [data-node][data-work-block] [data-kn-kopf] {
-  position: static;
-  padding-top: 4px;
-}
-
-[data-bk-ebene] [data-node] > [data-work-bar] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  padding: 16px 8px 0;
-}
-
-/* The word stays whole; the button goes to a line of its own when both do not fit. */
-[data-bk-ebene] [data-node] > [data-work-bar] [data-work-title] {
-  flex: 1 0 auto;
-}
-
-[data-kn-stand] {
-  padding: 0 8px 4px;
+[data-kn-kopf] > [data-art-sign] {
+  flex: none;
+  width: var(--fr-knoten-zeichen);
+  height: var(--fr-knoten-zeichen);
+  margin-left: 3px;
   color: var(--fr-leise);
+}
+
+/* the state sign (⊗ ! ↻ ◌) and „nicht mehr angeboten“ stand in the head, before the kind's sign */
+[data-kn-kopf] > [data-knoten-zeichen],
+[data-kn-kopf] > [data-node-retired] {
+  order: 2;
+  flex: none;
+}
+
+[data-kn-kopf] > [data-art-sign] {
+  order: 3;
+}
+
+/* the marks (↻ ❄ ◆ „ungeprüft“) and ⤓ stand in the head too, small, before the sign of the kind:
+   on the border they would lie over the name */
+[data-kn-kopf] > [data-node-marks],
+[data-kn-kopf] > [data-result-download] {
+  position: static;
+  order: 1;
+  flex: none;
+  gap: 2px;
+}
+
+[data-kn-kopf] > [data-node-marks] :is([data-node-refresh], [data-node-frozen], [data-node-checkpoint]),
+[data-kn-kopf] > button[data-result-download] {
+  width: var(--fr-knoten-plakette);
+  min-width: 0;
+  height: var(--fr-knoten-plakette);
+  padding: 0;
+  font-size: var(--fr-groesse-klein);
+  font-weight: var(--fr-gewicht-normal);
+}
+
+[data-kn-kopf] > [data-node-marks] [data-node-unchecked] {
+  padding: 0 4px;
+  font-size: var(--fr-groesse-code);
+  font-weight: var(--fr-gewicht-normal);
+}
+
+/* the state line: the state in words, the plaque of the block's data at its right */
+[data-kn-stand] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 4px;
+  color: var(--fr-leise);
+}
+
+[data-kn-stand-text] {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 [data-kn-stand='fehler'],
 [data-kn-stand='warnung'] {
   color: var(--fr-tinte);
-  font-weight: 600;
+  font-weight: var(--fr-gewicht-mittel);
 }
 
+[data-kn-stand] > [data-kit-plaque] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--fr-knoten-plakette-klein);
+  padding: 0 4px;
+  border-radius: var(--fr-r-code);
+  background: var(--fr-fam);
+  color: var(--fr-fam-ink);
+  font: var(--fr-gewicht-mittel) var(--fr-groesse-code)/var(--fr-zeile-code) var(--fr-schrift);
+  letter-spacing: 0.04em;
+}
+
+/* the ports: what goes out first, at the right; what comes in below it, at the left */
 [data-kn-ports] {
   display: flex;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  padding: 3px 0 1px;
 }
 
 [data-kn-ein],
 [data-kn-aus] {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 [data-kn-aus] {
+  order: -1;
   align-items: flex-end;
+}
+
+[data-kn-ports]:has(> [data-kn-ein]:empty):has(> [data-kn-aus]:empty) {
+  display: none;
 }
 
 [data-port-in],
@@ -3439,44 +4055,121 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
+  height: var(--fr-knoten-zeile);
   padding: 0 10px;
   border: 0;
   background: none;
-  font-size: 11.5px;
+  color: var(--fr-leise);
+  font-size: var(--fr-groesse-klein);
   cursor: crosshair;
 }
 
 [data-port-in]:hover,
 [data-port-out]:hover,
 [data-bereit] {
+  color: var(--fr-tinte);
   text-decoration: underline;
   text-underline-offset: 3px;
-  font-weight: 700;
+  font-weight: var(--fr-gewicht-fett);
 }
 
 [data-kn-punkt] {
   position: absolute;
-  top: 4px;
-  width: 11px;
-  height: 11px;
+  top: calc((var(--fr-knoten-zeile) - var(--fr-knoten-punkt)) / 2);
+  width: var(--fr-knoten-punkt);
+  height: var(--fr-knoten-punkt);
   box-sizing: border-box;
-  border: 2px solid currentColor;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
-  background: var(--fr-blatt);
+  background: var(--fr-knoten-grund);
 }
 
 [data-port-in] [data-kn-punkt] {
-  left: -6px;
+  left: calc(var(--fr-knoten-punkt) / -2 - 1px);
 }
 
 [data-port-out] [data-kn-punkt] {
-  right: -6px;
+  right: calc(var(--fr-knoten-punkt) / -2 - 1px);
 }
 
 [data-port-in][data-benutzt] [data-kn-punkt],
 [data-port-out][data-benutzt] [data-kn-punkt] {
   background: currentColor;
+}
+
+/* the files the block made: a line above them, each a file sign and its name, underlined */
+[data-kn-dateien] {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 8px 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--fr-knoten-kante);
+}
+
+button[data-kn-datei] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: var(--fr-knoten-zeile);
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: var(--fr-groesse-klein);
+  text-align: left;
+  cursor: pointer;
+}
+
+button[data-kn-datei]:hover,
+button[data-kn-datei]:focus-visible {
+  background: var(--fr-wahl);
+}
+
+button[data-kn-datei] > [data-kn-datei-zeichen] {
+  flex: none;
+}
+
+[data-kn-datei-name] {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  text-decoration-color: var(--fr-knoten-kante);
+  text-underline-offset: 2px;
+}
+
+button[data-kn-datei] > [data-result-stale] {
+  flex: none;
+  margin-left: auto;
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-kn-dateien] > [data-result-more] {
+  color: var(--fr-leise);
+}
+
+/* „Oberfläche öffnen“ at the foot of an Arbeitsbaustein, the width of the node */
+[data-work-foot] {
+  padding: 0 8px 6px;
+}
+
+button[data-work-open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--fr-feld-hoehe);
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-feld);
+  font-weight: var(--fr-gewicht-mittel);
+  cursor: pointer;
+}
+
+button[data-work-open]:hover {
+  background: var(--fr-gedrueckt);
 }
 
 [data-kn-anhaengen] {
@@ -3516,46 +4209,6 @@ body {
   overflow: auto;
 }
 
-/* ---------- family colours ----------
- * One source: a hue per family (the tones of Stapel), lightness and chroma per theme.
- * Ports, wires, the node's code, the families of the create dialog and the Übersicht, and the view
- * „Kategorie“ all take it from `data-fam` or `data-bk-family`. The colour never stands alone: the three
- * letters, the block's code or the port's name stand beside it. WFL is grey; every other family sets
- * its full chroma again, so a port inside IN or OUT (WFL) keeps its own colour. POS and LV stand
- * further apart than in Stapel (218 and 262 instead of 225 and 255), as they meet
- * most often, on the Fahrplan and at the LVZ. */
-:root {
-  --fr-fam-l: 0.56;
-  --fr-fam-c: 0.12;
-  --fr-fam-ink: #ffffff;
-}
-
-:root[data-frame-theme='dunkel'] {
-  --fr-fam-l: 0.74;
-  --fr-fam-c: 0.1;
-  --fr-fam-ink: #1f1f1d;
-}
-
-[data-fam='LV'], [data-bk-family='LV'] { --fr-fam-h: 262; --fr-fam-s: 1; }
-[data-fam='PRS'], [data-bk-family='PRS'] { --fr-fam-h: 285; --fr-fam-s: 1; }
-[data-fam='HIN'], [data-bk-family='HIN'] { --fr-fam-h: 310; --fr-fam-s: 1; }
-[data-fam='PLN'], [data-bk-family='PLN'] { --fr-fam-h: 335; --fr-fam-s: 1; }
-[data-fam='KOS'], [data-bk-family='KOS'] { --fr-fam-h: 10; --fr-fam-s: 1; }
-[data-fam='MOD'], [data-bk-family='MOD'] { --fr-fam-h: 40; --fr-fam-s: 1; }
-[data-fam='TRM'], [data-bk-family='TRM'] { --fr-fam-h: 62; --fr-fam-s: 1; }
-[data-fam='TXT'], [data-bk-family='TXT'] { --fr-fam-h: 85; --fr-fam-s: 1; }
-[data-fam='REG'], [data-bk-family='REG'] { --fr-fam-h: 115; --fr-fam-s: 1; }
-[data-fam='ELM'], [data-bk-family='ELM'] { --fr-fam-h: 145; --fr-fam-s: 1; }
-[data-fam='PRD'], [data-bk-family='PRD'] { --fr-fam-h: 170; --fr-fam-s: 1; }
-[data-fam='BEF'], [data-bk-family='BEF'] { --fr-fam-h: 195; --fr-fam-s: 1; }
-[data-fam='POS'], [data-bk-family='POS'] { --fr-fam-h: 218; --fr-fam-s: 1; }
-[data-fam='WFL'], [data-bk-family='WFL'] { --fr-fam-h: 250; }
-[data-fam='WFL'], [data-bk-family='WFL'] { --fr-fam-s: 0; }
-
-[data-fam], [data-bk-family] {
-  --fr-fam: oklch(var(--fr-fam-l) calc(var(--fr-fam-c) * var(--fr-fam-s, 1)) var(--fr-fam-h, 250));
-}
-
 /* ports: the ring in the family colour, filled once a wire is on it; a port without a kind stays grey */
 [data-port-in][data-fam] [data-kn-punkt],
 [data-port-out][data-fam] [data-kn-punkt] {
@@ -3583,15 +4236,10 @@ body {
   stroke-width: 12;
 }
 
-/* the node: its code tab and its three letters in the family colour */
+/* the node: its code's plaque in the family colour */
 [data-bk-ebene] [data-node][data-bk-family] [data-node-code] {
   background: var(--fr-fam);
   color: var(--fr-fam-ink);
-}
-
-[data-bk-ebene] [data-node][data-bk-family] [data-kn-familie] {
-  color: var(--fr-fam);
-  font-weight: 700;
 }
 
 /* the create dialog: families as columns with their colour, each block as „KÜRZEL Name" */
@@ -3614,7 +4262,7 @@ body {
 
 [data-create-family] {
   margin: 0 0 3px;
-  font-size: 12px;
+  font-size: var(--fr-groesse-klein);
   color: var(--fr-fam);
 }
 
@@ -3624,11 +4272,11 @@ body {
   align-items: baseline;
   padding: 2px 4px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--fr-r-fein);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
   text-align: left;
   cursor: pointer;
 }
@@ -3641,7 +4289,7 @@ body {
 [data-kandidat] [data-code] {
   flex: none;
   min-width: 3.2em;
-  font: 700 10px/15px ui-monospace, Consolas, monospace;
+  font: var(--fr-gewicht-fett) var(--fr-groesse-code)/var(--fr-zeile-code) var(--fr-schrift-code);
   color: var(--fr-fam);
 }
 
@@ -3670,34 +4318,164 @@ body {
   margin: 10px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--fr-linie);
-  font-size: 12.5px;
+  font-size: var(--fr-groesse-text);
 }
 
-/* Seven fixed columns along the work; a narrow Baukasten window lays them in three or two
- * rows, the order stays. The dialog stands in the window (the window is its containing block), so its size
- * and its columns follow the window, not the screen. The tile „Eigenen Baustein erstellen“ at the foot of
- * WFL is in Vorbereitung. */
+/* „Baustein einfügen“: a box over the graph, at its foot, without a head or tabs (07.12.2026). The
+ * graph is the box's containing block (`container`), so its size follows the window, not the screen.
+ * The kit's search first, over the whole width; then a column per group of families, a heading per
+ * family („LIS · Listen“ in its colour), its blocks below with a bar in its colour and their
+ * Kürzel on the family's plaque (no sign of their kind); only the columns scroll. At the foot the
+ * explanation, unless Einstellungen switch it off; then the columns get its room. */
 [data-bk-graph] {
   container: bk-graph / inline-size;
 }
 
-[data-bk-graph] [data-erstelldialog][data-create-flow] {
-  top: 8px;
-  width: min(1280px, calc(100% - 16px));
-  max-height: calc(100% - 16px);
-  box-sizing: border-box;
+[data-bk-graph]:has(> [data-create-flow]) {
+  position: relative;
 }
 
-[data-create-head] {
+[data-bk-graph] [data-erstelldialog][data-create-flow] {
+  position: absolute;
+  top: auto;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--fr-einfuegen-breite), calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0 0 4px;
+  border: 1px solid var(--fr-kante);
+  background: var(--fr-blatt);
+  box-shadow: var(--fr-schwebe-schatten);
+  font-size: var(--fr-groesse-text);
+}
+
+[data-create-flow] > * {
+  flex: none;
+}
+
+[data-create-flow] > [data-create-columns] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+[data-create-flow] [data-create-search] {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
   align-items: center;
-  margin-bottom: 6px;
+  gap: 6px 12px;
+  padding: 8px 8px 4px;
 }
 
-[data-create-head] [data-create-close] {
-  margin-left: auto;
+[data-create-flow] [data-create-search] [data-kit-search] {
+  display: flex;
+  flex: 1 1 100%;
+}
+
+[data-create-flow] [data-create-search] [data-kit-search] > input {
+  flex: 1;
+  width: auto;
+  height: var(--fr-knopf);
+}
+
+button[data-create-close] {
+  width: var(--fr-zeichen);
+  height: var(--fr-zeichen);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fr-leise);
+  cursor: pointer;
+}
+
+button[data-create-close]:hover {
+  color: var(--fr-tinte);
+}
+
+[data-create-flow] [data-create-columns] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--fr-einfuegen-spalte), 1fr));
+  gap: 4px 16px;
+  align-items: start;
+  padding: 4px 8px 0;
+}
+
+[data-create-flow] [data-create-column] {
+  min-width: 0;
+  padding-left: 0;
+  border-left: 0;
+  gap: 2px;
+}
+
+[data-create-flow] [data-create-family-block] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-create-flow] [data-create-family-block] + [data-create-family-block] {
+  margin-top: 6px;
+}
+
+[data-create-flow] [data-create-family] {
+  margin: 0 0 2px;
+  color: var(--fr-fam);
+  font-size: var(--fr-groesse-klein);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-create-flow] [data-kandidat] {
+  align-items: center;
+  gap: 8px;
+  height: var(--fr-knopf);
+  padding: 0 8px 0 10px;
+  border-left: 3px solid var(--fr-fam);
+  border-radius: 0;
+  background: var(--fr-feld);
+}
+
+[data-create-flow] [data-kandidat]:hover,
+[data-create-flow] [data-kandidat]:focus-visible {
+  background: var(--fr-wahl);
+  font-weight: var(--fr-gewicht-mittel);
+}
+
+[data-create-flow] [data-kandidat] > [data-kit-plaque] {
+  flex: none;
+  min-width: 26px;
+}
+
+/* a Strukturbaustein (IN, OUT) has no family: its plaque is the black one of its node in the graph */
+[data-create-flow] [data-kandidat][data-art='struktur'] > [data-kit-plaque] {
+  background: var(--fr-tinte);
+  color: var(--fr-blatt);
+}
+
+[data-create-flow] [data-kandidat][data-vorbereitung] > [data-kit-plaque] {
+  background: var(--fr-linie);
+  color: var(--fr-leise);
+}
+
+[data-kandidat-name] {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-create-flow] [data-vorbereitung-zeile] {
+  margin: 6px 8px 0;
+}
+
+[data-create-flow] [data-create-sentence] {
+  margin: 8px 8px 0;
+}
+
+[data-create-flow] [data-create-filter] {
+  color: var(--fr-leise);
 }
 
 [data-erstelldialog] [data-create-only-fitting] label {
@@ -3712,54 +4490,16 @@ body {
   margin: 0;
 }
 
-[data-create-flow] [data-create-columns] {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-@container bk-graph (max-width: 1100px) {
-  [data-create-flow] [data-create-columns] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container bk-graph (max-width: 560px) {
-  [data-create-flow] [data-create-columns] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-[data-create-slot] {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-[data-create-flow] [data-create-column] {
-  flex: none;
-  min-width: 0;
-}
-
-[data-erstelldialog] [data-eigener-baustein] {
-  padding: 4px 8px;
-  border: 1px dashed var(--fr-leise);
-  border-radius: 4px;
-  background: none;
-  color: var(--fr-leise);
-  font-size: 12.5px;
-  font-style: italic;
-  text-align: left;
-  cursor: default;
-}
-
 /* The Baukasten's bar (+ Baustein, the switch of the docked bar) */
 [data-bk-werkzeuge] {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+/* in the middle's head: after the word „Baukasten“ */
+[data-frame-middle-slot]:has(> [data-bk-werkzeuge]) {
+  margin-left: 10px;
 }
 
 [data-bk-graph-rahmen][data-leiste-offen] > [data-bk-flaeche] {
@@ -3794,15 +4534,7 @@ body {
   border-left-color: var(--fr-linie);
 }
 
-/* the view „Kategorie“: the block's family letters in its colour */
-[data-tab-fam] {
-  flex: none;
-  margin-left: 6px;
-  font: 700 10px/15px ui-monospace, Consolas, monospace;
-  color: var(--fr-fam);
-}
-
-[data-tab-view='kategorie'] [data-lv-station][data-fam] {
+:is([data-tab-view='kategorie'], [data-tab-view='datenart']) [data-lv-station][data-fam] {
   box-shadow: inset 3px 0 0 var(--fr-fam);
 }
 
@@ -3820,16 +4552,16 @@ body {
 }
 
 [data-station-group='uebersetzt'] [data-station-group-name]::before {
-  border-radius: 1px;
+  border-radius: var(--fr-r-strich);
   transform: rotate(45deg) scale(0.85);
 }
 
 [data-station-group='arbeit'] [data-station-group-name]::before {
-  border-radius: 1px;
+  border-radius: var(--fr-r-strich);
 }
 
 [data-station-group='ausgabe'] [data-station-group-name]::before {
-  border-radius: 1px;
+  border-radius: var(--fr-r-strich);
   background: currentColor;
 }
 
@@ -3837,25 +4569,270 @@ body {
   content: none;
 }
 
-/* The file preview: read only, one floating window per file, drawn by the shared FilePreviewWindows */
-[data-preview] { padding: 10px 14px; font-size: 12.5px; color: var(--fr-tinte); }
+/* The file preview: read only, one floating window per file, drawn by the shared FilePreviewWindows.
+ * Each document in the look of its program, and light in both themes like the paper it shows (the
+ * skin's `--fr-dokument*`): a sheet with its column letters and row numbers, a text with its line
+ * numbers in the monospace, an LV as the app's table; the line at the foot says how much it holds. */
+[data-preview] { padding: 8px 10px; font-size: var(--fr-groesse-text); color: var(--fr-tinte); }
 [data-preview-note] { margin: 6px 0; }
-[data-preview-table], [data-preview-lv] { overflow-x: auto; }
-[data-preview-lv] td:nth-child(2) { white-space: normal; min-width: 14em; }
-[data-preview-text] pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Consolas, monospace; }
-[data-preview-canvas] { display: block; max-width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--fr-linie); background: #fff; }
+[data-preview-table], [data-preview-lv], [data-preview-text] { overflow: auto; margin-top: 6px; border: 1px solid var(--fr-dokument-linie); background: var(--fr-dokument); color: var(--fr-dokument-tinte); }
+[data-preview-lv] > p { margin: 0; padding: 4px 8px; color: var(--fr-dokument-leise); }
+
+[data-preview-sheet], [data-preview-lv-table] { border-collapse: collapse; font-size: var(--fr-groesse-klein); }
+[data-preview-sheet] :is(th, td), [data-preview-lv-table] :is(th, td) { height: var(--fr-vorschau-zeile); padding: 0 6px; border: 1px solid var(--fr-dokument-linie); white-space: nowrap; text-align: left; }
+[data-preview-sheet] thead th, [data-preview-sheet] th[data-preview-row], [data-preview-sheet] [data-preview-corner] { background: var(--fr-dokument-kopf); color: var(--fr-dokument-leise); font-weight: var(--fr-gewicht-normal); text-align: center; }
+[data-preview-sheet] th[data-preview-row] { min-width: var(--fr-vorschau-nummer); }
+[data-preview-sheet] [data-preview-sheet-head] td { font-weight: var(--fr-gewicht-mittel); }
+[data-preview-sheet] td[data-preview-number], [data-preview-lv-table] [data-preview-number] { text-align: right; }
+
+[data-preview-lv-table] { width: 100%; }
+[data-preview-lv-table] :is(th, td) { border-width: 0 0 1px; }
+[data-preview-lv-table] thead th { background: var(--fr-dokument-kopf); font-weight: var(--fr-gewicht-mittel); }
+[data-preview-lv-table] td:nth-child(2) { white-space: normal; min-width: 14em; }
+[data-preview-lv-title] td { font-weight: var(--fr-gewicht-fett); }
+
+[data-preview-lines] { margin: 0; padding: 0; list-style: none; font: var(--fr-groesse-vorschau)/var(--fr-zeile-text) var(--fr-schrift-code); }
+[data-preview-line] { display: flex; }
+[data-preview-line-number] { flex: none; box-sizing: border-box; min-width: var(--fr-vorschau-nummer); padding: 0 8px 0 4px; background: var(--fr-dokument-kopf); color: var(--fr-dokument-leise); text-align: right; user-select: none; }
+[data-preview-line-text] { flex: 1; min-width: 0; padding: 0 8px; white-space: pre-wrap; word-break: break-word; }
+
+[data-preview-foot] { margin: 6px 0 0; color: var(--fr-leise); font-size: var(--fr-groesse-klein); }
+[data-preview-info] [data-kit-fields] { margin-top: 6px; }
+[data-preview-canvas] { display: block; max-width: 100%; height: auto; margin-top: 8px; border: 1px solid var(--fr-linie); background: var(--fr-vorschau-grund); }
 
 /* The page asked for is already shown — the middle flashes once (the status line says it in words) */
 [data-dock-middle][data-shown-again] { animation: fr-shown-again 0.9s ease-out; }
 @keyframes fr-shown-again { from { box-shadow: inset 0 0 0 3px var(--fr-fokus); } to { box-shadow: inset 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { [data-dock-middle][data-shown-again] { animation: none; outline: 3px solid var(--fr-fokus); outline-offset: -3px; } }
 
-/* In a window every field stands under the one before, label above, all on one
-   left edge and as wide as each other; a lock or other tick stays small, on one line with its words. */
+/*
+ * In a window every plain field takes the kit's form: one under the other, the name right in its
+ * column, the value left beside it, all values on one edge; a tick stands small in the values' column
+ * before its words.
+ */
 [data-window] .fr-reihe:has(> .fr-feld) { flex-direction: column; align-items: stretch; }
-[data-window] .fr-feld { display: flex; margin: 4px 0; max-width: 360px; }
-[data-window] .fr-feld :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
-[data-window] .fr-feld:has(> input[type='checkbox']) { flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; }
-[data-window] .fr-feld > input[type='checkbox'] { width: 16px; height: 16px; min-height: 0; padding: 0; }
+[data-window] .fr-feld { display: grid; grid-template-columns: var(--fr-feld-name) minmax(0, 1fr); align-items: center; column-gap: 8px; width: 100%; margin: 0 0 3px; }
+[data-window] .fr-feld > span { text-align: right; overflow-wrap: anywhere; }
+[data-window] .fr-feld :is(input, select, textarea) { width: 100%; min-width: 0; box-sizing: border-box; }
+[data-window] .fr-feld:has(> input[type='checkbox']) { display: flex; flex-direction: row; align-items: center; gap: 6px; padding-left: calc(var(--fr-feld-name) + 8px); }
+[data-window] .fr-feld > input[type='checkbox'] { flex: none; width: 14px; height: 14px; min-height: 0; margin: 0; padding: 0; }
 /* The frame's field shows its own label: the shared part's words before it would stand twice */
 [data-result-format]:has(> .fr-feld) > span:first-child { display: none; }
+
+/* ---------- the window „Gliederung“: the LV's titles, indented by depth, and their positions ---------- */
+
+[data-window='gliederung'] [data-window-body] {
+  padding: 0;
+}
+
+[data-lv-outline],
+[data-lv-outline] ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-lv-outline] {
+  padding: 3px 0;
+}
+
+/* a title's OZ and a position's: quiet before the name */
+[data-lv-outline-oz] {
+  color: var(--fr-leise);
+}
+
+/* ---------- the windows of the left rail: Projekte, Projekt-Browser, Dateien, Offene Punkte ---------- */
+
+/* the left windows are built of the kit: no padding of their own, the kit's rows, bars and tabs reach the edges */
+:is([data-window='projekte'], [data-window='projekt'], [data-window='dateien'], [data-window='offene-punkte']) [data-window-body] {
+  padding: 0;
+}
+
+/* Dateien: the files of the Ablage are kit rows to the edges (a long name ends in „…“, the whole name its
+   tooltip); the project folder below is the shared page, with the window's padding back, and its text
+   wraps, a long path too, instead of being cut at the window's edge (KB5) */
+[data-frame-files] > [data-seite] {
+  padding: 4px 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+/* an empty project folder or Ablage: the folder sign and „…“, quiet; its words are its tooltip (KB5) */
+[data-empty] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  color: var(--fr-leise);
+}
+
+[data-loaded-stands] > [data-empty] {
+  padding: 0 10px;
+}
+
+/* Offene Punkte: each point a row — its state, its kind and topic, where it leads */
+[data-item-panel-list] {
+  margin: 0;
+  padding: 0 0 6px;
+  list-style: none;
+}
+
+/* the Projekt-Browser: its tree is nested lists (each item a kit row and its children) */
+[data-browser-tree],
+[data-browser-tree] ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-browser-tree] {
+  padding: 3px 0;
+}
+
+[data-browser-empty] {
+  --fr-tiefe: 1;
+  display: flex;
+  align-items: center;
+  height: var(--fr-zeile);
+  margin: 0;
+  padding-left: calc(var(--fr-baum-rand) + (var(--fr-tiefe) - 1) * var(--fr-baum-stufe) + 15px);
+  color: var(--fr-leise);
+  font-style: italic;
+}
+
+[data-browser-empty][data-depth='2'] { --fr-tiefe: 2; }
+[data-browser-empty][data-depth='3'] { --fr-tiefe: 3; }
+[data-browser-empty][data-depth='4'] { --fr-tiefe: 4; }
+
+[data-browser-foot] {
+  padding: 4px 6px 8px calc(var(--fr-baum-rand) + 15px);
+}
+
+/* the kit's bar with a field and a button: „+ VE“ asks for the name there */
+[data-kit-bar] > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--fr-feld-hoehe);
+  padding: 0 6px;
+  border: 1px solid var(--fr-feld-linie);
+  border-radius: var(--fr-r-klein);
+  background: var(--fr-feld);
+  color: var(--fr-tinte);
+  font: inherit;
+}
+
+/* Projekte: the facts under the list of projects, set off by a fine line */
+[data-project-facts] {
+  margin-top: 6px;
+  border-top: 1px solid var(--fr-trenn);
+}
+
+[data-project-facts] [data-kit-field-value='set'] {
+  height: auto;
+  white-space: normal;
+  line-height: var(--fr-zeile-kopf);
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+[data-item-panel-list] li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--fr-zeile);
+  padding: 2px 6px 2px 8px;
+  border-bottom: 1px solid var(--fr-linie);
+}
+
+[data-item-panel-list] li > [data-kit-button='secondary'] {
+  flex: none;
+  width: var(--fr-feld-hoehe);
+  padding: 0;
+}
+
+[data-item-panel-topic] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-item-panel-list] li[data-punkt='erledigt'] [data-item-panel-topic] {
+  text-decoration: line-through;
+  color: var(--fr-leise);
+}
+
+/* ---------- Einstellungen: the kit's fields reach the edges; the project's phases in Eigenschaften keep a padding ---------- */
+
+[data-window='einstellungen'] [data-window-body] {
+  padding: 0;
+}
+
+[data-properties-page] {
+  padding: 4px 10px 12px;
+}
+
+[data-properties-columns] > [data-kit-button] {
+  margin: 0 4px 4px 0;
+}
+
+[data-frame-table-link],
+[data-frame-lv-search-open] {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  color: var(--fr-leise);
+  font: inherit;
+  font-size: var(--fr-groesse-schalter);
+  cursor: pointer;
+}
+
+[data-frame-menu-recent] {
+  display: grid;
+}
+
+/* „Zuletzt geöffnet“ stands on the axis of the menu's items; its projects are set in under it; with none the word is greyed */
+[data-frame-menu-recent] > .fr-menu-kopf {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+}
+
+[data-frame-menu-recent][data-empty] > .fr-menu-kopf {
+  color: var(--fr-leise);
+}
+
+[data-frame-menu-recent] > button {
+  height: 30px;
+  padding: 0 10px 0 22px;
+  border: 0;
+  border-radius: var(--fr-r-klein);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Komfort: roomier window heads beside the grid's taller rows */
+:root[data-density='komfort'] {
+  --fr-fensterkopf: 26px;
+  --fr-zeile: 26px;
+  --fr-feld-hoehe: 24px;
+  --fr-knopf: 28px;
+  --fr-reiter: 26px;
+}
+
+/* „Liste“ (KA2): the columns in the logic of a spreadsheet — thin dividing lines, each column's
+   width set by dragging its heading; no letters, no row numbers. */
+[data-liste-spalten] table {
+  border-collapse: collapse;
+}
+[data-liste-spalten] th,
+[data-liste-spalten] td {
+  border: 1px solid var(--fr-linie);
+}
+[data-liste-spalten] th {
+  resize: horizontal;
+  overflow: hidden;
+}

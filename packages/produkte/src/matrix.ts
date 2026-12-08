@@ -810,7 +810,7 @@ function unique(ks: Criterion[]): Criterion[] {
 
 /**
  * Criteria from the Kennwerte of a neutralised (or any) text. Colour and
- * consumption are not criteria (0027 §2) and stay out. All start Pflicht,
+ * consumption are not criteria and stay out. All start Pflicht,
  * without a weight; a number without „unter"/„mindestens" has no direction.
  */
 export function criteriaFromKeyFigures(

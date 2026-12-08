@@ -1,22 +1,25 @@
 /**
- * The words of the layout "frame". German, impersonal (0014). The shared parts take
+ * The words of the layout "frame". German, impersonal. The shared parts take
  * their own words from `TEXTS` in `@lv-studio/gemeinsam`; these are the frame's: the window buttons,
  * the dock's title line, the tabs, the LV grid, the status line, the top bar's menu and buttons, the
  * start without a project.
  */
+import type { StationGroupWords } from '@lv-studio/gemeinsam/app';
 import type {
   DockRepair,
   DockWords,
   DockZone,
-  LoadedStandsWords,
-  LvGridWords,
   NoticesWords,
-  StationGroupWords,
+  ProjectBrowserWords,
+  ProjectsWords,
   StatusLineWords,
   TabStripWords,
   TopTabsWords,
   WorkflowPropertiesWords,
-} from '@lv-studio/gemeinsam';
+  BlockTabsWords,
+} from '@lv-studio/gemeinsam/dock';
+import type { LvGridWords, LvOutlineWords } from '@lv-studio/gemeinsam/lv';
+import type { LoadedStandsWords } from '@lv-studio/gemeinsam/pages';
 
 const ZONE: Record<DockZone, string> = { left: 'links', right: 'rechts', top: 'oben', bottom: 'unten' };
 
@@ -40,18 +43,22 @@ function repaired(list: readonly DockRepair[]): string {
 export const DOCK_WORDS: DockWords = {
   windows: 'Fenster',
   toggle: (title, open) => (open ? `${title} ausblenden` : `${title} einblenden`),
+  // The signs here are the text fallback; the frame draws its line signs (`layout.tsx`, `FRAME_DOCK_WORDS`).
   to: {
-    top: { label: 'oben andocken', sign: '⬒' },
-    left: { label: 'links andocken', sign: '◧' },
-    bottom: { label: 'unten andocken', sign: '⬓' },
-    right: { label: 'rechts andocken', sign: '◨' },
-    float: { label: 'frei schwebend', sign: '❐' },
+    top: { label: 'andocken oben', sign: '⬒' },
+    left: { label: 'andocken links', sign: '◧' },
+    bottom: { label: 'andocken unten', sign: '⬓' },
+    right: { label: 'andocken rechts', sign: '◨' },
+    float: { label: 'schwebend', sign: '❐' },
   },
-  large: { label: 'groß: über die ganze Mitte', sign: '⤢' },
-  unlarge: { label: 'wieder klein (Esc)', sign: '⤡' },
+  large: { label: 'Vollbild: über die ganze Mitte', sign: '⤢' },
+  unlarge: { label: 'Vollbild verlassen (Esc)', sign: '⤡' },
+  lock: { off: 'Andocken sperren: das nächste Fenster dieser Seite stapelt sich darunter', on: 'Andocken gesperrt: lösen', sign: '⊡' },
+  middleFull: { off: 'Vollbild: die Mitte über den ganzen Arbeitsbereich', on: 'Vollbild verlassen (Esc)', signOff: '⤢', signOn: '⤡' },
   closePanel: 'ausblenden (Esc)',
   grip: (zone) => `Rand ${ZONE[zone]} verschieben; Doppelklick setzt die Breite zurück`,
   split: 'Grenze zwischen zwei Fenstern verschieben; Doppelklick teilt gleich auf',
+  fold: { open: (title) => `${title} aufklappen`, close: (title) => `${title} zuklappen` },
   landing: { left: 'links andocken', right: 'rechts andocken', top: 'oben andocken', bottom: 'unten andocken' },
   fullscreen: {
     label: 'Vollbild',
@@ -74,13 +81,15 @@ export const TAB_WORDS: TabStripWords = {
   noWorkflows: 'Kein LV geöffnet',
   noStations: 'Diese Station hat noch keine Bausteine.',
   workflowWithoutStations: 'Dieser Workflow hat keine Stationen.',
-  categories: 'Bausteine nach Kategorie',
+  categories: 'Bausteine nach Bausteinart',
+  dataKinds: 'Bausteine nach Datenart',
+  noFamily: 'ohne Datenart',
   noneInGroup: { sign: '–', name: 'kein Baustein' },
 };
 
 /**
  * The four station groups in the frame: English, lower case.
- * Deliberately English, an agreed exception to the German UI; do not translate (confirmed 30 Nov 2026).
+ * Deliberately English, an agreed exception to the German UI; do not translate.
  */
 export const STATION_GROUP_WORDS: StationGroupWords = { eingang: 'input', uebersetzt: 'data', arbeit: 'work', ausgabe: 'output', ohne: 'ohne Gruppe' };
 
@@ -158,7 +167,7 @@ const LV_GRID: LvGridWords = {
     net: 'Netto',
     vat: (rate) => `MwSt ${String(rate).replace('.', ',')} %`,
     gross: 'Brutto',
-    kindSigns: { normal: 'N', bedarf: 'B', wahl: 'W', zulage: 'Z', ausfuehrungsbeschreibung: 'A', text: 'T', dokument: 'D' },
+    kindSigns: { bedarf: 'B', wahl: 'W', zulage: 'Z', ausfuehrungsbeschreibung: 'A', text: 'T', dokument: 'D' },
     kindNames: {
       normal: 'Normalposition',
       bedarf: 'Bedarfsposition',
@@ -176,7 +185,8 @@ const LV_GRID: LvGridWords = {
     short: 'Kurztext',
     long: 'Langtext',
     qty: 'Menge',
-    unit: 'Einheit',
+    // „ME“ as in the design's table, so the column is as narrow as its values; the full name below.
+    unit: 'ME',
     ep: 'EP',
     gp: 'GP',
     kg: 'KG',
@@ -184,6 +194,7 @@ const LV_GRID: LvGridWords = {
     src: 'Herkunft',
     status: 'Status',
   },
+  colNames: { unit: 'Mengeneinheit' },
   // A missing value is the en dash, bold and red (frame.css); its name stays „fehlt“.
   missing: '–',
   missingName: 'fehlt',
@@ -244,6 +255,30 @@ const LV_GRID: LvGridWords = {
   partial: 'Offene Bausteine',
   // The keys are the table's tooltip, not a line under it (no explaining text on the surface).
   keys: 'Pfeiltasten bewegen · Enter bearbeitet · Esc bricht ab · Tab nächste Zelle · Entf löscht · + neue Position · ! Prüfmarke · Strg+X/C/V/D · am Griff ziehen verschiebt, Alt kopiert',
+  propertyTabs: {
+    group: 'Eigenschaften der Position',
+    position: 'Position',
+    quantity: 'Menge',
+    price: 'Preis',
+    text: 'Text',
+    table: {
+      kind: 'Eigenschaften der Tabelle',
+      type: 'Tabelle',
+      head: 'Die ganze Tabelle: Gliederung, Spalten und Darstellung (Klick in die Kopfzeile)',
+      outline: 'Gliederung',
+      columns: 'Spalten',
+      display: 'Darstellung',
+      columnsLead: 'Spalten zeigen oder ausblenden (OZ, Kurztext, Menge, ME, EP und GP bleiben immer):',
+    },
+  },
+  sumOf: (lv: string) => `Summe LV ${lv}`,
+  head: {
+    fold: (next: number, depth: number) => (next === 0 ? 'Nur die Titel zeigen' : next === depth ? 'Alles aufklappen' : `Aufklappen bis Ebene ${next}`),
+    filter: 'Filter',
+    search: 'Suchen (Strg+F)',
+    plus: 'Einfügen: Titel, Untertitel, Spalte',
+    column: 'Spalte …',
+  },
   folds: {
     group: 'Titelansicht',
     names: { titel: 'Nur die Titel', einzeln: 'Titel einzeln öffnen', offen: 'Ganzes LV offen' },
@@ -253,14 +288,12 @@ const LV_GRID: LvGridWords = {
       offen: 'Ganzes LV: alle Titel offen',
     },
   },
+  // Row height and text size of the table: its properties, tab „Darstellung“, in named steps.
   size: {
-    group: 'Zeilenhöhe und Schriftgröße',
-    rowSmaller: 'Zeilenhöhe kleiner',
-    rowBigger: 'Zeilenhöhe größer',
-    textSmaller: 'Schrift kleiner',
-    textBigger: 'Schrift größer',
-    row: (px) => `${px} px`,
-    text: (px) => `${px} px`,
+    row: 'Zeilenhöhe',
+    text: 'Schriftgröße',
+    rowSteps: { kompakt: 'kompakt', normal: 'normal', weit: 'weit' },
+    textSteps: { klein: 'klein', normal: 'normal', gross: 'groß' },
   },
   commands: {
     noCount: 'Keine Zahl. Unverändert.',
@@ -274,6 +307,9 @@ const LV_GRID: LvGridWords = {
   },
   parts: {
     values: 'Werte',
+    oz: 'OZ',
+    kind: 'Positionsart',
+    unit: 'Einheit',
     quantity: 'Menge',
     unitPrice: 'EP',
     totalPrice: 'GP',
@@ -321,17 +357,9 @@ export const STATUS_WORDS: StatusLineWords = {
   line: 'Statuszeile',
   path: 'Ort im Projekt',
   separator: '/',
-  sum: 'Summe netto',
-  noPrices: 'noch keine Preise',
-  open: (quantities, prices, marks = 0) =>
-    `offen: ${[
-      quantities > 0 ? `${quantities} ${quantities === 1 ? 'Menge' : 'Mengen'}` : '',
-      prices > 0 ? `${prices} ${prices === 1 ? 'Preis' : 'Preise'}` : '',
-      marks > 0 ? `${marks} ${marks === 1 ? 'Prüfmarke' : 'Prüfmarken'}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ')}`,
   stand: (file) => `Stand: ${file}`,
+  // The VE is the Gewerk (the LV), then the phase of the open Workflow; a project-wide one says „projektweit“.
+  place: { ve: (name) => `VE ${name}`, lp: (phase) => phase, wide: 'projektweit' },
   more: 'mehr',
   moreTip: 'Ort, Zustand, Offenes und die letzte Meldung zeigen',
 };
@@ -348,7 +376,7 @@ export const NOTICES_WORDS: NoticesWords = {
   short: (n) => (n === 0 ? '!' : String(n)),
   tip: (n) => (n === 0 ? 'Keine Hinweise zum offenen Workflow' : `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'} zum offenen Workflow zeigen`),
   none: 'Keine Hinweise.',
-  // Each notice names its task (the words agreed on 22 Nov 2026).
+  // Each notice names its task.
   kind: {
     nichtGelaufen: () => 'Fehler beheben',
     konflikt: (n) => `${many(n, 'Konflikt', 'Konflikte')} entscheiden`,
@@ -379,7 +407,41 @@ export const NOTICES_WORDS: NoticesWords = {
 };
 
 /** „Eigenschaften“ while nothing is selected: the open Workflow itself. */
+/** A Baustein in „Eigenschaften“: the type line, the four tabs and their fields. */
+export const BLOCK_TABS_WORDS: BlockTabsWords = {
+  type: 'Baustein',
+  tabs: { baustein: 'Baustein', zustand: 'Zustand', eingaenge: 'Eingänge', ausgang: 'Ausgang' },
+  tabsLabel: 'Eigenschaften des Bausteins',
+  block: 'Baustein',
+  kind: 'Art',
+  kinds: { eingang: 'Eingang', uebersetzt: 'übersetzt', arbeit: 'Arbeitsbaustein', ausgabe: 'Ausgabe' },
+  chain: 'Teil des Workflows',
+  family: 'Familie',
+  outline: 'Gliederung der Tabelle',
+  outlineLink: 'in den Eigenschaften der Tabelle …',
+  state: 'Zustand',
+  results: 'Ergebnisse',
+  marks: 'Status',
+  handEditedName: 'Von Hand bearbeitet',
+  handEdited: (n) => (n === 1 ? '1 Wert' : `${n.toLocaleString('de-DE')} Werte`),
+  refresh: 'Nicht aktuell',
+  changed: 'Seit dem Lauf geändert',
+  yes: 'ja',
+  no: 'nein',
+  missing: 'nicht bekannt',
+  notWired: 'nicht verbunden',
+  noInputs: 'Dieser Baustein hat keine Eingänge.',
+  noOutputs: 'Dieser Baustein hat keinen Ausgang.',
+  free: 'frei',
+  files: 'Datei',
+  noFiles: 'Im letzten Lauf keine Ergebnisdateien.',
+  notReachable: 'Die Einstellungen dieses Bausteins lassen sich hier nicht ändern: er liegt nicht in dem Workflow, der gerade offen ist. Über „Zur Station“ stehen sie hier.',
+  toStation: 'Zur Station',
+  unknown: 'Dieser Baustein ist im offenen Workflow nicht zu finden.',
+};
+
 export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
+  type: 'Workflow',
   kind: 'Art',
   lv: 'LV',
   projectWide: 'ganzes Projekt',
@@ -387,12 +449,15 @@ export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
   station: 'Station',
   hint: 'Eine Station, einen Baustein oder eine Zeile im LV anklicken: hier stehen dann ihre Eigenschaften.',
   none: 'Kein Workflow geöffnet.',
+  phase: 'Phase',
+  locked: 'Phase gesperrt: entsperren',
+  open: 'Phase nicht gesperrt: sperren',
 };
 
-/** „Grundlagen“: what is loaded, per LV. */
+/** The Ablage (KA3): every file loaded at IN, per LV. */
 export const LOADED_STANDS_WORDS: LoadedStandsWords = {
-  title: 'Geladen',
-  none: 'Noch nichts geladen.',
+  title: 'Ablage',
+  none: 'Noch nichts geladen',
   kind: {
     raumliste: 'Raumliste',
     tuerliste: 'Türliste',
@@ -421,17 +486,156 @@ export const T = {
   app: 'LV-Studio',
   /** The occasion a recalculation names in the log. */
   occasion: 'Rahmen',
-  windows: { stationen: 'Stationen', fahrplan: 'Fahrplan', baukasten: 'Baukasten', eigenschaften: 'Eigenschaften' },
-  /** The window switches in a narrow top bar: the first letter; the full word stays their name and tooltip. */
-  windowsShort: { stationen: 'S', fahrplan: 'F', baukasten: 'B', eigenschaften: 'E' },
+  windows: {
+    workflow: 'Workflow',
+    stationen: 'Stationen',
+    fahrplan: 'Fahrplan',
+    baukasten: 'Baukasten',
+    eigenschaften: 'Eigenschaften',
+    verlauf: 'Verlauf',
+    gliederung: 'Gliederung',
+    projekte: 'Projekte',
+    projekt: 'Projekt',
+    projektBrowser: 'Projekt-Browser',
+    dateien: 'Dateien',
+    offenePunkte: 'Offene Punkte',
+  },
+  /**
+   * The middle's head: a fixed word for the kind of view, the same for every VE and Workflow, never
+   * the name of a project, VE, Workflow, LV or folder (a page says its own kind, from its title).
+   * „Eigenschaften“ says only its word too: a position's OZ stands in the window's first line.
+   */
+  head: {
+    lv: 'LV-Ansicht',
+    kit: 'Baukasten',
+    block: 'Baustein',
+    workflow: 'Workflow',
+    files: 'Dateien',
+    pdfTool: 'PDF-Werkzeug',
+    converter: 'Wandler',
+    /** The middle while no project is open: the start page. */
+    start: 'Startseite',
+  },
+  /** The window „Einstellungen“: the program's settings, for every project, in groups. */
+  settings: {
+    title: 'Einstellungen',
+    display: 'Darstellung',
+    skin: 'Skin',
+    /** The skins' names as shown: working names, no product's name. */
+    skins: { standard: 'Standard', 'system-os': 'System OS', 'system-ms': 'System MS', architekt: 'Architekt' },
+    skinEvening: 'Nur System MS hat keine dunkle Ansicht: es bleibt bei „Dunkel“ hell, im dunklen Rahmen.',
+    density: 'Dichte',
+    densities: { kompakt: 'Kompakt', komfort: 'Komfort' },
+    /** The switch for the explanation line and the note at the foot of „Baustein einfügen“. */
+    createExplanation: 'Erklärungen im Fenster „Baustein einfügen“',
+    onOff: { an: 'an', aus: 'aus' },
+    layout: 'Layout',
+    leftWindows: 'Fenster links',
+    leftDocked: 'neben der Mitte',
+    leftOverlay: 'über der Mitte',
+    reset: 'Layout zurücksetzen',
+    resetDone: 'Die Fenster stehen wieder an ihrem Anfangsplatz.',
+    /** KA2.7: the page „Eigene Einstellungen“ (Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben, Preisdatenbank). */
+    ownSettings: 'Eigene Einstellungen',
+    ownSettingsOpen: 'Eigene Einstellungen öffnen',
+    ownSettingsLead: 'Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben und Preisdatenbank: für alle Projekte des Büros, keine Bausteine. Sie öffnen sich in der Mitte, wenn ein Projekt offen ist.',
+    own: 'Benutzerdefiniert',
+    logo: 'Logo',
+    logoStandard: 'Standard (learnbymaking)',
+    logoLoad: 'Eigenes Logo laden …',
+    logoLoadTip: 'PNG, JPEG, WebP oder SVG bis 200 KB; es steht unten in der linken Leiste und bleibt in diesem Browser.',
+    logoReset: 'Standard-Logo',
+    logoText: 'Text daneben',
+    logoTextHint: 'nur bei ausgeklappter Leiste zu sehen',
+    keys: 'Tastenkürzel',
+    keyList: [
+      ['Strg+K', 'Suche und Befehle'],
+      ['Strg+F', 'in der Tabelle suchen'],
+      ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
+      ['!', 'Prüfmarke an der Zelle'],
+      ['Esc', 'Vollbild verlassen, Liste schließen'],
+    ] as const,
+  },
+  /**
+   * „Eigenschaften“ of the project and of a VE (a click on its line in the Projekt-Browser), and the
+   * Workflow's way to the table's Gliederung.
+   */
+  properties: {
+    project: 'Projekt',
+    phases: 'Phasen des Projekts',
+    noProject: 'Kein Projekt geöffnet.',
+    ve: 'Vergabeeinheit',
+    veName: 'Name',
+    veCostGroup: 'Kostengruppe',
+    veGone: 'Diese VE gibt es im Projekt nicht mehr.',
+    veMore: 'Weitere Einstellungen der VE gibt es noch nicht.',
+    tableOutline: 'Gliederung der Tabelle',
+    tableOutlineLink: 'in den Eigenschaften der Tabelle …',
+  },
+  /** The logo at the foot of the left rail: the placeholder's word, and what is said about an own logo. */
+  logo: {
+    word: 'learnbymaking',
+    placeholder: 'Logo (Platzhalter)',
+    own: 'Eigenes Logo',
+    wrongType: (name: string) => `„${name}“ ist kein Logo, das LV-Studio zeigen kann: PNG, JPEG, WebP oder SVG.`,
+    tooLarge: (name: string, kb: number, max: number) => `„${name}“ ist ${kb} KB groß; ein Logo darf höchstens ${max} KB haben, damit dieser Browser es behalten kann.`,
+    unreadable: (name: string) => `„${name}“ ließ sich nicht lesen.`,
+    notKept: 'Dieser Browser behält das Logo nicht: es steht nur bis zum nächsten Öffnen da.',
+    loaded: (name: string) => `Logo „${name}“ geladen.`,
+    reset: 'Das Standard-Logo steht wieder unten links.',
+  },
+  /** The status line's density at its right end. */
+  densityWord: (name: string) => `Dichte: ${name}`,
+  /** The two tabs of the window „Dateien“. */
+  /** „+ VE“ under the Projekt-Browser. */
+  browser: { newName: 'Name der neuen VE', create: 'anlegen', created: (name: string) => `VE „${name}“ angelegt.` },
+  /** „Baukasten“ in the top bar: it switches the middle. */
+  kit: {
+    toKit: 'Baukasten in der Mitte zeigen',
+    toWork: 'zurück zur Arbeit (Tabelle oder Seite)',
+    /** The Baukasten in the middle while no project is open: what it would show, and the way back. */
+    noProject: 'Der Baukasten zeigt die Workflows eines Projekts. Dafür muss erst ein Projekt offen sein: ein Projekt öffnen, ein neues anlegen oder ein Beispiel laden.',
+    toStart: 'Zur Startseite',
+  },
+  /** The window „Gliederung“ when the middle has no structure to show. */
+  outline: {
+    noProject: 'Kein Projekt geöffnet.',
+    kit: 'Der Baukasten hat keine Gliederung. Sie zeigt die Struktur einer Tabelle in der Mitte.',
+    none: 'Was in der Mitte steht, hat keine Gliederung. Sie zeigt die Struktur einer Tabelle in der Mitte.',
+  },
+  /** The two side rails: their names and the places they open. */
+  rails: {
+    left: 'Leiste links',
+    right: 'Leiste rechts',
+    expand: 'Ausklappen',
+    collapse: 'Einklappen',
+    workflow: 'Workflow',
+    project: 'Projekt',
+    files: 'Dateien',
+    openItems: 'Offene Punkte',
+    search: 'Suche',
+    info: 'Info',
+    pdfTool: 'PDF-Werkzeug',
+    converter: 'Wandler',
+  },
   /** The two views of the window „Stationen“, two buttons in its title line. */
-  stationsView: { group: 'Ansicht', stationen: 'Stationen', kategorie: 'Kategorie' },
+  stationsView: { group: 'Sortierung', stationen: 'Reihenfolge', kategorie: 'Bausteinart', datenart: 'Datenart' },
   /** At the right end of the status line: the frame is one example surface; short when the line is narrow. */
   example: { long: 'Beispiel-Oberfläche', short: 'Beispiel' },
-  /** The menu „LV-Studio ▾“ at the left of the top bar. No examples: a demo project is opened like any other. */
+  /** The menu ☰ at the left of the top bar. No examples: a demo project is opened like any other. */
   menu: {
-    button: 'LV-Studio',
+    button: 'Menü',
     name: 'Projekt',
+    /** The LV list with its search (opened from the Projekt-Browser's head). */
+    lv: (name: string) => `LV wechseln (${name}) …`,
+    lvSearch: 'VE suchen …',
+    recent: 'Zuletzt geöffnet',
+    saveAs: 'Speichern unter …',
+    savedAs: (name: string) => `Kopie gespeichert: ${name}`,
+    link: 'Ablage verknüpfen …',
+    linked: (name: string) => `Ablage verknüpft: ${name}`,
+    noFolder: 'Dieser Browser kann keinen Ordner verknüpfen (Chrome oder Edge können es).',
+    settings: 'Einstellungen',
     newProject: 'Neues Projekt',
     open: 'Projekt öffnen …',
     save: 'Speichern',
@@ -445,7 +649,7 @@ export const T = {
     nothingToRedo: 'Es gibt nichts zu wiederholen.',
     /** While a cell of the LV grid is being edited, its field has Strg+Z; the two entries wait. */
     cellOpen: 'Erst die Eingabe in der Zelle abschließen (Enter) oder verwerfen (Esc).',
-    /** The page „Unterlagen“ (what is loaded, and the shared `FilingTool`: folder, files, folder plan, backups). */
+    /** The page „Dateien“ (what is loaded, and the shared `FilingTool`: folder, files, folder plan, backups). */
     folder: 'Projektordner …',
     /** The page „Gliederung und Nummerierung“ of the open LV (the shared `StructureEditor`). */
     structure: 'Gliederung und Nummerierung …',
@@ -454,6 +658,10 @@ export const T = {
   },
   /** The right of the top bar. */
   top: {
+    /** The program's name beside ☰. */
+    name: 'LV-Studio',
+    /** Undo, redo and save in the top bar. */
+    actions: 'Bearbeiten',
     hints: 'Hinweise',
     search: 'Suchen und Befehle',
     searchKey: 'Strg K',
@@ -477,7 +685,7 @@ export const T = {
   add: {
     tip: 'Workflow hinzufügen',
     none: 'Alle Workflows sind angelegt',
-    /** Step 3: the palette's whole Workflows (entries of kind phase), and a palette file. */
+    /** The palette's whole Workflows (entries of kind phase), and a palette file. */
     palette: 'Aus der Palette',
     file: 'Aus Datei laden …',
     /** An entry of kind workflow is one Station: the plus does not put it in. */
@@ -504,6 +712,12 @@ export const T = {
   },
   /** The Fahrplan's legend, opened by a button in the window's title line. */
   legend: { label: 'Legende', open: 'Legende des Fahrplans zeigen', close: 'Legende schließen (Esc)' },
+  /** „Einpassen“ in the Fahrplan's title line: the whole plan in the window, even below 60 %. */
+  fit: {
+    label: 'Einpassen',
+    on: 'Den ganzen Fahrplan ins Fenster einpassen, auch kleiner als 60 %',
+    off: 'Wieder lesbar zeigen: nicht kleiner als 60 %, das Fenster rollt',
+  },
   /** The LV grid in the middle and its row parts in „Eigenschaften“. */
   lvGrid: LV_GRID,
   empty: {
@@ -513,6 +727,9 @@ export const T = {
     newTrade: 'Gewerk 1',
     create: 'Neues Projekt',
     open: 'Projekt öffnen …',
+    /** Loads the bundled example; with several, opens their list. */
+    example: 'Beispiel laden',
+    exampleTip: (name: string, shows: string) => `${name}: ${shows}`,
   },
   /** Said in the middle where the frame has no screen yet. */
   notYet: {
@@ -523,14 +740,52 @@ export const T = {
   /** The way back from a page opened from the top bar or the menu. */
   backToTable: '← zurück zur Tabelle',
   /**
-   * The tab and the page „Unterlagen“: Grundlagen and Ablage on one page — what is
-   * loaded, then the project folder, its files, the folder plan and the backups.
+   * The tab and the page „Dateien“: the project's files on one page — „Geladen“ (what the LVs
+   * have loaded), then „Ablage“ (the project folder, its files, the folder plan and the backups).
    */
-  documents: { tab: 'Unterlagen', title: 'Unterlagen', filing: 'Ablage' },
+  documents: { tab: 'Dateien', title: 'Dateien', filing: 'Ablage' },
   message: {
     created: 'Neues Projekt angelegt',
     opened: (name: string) => `${name} geöffnet`,
     notOpened: (name: string, reason: string) => `${name} nicht geöffnet: ${reason}`,
     close: 'Meldung schließen',
   },
+};
+
+/** The shared Gliederung of an LV (titles and positions) in the window „Gliederung“. */
+export const OUTLINE_WORDS: LvOutlineWords = {
+  tree: 'Gliederung des LV',
+  count: (n) => (n === 1 ? '1 Pos.' : `${n.toLocaleString('de-DE')} Pos.`),
+  open: (name) => `${name} aufklappen`,
+  close: (name) => `${name} zuklappen`,
+  empty: 'Das LV hat noch keine Titel und keine Positionen.',
+  noText: '(ohne Kurztext)',
+};
+
+/** The Projekt-Browser in the window „Projekt“. */
+export const BROWSER_WORDS: ProjectBrowserWords = {
+  tree: 'Workflows des Projekts',
+  order: 'Ordnung',
+  byAva: 'nach AVA',
+  byVe: 'nach VE',
+  wide: 'projektweit',
+  all: 'alle VEs',
+  ve: (name, costGroup) => (costGroup ? `VE ${costGroup} ${name}` : `VE ${name}`),
+  open: (name) => `${name} aufklappen`,
+  close: (name) => `${name} zuklappen`,
+  addVe: '+ VE',
+  empty: 'leer',
+};
+
+/** The window „Projekte“. */
+export const PROJECTS_WORDS: ProjectsWords = {
+  list: 'Projekte in diesem Browser',
+  none: 'Noch kein Projekt in diesem Browser gespeichert.',
+  edited: (date) => `zuletzt ${date.split('-').reverse().join('.')}`,
+  facts: 'Kurzinfos des Projekts',
+  name: 'Projekt',
+  ves: 'VEs',
+  phases: 'Phasen',
+  folder: 'Ablage-Ordner',
+  noFolder: 'nicht verknüpft',
 };

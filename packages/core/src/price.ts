@@ -8,10 +8,10 @@ import {
 } from '@lv-studio/lv-model';
 
 /**
- * The manual-value path for the unit price (gbn/8, decision 0029).
+ * The manual-value path for the unit price.
  *
- * The quantity and the texts have `setOverride`; the price had none, so a
- * re-import or a Schätzpreis could only overwrite `unitPrice` and log it. Now
+ * The quantity and the texts have `setOverride`; without a path of its own, a
+ * re-import or a Schätzpreis could only overwrite `unitPrice` and log it. So
  * a manual EP keeps what every manual value keeps — the price it replaced,
  * the reason, the moment — and a price underneath that moves is a conflict,
  * never an overwrite.

@@ -272,7 +272,7 @@ describe('GAEB X83 export and re-import of the Kita LV', () => {
     expect(back.positions.every((entry) => entry.manual === true)).toBe(true);
     // And the check says so, rather than trusting the numbers.
     const findings = runChecks({ positions: back.positions }).findings;
-    // Once, as a hint with the count — an imported quantity is not a contradiction (0040).
+    // Once, as a hint with the count — an imported quantity is not a contradiction.
     const ohne = findings.filter((finding) => finding.check === 'ohneQuelle');
     expect(ohne).toHaveLength(1);
     expect(ohne[0]?.severity).toBe('hinweis');
@@ -376,10 +376,10 @@ describe('Raumliste_Sonnenhof_einheiten.csv — units inside the values', () => 
     expect(round2(905.46 - quantityOf(position(withUnits.positions, 'linoleum')))).toBe(13.02);
   });
 
-  // Fixed (was a bug): `parseOpenings()` dropped „F 2,16 m² ×2" without a
-  // word, so the deduction silently became smaller. The area may now carry the
-  // format's own „m²", and `parseRooms` reports the reading — as it reports
-  // any entry it cannot read at all.
+  // `parseOpenings()` must not drop „F 2,16 m² ×2" without a word: the
+  // deduction would silently become smaller. The area may carry the format's
+  // own „m²", and `parseRooms` reports the reading — as it reports any entry it
+  // cannot read at all.
   it('reports an openings entry it cannot read (room 0.06)', () => {
     const room = imported.rooms.find((entry) => entry.id === '0.06');
     expect(room?.openings).toHaveLength(3);
@@ -395,10 +395,10 @@ describe('Raumliste_Sonnenhof_englisch_punkt.csv — English export with dot dec
     expect(imported.found.missing).toEqual([]);
   });
 
-  // Fixed (was a bug): `parseDe()` treated every dot as a thousands
-  // separator, so „46.80" became 4680 and „2.60" became 260. „2.60" cannot be
-  // a German thousands group (a group has three digits), so it is not
-  // ambiguous and is now read as a decimal dot.
+  // `parseDe()` must not take every dot as a thousands separator: „46.80"
+  // would become 4680 and „2.60" 260. „2.60" cannot be a German thousands
+  // group (a group has three digits), so it is not ambiguous and is read as a
+  // decimal dot.
   it('reads „46.80" as 46,80 m², not 4680', () => {
     const room = imported.rooms.find((entry) => entry.id === '0.21');
     expect(room?.floorArea).toBe(46.8);
@@ -437,16 +437,16 @@ describe('Raumliste_Sonnenhof_kopfblock.csv / .xlsx — header block above, sum 
     ]);
   });
 
-  // Fixed (was a bug): the total row under the table was parsed as a room and
-  // doubled every floor quantity (screed 4.275,10 m²). It is now recognised by
-  // its room number („Summe …", „Gesamt …") and left out with a warning.
+  // The total row under the table is not a room: parsed as one it would double
+  // every floor quantity (screed 4.275,10 m²). It is recognised by its room
+  // number („Summe …", „Gesamt …") and left out with a warning.
   it('does not count the sum row into the screed', () => {
     const imported = importRooms('Raumliste_Sonnenhof_kopfblock.csv');
     expect(quantityOf(position(lvFrom(imported.rooms).lv.positions, 'screed'))).toBe(2137.55);
   });
 
-  // Fixed (was a bug): `parseRooms()` numbered rows as „index + 2". `toTable`
-  // now keeps each row's file line, and the warnings use it.
+  // A row's number is its file line, not „index + 2": `toTable` keeps each
+  // row's file line, and the warnings use it.
   it('names the file line of a room without height (0.T1 is in line 69)', () => {
     const imported = importRooms('Raumliste_Sonnenhof_kopfblock.csv');
     expect(imported.warnings.map((warning) => warning.text)).toContain(
@@ -500,9 +500,9 @@ describe('Raumliste_Sonnenhof_hoehe_fehlt.csv — clear heights that are not num
     expect(paint.contributions.some((entry) => entry.roomId === '0.21')).toBe(false);
   });
 
-  // Fixed (was a bug): „0,00" is a number, so room 2.02 contributed a wall of
-  // 25,20 × 0,00 = 0,00 m² that no check named. A clear height of zero is a
-  // missing input written as a number: `parseRooms` now makes it missing and
+  // „0,00" is a number, so room 2.02 would contribute a wall of
+  // 25,20 × 0,00 = 0,00 m² that no check names. A clear height of zero is a
+  // missing input written as a number: `parseRooms` makes it missing and
   // warns with what was written.
   it('does not let a clear height of 0,00 m become a 0 m² wall (2.02)', () => {
     const paint = position(gaps.positions, 'paintWall');
@@ -547,7 +547,7 @@ describe('Raumliste_Sonnenhof_doppelt.csv — duplicate room numbers', () => {
 describe('Raumliste_Sonnenhof_spalte_umbenannt.csv — „NRF [m²]" renamed to „NGF netto [m²]"', () => {
   const imported = importRooms('Raumliste_Sonnenhof_spalte_umbenannt.csv');
 
-  // Changed (0023): „NGF" is a floor-area synonym now. „NGF netto" is a part
+  // „NGF" is a floor-area synonym. „NGF netto" is a part
   // hit, so the column is mapped at medium confidence — proposed for the
   // planner to check, not silently taken as certain.
   it('detection reads „NGF netto [m²]" as the floor area, at medium confidence', () => {

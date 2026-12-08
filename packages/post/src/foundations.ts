@@ -197,7 +197,7 @@ export function candidatesForFile(
 }
 
 /**
- * `Planart` of `packages/plaene` (0031) → the kind this package compares by.
+ * `Planart` of `packages/plaene` → the kind this package compares by.
  * Kept as a string switch so there is no dependency; `null` and „Sonstiges"
  * stay `sonstiges` (nobody said, or said „other").
  */

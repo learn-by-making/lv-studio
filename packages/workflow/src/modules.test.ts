@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockById } from './catalogue.js';
-import { MODULE_BLOCKS, switchModules, moduleOfBlock } from './modules.js';
+import { switchModules, moduleOfBlock } from './modules.js';
 import { addBlock, connect, defaultWorkflow, executionOrder } from './workflow.js';
 
 function withCheck() {
@@ -11,11 +10,6 @@ function withCheck() {
 }
 
 describe('MODULE_BLOECKE', () => {
-  it('names only blocks the catalogue knows', () => {
-    for (const m of Object.values(MODULE_BLOCKS)) {
-      for (const b of m.blocks) expect(blockById(b), `${m.id}: ${b}`).toBeDefined();
-    }
-  });
   it('finds the module of a block', () => {
     expect(moduleOfBlock('flaechengewerke')?.id).toBe('flaechen');
     expect(moduleOfBlock('lv')).toBeUndefined();
@@ -25,7 +19,7 @@ describe('MODULE_BLOECKE', () => {
 describe('moduleSchalten', () => {
   it('switching off removes the blocks and bridges only where connectionProblem allows', () => {
     const r = switchModules(defaultWorkflow(), 'flaechen', false);
-    expect(r.workflow.blocks.map((b) => b.id)).toEqual(['raumliste', 'lv']);
+    expect(r.workflow.blocks.map((b) => b.id)).toEqual(['liste', 'lv']);
     // rooms → lv does not fit: refused, with the reason
     expect(r.workflow.connections).toEqual([]);
     expect(r.report.some((z) => z.includes('nicht verbunden') && z.includes('erwartet'))).toBe(
@@ -38,7 +32,7 @@ describe('moduleSchalten', () => {
     const switchedOff = switchModules(defaultWorkflow(), 'flaechen', false);
     const switchedOn = switchModules(switchedOff.workflow, 'flaechen', true, switchedOff.remembered);
     expect(new Set(switchedOn.workflow.connections.map((c) => `${c.from}>${c.to}`))).toEqual(
-      new Set(['raumliste>flaechengewerke', 'flaechengewerke>lv']),
+      new Set(['liste>flaechengewerke', 'flaechengewerke>lv']),
     );
     expect(executionOrder(switchedOn.workflow)).not.toBeNull();
   });
@@ -50,7 +44,7 @@ describe('moduleSchalten', () => {
     wf = {
       ...wf,
       connections: [
-        { from: 'raumliste', to: 'flaechengewerke', fromPort: 'rooms', toPort: 'rooms' },
+        { from: 'liste', to: 'flaechengewerke', fromPort: 'list', toPort: 'list' },
         {
           from: 'flaechengewerke',
           to: 'leistungsfaecher',

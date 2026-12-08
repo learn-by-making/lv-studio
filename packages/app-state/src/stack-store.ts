@@ -10,7 +10,7 @@
  */
 import { sha256Text } from '@lv-studio/archive';
 import { appendLog, parseProject, serializeProject } from '@lv-studio/core';
-import { countConflicts, type Project } from '@lv-studio/lv-model';
+import { countConflicts, type Project, type SlotSourceKind } from '@lv-studio/lv-model';
 import {
   type OutputName,
   acknowledge,
@@ -28,6 +28,7 @@ import {
   movePhase,
   type ProjectStack,
   setWorkflowPhase,
+  setWorkflowPhaseLock,
   type ProjectTemplateKey,
   parse,
   publish,
@@ -52,10 +53,10 @@ import { addEmptyWorkflow, blockFingerprint, innerWorkflow, WORKFLOW_NODE_ID, ty
 import { create } from 'zustand';
 import { graphLockProblem } from './graph-lock.js';
 import { projectWithWorkState } from './work-state.js';
-import { contractFromContent, constructionSave, constructionMoveSources, emptyConstruction } from './m7/construction.js';
+import { contractFromContent, constructionSave, constructionMoveSources, emptyConstruction } from './construction/construction.js';
 import { stepsForTrack } from './fahrplan.js';
 import { nodeStates, runMarksOf } from './node-state.js';
-import { fingerprintFilesNow } from './stands.js';
+import { fingerprintFilesNow, slotOfBlock } from './stands.js';
 import { useStore } from './store.js';
 
 export type ProjectView = 'stapel' | 'matrix' | 'aufgaben';
@@ -112,12 +113,12 @@ export interface StackState {
   publishCurrentTrack: (output: OutputName, occasion: string) => Promise<boolean>;
   nachgezogen: (trackId: string, output?: OutputName) => void;
   /**
-   * Take an incoming output into the open Spur, where the engine knows how (0058): the
+   * Take an incoming output into the open Spur, where the engine knows how: the
    * Gewerk's LV into its Vergabe, the Vergabe's Auftrag into the Abrechnung. Logged, then marked
    * as caught up. `null` when this output is not one the engine takes (the layout decides).
    */
   inflowAdopt: (n: CatchUp) => { ok: true; text: string } | { ok: false; reason: string } | null;
-  /** The Gewerk's Bau Spur (the Abrechnung, 0058 D6), created when missing. Returns its id, or null with `meldung` set. */
+  /** The Gewerk's Bau Spur (the Abrechnung), created when missing. Returns its id, or null with `meldung` set. */
   constructionTrackFor: (trade: string) => string | null;
   setStepsActive: (steps: Step[]) => void;
   setProjectView: (view: ProjectView) => void;
@@ -156,6 +157,8 @@ export interface StackState {
   phaseRemove: (id: string) => string | null;
   /** Put a workflow (Spur) into a phase of the project. Returns the refusal reason, or null. */
   workflowPhaseSet: (trackId: string, phaseId: string) => string | null;
+  /** Lock or unlock a workflow's phase (`setWorkflowPhaseLock`). Returns the refusal reason, or null. */
+  workflowPhaseLockSet: (trackId: string, locked: boolean) => string | null;
 }
 
 function isResult(x: ProjectStack | Result): x is Result {
@@ -178,8 +181,8 @@ export function lvText(project: Project): string {
 }
 
 /**
- * The counted facts of the open workflow, from the engine state. Same
- * counting as the process line of the earlier Blatt app (archived), so the
+ * The counted facts of the open workflow, from the engine state. Counted
+ * the way the process line of the LV counts, so the
  * Fahrplan of a Spur and the process line of the LV say the same thing.
  */
 export function factsFromStore(s: EngineState): WorkflowFacts {
@@ -205,28 +208,30 @@ export function factsFromStore(s: EngineState): WorkflowFacts {
 }
 
 /**
+ * Whether the engine holds data for a slot. A full record, so a new slot kind without an answer is
+ * a compile error. Door rows read from the model do not count: the IFC slot has its own answer.
+ */
+const SLOT_LOADED: Readonly<Record<SlotSourceKind, (s: EngineState) => boolean>> = {
+  raumliste: (s) => s.rooms.length > 0,
+  tuerliste: (s) => s.openings.some((o) => o.source !== 'ifc'),
+  einbauten: (s) => s.fixtures.length > 0,
+  ifc: (s) => s.bim.data !== null,
+  liste: (s) => s.listTable !== null,
+  mengenfaecher: (s) => s.fansTable !== null,
+};
+
+/**
  * Source blocks that hold data. Counted over `quellBloecke()` of the package,
  * so a „Listen → LV" or Mengenfächer block that reads its own file counts as a
- * source (it used to say „keine Quelle im Workflow").
+ * source.
  */
 export function sourcesLoaded(s: EngineState): number {
   let n = 0;
   for (const b of sourceBlocks(s.workflow)) {
-    const loaded =
-      b.definition === 'raumliste'
-        ? s.rooms.length > 0
-        : b.definition === 'tuerliste'
-          ? s.openings.some((o) => o.source !== 'ifc')
-          : b.definition === 'einbauten'
-            ? s.fixtures.length > 0
-            : b.definition === 'bim'
-              ? s.bim.data !== null
-              : b.definition === 'list2lv'
-                ? s.listTable !== null
-                : b.definition === 'mengenfaecher'
-                  ? s.fansTable !== null
-                  : // A block that holds its file (0024/0029): loaded when it holds one.
-                    (s.blockFiles[b.id]?.length ?? 0) > 0;
+    const slot = slotOfBlock(b);
+    // A block that holds its file: loaded when it holds one; a „Liste“ also by the list of its kind.
+    const held = (s.blockFiles[b.id]?.length ?? 0) > 0;
+    const loaded = slot ? SLOT_LOADED[slot](s) || (b.definition === 'liste' && held) : held;
     if (loaded) n += 1;
   }
   return n;
@@ -317,7 +322,7 @@ export const useStack = create<StackState>((set, get) => {
   }
 
   /**
-   * The Gewerk's Abrechnung moves into its Bau Spur on the first opening (0058): exactly one
+   * The Gewerk's Abrechnung moves into its Bau Spur on the first opening: exactly one
    * other Spur with a state, and an empty Bau Spur. Anything else moves nothing and is said.
    */
   function constructionMove(trackId: string, trade: string): void {
@@ -502,8 +507,11 @@ export const useStack = create<StackState>((set, get) => {
           return false;
         }
       }
+      // A switch of the Spur is no save: unsaved work of the Spur just left stays unsaved in the project.
+      const unsaved = useStore.getState().dirty;
       get().zurueckschreiben();
       load(get().stack ?? stack, trackId);
+      if (unsaved) useStore.setState({ dirty: true, saved: false });
       set({ activeNode: null });
       standIn();
       return true;
@@ -653,10 +661,11 @@ export const useStack = create<StackState>((set, get) => {
     phaseMove: (id, direction) => get().aendere((stack, w) => movePhase(stack, id, direction, w)),
     phaseRemove: (id) => get().aendere((stack, w) => removePhase(stack, id, w)),
     workflowPhaseSet: (trackId, phaseId) => get().aendere((stack, w) => setWorkflowPhase(stack, trackId, phaseId, w)),
+    workflowPhaseLockSet: (trackId, locked) => get().aendere((stack, w) => setWorkflowPhaseLock(stack, trackId, locked, w)),
   };
 });
 
-// The engine reaches the stack through this door (0040): the Grundlagenregister,
+// The engine reaches the stack through this door: the Grundlagenregister,
 // the Postfach and the Terminplan live on project level, and `store.ts` must not
 // import this module (it imports the store).
 useStore.setState({
@@ -712,7 +721,7 @@ useStack.subscribe((s, before) => {
 
 /** The open Spur's Fahrplan, derived from the engine state. Pure given the state. */
 export function stepsFromStore(s: EngineState, stack: ProjectStack, trackId: string): Step[] {
-  // Every phase from the facts the engine and the stack can count (0025, 0029).
+  // Every phase from the facts the engine and the stack can count.
   return stepsForTrack(s, stack, trackId);
 }
 

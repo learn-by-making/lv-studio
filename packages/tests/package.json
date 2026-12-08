@@ -6,18 +6,21 @@
   "type": "module",
   "description": "Cross-package golden tests: room list → LV → GAEB, and the source-update flow.",
   "dependencies": {
+    "@lv-studio/bauteilvorgaben": "*",
     "@lv-studio/bim": "*",
+    "@lv-studio/check": "*",
     "@lv-studio/core": "*",
     "@lv-studio/flaechen": "*",
     "@lv-studio/gaeb": "*",
     "@lv-studio/import": "*",
     "@lv-studio/list-lv": "*",
     "@lv-studio/lv-model": "*",
+    "@lv-studio/mengenfaecher": "*",
     "@lv-studio/module-api": "*",
     "@lv-studio/pdf": "*",
+    "@lv-studio/stapel": "*",
     "@lv-studio/template": "*",
     "@lv-studio/eigene-bausteine": "*",
-    "@lv-studio/plaene": "*",
-    "@lv-studio/wandler": "*"
+    "@lv-studio/plaene": "*"
   }
 }

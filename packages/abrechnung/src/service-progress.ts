@@ -3,7 +3,7 @@ import type { Agreement } from './agreement.js';
 import { findPosition } from './agreement.js';
 
 /**
- * The Leistungsmeldung of Bauablauf-Studio (`bauablauf-kosten/1`, 0057, 0061): how far the work of
+ * The Leistungsmeldung of Bauablauf-Studio (`bauablauf-kosten/1`): how far the work of
  * each LV position is by the status date, from the model and the reported actuals. It is the
  * **state of work next to the LV** — never an LV quantity and never an Aufmaß; for invoicing the
  * LV's own quantities and the measurement count.

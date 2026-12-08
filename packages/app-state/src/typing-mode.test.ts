@@ -111,7 +111,7 @@ describe('typing mode, Menge, all rows', () => {
     if (!bad.ok) expect(bad.grund).toMatch(/ist keine Zahl/);
     expect(quantityMissingInRow(at(k4))).toBe(true);
 
-    // A typed 0 is no value (E3, 2026-11-22): exactly like an empty Enter — skipped, the cell stays „fehlt“.
+    // A typed 0 is no value: exactly like an empty Enter — skipped, the cell stays „fehlt“.
     const log4 = s().project?.log;
     expect(s().typingWrite(k4, '0')).toMatchObject({ ok: true, written: false, unchanged: false });
     expect(s().typingWrite(k0, '0,00')).toMatchObject({ ok: true, written: false, unchanged: false });
@@ -216,7 +216,7 @@ describe('typing mode, EP', () => {
     expect(s().typingWrite(k5, '').ok).toBe(true);
     expect(at(k5).unitPrice).toBeNull();
     expect(at(k5).manualPrice).toBeUndefined();
-    // A typed 0 is no price (E3): treated like the empty Enter.
+    // A typed 0 is no price: treated like the empty Enter.
     expect(s().typingWrite(k5, '0')).toMatchObject({ ok: true, written: false });
     expect(at(k5).unitPrice).toBeNull();
     expect(at(k5).manualPrice).toBeUndefined();

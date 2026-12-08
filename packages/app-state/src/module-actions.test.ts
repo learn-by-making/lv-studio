@@ -9,6 +9,7 @@ import { quantityMissing, type Position } from '@lv-studio/lv-model';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { workStateFields, projectWithWorkState } from './work-state.js';
 import { factsForTrack } from './fahrplan.js';
+import { listEnsure } from './examples-sources.js';
 import { blockInsert } from './kette.js';
 import { STANDARD_LV_OPTIONS } from './lv-actions.js';
 import { lvStale, refreshAll } from './refresh.js';
@@ -115,7 +116,8 @@ describe('adoptDoorList / adoptFixtureList', () => {
     );
     expect(t.ok).toBe(true);
     expect(s().openings.length).toBeGreaterThan(0);
-    expect(s().workflow.blocks.some((b) => b.definition === 'tuerliste')).toBe(true);
+    // The door list goes into a „Liste“ of Türen (KA2).
+    expect(s().workflow.blocks.some((b) => b.definition === 'liste' && b.config.listType === 'tueren')).toBe(true);
     const f = await s().adoptFixtureList(
       csv('Einbauten_Sonnenhof_EG.csv'),
       'Einbauten_Sonnenhof_EG.csv',
@@ -168,7 +170,7 @@ describe('Rückimport through the store', () => {
     const p = s().project?.positions[0] as Position;
     expect(p.manualPrice?.reason).toBe(`Rückimport ${X84} (X84 Angebot)`);
     expect(s().project?.inputs.some((i) => i.fileName === X84)).toBe(true);
-    // The price's record says which file position it came from (0064).
+    // The price's record says which file position it came from.
     const step = s().priceDetermination[p.key]?.at(-1);
     expect(step).toMatchObject({ art: 'datei', ep: p.unitPrice });
     expect(step?.text).toContain(`Rückimport ${X84} (X84 Angebot) · Datei-OZ`);
@@ -300,10 +302,15 @@ describe('Lese-LV through the store', () => {
 
 describe('working state of the module blocks', () => {
   it('files, Hinweise, phrase and assignments survive a save (bytes as base64)', async () => {
-    const id = await s().blockFileLoad('leitfabrikat-liste', {
-      name: '06_Leitfabrikate_Glashuette.xlsx',
-      inhalt: bytes('atelierhaus-glashuette/06_Leitfabrikate_Glashuette.xlsx'),
-    });
+    // The Leitfabrikat list is a „Liste“ of Produkte holding the file (KA2).
+    const id = await s().blockFileLoad(
+      'liste',
+      {
+        name: '06_Leitfabrikate_Glashuette.xlsx',
+        inhalt: bytes('atelierhaus-glashuette/06_Leitfabrikate_Glashuette.xlsx'),
+      },
+      { instanceId: listEnsure('produkte') },
+    );
     s().setEquivalent('oder gleichwertig');
     s().setNameName(id, 'Weberflex', true);
     await s().generateLv();
@@ -320,7 +327,7 @@ describe('working state of the module blocks', () => {
       (reopened.workState as { moduleFacts?: { referenceProducts?: number } }).moduleFacts
         ?.referenceProducts,
     ).toBeGreaterThan(0);
-    expect(s().workflow.blocks.find((b) => b.id === id)?.config).toEqual({ nennen: ['Weberflex'] });
+    expect(s().workflow.blocks.find((b) => b.id === id)?.config).toEqual({ listType: 'produkte', nennen: ['Weberflex'] });
   });
 });
 

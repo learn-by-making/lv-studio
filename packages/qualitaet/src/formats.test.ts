@@ -85,7 +85,7 @@ describe('Excel-LV', () => {
     const contingency = lines.find((z) => z[0] === '01.0020');
     expect(contingency?.[3]).toBe('fehlt');
     expect(contingency?.[5]).toBeNull();
-    // Bedarf mit GP is out of the total by default (J, 2026-10-28) and says so.
+    // Bedarf mit GP is out of the total by default and says so.
     expect(contingency?.[7]).toBe('Bedarfsposition · GP nicht in der Summe');
     expect(r.hinweise[0]).toContain('als „fehlt" geschrieben');
   });

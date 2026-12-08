@@ -99,8 +99,8 @@ describe('refresh by hand in the app', () => {
   });
 
   it('bytes survive the kept output', () => {
-    const { json, lost } = bundleToJson({ pdf: [{ name: 'a.pdf', bytes: new Uint8Array([37, 80, 68, 70]) }], rooms: [new Map()] });
-    expect(lost).toEqual(['rooms']);
+    const { json, lost } = bundleToJson({ pdf: [{ name: 'a.pdf', bytes: new Uint8Array([37, 80, 68, 70]) }], notes: [new Map()] });
+    expect(lost).toEqual(['notes']);
     expect((bundleFromJson(json)?.pdf?.[0] as { bytes: Uint8Array } | undefined)?.bytes).toEqual(new Uint8Array([37, 80, 68, 70]));
   });
 

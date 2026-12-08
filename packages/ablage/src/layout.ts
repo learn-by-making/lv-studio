@@ -8,7 +8,7 @@ import {
 } from './names.js';
 
 /**
- * The folder layout on the office server (decision 0016; Gewerk first since 2026-11-19).
+ * The folder layout on the office server.
  *
  * One folder per project, numbered so it sorts the same in every file manager, and readable
  * without LV-Studio: `00_Projekt/LIESMICH.txt` explains every folder, `00_Projekt/index.html`
@@ -387,7 +387,7 @@ function buildPath(entry: FilingEntry, maxName: number, options: PathOptions, h:
   const dated = () => `${datedStemName(entry, maxName)}.${ext}`;
   const plain = () => `${plainStemName(entry, maxName)}.${ext}`;
   if (isTradeKind(entry.art)) {
-    // Gewerk first (2026-11-19): `<Los>_<Gewerk>/<Phase>/…`; without a Gewerk under Projektweit.
+    // Gewerk first: `<Los>_<Gewerk>/<Phase>/…`; without a Gewerk under Projektweit.
     const gewerk = entry.gewerk?.trim();
     const trade = gewerk
       ? (options.gewerkOrdner?.[entry.gewerk as string] ?? tradeFolderName(gewerk, entry.losNr))
@@ -442,7 +442,7 @@ function buildPath(entry: FilingEntry, maxName: number, options: PathOptions, h:
     case 'bim-pruefung':
       return `${FOLDER['bim-pruefung'].ordner}/${dated()}`;
     case 'korrespondenz': {
-      // One folder per mail (0036 §13): the mail and its attachments side by side.
+      // One folder per mail: the mail and its attachments side by side.
       const folder = entry.unterart?.trim()
         ? pathPart(entry.unterart, 60)
         : `${datePart(entry)}_${pathPart(entry.quelle, 16)}`;
@@ -453,7 +453,7 @@ function buildPath(entry: FilingEntry, maxName: number, options: PathOptions, h:
 
 /**
  * The folder of one mail under 83_Korrespondenz: `<JJJJ-MM-TT>_<Absender ≤16>_<Betreff>`,
- * one path segment of at most 60 characters (decision 0036 §13).
+ * one path segment of at most 60 characters.
  */
 export function correspondenceFolderName(day: string, sender: string, subject: string): string {
   const who = pathPart(sender || 'unbekannt', 16);

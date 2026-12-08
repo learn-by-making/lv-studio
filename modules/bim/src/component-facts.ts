@@ -2,7 +2,7 @@ import { elementTypes, readElements } from './elements.js';
 import type { SpfModel } from './spf.js';
 
 /**
- * What a Kostengruppen rule may ask about one model component (0054): its class, its
+ * What a Kostengruppen rule may ask about one model component: its class, its
  * `PredefinedType`, and the two `Pset_*Common` flags DIN 276 groups turn on — outside or inside
  * (`IsExternal`), load-bearing or not (`LoadBearing`).
  *

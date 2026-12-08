@@ -29,7 +29,7 @@ export interface Markup {
   bezeichnung: string;
   /** Free note; for `text` the text itself. */
   notiz: string;
-  /** The LV position it measures (step 2: Markup → Position), as the planner typed it. */
+  /** The LV position it measures (the link Markup → Position), as the planner typed it. */
   oz?: string;
   /** The room or place it belongs to (`0.21`), as the planner typed it. */
   raum?: string;

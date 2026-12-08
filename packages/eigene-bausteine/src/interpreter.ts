@@ -4,7 +4,7 @@
  * the file says. The same definition over the same tables gives the same
  * proposals and the same report, byte for byte.
  *
- * Guarantees (decision 0043):
+ * Guarantees:
  * - **It never writes the LV.** It returns `PositionProposal[]` (in a
  *   `ProposalResult`), a table or findings. Core's merge in the `lv` block
  *   does the rest, with locking, manual values and the log.
@@ -940,8 +940,8 @@ function buildPositions(
       });
     }
     // Dropping a line with an empty placeholder is right for the long text, but a position
-    // without any short text is not a usable LV entry. Say so plainly (found 22 Oct 2026 with
-    // a window list where one row had no Uw value): only required fields belong in a Kurztext.
+    // without any short text is not a usable LV entry. Say so plainly (a window list where one
+    // row has no Uw value gives exactly that): only required fields belong in a Kurztext.
     if (short.text.trim() === '' && g.shortText.trim() !== '') {
       textMessages.push({
         kind: 'unklar',

@@ -199,7 +199,10 @@ export function canInflate(): boolean {
 
 async function throughStream(
   data: Uint8Array,
-  stream: { writable: WritableStream<BufferSource>; readable: ReadableStream<Uint8Array> },
+  stream: {
+    writable: WritableStream<ArrayBufferView | ArrayBuffer>;
+    readable: ReadableStream<Uint8Array>;
+  },
 ): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
   // Write and close without awaiting: the readable side has to be drained at

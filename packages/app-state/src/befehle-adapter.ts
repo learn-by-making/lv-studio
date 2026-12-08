@@ -1,5 +1,5 @@
 /**
- * The command layer's context over the app's stores (decision 0038).
+ * The command layer's context over the app's stores.
  *
  * `befehlsKontext()` implements `BefehlsKontext` of `@lv-studio/befehle` over
  * `useStore` and `useStapel`, so the menu, the keyboard, a local model in the
@@ -9,7 +9,7 @@
  * delete, export, generate); nothing here is a second path into the LV.
  *
  * Open proposals live in `useVorschlaege`, **not in the project**: the project
- * format does not change (0038). They are kept beside the project as a
+ * format does not change. They are kept beside the project as a
  * proposal file (`vorschlagsdateiText()`), the same format the MCP helper
  * writes; a decided proposal leaves its trace in the log and, for an accepted
  * value, in the value itself (manual value with reason, or `source: 'ki'`).

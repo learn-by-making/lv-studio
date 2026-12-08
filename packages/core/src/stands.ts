@@ -3,7 +3,7 @@ import { type FirstStand, firstStandOf } from './project.js';
 import { diffRows, type RowDiff } from './stand-diff.js';
 
 /**
- * The Stände of an imported input (step 2c of the core rework, gbn/19): appending a loaded file,
+ * The Stände of an imported input (gbn/19): appending a loaded file,
  * going back to an older Stand, removing one, the date of its content, and comparing two.
  *
  * Pure: a list of Stände in, a list of Stände and an answer out. Nothing throws; a refusal is a

@@ -24,7 +24,7 @@ import {
  * the same reads `modules/bim` produces for the takeoff.
  *
  * Exact numbers, classifications, containment and the GlobalId check all come
- * from `modules/bim` (decision 0024) — this file only maps them onto the
+ * from `modules/bim` — this file only maps them onto the
  * names the rule templates use. `readElements()` formats a value for a table
  * (0,885 → „0,89"), so every comparison asks `zahl()`, which answers from
  * `exactIndex()`: the number the file wrote, scaled into metres where the

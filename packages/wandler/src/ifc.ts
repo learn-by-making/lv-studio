@@ -287,7 +287,7 @@ export function ifcToTable(
     if (skipped.length > 0) {
       report.push({
         art: 'info',
-        text: `Nicht als Elementliste ausgegeben (Struktur oder Typobjekte, über „klassen“ wählbar): ${skipped
+        text: `Nicht als Liste ausgegeben (Struktur oder Typobjekte, über „klassen“ wählbar): ${skipped
           .map((t) => `${t.label} (${t.count})`)
           .join(', ')}.`,
       });
@@ -307,7 +307,7 @@ export function ifcToTable(
     if (invalid.length > 0) {
       report.push({
         art: 'unklar',
-        text: `Objekte mit ungültiger GlobalId (nicht 22 Zeichen) nicht als Elementliste ausgegeben, über „klassen“ wählbar: ${invalid
+        text: `Objekte mit ungültiger GlobalId (nicht 22 Zeichen) nicht als Liste ausgegeben, über „klassen“ wählbar: ${invalid
           .map(([type, ids]) => `${typeLabel(type)} (${ids.length})`)
           .join(', ')}.`,
       });

@@ -1,5 +1,5 @@
 /**
- * @lv-studio/mcp-helper — the local MCP helper process (decision 0039).
+ * @lv-studio/mcp-helper — the local MCP helper process.
  * Not part of the single-file app; Node only.
  */
 

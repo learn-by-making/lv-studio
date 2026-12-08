@@ -1,5 +1,5 @@
 /**
- * Ausfüllhilfen für Formblätter (0053).
+ * Ausfüllhilfen für Formblätter.
  *
  * The idea: an award needs the same data in many forms — Vergabenummer,
  * Auftraggeber, Frist, Kostenschätzung — and every form wants it typed again.

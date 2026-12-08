@@ -21,8 +21,8 @@ body:
     attributes:
       label: Schritte zum Nachstellen
       placeholder: |
-        1. Beispiel „Lindenhof" öffnen
-        2. Spur Mengen & Preise …
+        1. „Beispiel laden“ (Kita Lerchenbühl)
+        2. Workflow … öffnen
         3. …
     validations:
       required: true
@@ -37,21 +37,12 @@ body:
         - selbst gebaut / Entwicklungsserver
     validations:
       required: true
-  - type: dropdown
-    id: layout
-    attributes:
-      label: Layout
-      options:
-        - Stapel
-        - Reiter
-        - beide
-        - weiß nicht
   - type: input
     id: version
     attributes:
       label: Version und Browser
-      description: Steht im Menü unter Hilfe/Über; Browser mit Version.
-      placeholder: "0.1.0, Firefox 140"
+      description: Steht unten in der Statuszeile („Beta …“) und unter „Über LV-Studio“; Browser mit Version.
+      placeholder: "0.2.0, Firefox 140"
   - type: textarea
     id: dateien
     attributes:

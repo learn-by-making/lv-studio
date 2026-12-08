@@ -1,5 +1,5 @@
 /**
- * The shared actions behind the project pages (0055): sources, rules, mappings,
+ * The shared actions behind the project pages: sources, rules, mappings,
  * the check, the export, blocks and workflow files. They were one copy per layout and had
  * drifted apart; here they are one.
  *
@@ -8,29 +8,41 @@
  * registers them when it loads (`setMotor`), and the `DesignFrame` of the layout on
  * screen registers them again, so in the one app with two layouts the visible one answers.
  */
-import { blockFileSource, graphLockProblem, lvCreationOf, lvStaleOf, type StandStep, sourceLoaded, standLoadOf, useStore } from '@lv-studio/app-state';
+import {
+  blockFileSource,
+  fileRouteOf,
+  gaebImportAs,
+  graphLockProblem,
+  jsonRouteOf,
+  listMappingOf,
+  listTableOf,
+  lvCreationOf,
+  lvStaleOf,
+  type SourceKind,
+  type StandStep,
+  sourceLoaded,
+  standLoadOf,
+  tableKindOf,
+  useStore,
+} from '@lv-studio/app-state';
 import type { SourceRef } from '@lv-studio/lv-model';
-import { isProjectFileName } from '@lv-studio/stapel';
-import { appendLog, RULESET_MARKER } from '@lv-studio/core';
+import { appendLog } from '@lv-studio/core';
 import {
   DEMO_DOOR_FILE,
   DEMO_DOOR_MAPPING,
   DEMO_FIXTURE_FILE,
   DEMO_FIXTURE_MAPPING,
-  DOOR_FIELDS,
   demoDoorTable,
   demoFixtureTable,
-  FIXTURE_FIELDS,
   type MeasureKey,
   type RuleKey,
 } from '@lv-studio/flaechen';
-import { detect, pickSheet, readCsv, readXlsx, toTable } from '@lv-studio/import';
 import { type ColumnMapping, ownInsteadOfOffice, fmt, type SourceTable } from '@lv-studio/lv-model';
-import { addBlock, blockById, hasBlock, connect, connectionProblem, innerWorkflow, workflowAtPath, changeWorkflowAtPath, instanceLabel, isAiBlock, AI_PROFILES, type PortKind, readConnections, retiredRefusal, type Workflow, readWorkflow, inPreparation } from '@lv-studio/workflow';
+import { addBlock, blockById, hasBlock, connect, connectionProblem, innerWorkflow, workflowAtPath, changeWorkflowAtPath, instanceLabel, isAiBlock, AI_PROFILES, type PortKind, readConnections, retiredRefusal, type Workflow, readWorkflow, inPreparation, isBuilt, INPUT_NODE_ID } from '@lv-studio/workflow';
 import { TEXTS_MOTOR as T } from './texts-motor.js';
 
 export type ExportFormat = 'x83' | 'x81' | 'x82' | 'pdf' | 'pdfp' | 'csv' | 'log';
-export type SourceKind = 'raumliste' | 'tuerliste' | 'einbauten' | 'bim' | 'liste';
+export type { SourceKind };
 
 /** What a layout does around a shared action. */
 export interface MotorServices {
@@ -145,6 +157,37 @@ export async function loadIntoBlock(definition: string, file: BlockFileArgs[1], 
   return id;
 }
 
+/**
+ * KA3: a file for a block, loaded at IN: into the Ablage, onto a plug of the IN on the block's level
+ * and wired into the block (`inFileLoad`); a block without that way holds it as before. Then only
+ * the blocks that read it run (`sourceLoaded`). Returns the block's id, and the German sentence when
+ * a block that reads from IN got a file IN does not read.
+ */
+export async function loadForBlock(
+  definition: string,
+  file: BlockFileArgs[1],
+  options?: { instanceId?: string; replace?: boolean },
+): Promise<{ id: string; refused?: string }> {
+  const r = await st().inFileLoad(definition, file, options);
+  if (r.refused) return { id: r.instanceId, refused: r.refused };
+  if (st().lastStand?.outcome !== 'same') {
+    await sourceLoaded(r.source);
+    quiet();
+  }
+  return { id: r.instanceId };
+}
+
+/** KA3: a file loaded at IN itself (its node window): into the Ablage on a plug of its own. */
+export async function loadAtIn(path: readonly string[], inId: string, file: BlockFileArgs[1]): Promise<string | null> {
+  const reason = await st().inFileAdd(path, inId, file);
+  if (reason) return reason;
+  if (st().lastStand?.outcome !== 'same') {
+    await sourceLoaded(blockFileSource(INPUT_NODE_ID, inId, file.name));
+    quiet();
+  }
+  return null;
+}
+
 /* ---------- blocks ---------- */
 
 export function workflowHas(definition: string): boolean {
@@ -163,13 +206,13 @@ export async function addBlockNow(definition: string, options?: { level?: boolea
   const locked = graphLockProblem();
   if (locked) return locked;
   const aiPreview = isAiBlock(definition) && AI_PROFILES[definition].stage === 'vorschau';
-  if (!def.available && !aiPreview) return T.plannedRefuse(def.name, def.description);
+  if (!isBuilt(def) && !aiPreview) return T.plannedRefuse(def.name, def.description);
   // „In Vorbereitung“: built, but not in the Beta — a held one keeps running, a new one is not added.
   if (!aiPreview && inPreparation(def)) return T.preparingRefuse(def.name);
   // A retired block is not added anew; the reason is the catalogue's.
   const retired = retiredRefusal(def);
   if (retired) return retired;
-  // `ebene`: the Baukasten's own catalogue adds on the level it shows (0058); a page adds on top.
+  // `ebene`: the Baukasten's own catalogue adds on the level it shows; a page adds on top.
   const refused = st().addBlockToWorkflow(definition, options);
   if (refused) return refused;
   log('edit', T.log.block(T.added(def.name)));
@@ -178,7 +221,7 @@ export async function addBlockNow(definition: string, options?: { level?: boolea
 }
 
 /**
- * A block from the create dialog (0058), wired to the end the dialog was opened from: behind
+ * A block from the create dialog, wired to the end the dialog was opened from: behind
  * the output `von` or in front of the input `nach`. Refused with the reason when the wire would not
  * fit — the same rule as everywhere (`connectionProblem`).
  */
@@ -188,13 +231,14 @@ export async function attachBlock(definition: string, port: { from?: string; to?
   const locked = graphLockProblem();
   if (locked) return locked;
   const aiPreview = isAiBlock(definition) && AI_PROFILES[definition].stage === 'vorschau';
-  if (!def.available && !aiPreview) return T.plannedRefuse(def.name, def.description);
+  if (!isBuilt(def) && !aiPreview) return T.plannedRefuse(def.name, def.description);
   if (!aiPreview && inPreparation(def)) return T.preparingRefuse(def.name);
   const retired = retiredRefusal(def);
   if (retired) return retired;
-  // On the level the Baukasten shows (0058).
+  // On the level the Baukasten shows.
   const path = st().kitPath;
-  const r = addBlock(workflowAtPath(st().workflow, path), definition);
+  // An IN placed by hand starts with one free plug (as in an empty Workflow): its first cable or file gives the kind.
+  const r = addBlock(workflowAtPath(st().workflow, path), definition, definition === INPUT_NODE_ID ? { plugs: [{}] } : {});
   let next = r.workflow;
   for (const [a, b] of [port.from ? [port.from, r.instance.id] : null, port.to ? [r.instance.id, port.to] : null].filter((x): x is string[] => x !== null)) {
     const problem = connectionProblem(next, a as string, b as string, port.port);
@@ -209,7 +253,7 @@ export async function attachBlock(definition: string, port: { from?: string; to?
 }
 
 /**
- * Wiring, removing and renaming on the level the Baukasten shows (0058), for the shared graph.
+ * Wiring, removing and renaming on the level the Baukasten shows, for the shared graph.
  * Whether a wire fits is `connectionProblem()`'s answer; refused, nothing changes.
  */
 export async function connectWire(from: string, to: string, port?: PortKind): Promise<string | null> {
@@ -268,7 +312,7 @@ export function renameNode(id: string, name: string): void {
 }
 
 /**
- * The workflow as a file of its own. Version 2 (0058) carries where the nodes sit and the
+ * The workflow as a file of its own. Version 2 carries where the nodes sit and the
  * workflows inside Workflow nodes; a version 1 file is read the same way and has neither.
  */
 export function workflowFile(): string {
@@ -305,7 +349,7 @@ export async function loadWorkflowFile(text: string): Promise<string | null> {
     ...(read.positions ? { positions: read.positions } : {}),
   };
   const dropped: string[] = [];
-  // A file before 0058 has wires without ports: each becomes one wire per kind both share.
+  // A file whose wires carry no ports: each becomes one wire per kind both share.
   for (const c of readConnections(wf.blocks, wf.connections ?? [])) {
     const problem = connectionProblem(next, c.from, c.to, c.fromPort);
     if (problem === null) next = connect(next, c.from, c.to, c.fromPort);
@@ -392,41 +436,6 @@ export async function runCheck(): Promise<void> {
 
 /* ---------- sources ---------- */
 
-async function readRows(file: File): Promise<string[][]> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const lower = file.name.toLowerCase();
-  return lower.endsWith('.xlsx') || lower.endsWith('.xlsm') ? pickSheet(readXlsx(bytes)).rows : readCsv(bytes).rows;
-}
-
-const DOOR_WORDS: Record<string, RegExp> = {
-  id: /t(ü|ue)r.?(nr|nummer)|^nr\.?$|nummer|^id$/i,
-  width: /breite|width/i,
-  height: /h(ö|oe)he|height/i,
-  roomFrom: /^von|from/i,
-  roomTo: /^nach|^to\b|zu raum/i,
-  type: /typ|type/i,
-  kind: /^art|kind/i,
-};
-const FIXTURE_WORDS: Record<string, RegExp> = {
-  id: /nr|nummer|^id$/i,
-  kind: /^art|bezeichnung|kind/i,
-  room: /raum|room/i,
-  component: /bauteil|component/i,
-  count: /anzahl|stk|count/i,
-  area: /fl(ä|ae)che|area/i,
-  note: /bemerkung|hinweis|note/i,
-};
-
-/** A proposal from the headings, every match marked `low`: the planner confirms. */
-function guessMapping(header: readonly string[], fields: readonly string[], words: Record<string, RegExp>): ColumnMapping[] {
-  const taken = new Set<string>();
-  return header.map((column) => {
-    const field = fields.find((f) => !taken.has(f) && words[f]?.test(column.trim()));
-    if (field) taken.add(field);
-    return { column, field: field ?? '', confidence: field ? ('low' as const) : ('none' as const) };
-  });
-}
-
 /**
  * A door list into the Türliste block: the store's `adoptDoorList` (logged, then the chain). `step`
  * is its Stand's: the file's checksum when it was read from a file, `remap` for another mapping.
@@ -487,14 +496,6 @@ export function loadDemoUpdate(): void {
   st().applyUpdateNow();
 }
 
-function guessKind(lower: string): SourceKind | null {
-  if (/t(ü|ue)r|door/.test(lower)) return 'tuerliste';
-  if (/einbau|fixture/.test(lower)) return 'einbauten';
-  if (/raum|room/.test(lower)) return 'raumliste';
-  if (/fenster|window/.test(lower)) return 'liste';
-  return null;
-}
-
 /**
  * The message after a load says what the line above the LV says: „aktuell“ only when the main
  * LV is, „muss neu gerechnet werden“ while it is „nicht aktuell“, „LV erzeugen“ while there is none.
@@ -521,25 +522,26 @@ export async function importList(file: File): Promise<void> {
  * the layout asks „Was soll daraus werden?".
  */
 export async function importFile(file: File, as?: SourceKind): Promise<void> {
-  const lower = file.name.toLowerCase();
   const m = d();
   m.fileQuestions(null);
 
-  if (lower.endsWith('.gbn') || isProjectFileName(lower)) return m.openProjectFile(file);
-  if (lower.endsWith('.json')) {
+  const route = fileRouteOf(file.name, as);
+  if (route === 'project') return m.openProjectFile(file);
+  if (route === 'json') {
     const text = await file.text();
-    if (text.includes(RULESET_MARKER)) {
+    const json = jsonRouteOf(text);
+    if (json === 'ruleset') {
       await st().importRuleSet(file);
       await m.recalculate();
       return;
     }
-    if (text.includes('"lvstudio-workflow"')) {
+    if (json === 'workflow') {
       m.reportMessage((await loadWorkflowFile(text)) ?? T.workflowLoaded);
       return;
     }
     return m.openProjectFile(file);
   }
-  if (lower.endsWith('.ifc') || as === 'bim') {
+  if (route === 'bim') {
     // Read once: the text is what is read, the bytes are what the project folder keeps.
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = new TextDecoder().decode(bytes);
@@ -551,11 +553,9 @@ export async function importFile(file: File, as?: SourceKind): Promise<void> {
     m.reportMessage(loadedMessage(file.name, T.kind.bim));
     return;
   }
-  if (/\.(x8[0-9]|d8[0-9]|p8[0-9])$/.test(lower)) {
+  if (route === 'gaeb') {
     m.projectEnsure();
-    // An LV of its own when the Spur has none yet; otherwise a template to compare and adopt from.
-    const as = (st().project?.positions.length ?? 0) > 0 ? 'vorlage' : 'lv';
-    const r = await st().importGaebFile(file, as);
+    const r = await st().importGaebFile(file, gaebImportAs(st().project?.positions.length ?? 0));
     if (r.ok) {
       m.reportMessage(r.text);
       for (const x of r.meldungen ?? []) m.reportMessage(x);
@@ -563,25 +563,21 @@ export async function importFile(file: File, as?: SourceKind): Promise<void> {
     await m.recalculate();
     return;
   }
-  if (!/\.(csv|txt|xlsx|xlsm)$/.test(lower)) {
+  if (route === 'unknown') {
     m.reportMessage(T.unknown(file.name));
     return;
   }
 
-  let kind = as ?? guessKind(lower);
-  if (!kind) {
-    if (st().project && st().rooms.length > 0) {
-      m.fileQuestions(file);
-      return;
-    }
-    kind = 'raumliste';
+  const kind = tableKindOf(file.name, as, !!st().project && st().rooms.length > 0);
+  if (kind === 'ask') {
+    m.fileQuestions(file);
+    return;
   }
   if (kind === 'liste') return importList(file);
   m.projectEnsure();
   if (kind === 'tuerliste' || kind === 'einbauten') {
-    const rows = await readRows(file);
-    const table = toTable(rows, detect(rows).headerRow);
-    const mapping = kind === 'tuerliste' ? guessMapping(table.header, DOOR_FIELDS, DOOR_WORDS) : guessMapping(table.header, FIXTURE_FIELDS, FIXTURE_WORDS);
+    const table = listTableOf(file.name, new Uint8Array(await file.arrayBuffer()));
+    const mapping = listMappingOf(kind, table.header);
     // The file's checksum and size for its Stand.
     const step = await standLoadOf(new Uint8Array(await file.arrayBuffer()));
     if (kind === 'tuerliste') await applyDoors({ table, mapping, file: file.name }, step);
@@ -589,7 +585,7 @@ export async function importFile(file: File, as?: SourceKind): Promise<void> {
   } else {
     await st().importSourceFile(file);
     if (!st().project) return;
-    ensureBlock('raumliste');
+    // The „Liste“ of Räume that reads it is put in by the import itself (KA2).
     // The first room list of an empty project makes no LV either: „LV erzeugen“ does.
     await inputLoaded({ kind: 'raumliste' });
   }

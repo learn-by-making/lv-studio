@@ -120,7 +120,7 @@ function placesFor(def: PhaseDefinition, tracks: readonly Track[], alsoPreset: b
 
 const keyOf = (p: Place) => `${p.phaseId}:${p.def.key}`;
 
-/* ---------- 4b Stapel ---------- */
+/* ---------- Stapel ---------- */
 
 export interface TrackShort {
   id: string;
@@ -241,7 +241,7 @@ export function stackFor(
   return ordered(stack, places).map((p) => rowFor(stack, p.def, tradeId, activeTrack, report, p.phaseId));
 }
 
-/* ---------- 4a Matrix ---------- */
+/* ---------- Matrix ---------- */
 
 export interface MatrixCell {
   key: string;
@@ -273,7 +273,7 @@ export interface MatrixColumn {
   nr: string;
   label: string;
   projectWide: boolean;
-  /** The name of the phase the column's workflows belong to (0058), and its id. */
+  /** The name of the phase the column's workflows belong to, and its id. */
   processPhase: string;
   processPhaseId: string;
   empty: boolean;
@@ -325,7 +325,7 @@ function matrixColumns(stack: ProjectStack): MatrixColumn[] {
 }
 
 /**
- * The phases over the columns, as runs of neighbouring columns (0058): LV-Erstellung over its
+ * The phases over the columns, as runs of neighbouring columns: LV-Erstellung over its
  * seven, then Vergabe, Bau, in the project's order. Project-wide stands at both ends, because
  * Grundlagen comes first in the data flow and Offene Punkte last. `leer`: a phase without workflows.
  */
@@ -369,7 +369,7 @@ export function matrix(stack: ProjectStack): Matrix {
   };
 }
 
-/* ---------- 4c Aufgaben ---------- */
+/* ---------- Aufgaben ---------- */
 
 export const TASK_GROUP_ORDER: readonly TaskGroup[] = [
   'haelt auf',
@@ -487,7 +487,7 @@ export function taskGroups(
   })).filter((g) => g.tasks.length > 0);
 }
 
-/* ---------- 4c Projektnetz ---------- */
+/* ---------- Projektnetz ---------- */
 
 export interface NetNode {
   id: string;
@@ -550,7 +550,7 @@ export interface ReiterTab {
   active: boolean;
   /** The dot on the tab. */
   item: TrackState;
-  /** The phase the tab's workflow belongs to, by the project's name (0058). */
+  /** The phase the tab's workflow belongs to, by the project's name. */
   processPhase: string;
   /** The first tab of another phase than the one before: the layout sets it apart. */
   groupStart: boolean;

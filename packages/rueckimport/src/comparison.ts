@@ -65,7 +65,7 @@ function fileTotalPrice(p: FilePosition): { wert: number | null; quelle: 'datei'
 }
 
 /**
- * The planner's quantity, or `null` where there is none: an imported position without one (0023)
+ * The planner's quantity, or `null` where there is none: an imported position without one
  * or a position whose quantity is missing in the LV („fehlt“) — never 0.
  */
 export function quantityFrom(p: Position): number | null {
@@ -78,14 +78,14 @@ function active(positions: readonly Position[]): Position[] {
   return positions.filter((p) => !p.flags.isRemoved);
 }
 
-/** Whether a stored confirmation still describes this file position (0064 B). */
+/** Whether a stored confirmation still describes this file position. */
 export function storedFits(g: Pick<StoredAssignment, 'dateiOz' | 'dateiKurztext'>, dp: Pick<FilePosition, 'oz' | 'kurztext'>): boolean {
   return ozKey(g.dateiOz) === ozKey(dp.oz) && normalText(g.dateiKurztext) === normalText(dp.kurztext);
 }
 
 /**
- * Which file position is which LV position (0064). Stored confirmations first; then the OZ as
- * before (full, else title and position when exactly one LV position has it) — that OZ is handed
+ * Which file position is which LV position. Stored confirmations first; then the OZ
+ * (full, else title and position when exactly one LV position has it) — that OZ is handed
  * to the shared pairing of `lv-vergleich`, which keeps a like text certain and makes a match over
  * the short text, or a rewritten text under the same OZ, a proposal.
  */

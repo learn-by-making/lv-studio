@@ -14,7 +14,8 @@ import type { Scene, SceneElement } from './scene.js';
  * (three beams lying on each other in a ring) have no correct order. For
  * prisms that do not intersect — walls, slabs, spaces of a clean model — it is
  * right almost everywhere, and wrong ordering only ever swaps which colour is
- * on top, never moves an edge. Decision 0032 says why there is no z-buffer.
+ * on top, never moves an edge. There is no z-buffer because the view is drawn
+ * as SVG, without WebGL.
  */
 
 export interface AxoOptions {

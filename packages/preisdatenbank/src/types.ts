@@ -1,5 +1,5 @@
 /**
- * The own price database (own settings, 0051).
+ * The own price database (own settings).
  *
  * Every price keeps where it came from: which file (by checksum), which
  * project and Gewerk, which bidder, which price date, and whether it was an
@@ -8,7 +8,7 @@
  * nobody took are different facts.
  *
  * Nothing in this package reads a clock or a store: the app passes `jetzt`
- * and keeps the database (decision 0051: local, per browser, exchanged as a
+ * and keeps the database (local, per browser, exchanged as a
  * `lvstudio-preisdatenbank/2` file through the office folder; `/1` files are still read).
  */
 
@@ -19,7 +19,7 @@ export const PRICE_DATABASE_FORMAT_1 = 'lvstudio-preisdatenbank/1';
 
 /**
  * What a source was. `preisspiegel`: the block „In Preisdatenbank übernehmen", one bidder of a
- * Preisspiegel that ran in LV-Studio. (A PDF Preisspiegel is not read yet — 0051, known gap.)
+ * Preisspiegel that ran in LV-Studio. (A PDF Preisspiegel is not read yet — a known gap.)
  */
 export type SourceKind = 'x84' | 'x86' | 'preisspiegel-tabelle' | 'preisspiegel';
 
@@ -41,7 +41,7 @@ export interface PriceSource {
   los?: string | null;
   /**
    * Price level: a date `JJJJ-MM-TT` (the offer date, not the day it was put in here), a quarter
-   * `JJJJ-Qn` or a year `JJJJ` (0063). `null` = unknown — then nothing is indexed and the planner is asked.
+   * `JJJJ-Qn` or a year `JJJJ`. `null` = unknown — then nothing is indexed and the planner is asked.
    */
   preisstand: string | null;
   /** When it was put in (ISO), from the app's clock. */

@@ -21,10 +21,32 @@ export interface Plug {
   name?: string;
   /** The name was given by hand; a name without this mark is not read (see `readPlugs`). */
   renamed?: boolean;
+  /**
+   * The plug's one source when it is a file of the Ablage (KA3): the file's name. The file decides
+   * the kind (`kindOfFile`); the Eingang reads the file on every run and hands it on at this plug.
+   * A plug with a file takes no cable from outside. Several plugs of one kind may each hold a file
+   * (a room list and a door list are two Listen); a wire from such a plug names it (`Connection.plug`).
+   */
+  source?: PlugSource;
+}
+
+/** Where a plug of an Eingang takes its data from, beside a cable: a file of the Ablage. */
+export interface PlugSource {
+  file: string;
+}
+
+function sourceOf(v: unknown): PlugSource | undefined {
+  if (!isRecord(v) || typeof v.file !== 'string' || v.file.trim() === '') return undefined;
+  return { file: v.file };
 }
 
 function isKind(v: unknown): v is PortKind {
   return typeof v === 'string' && (PORT_KINDS as readonly string[]).includes(v);
+}
+
+/** A kind as an older file wrote it, under today's name (`gaeb` → `lv`, `register` → `pdf`, KA3). */
+function today(v: unknown): unknown {
+  return v === 'gaeb' ? 'lv' : v === 'register' ? 'pdf' : v === 'rooms' || v === 'products' || v === 'costs' ? 'list' : v;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -38,20 +60,23 @@ export function hasPlugList(config: Record<string, unknown>): boolean {
  * The plugs of an Eingang or Ausgang configuration, in order. A `kinds` list (before `lvstudio/5`)
  * reads as one plug per kind. A second plug of a kind already taken reads as free: one plug per kind.
  * Only a name given by hand (`renamed`) is read: a name a plug once took from the port at the other
- * end („LV mit Preisen“, before 768) is dropped, so the plug shows its kind's name again.
+ * end („LV mit Preisen“) is dropped, so the plug shows its kind's name again.
  */
 export function readPlugs(config: Record<string, unknown>): Plug[] {
   const seen = new Set<PortKind>();
   if (Array.isArray(config.plugs)) {
     return config.plugs.filter(isRecord).map((p): Plug => {
-      const kind = isKind(p.kind) && !seen.has(p.kind) ? p.kind : undefined;
-      if (kind) seen.add(kind);
+      const source = sourceOf(p.source);
+      // A plug with a file keeps its kind beside another of the same kind; one plug per kind holds for cables.
+      const named = today(p.kind);
+      const kind = isKind(named) && (source || !seen.has(named)) ? named : undefined;
+      if (kind && !source) seen.add(kind);
       const name = p.renamed === true && typeof p.name === 'string' && p.name.trim() ? p.name.trim() : undefined;
-      return { ...(kind ? { kind } : {}), ...(name ? { name, renamed: true } : {}) };
+      return { ...(kind ? { kind } : {}), ...(name ? { name, renamed: true } : {}), ...(source && kind ? { source } : {}) };
     });
   }
   if (Array.isArray(config.kinds)) {
-    return config.kinds.filter(isKind).flatMap((k): Plug[] => {
+    return config.kinds.map(today).filter(isKind).flatMap((k): Plug[] => {
       if (seen.has(k)) return [];
       seen.add(k);
       return [{ kind: k }];
@@ -60,19 +85,24 @@ export function readPlugs(config: Record<string, unknown>): Plug[] {
   return [];
 }
 
-/** The kinds of the plugs that have one, in plug order. */
+/** The kinds of the plugs that have one, in plug order, each once. */
 export function plugKinds(plugs: readonly Plug[]): PortKind[] {
-  return plugs.flatMap((p) => (p.kind ? [p.kind] : []));
+  return [...new Set(plugs.flatMap((p) => (p.kind ? [p.kind] : [])))];
 }
 
-/** The plug's name as shown: its own, else its kind's; null for a free plug without a name. */
+/** The plug's name as shown: its own, else its file's, else its kind's; null for a free plug without a name. */
 export function plugLabel(p: Plug): string | null {
-  return p.name ?? (p.kind ? PORT_NAME[p.kind] : null);
+  return p.name ?? p.source?.file ?? (p.kind ? PORT_NAME[p.kind] : null);
+}
+
+/** The plugs of an Eingang that hold a file, with their place in the plug list. */
+export function filePlugs(config: Record<string, unknown>): { index: number; kind: PortKind; file: string }[] {
+  return readPlugs(config).flatMap((p, index) => (p.kind && p.source ? [{ index, kind: p.kind, file: p.source.file }] : []));
 }
 
 /** The names the plugs give their kinds, where they differ from the kind's own name. */
 export function plugLabels(plugs: readonly Plug[]): Partial<Record<PortKind, string>> | undefined {
   const out: Partial<Record<PortKind, string>> = {};
-  for (const p of plugs) if (p.kind && p.name && p.name !== PORT_NAME[p.kind]) out[p.kind] = p.name;
+  for (const p of plugs) if (p.kind && !p.source && p.name && p.name !== PORT_NAME[p.kind]) out[p.kind] = p.name;
   return Object.keys(out).length > 0 ? out : undefined;
 }

@@ -1,6 +1,6 @@
 /**
- * The linked project folder on screen, as shared parts
- * (0055): connecting the folder with its Hinweis, the line after opening a project whose folder wants
+ * The linked project folder on screen, as shared parts:
+ * connecting the folder with its Hinweis, the line after opening a project whose folder wants
  * one click, the folder's files on the page „Ablage“, and the mark of one version in „Versionen“.
  *
  * Everything they say comes from `@lv-studio/app-state` (`useProjectFolder`, `folderFilesNow`,
@@ -32,8 +32,8 @@ import {
 } from '@lv-studio/app-state';
 import type { SourceStand } from '@lv-studio/lv-model';
 import { useState } from 'react';
-import { useDesign } from './design.js';
-import { ConfirmButton } from './parts.js';
+import { useDesign } from './controls/design.js';
+import { ConfirmButton } from './controls/parts.js';
 
 function useWords() {
   return useDesign().texts.filing.folder;
@@ -131,7 +131,7 @@ function FileActions({ file }: { file: FolderFile }) {
 }
 
 /**
- * „Projektordner verbinden“ with the Hinweis (Chrome, Edge and the app), the folder's status, and
+ * „Projektordner verbinden“ with the folder's status (without a folder its sign and „…“, KB5), and
  * while connected „erneut prüfen“ and „Verbindung lösen“. Nothing without a project.
  */
 export function FolderConnect() {
@@ -163,10 +163,7 @@ export function FolderConnect() {
     services.reportMessage(t.checkResult(n('fehlt'), n('geaendert'), n('unbekannt'), named, rest > 0 ? t.more(rest) : ''));
   };
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-project-folder': status }}>
-      <p className={classes.quiet} data-folder-hint="">
-        {t.hint}
-      </p>
+    <ui.Section title={t.title} data={{ 'data-project-folder': status }}>
       {status === 'verbunden' ? (
         <p data-folder-status="verbunden">
           {t.connected(name ?? '')}
@@ -176,9 +173,12 @@ export function FolderConnect() {
             </span>
           ) : null}
         </p>
+      ) : status === 'kein' && supported ? (
+        // No folder yet: its sign and „…“, no paragraph (KB5).
+        <ui.Empty sign="folder" label={t.none} data={{ 'data-folder-status': status }} />
       ) : (
         <p className={classes.quiet} data-folder-status={status}>
-          {status === 'erneut-verbinden' ? t.again : supported ? t.none : t.unsupported}
+          {status === 'erneut-verbinden' ? t.again : t.unsupported}
         </p>
       )}
       <ui.Row kind="aktionen">

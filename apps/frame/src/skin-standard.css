@@ -1,0 +1,262 @@
+/*
+ * Skin „Standard“ of the layout "frame": compact and calm. Light windows on a cool grey ground, each
+ * window drawn by a thin line, square corners, one family (Inter) with figures of equal width. Few
+ * colours: the selection (a light blue), the accent (focus, the active mark), the one red for what is
+ * missing, and the fixed colours of the data families. A state is never colour alone: a word, the
+ * weight, a line or a dashed border goes with it.
+ *
+ * A skin sets tokens and nothing else: colours, shadows, corners and type, for the day (`:root`) and
+ * the evening (`:root[data-frame-theme='dunkel']`). Arrangement, sizes and motion belong to frame.css,
+ * which reads these tokens; the skin is imported before it. Standard is keyed on plain `:root`, so it
+ * is the ground every other skin overrides: a skin under `:root[data-skin='<name>']`, imported after
+ * this file, wins and needs to set only names this file sets (test/skin-probe.css sets all of them).
+ * Scoped to <html data-layout="frame"> like frame.css, by apps/studio/vite.config.ts (`scopeLayouts`).
+ *
+ * The values are the design system's tokens (light → day, dark → evening), with three steps taken
+ * for contrast (WCAG AA for text): the quiet grey is one step darker by day (#5e6368 for #6a6f74) and
+ * one step lighter in the evening (#adb3b9 for #a0a6ac), and the evening red one step lighter
+ * (#e57d74 for #e06c63). Measured by day: ink on the window 14.2 : 1, quiet on the window 5.8, on the
+ * ground 4.6, on the selection 4.5, red on the window 6.3 and on its own ground 5.4, the accent on the
+ * window 5.0. In the evening: ink on the window 12.5, quiet on the window 7.4, on the selection 4.5,
+ * red on the window 5.6 and on its own ground 4.7, the accent on the window 5.4. The design notes that
+ * the evening is still to be tuned by hand.
+ */
+
+:root {
+  /* the ground between the windows (app-bg), a window (panel), a title row (title-row), a window's head (panel-head) */
+  --fr-grund: #dfe1e4;
+  --fr-blatt: #fafafa;
+  --fr-titel: #f0f1f3;
+  --fr-kopf-grund: #e9ebed;
+  /* text (ink) and side information (ink-muted, one step darker: see above) */
+  --fr-tinte: #25282b;
+  --fr-leise: #5e6368;
+  /* row lines in tables (line-soft), the line of a window and its head (line) */
+  --fr-linie: #e3e5e7;
+  --fr-kante: #c4c8cc;
+  /* the selection (sel) and its line, the accent */
+  --fr-wahl: #cfe0f3;
+  --fr-wahl-linie: #3d6fa8;
+  /* keyboard focus: the accent */
+  --fr-fokus: #3d6fa8;
+  /*
+   * The kit's controls: a value to edit stands white with its line (field, field-line); a value set or
+   * computed on grey (field-ro) with a fainter line; a pressed segment's ground and the line of a
+   * pressed segment that fills its row; the one main button (primary) and its word; a button that
+   * cannot act (its ground, line and word); the ink of a group's heading and the fine line that sets
+   * off a row under a head or a group.
+   */
+  --fr-feld: #ffffff;
+  --fr-feld-linie: #c9ccd0;
+  --fr-gesetzt: #eceef0;
+  --fr-gesetzt-linie: #e0e2e5;
+  --fr-gedrueckt: #d5d8dc;
+  --fr-gedrueckt-linie: #b9bdc2;
+  --fr-primaer: #1e2124;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #f6f7f8;
+  --fr-aus-linie: #e0e2e5;
+  --fr-aus-text: #9aa0a6;
+  --fr-gruppe: #4a4f54;
+  --fr-trenn: #dadde0;
+  /* the one red, for a missing value („–“) and the Prüfmarken (warn) */
+  --fr-fehlt: #b3261e;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 9%, var(--fr-blatt));
+
+  /*
+   * The frame around the work area (top bar, side rails, status line) is dark in both themes (frame):
+   * its lines and the ground of a pressed button (frame-line), its words and signs (frame-text), a
+   * quiet sign (frame-muted; 5.1 : 1 on the frame), the word of what is open or pressed (white), the
+   * edge under the top bar, the line around a labelled button and the line between two tabs.
+   */
+  --fr-rahmen: #1e2124;
+  --fr-rahmen-linie: #3a3f44;
+  --fr-rahmen-text: #c9cdd1;
+  --fr-rahmen-leise: #8b9197;
+  --fr-rahmen-hell: #ffffff;
+  --fr-rahmen-grenze: #000000;
+  --fr-rahmen-knopf: #4a4f54;
+  --fr-rahmen-fuge: #2a2e32;
+
+  /*
+   * What the shared LV grid reads (lv-grid.css): the frame's own colours, nothing new. As the design's
+   * table: the fine row line between the cells, the window's line for a sheet's edge, the column head on
+   * the grey of a set value, a heading row on the title row's grey, the selection's blue.
+   */
+  --ink: var(--fr-tinte);
+  --quiet: var(--fr-leise);
+  --paper: var(--fr-blatt);
+  --line: var(--fr-linie);
+  --line-strong: var(--fr-kante);
+  --head: var(--fr-gesetzt);
+  --title-row: var(--fr-titel);
+  --mark: var(--fr-wahl);
+  --mark-edge: var(--fr-wahl-linie);
+  --focus: var(--fr-fokus);
+  --missing: var(--fr-fehlt);
+  --missing-ground: var(--fr-fehlt-grund);
+
+  /* Square: every corner 0; only the small marks and a node's code (the plaques) 2 px. */
+  --fr-r: 0;
+  --fr-r-klein: 0;
+  --fr-r-schwebe: 0;
+  --fr-r-reiter: 0;
+  --fr-r-knoten: 0;
+  --fr-r-fein: 2px;
+  --fr-r-code: 2px;
+  --fr-r-strich: 0;
+  /* A docked window is drawn by its line, not by a shadow; floating ones get the design's shadow. */
+  --fr-blatt-schatten: 0 0 0 1px #c4c8cc;
+  --fr-schwebe-schatten: 0 0 0 1px #c4c8cc, 0 8px 24px rgba(0, 0, 0, 0.25);
+  --fr-pop-schatten: 0 0 0 1px #c4c8cc, 0 8px 24px rgba(0, 0, 0, 0.25);
+  /* no light edge on top of a floating window; the veil behind the palette */
+  --fr-schwebe-kante: transparent;
+  --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /*
+   * The Baukasten: its wires (ink-faint); a node white on the dotted plane, with the design's line
+   * (the line of a pressed segment) and a faint shadow.
+   */
+  --fr-kabel: #80868b;
+  --fr-knoten-grund: #ffffff;
+  --fr-knoten-kante: #b9bdc2;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.12);
+  /* the Workflow cards: their mark is the accent, flat */
+  --fr-reiter-farbe: #3d6fa8;
+  --fr-reiter-schatten: none;
+  /* a drawn file preview stands on white in both themes, like the paper it shows (field) */
+  --fr-vorschau-grund: #ffffff;
+  /*
+   * A document in a file preview stays light in both themes, like the paper it shows: its ground, its
+   * ink and quiet ink, its lines, and the grey of a sheet's column and row heads.
+   */
+  --fr-dokument: #ffffff;
+  --fr-dokument-tinte: #25282b;
+  --fr-dokument-leise: #6a6f74;
+  --fr-dokument-linie: #dadde0;
+  --fr-dokument-kopf: #eceef0;
+  /* text on a family colour: a plaque, a node's code */
+  --fr-plakette: #ffffff;
+  /* what the shared grid's small sheets and the Baukasten's node marks (kit-window.css) read */
+  --pop-shadow: var(--fr-pop-schatten);
+  --kn-fg: var(--fr-tinte);
+  --kn-bg: var(--fr-blatt);
+  --kn-linie: var(--fr-kante);
+  --kn-leise: var(--fr-leise);
+
+  /*
+   * Type: Inter for everything (bundled, OFL), a monospace only for text previews. The sizes are the
+   * design's: text 11.5 px (tables, fields, trees), small 10.5 (column heads, status line, side
+   * information), head 11 (window and group heads), title 13 (the rare heading), code 9 (plaques).
+   */
+  --fr-schrift: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --fr-schrift-code: Consolas, 'DejaVu Sans Mono', monospace;
+  --fr-gewicht-normal: 400;
+  --fr-gewicht-mittel: 600;
+  --fr-gewicht-fett: 700;
+  --fr-groesse-text: 11.5px;
+  --fr-groesse-schalter: 11.5px;
+  --fr-groesse-klein: 10.5px;
+  --fr-groesse-kopf: 11px;
+  --fr-groesse-titel: 13px;
+  --fr-groesse-vorschau: 10.5px;
+  --fr-groesse-marke: 10.5px;
+  --fr-groesse-code: 9px;
+  --fr-zeile-text: 1.4;
+  --fr-zeile-schalter: 1.4;
+  --fr-zeile-kopf: 14px;
+  --fr-zeile-marke: 14px;
+  --fr-zeile-code: 12px;
+
+  /*
+   * The families' lightness and chroma by day, fitted to the design's family colours (they measure
+   * L 0.54–0.62, C 0.05–0.09 in oklch); each family's hue is set further down.
+   */
+  --fr-fam-l: 0.555;
+  --fr-fam-c: 0.07;
+  --fr-fam-ink: #ffffff;
+  color-scheme: light;
+}
+
+/*
+ * Standard in the evening: the design's dark tokens. Floating windows stand on the same panel as
+ * docked ones and are told apart by their shadow.
+ */
+:root[data-frame-theme='dunkel'] {
+  --fr-grund: #141618;
+  --fr-blatt: #202328;
+  --fr-titel: #262a2e;
+  --fr-kopf-grund: #2a2e33;
+  --fr-tinte: #e2e5e8;
+  --fr-leise: #adb3b9;
+  --fr-linie: #2e3237;
+  --fr-kante: #3a3f45;
+  --fr-wahl: #2c4766;
+  --fr-wahl-linie: #6a9bd1;
+  --fr-fokus: #6a9bd1;
+  --fr-fehlt: #e57d74;
+  --fr-feld: #17191c;
+  --fr-feld-linie: #40454b;
+  --fr-gesetzt: #2a2e33;
+  --fr-gesetzt-linie: #33383d;
+  --fr-gedrueckt: #3a3f45;
+  --fr-gedrueckt-linie: #50565c;
+  --fr-primaer: #4b5259;
+  --fr-primaer-text: #ffffff;
+  --fr-aus-grund: #1c1f22;
+  --fr-aus-linie: #2e3237;
+  --fr-aus-text: #6f757b;
+  --fr-gruppe: #c9cdd1;
+  --fr-trenn: #33373c;
+  --fr-fehlt-grund: color-mix(in srgb, var(--fr-fehlt) 12%, var(--fr-blatt));
+
+  --fr-rahmen: #0e1012;
+  --fr-rahmen-linie: #2a2e33;
+  --fr-rahmen-knopf: #3a3f44;
+  --fr-rahmen-fuge: #1e2124;
+
+  --fr-blatt-schatten: 0 0 0 1px #3a3f45;
+  --fr-schwebe-schatten: 0 0 0 1px #3a3f45, 0 8px 24px rgba(0, 0, 0, 0.5);
+  --fr-pop-schatten: 0 0 0 1px #3a3f45, 0 8px 24px rgba(0, 0, 0, 0.5);
+  --fr-schleier: rgba(0, 0, 0, 0.5);
+  --fr-kabel: #8b9197;
+  --fr-knoten-grund: #202328;
+  --fr-knoten-kante: #50565c;
+  --fr-knoten-schatten: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --fr-reiter-farbe: #6a9bd1;
+  --fr-plakette: #141618;
+  /* the families lighter in the evening (the design's dark family colours: L 0.69–0.75) */
+  --fr-fam-l: 0.72;
+  --fr-fam-c: 0.065;
+  --fr-fam-ink: #141618;
+  color-scheme: dark;
+}
+
+/* ---------- family colours ----------
+ * One recipe for every family colour: `--fr-fam` is an oklch() of the theme's lightness and chroma
+ * (`--fr-fam-l`, `--fr-fam-c` on :root) and a hue per family, so all families look equally strong and
+ * a theme changes them all at once. Ports, wires, the node's code, the families of the create dialog
+ * and the Übersicht, and the view „Kategorie“ all take it from `data-fam` or `data-bk-family`. The
+ * colour never stands alone: the three letters, the block's code or the port's name stand beside it.
+ *
+ * The design fixes six families (ELM, POS, LV, TXT, PRS and BEF, WFL grey); their hues are its
+ * colours' hues, and with the lightness and chroma above each comes out within a hair of the design's
+ * colour. The ten families of 8 Dec 2026 keep them: LIS takes ELM's, BIM takes MOD's (one of the
+ * hues set in the gaps between the design's colours); REG, PRD, KOS and WFL went, and no hue is new.
+ * PRS and BEF share one colour in the design; BEF has its own turquoise instead (hue 200, DECISIONS
+ * 383, decided again 07.12.2026). A block without a family (a Strukturbaustein, an AI block) carries
+ * no `data-bk-family` and so no family colour. The hues sit on the elements, not on :root, so a skin
+ * keyed on :root can change the families' lightness and chroma but not their hues. */
+[data-fam='PRS'], [data-bk-family='PRS'] { --fr-fam-h: 20; --fr-fam-s: 1; }
+[data-fam='BEF'], [data-bk-family='BEF'] { --fr-fam-h: 200; --fr-fam-s: 1; }
+[data-fam='BIM'], [data-bk-family='BIM'] { --fr-fam-h: 53; --fr-fam-s: 1; }
+[data-fam='TXT'], [data-bk-family='TXT'] { --fr-fam-h: 87; --fr-fam-s: 1; }
+[data-fam='LIS'], [data-bk-family='LIS'] { --fr-fam-h: 165; --fr-fam-s: 1; }
+[data-fam='TRM'], [data-bk-family='TRM'] { --fr-fam-h: 222; --fr-fam-s: 1; }
+[data-fam='POS'], [data-bk-family='POS'] { --fr-fam-h: 251; --fr-fam-s: 1; }
+[data-fam='PLN'], [data-bk-family='PLN'] { --fr-fam-h: 273; --fr-fam-s: 1; }
+[data-fam='LV'], [data-bk-family='LV'] { --fr-fam-h: 295; --fr-fam-s: 1; }
+[data-fam='HIN'], [data-bk-family='HIN'] { --fr-fam-h: 323; --fr-fam-s: 1; }
+
+[data-fam], [data-bk-family] {
+  --fr-fam: oklch(var(--fr-fam-l) calc(var(--fr-fam-c) * var(--fr-fam-s, 1)) var(--fr-fam-h, 250));
+}

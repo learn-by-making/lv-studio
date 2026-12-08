@@ -57,20 +57,19 @@ export function contentRows(b: OwnBlock): string[] {
 
 /** The definition as a catalogue entry. Ports are the definition's — `connectionProblem` works unchanged. */
 export function asBlockDefinition(b: OwnBlock): BlockDefinition {
-  const check = b.ausgaenge.includes('findings');
   return {
     id: blockIdOf(b),
     name: b.name,
     description: b.beschreibung,
-    maturity: 'experimental',
-    available: true,
-    icon: check ? 'check' : 'puzzle',
-    inputs: [...b.eingaenge],
+    // Nothing holds an own block back: it is offered like a ready shipped block.
+    status: 'ready',
+    // `rooms` and `list` both come on the one Liste wire (KA2).
+    inputs: b.eingaenge.length > 0 ? ['list'] : [],
     outputs: [...b.ausgaenge],
     steps: b.teile.map((t) => PART_LABEL[t.art]),
     contains: contentRows(b),
     ...(b.phase ? { phase: b.phase } : {}),
-    // A list block may also hold a dropped table (0024/0029 files per block).
+    // A list block may also hold a dropped table, kept as the block's own file.
     ...(b.eingaenge.includes('list')
       ? { files: { inputs: [{ label: 'xlsx/csv', format: 'liste' as const }], outputs: [] } }
       : {}),
@@ -85,9 +84,7 @@ export function missingBlock(blockId: string): BlockDefinition | undefined {
     id: blockId,
     name: `Baustein fehlt: ${k.id} v${k.version}`,
     description: `Die Definition von „${k.id}“ in Version ${k.version} ist weder im Projekt noch in den eigenen Bausteinen. Die Datei (.lvbaustein.json) vom Absender einlesen, dann läuft er.`,
-    maturity: 'experimental',
-    available: false,
-    icon: 'puzzle',
+    status: 'planned',
     inputs: [],
     outputs: [],
     contains: [
@@ -158,7 +155,7 @@ export function allInRegister(register: Register): OwnBlock[] {
 
 /**
  * The definitions a workflow uses — what travels in the project's Arbeitsstand. Inside Workflow
- * nodes too (0058): a node put in from the palette carries own blocks one level down.
+ * nodes too: a node put in from the palette carries own blocks one level down.
  */
 export function forWorkflow(workflow: Workflow, register: Register, out: OwnBlock[] = []): OwnBlock[] {
   for (const inst of workflow.blocks) {

@@ -5,7 +5,7 @@ import { createStack } from './stack.js';
 import type { ProjectStack } from './types.js';
 
 /**
- * A setting locked in the Baukasten (3b-2) in the project file: `lockedSettings` is an optional
+ * A setting locked in the Baukasten in the project file: `lockedSettings` is an optional
  * field of a block, on the top level and inside a Workflow node; it goes through save and open, and
  * a file without it opens as before. No new format (`lvstudio/5`).
  */
@@ -36,7 +36,7 @@ describe('a locked setting in the project file (3b-2)', () => {
     inner.lockedSettings = ['files', 'refresh'];
     node.lockedSettings = ['name'];
     const text = serialize(stack);
-    expect(JSON.parse(text).format).toBe('lvstudio/5');
+    expect(JSON.parse(text).format).toBe('lvstudio/7');
     const opened = places(parse(text));
     expect(opened.inner.lockedSettings).toEqual(['files', 'refresh']);
     expect(isSettingLocked(opened.inner, 'files')).toBe(true);

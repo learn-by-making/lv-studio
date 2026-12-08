@@ -17,8 +17,8 @@ import { idbDelete, idbGet, idbPut, STORE_AUTOSAVE } from './idb.js';
  *
  * What the app produces goes through the same writes: `fileOutput` in
  * `project-folder.ts` places it by the Ablage (`<Gewerk>/1_Ausschreibung/LV/<Datum_Fassung>/`,
- * `…/Mengenermittlung`). The old folders `eingang/`, `ausgang/`, `versendet/` and `schnittstelle/`
- * are gone.
+ * `…/Mengenermittlung`). Nothing is written to `eingang/`, `ausgang/`, `versendet/` or
+ * `schnittstelle/`.
  */
 
 /** Where the handle of a project's folder is kept, by project id. */

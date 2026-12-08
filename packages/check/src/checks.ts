@@ -100,8 +100,8 @@ function median(values: readonly number[]): number {
  *
  * A **hand or imported** position (`manual: true` — typed, or brought in by a
  * GAEB file) without a calculation is not a contradiction: the file never had
- * one. Reporting each as „Widerspruch" buried the real findings of a foreign
- * LV under 80 identical lines (0040). It is still not allowed to be invisible,
+ * one. Reporting each as „Widerspruch" would bury the real findings of a
+ * foreign LV under one identical line per position. It is still not allowed to be invisible,
  * so it is said **once per LV** as a `hinweis` with the count and the first OZ.
  */
 export function checkWithoutSource(positions: readonly Position[]): Finding[] {
@@ -167,7 +167,7 @@ export function checkZeroQuantity(positions: readonly Position[]): Finding[] {
     // `pauschal` is 1 by definition, so a zero there would mean something else
     // entirely and is not this check's business.
     if (isLumpSumOverRooms(position)) continue;
-    // An Ausführungsbeschreibung or a text element has no quantity at all (0047).
+    // An Ausführungsbeschreibung or a text element has no quantity at all.
     if (!hasQuantityAndPrice(position)) continue;
     if (quantityOf(position) !== 0) continue;
     // An imported position whose file had no quantity: no rows, and the

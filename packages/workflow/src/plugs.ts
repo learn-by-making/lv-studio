@@ -51,7 +51,11 @@ export function portSlots(block: BlockInstance, side: PlugSide): PortSlot[] {
   const kinds = def ? (side === 'in' ? inputKinds(def) : outputKinds(def)) : [];
   const labels = (side === 'in' ? def?.inputLabels : def?.outputLabels) ?? {};
   const holder = plugHolder(block, side);
-  const slots: PortSlot[] = holder ? readPlugs(holder.config).map((p, i) => ({ kind: p.kind ?? null, label: plugLabel(p), plug: i })) : [];
+  // Outside, a Workflow node does not offer the plugs of its Eingang that hold a file (KA3).
+  const outside = holder !== null && holder !== block;
+  const slots: PortSlot[] = holder
+    ? readPlugs(holder.config).flatMap((p, i) => (outside && p.source ? [] : [{ kind: p.kind ?? null, label: plugLabel(p), plug: i }]))
+    : [];
   // Kinds no plug lists (a catalogue block; a second Eingang inside a node) follow as they are.
   for (const k of kinds) {
     if (!slots.some((s) => s.kind === k)) slots.push({ kind: k, label: labels[k] ?? PORT_NAME[k], plug: null });
@@ -106,6 +110,9 @@ export function adoptPlug(level: Workflow, blockId: string, side: PlugSide, inde
   const plugs = readPlugs(holder.config);
   const plug = plugs[index];
   if (!plug) return { ok: false, reason: 'Diesen Stecker gibt es hier nicht.' };
+  if (plug.source && side === 'in' && block.definition !== INPUT_NODE_ID) {
+    return { ok: false, reason: `Der Stecker „${plugLabel(plug)}“ liest eine Datei der Ablage und nimmt kein Kabel.` };
+  }
   if (plug.kind === kind) return { ok: true, workflow: level };
   if (plug.kind) return { ok: false, reason: `Der Stecker „${plugLabel(plug)}“ trägt schon ${PORT_NAME[plug.kind]}.` };
   const other = plugs.find((p) => p.kind === kind);
@@ -159,7 +166,8 @@ export function settlePlugs(root: Workflow): Workflow {
     const blocks = level.blocks.map((b) => {
       if ((b.definition === INPUT_NODE_ID || b.definition === OUTPUT_NODE_ID) && Array.isArray(b.config.plugs)) {
         const plugs = readPlugs(b.config);
-        const next = plugs.map((p) => (p.kind && !cabled(level, b, p.kind, outside, nodeId) ? freed(p) : p));
+        // A plug that holds a file keeps it without a cable: the file is its source.
+        const next = plugs.map((p) => (p.kind && !p.source && !cabled(level, b, p.kind, outside, nodeId) ? freed(p) : p));
         if (next.every((p, i) => p === plugs[i])) return b;
         changed = true;
         return withPlugs(b, next);
@@ -218,12 +226,16 @@ export function editPlugs(root: Workflow, path: readonly string[], blockId: stri
   // An Ausgang placed by hand without a plug list starts its list with the kinds wired into it.
   const start = hasPlugList(block.config) ? readPlugs(block.config) : [...new Set(level.connections.filter((c) => c.to === blockId).map((c) => c.toPort))].map((kind): Plug => ({ kind }));
   const used = (i: number) => {
+    // A wire from a plug that holds a file names it.
+    if (level.connections.some((c) => c.from === blockId && c.plug === i)) return true;
     const kind = start[i]?.kind;
-    if (!kind) return false;
+    if (!kind || start[i]?.source) return false;
     const { outside, nodeId } = outsideOf(root, valid);
     return cabled(level, block, kind, outside, nodeId);
   };
   let plugs: Plug[];
+  // The old place of each plug kept, so the wires that name a plug follow it.
+  let kept: number[] = start.map((_, i) => i);
   switch (edit.op) {
     case 'add':
       if (start.length >= MAX_PLUGS) return { ok: false, reason: `Mehr als ${MAX_PLUGS} Stecker hat ${block.definition === INPUT_NODE_ID ? 'IN' : 'OUT'} nicht.` };
@@ -234,6 +246,7 @@ export function editPlugs(root: Workflow, path: readonly string[], blockId: stri
       if (!p) return { ok: false, reason: 'Diesen Stecker gibt es hier nicht.' };
       if (used(edit.index)) return { ok: false, reason: `Am Stecker „${plugLabel(p)}“ hängt ein Kabel. Erst das Kabel lösen.` };
       plugs = start.filter((_, i) => i !== edit.index);
+      kept = kept.filter((i) => i !== edit.index);
       break;
     }
     case 'rename': {
@@ -247,16 +260,34 @@ export function editPlugs(root: Workflow, path: readonly string[], blockId: stri
     case 'count': {
       const n = Math.max(0, Math.min(MAX_PLUGS, Math.floor(edit.count)));
       plugs = [...start];
-      while (plugs.length < n) plugs.push({});
+      while (plugs.length < n) {
+        plugs.push({});
+        kept.push(-1);
+      }
       for (let i = plugs.length - 1; i >= 0 && plugs.length > n; i -= 1) {
-        if (!used(i)) plugs.splice(i, 1);
+        if (!used(i)) {
+          plugs.splice(i, 1);
+          kept.splice(i, 1);
+        }
       }
       if (plugs.length > n) return { ok: false, reason: `An ${plugs.length} Steckern hängt ein Kabel; weniger gehen erst, wenn eines gelöst ist.` };
       break;
     }
   }
   const fresh = withPlugs(block, plugs);
-  return { ok: true, workflow: changeWorkflowAtPath(root, valid, (w) => ({ ...w, blocks: w.blocks.map((b) => (b.id === blockId ? fresh : b)) })) };
+  const moved = (c: Connection): Connection => {
+    if (c.from !== blockId || c.plug === undefined) return c;
+    const at = kept.indexOf(c.plug);
+    return at === c.plug ? c : { ...c, plug: at };
+  };
+  return {
+    ok: true,
+    workflow: changeWorkflowAtPath(root, valid, (w) => ({
+      ...w,
+      blocks: w.blocks.map((b) => (b.id === blockId ? fresh : b)),
+      connections: w.connections.map(moved),
+    })),
+  };
 }
 
 /**
@@ -294,4 +325,65 @@ export function plugsFromKinds(root: Workflow): Workflow {
     return changed ? { ...here, blocks } : level;
   };
   return walk(root, null, null);
+}
+
+/**
+ * The file `file` (a name in the Ablage) as the source of a plug of the Eingang `inId` on the level
+ * `path`: the plug that holds this file already, else a free plug without cable, else a new one. The
+ * file decides the kind (`kind`). Returns the workflow and the plug's place; refused with a German
+ * reason when the Eingang has no room for another plug.
+ */
+export function plugFileSet(
+  root: Workflow,
+  path: readonly string[],
+  inId: string,
+  file: string,
+  kind: PortKind,
+  /** The plug to give the file; without: the plug that holds it, a free one, or a new one. */
+  at?: number,
+): { ok: true; workflow: Workflow; plug: number } | { ok: false; reason: string } {
+  const valid = validPath(root, path);
+  const level = workflowAtPath(root, valid);
+  const block = level.blocks.find((b) => b.id === inId);
+  if (!block || block.definition !== INPUT_NODE_ID) return { ok: false, reason: 'Dateien lädt nur IN.' };
+  const plugs = readPlugs(block.config);
+  let index = at ?? plugs.findIndex((p) => p.source?.file === file);
+  if (at !== undefined) {
+    const there = plugs[at];
+    if (!there) return { ok: false, reason: 'Diesen Stecker gibt es hier nicht.' };
+    if (there.kind && !there.source && plugInUse(root, valid, inId, at)) {
+      return { ok: false, reason: `Am Stecker „${plugLabel(there)}“ hängt ein Kabel von außen; eine Datei geht nur an einen freien Stecker.` };
+    }
+  }
+  if (index < 0) index = plugs.findIndex((p, i) => !p.kind && !p.source && !plugInUse(root, valid, inId, i));
+  if (index < 0) {
+    if (plugs.length >= MAX_PLUGS) return { ok: false, reason: `Mehr als ${MAX_PLUGS} Stecker hat IN nicht.` };
+    index = plugs.length;
+  }
+  const old = plugs[index];
+  const next: Plug = { kind, ...(old?.renamed && old.name ? { name: old.name, renamed: true } : {}), source: { file } };
+  const all = [...plugs];
+  all[index] = next;
+  const fresh = withPlugs(block, all);
+  return {
+    ok: true,
+    plug: index,
+    workflow: changeWorkflowAtPath(root, valid, (w) => ({ ...w, blocks: w.blocks.map((b) => (b.id === inId ? fresh : b)) })),
+  };
+}
+
+/**
+ * Plug `index` of the Eingang `inId` gives up its file: free again, and every wire from it goes
+ * (it carried only that file).
+ */
+export function plugFileClear(root: Workflow, path: readonly string[], inId: string, index: number): Workflow {
+  const valid = validPath(root, path);
+  return changeWorkflowAtPath(root, valid, (w) => ({
+    ...w,
+    blocks: w.blocks.map((b) => {
+      if (b.id !== inId || b.definition !== INPUT_NODE_ID) return b;
+      return withPlugs(b, readPlugs(b.config).map((p, i) => (i === index ? freed(p) : p)));
+    }),
+    connections: w.connections.filter((c) => !(c.from === inId && c.plug === index)),
+  }));
 }

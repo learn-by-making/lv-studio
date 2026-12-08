@@ -8,7 +8,7 @@ import kurztext from './faelle/kurztext.json' with { type: 'json' };
 import spaltenzuordnung from './faelle/spaltenzuordnung.json' with { type: 'json' };
 
 /**
- * The evaluation harness (decision 0038):
+ * The evaluation harness:
  * measure first, then build. Scores any `ModellAdapter` on three tasks —
  * column mapping, Kurztext shortening, „which command for this request?" —
  * with accuracy, refusals by the guard rails and invalid tool calls. The mock
@@ -205,7 +205,7 @@ export function shortTextQuery(f: { oz: string; kurztext: string; max: number })
   ].join('\n');
 }
 
-/** Right = fits, keeps every number, keeps the required words. Checkable by counting — §3.8. */
+/** Right = fits, keeps every number, keeps the required words. Checkable by counting. */
 export function shortTextCorrect(
   f: { kurztext: string; max: number; pflicht: string[] },
   text: string,

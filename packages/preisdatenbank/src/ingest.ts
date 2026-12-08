@@ -4,7 +4,7 @@ import type { ConvertedTable } from '@lv-studio/wandler';
 import type { Ingest, PriceEntry, PriceSource, SourceKind } from './types.js';
 
 /**
- * Prices into the database (0051), from three kinds of source:
+ * Prices into the database, from three kinds of source:
  *
  * 1. an offer or order file (X84/X86) — inside LV-Studio after a Preisspiegel,
  *    or loaded on its own from a past project;
@@ -12,7 +12,7 @@ import type { Ingest, PriceEntry, PriceSource, SourceKind } from './types.js';
  *    exported — with an LV (long or short text) beside it, so a price that only
  *    has an OZ gets its text.
  *
- * A Preisspiegel PDF is not read yet (known gap, 0051).
+ * A Preisspiegel PDF is not read yet (a known gap).
  *
  * The rules are the app's: a missing price is not an entry, a price without a
  * unit is not an entry, and every row left out is counted with its reason.
@@ -57,7 +57,7 @@ function source(kind: SourceKind, k: PriceContext, bidder: string[], report: str
 }
 
 /**
- * The price level a text states (0063): a date (`2024-03-12`, „12.03.2024“) as it is; a month
+ * The price level a text states: a date (`2024-03-12`, „12.03.2024“) as it is; a month
  * („03/2024“, „03.2024“) or a quarter („Q2/2024“, „Q2 2024“, „2. Quartal 2024“) as `JJJJ-Qn`.
  * `null` when the text names none.
  */

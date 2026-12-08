@@ -6,7 +6,7 @@ import { parseProject, serializeProject } from '@lv-studio/core';
 import type { Position, SourceStand } from '@lv-studio/lv-model';
 import { blockFingerprints, type RunReport } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { tableFrom } from './examples-sources.js';
+import { listEnsure, tableFrom } from './examples-sources.js';
 import { nodeState } from './node-state.js';
 import { refreshAll, runMarksNow } from './refresh.js';
 import { fingerprintFilesNow, SAME_CONTENT_TEXT, sourcesOfBlock, standLoadOf, standsOf } from './stands.js';
@@ -160,8 +160,8 @@ describe('activateStand, removeStand, setStandContentDate', () => {
   });
 
   it('a Stand without stored content is refused with the reason', async () => {
-    const id = await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung A' });
-    await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
+    const id = await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung A' });
+    await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
     const source = { kind: 'bausteindatei', block: id, file: 'Text.txt' } as const;
     const r = await s().activateStand(source, 'stand-1');
     expect(r).toMatchObject({ ok: false, reason: 'no-content' });
@@ -243,8 +243,8 @@ describe('door list, free list, block files', () => {
   });
 
   it('a block file’s second version: the first keeps its facts, the project holds only the active bytes', async () => {
-    const id = await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung A' });
-    await s().blockFileLoad('herstellertexte', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
+    const id = await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung A' });
+    await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
     const source = { kind: 'bausteindatei', block: id, file: 'Text.txt' } as const;
     const [now, before] = standsOf(project(), source);
     expect(now).toMatchObject({ active: true, fileName: 'Text.txt', size: 9 });
@@ -254,13 +254,14 @@ describe('door list, free list, block files', () => {
     expect(s().blockFiles[id]).toEqual([{ name: 'Text.txt', inhalt: 'Fassung B' }]);
     expect(JSON.stringify(projectWithWorkState(s()))).not.toContain('Fassung A');
     // Another name in this block is a source of its own.
-    await s().blockFileLoad('herstellertexte', { name: 'Zweiter.txt', inhalt: 'X' }, { instanceId: id });
+    await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Zweiter.txt', inhalt: 'X' }, { instanceId: id });
     expect(sourcesOfBlock(s().workflow, id, s().blockFiles)).toEqual([source, { ...source, file: 'Zweiter.txt' }]);
   });
 
   it('a block that holds one file stays one source when the new file has another name', async () => {
-    const id = await s().blockFileLoad('leitfabrikat-liste', { name: 'Leitfabrikate V1.csv', inhalt: 'a' });
-    await s().blockFileLoad('leitfabrikat-liste', { name: 'Leitfabrikate V2.csv', inhalt: 'b' });
+    // A „Liste“ of Produkte: it reads no slot of the project, only the one file it holds.
+    const id = await s().blockFileLoad('liste', { name: 'Leitfabrikate V1.csv', inhalt: 'a' }, { instanceId: listEnsure('produkte') });
+    await s().blockFileLoad('liste', { name: 'Leitfabrikate V2.csv', inhalt: 'b' }, { instanceId: id });
     const source = { kind: 'bausteindatei', block: id } as const;
     expect(standsOf(project(), source).map((x) => [x.fileName, x.active])).toEqual([
       ['Leitfabrikate V2.csv', true],
@@ -273,37 +274,38 @@ describe('door list, free list, block files', () => {
 
 describe('staleness by checksum', () => {
   const stand = (id: string, checksum: string, active: boolean): SourceStand => ({ id, source: ROOMS, active, fileName: 'R.csv', size: 10, checksum });
-  const report: RunReport = { ran: ['raumliste'], skipped: [], outputs: new Map([['raumliste', { rooms: [{}] }]]), cyclic: false };
+  const report: RunReport = { ran: ['liste'], skipped: [], outputs: new Map([['liste', { list: [{}] }]]), cyclic: false };
 
   it('same name and size, other content: the source block and what is behind it are „veraltet“ without a run', () => {
     useStore.setState({ project: { ...project(), stands: [stand('stand-1', 'a'.repeat(64), true)] } });
     const files = (id: string) => fingerprintFilesNow(s())[id] ?? [];
     useStore.setState({ runFingerprints: blockFingerprints(s().workflow, files), runReport: report });
     expect(runMarksNow().changed.size).toBe(0);
-    const state = () => nodeState({ workflow: s().workflow, report, path: [], state: { run: s().runFingerprints ?? {}, files } }, 'raumliste').stage;
+    const state = () => nodeState({ workflow: s().workflow, report, path: [], state: { run: s().runFingerprints ?? {}, files } }, 'liste').stage;
     expect(state()).toBe('gut');
 
     useStore.setState({ project: { ...project(), stands: [stand('stand-1', 'a'.repeat(64), false), stand('stand-2', 'b'.repeat(64), true)] } });
-    expect([...runMarksNow().changed].sort()).toEqual(['flaechengewerke', 'lv', 'raumliste']);
+    expect([...runMarksNow().changed].sort()).toEqual(['flaechengewerke', 'liste', 'lv']);
     expect(state()).toBe('veraltet');
     // Removing an older Stand or a content date changes nothing about the content.
     useStore.setState({ project: { ...project(), stands: [stand('stand-2', 'b'.repeat(64), true)] } });
-    expect(runMarksNow().changed.has('raumliste')).toBe(true);
+    expect(runMarksNow().changed.has('liste')).toBe(true);
   });
 
   it('a block file of the same name and size with another checksum is „veraltet“ too', () => {
     const fileStand = (id: string, checksum: string, active: boolean): SourceStand => ({
       id,
-      source: { kind: 'bausteindatei', block: 'raumliste', file: 'r.txt' },
+      // The Liste holds one file: its source has no file name (`blockFileSource`).
+      source: { kind: 'bausteindatei', block: 'liste' },
       active,
       checksum,
     });
-    useStore.setState({ blockFiles: { raumliste: [{ name: 'r.txt', inhalt: 'xxxx' }] }, project: { ...project(), stands: [fileStand('stand-1', 'a', true)] } });
+    useStore.setState({ blockFiles: { liste: [{ name: 'r.txt', inhalt: 'xxxx' }] }, project: { ...project(), stands: [fileStand('stand-1', 'a', true)] } });
     const files = (id: string) => fingerprintFilesNow(s())[id] ?? [];
     useStore.setState({ runFingerprints: blockFingerprints(s().workflow, files) });
     expect(runMarksNow().changed.size).toBe(0);
     useStore.setState({ project: { ...project(), stands: [fileStand('stand-1', 'a', false), fileStand('stand-2', 'b', true)] } });
-    expect(runMarksNow().changed.has('raumliste')).toBe(true);
+    expect(runMarksNow().changed.has('liste')).toBe(true);
   });
 
   it('a Stand without a checksum adds nothing: the fingerprint is the one from before Stände', () => {

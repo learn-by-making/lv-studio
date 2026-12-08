@@ -1,5 +1,5 @@
 /**
- * Which backups to keep (decision 0016).
+ * Which backups to keep.
  *
  * A thinning scheme: every save of the last hours, then one per day, then one
  * per week. The numbers are our placeholder (`quelle: 'vorbelegt'`), not a

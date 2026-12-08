@@ -20,12 +20,12 @@ import {
 } from './assignment.js';
 
 /**
- * Kostengruppen nach DIN 276 for the LV (Spur 04, decision 0034).
+ * Kostengruppen nach DIN 276 for the LV (Spur 04).
  *
  * Proposals from three sources, each one the planner controls:
  *
- * - the Gewerk ↔ KG table of the Kostenberechnung (`zuordnungVorschlagen`,
- *   decision 0028) — LV or title level;
+ * - the Gewerk ↔ KG table of the Kostenberechnung (`zuordnungVorschlagen`)
+ *   — LV or title level;
  * - the BIM class of a position through a planner-edited table IfcClass → KG,
  *   shipped **empty**: which group a wall belongs to is a professional choice
  *   (load-bearing or not, outside or inside), not a fact about the class;
@@ -39,7 +39,7 @@ import {
 
 export type CostGroupSource = 'kostenberechnung' | 'bim-klasse' | 'stichwort';
 
-/** A proposal entry: the 0028 entry plus where it came from. */
+/** A proposal entry: an assignment entry plus where it came from. */
 export interface CostGroupProposal extends AssignmentEntry {
   herkunft: 'vorschlag';
   quellen: CostGroupSource[];
@@ -47,7 +47,7 @@ export interface CostGroupProposal extends AssignmentEntry {
 
 /**
  * One row of the planner's IfcClass → KG table: the class, optional conditions (PredefinedType,
- * außen/innen, tragend — 0054) and the KG. See `kg-regeln.ts` for how a component is matched.
+ * außen/innen, tragend) and the KG. See `kg-regeln.ts` for how a component is matched.
  */
 export type IfcCostGroupEntry = CostGroupRule;
 
@@ -73,11 +73,11 @@ export interface PositionClass {
 export interface CostGroupInput {
   lvs: readonly Lv[];
   kb?: CostCalculation;
-  /** The planner's own entries (0028); they beat every proposal. */
+  /** The planner's own entries; they beat every proposal. */
   tabelle?: readonly AssignmentEntry[];
   ifcKlassen?: readonly PositionClass[];
   ifcTabelle?: readonly IfcCostGroupEntry[];
-  /** The components each position's rows name, with their facts (0054). */
+  /** The components each position's rows name, with their facts. */
   bauteile?: readonly PositionComponents[];
   /** The rules came from an example file nobody has checked yet: proposals say so. */
   regelnBeispiel?: boolean;
@@ -93,7 +93,7 @@ export interface CostGroupContradiction {
 
 export interface CostGroupProposals {
   eintraege: CostGroupProposal[];
-  /** Names fitting several KB Gewerke (0028) — no proposal. */
+  /** Names fitting several KB Gewerke — no proposal. */
   mehrdeutig: { lv: string; schluessel: string; text: string; kandidaten: string[] }[];
   /** Sources that disagree on one place — no KG proposal there. */
   widersprueche: CostGroupContradiction[];
@@ -101,7 +101,7 @@ export interface CostGroupProposals {
   ungueltig: string[];
   /** IFC classes of positions that the table does not name. */
   ohneKlassenTreffer: string[];
-  /** Positions whose components gave no single KG under the rules, and why (0054). */
+  /** Positions whose components gave no single KG under the rules, and why. */
   bauteilOffen: { lv: string; position: string; text: string }[];
 }
 
@@ -440,31 +440,43 @@ const SOURCE: Record<CostGroupSource, string> = {
   stichwort: 'Stichwort',
 };
 
-/** The KG column for the LV: one row per position. */
+/**
+ * The KG column for the LV: one row per position, with its GP (Menge × EP; empty when either is
+ * missing, never 0) and the Gewerk the assignment found.
+ */
 export function costGroupColumnTable(r: CostGroupResult): ConvertedTable {
+  const assigned = new Map(r.zuordnung.positionen.map((z) => [`${z.lv}\u0000${z.position.key}`, z]));
   return {
     name: 'KG je Position',
     spalten: [
       s('lv', 'LV'),
       s('oz', 'OZ'),
       s('kurztext', 'Kurztext'),
+      s('gp', 'GP', '€'),
       s('kg', 'KG'),
       s('kg_name', 'Bezeichnung (aus der Kostenberechnung)'),
+      s('gewerk', 'Gewerk'),
       s('herkunft', 'Herkunft'),
       s('quelle', 'Quelle'),
     ],
-    zeilen: r.spalte.map((z) => ({
-      lv: z.lv,
-      oz: z.oz,
-      kurztext: z.kurztext,
-      kg: z.kg,
-      kg_name: z.kgName,
-      herkunft:
-        z.herkunft === null
-          ? null
-          : `${z.herkunft === 'planer' ? 'Planer' : 'Vorschlag'} (${z.ebene === 'feld' ? 'Position' : z.ebene === 'lv' ? 'ganzes LV' : z.ebene === 'titel' ? 'Titel' : 'Position'})`,
-      quelle: z.quellen.length > 0 ? z.quellen.map((q) => SOURCE[q]).join(', ') : null,
-    })),
+    zeilen: r.spalte.map((z) => {
+      const a = assigned.get(`${z.lv}\u0000${z.positionKey}`);
+      const p = a?.position;
+      return {
+        lv: z.lv,
+        oz: z.oz,
+        kurztext: z.kurztext,
+        gp: p && p.menge !== null && p.ep !== null ? p.menge * p.ep : null,
+        kg: z.kg,
+        kg_name: z.kgName,
+        gewerk: a?.gewerk ?? null,
+        herkunft:
+          z.herkunft === null
+            ? null
+            : `${z.herkunft === 'planer' ? 'Planer' : 'Vorschlag'} (${z.ebene === 'feld' ? 'Position' : z.ebene === 'lv' ? 'ganzes LV' : z.ebene === 'titel' ? 'Titel' : 'Position'})`,
+        quelle: z.quellen.length > 0 ? z.quellen.map((q) => SOURCE[q]).join(', ') : null,
+      };
+    }),
     hinweise: ['Vorschläge sind nicht bestätigt; die Einträge des Planers haben Vorrang.'],
   };
 }

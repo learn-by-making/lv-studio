@@ -1,5 +1,5 @@
 /**
- * Own blocks without code („Weg A", decision 0043): a planner builds a block
+ * Own blocks without code: a planner builds a block
  * from parts, saves it in the own library, shares it as a file. Nothing
  * from outside is ever executed — a definition is data the interpreter reads.
  */

@@ -89,7 +89,8 @@ const QUIET: OutputName = 'hinweise';
 const uniq = <T>(xs: readonly T[]): T[] => [...new Set(xs)];
 
 /** The kinds at a Workflow node's Ausgang that a Spur can hand on, by the output they become. */
-const OUTPUT_OF_KIND: Partial<Record<PortKind, OutputName>> = { lv: 'lv', rooms: 'raeume', model: 'modell', text: 'texte' };
+// A Liste at the Ausgang of a Planung is its room list (KA2: rooms travel as a Liste of Räume).
+const OUTPUT_OF_KIND: Partial<Record<PortKind, OutputName>> = { lv: 'lv', list: 'raeume', model: 'modell', text: 'texte' };
 
 /**
  * What the Workflow nodes of an LV track give at their Ausgang and no other node takes: the

@@ -1,7 +1,7 @@
 import type { Caller, Command, AiRule, CommandClass } from './types.js';
 
 /**
- * The guard rails of decision 0013, as data.
+ * The guard rails for AI callers, as data.
  *
  * | An AI may | An AI may not |
  * |---|---|

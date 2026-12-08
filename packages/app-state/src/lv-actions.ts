@@ -133,12 +133,12 @@ export interface LvActionsState {
    */
   insertOutline: (request: OutlineInsert) => LvResult;
   insertHinweistext: (target: Target, text: string) => LvResult;
-  /** An Ausführungsbeschreibung (0047): OZ, short and long text, no quantity, no price. */
+  /** An Ausführungsbeschreibung: OZ, short and long text, no quantity, no price. */
   insertAusfuehrungsbeschreibung: (
     target: Target,
     texts: { shortText: string; longText?: string },
   ) => LvResult;
-  /** A Dokument (Vortext, 0047): a text element in the LV order; first line = heading. */
+  /** A Dokument (Vortext): a text element in the LV order; first line = heading. */
   insertDoc: (target: Target, text: string) => LvResult;
   duplicatePositions: (keys: readonly string[]) => LvResult;
   copyPositions: (keys: readonly string[]) => Clipboard | null;
@@ -149,8 +149,8 @@ export interface LvActionsState {
   /** Renumber the whole LV; `step` 1 or 10 for this run (fixed OZ stay), `title` renumbers the titles too. */
   renumberLv: (options?: { titles?: string[]; title?: boolean; step?: number }) => LvResult;
   /**
-   * Set the Positionsart. The third argument is the Wahlgruppe (as before) or
-   * the options of the kind: `wahlGruppe`, `wahlRolle`, `mitGp`, `zulageZu` (0047).
+   * Set the Positionsart. The third argument is the Wahlgruppe (a string) or
+   * the options of the kind: `wahlGruppe`, `wahlRolle`, `mitGp`, `zulageZu`.
    */
   setPositionKind: (
     keys: readonly string[],
@@ -161,7 +161,7 @@ export interface LvActionsState {
   setAusfuehrungWie: (keys: readonly string[], executionDescriptionKey: string | null) => LvResult;
   /** The base position of a Zulage, by key; `null` removes it. */
   setAddOnTo: (keys: readonly string[], baseKey: string | null) => LvResult;
-  /** The project's sum rule (0047): which kinds enter the net total. Logged. */
+  /** The project's sum rule: which kinds enter the net total. Logged. */
   setSumsRule: (patch: Partial<SumRule>) => void;
   setOzFixed: (keys: readonly string[], fixed: boolean) => LvResult;
   /** A conflict decided in its row: keep the planner's value or take the source's. Logged, undoable. */
@@ -595,13 +595,13 @@ export function lvActions(set: Set, get: Get): LvActionsState {
   };
 }
 
-/** The project's sum rule (0047), defaults filled in. */
+/** The project's sum rule, defaults filled in. */
 export function sumsRuleNow(s: Pick<StoreState, 'lvOptions'>): SumRule {
   return sumRuleFrom(s.lvOptions.sumRule);
 }
 
 /**
- * The footer of the open LV (0047): net total under the project's rule, and
+ * The footer of the open LV: net total under the project's rule, and
  * each kind's share — „davon …" and „nicht in der Summe: …". With `title`,
  * the title's subtotal.
  */

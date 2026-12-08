@@ -1,11 +1,11 @@
 /**
- * Die Sitzung eines schlanken Layouts (0055): was ein Layout um den Motor herum
+ * Die Sitzung eines schlanken Layouts: was ein Layout um den Motor herum
  * braucht, das nur aus Gestaltung, CSS, Navigationsbild und Tabellenraster besteht — Beispiel
  * laden, Projekt anlegen, öffnen und speichern, einen Workflow öffnen (auch einen noch nicht
  * angelegten), Rückgängig, neu rechnen, Zwischenspeichern und eine abgelegte Datei lesen.
  *
- * Stapel und Reiter haben das meiste je für sich (`lib/projekt.ts`, `lib/engine.ts`); Tabelle und
- * Klassisch nehmen es von hier. Speichern (`saveProject`) und Öffnen gehen für alle hier bzw. in
+ * Stapel und Reiter haben das meiste je für sich (`lib/projekt.ts`, `lib/engine.ts`); ein schlankes
+ * Layout nimmt es von hier. Speichern (`saveProject`) und Öffnen gehen für alle hier bzw. in
  * app-state durch einen Weg. Keine Wörter: was der Motor ablehnt, kommt als sein Satz zurück,
  * alles andere sagt das Layout.
  */
@@ -32,7 +32,7 @@ import { hasBlock } from '@lv-studio/workflow';
 import { useEffect } from 'react';
 import { importFile, quiet, useLists } from './motor.js';
 import type { SharedTexts } from './texts.js';
-import { showLvGrid } from './workflow-tabs.js';
+import { showLvGrid } from './dock/workflow-tabs.js';
 
 const st = () => useStore.getState();
 const sp = () => useStack.getState();
@@ -94,7 +94,7 @@ export async function loadDemo(occasion: string): Promise<void> {
 export async function loadExampleFiles(id: ExampleId, files: Record<string, string>): Promise<ExampleReport> {
   useLists.reset();
   const report = await loadExample(id, exampleFilesFromBase64(files));
-  // Modulergebnisse werden nicht gespeichert (0029): die offene Spur einmal rechnen.
+  // Modulergebnisse werden nicht gespeichert: die offene Spur einmal rechnen.
   if (st().project && st().workflow.blocks.length > 0) await st().generateLv();
   useStore.setState({ toasts: [], dirty: false });
   return report;
@@ -123,11 +123,13 @@ export async function openWorkflow(id: string, occasion: string): Promise<string
   if (sp().activeTrack === id) return null;
   await passOnLv(occasion);
   if (!sp().openTrack(id)) return sp().message ?? id;
-  // Modulergebnisse werden neu gerechnet, nie gespeichert (0029); ein nicht aktuelles LV bleibt, wie es ist.
+  // Modulergebnisse werden neu gerechnet, nie gespeichert; ein nicht aktuelles LV bleibt, wie es ist.
+  // The run is no edit; unsaved work carried over from the Spur just left stays unsaved.
   if (st().workflow.blocks.length > 0) {
+    const unsaved = st().dirty;
     await runOnOpen();
     quiet();
-    useStore.setState({ dirty: false });
+    useStore.setState(unsaved ? { dirty: true, saved: false } : { dirty: false });
   }
   useStore.setState({ toasts: [] });
   return null;
@@ -219,8 +221,9 @@ export function repeat(): LvResult | null {
 
 /**
  * Was jede Sitzung nebenher tut: der Fahrplan der offenen Spur folgt dem Motor, ungesicherte
- * Änderungen gehen nach zwei Sekunden in den Zwischenspeicher (Wiederherstellen), und eine auf das
- * Fenster gezogene Datei wird gelesen wie über „Datei lesen“.
+ * Änderungen gehen nach zwei Sekunden in den Zwischenspeicher (Wiederherstellen), mit ungesicherten
+ * Änderungen fragt der Browser vor dem Neuladen oder Schließen, und eine auf das Fenster gezogene
+ * Datei wird gelesen wie über „Datei lesen“.
  */
 export function useSession(): void {
   useEffect(() => followSteps(), []);
@@ -236,6 +239,16 @@ export function useSession(): void {
       stop();
       if (t) clearTimeout(t);
     };
+  }, []);
+  useEffect(() => {
+    // Unsaved work: the browser asks before the tab reloads or closes (it words the question itself).
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!useStore.getState().dirty) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
   }, []);
   useEffect(() => {
     const withFile = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');

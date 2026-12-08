@@ -3,9 +3,9 @@ import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { emptyPriceDatabase, priceDatabaseText } from '@lv-studio/preisdatenbank';
-import { connect, runWorkflow, type Workflow } from '@lv-studio/workflow';
+import { connect, connectionProblem, runWorkflow, type Workflow } from '@lv-studio/workflow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OUTPUT_BLOCKS, type OutputPrepared, outputFromRun } from './output.js';
+import { OUTPUT_BLOCKS, type OutputPrepared, outputFromRun, outputsFromRun } from './output.js';
 import {
   type FiledFile,
   type BlockFile,
@@ -78,16 +78,17 @@ const prepared = (report: Awaited<ReturnType<typeof runWorkflow>>, id: string) =
   outputFromRun(report.outputs.get(id)?.list, id) as OutputPrepared;
 
 describe('Ausgabe-Bausteine: every one runs through runWorkflow and writes nothing', () => {
-  it('an LV read by „LV lesen“ reaches GAEB, PDF, Tabelle and Austausch; each prepares, none writes', async () => {
-    const outputs = ['tabelle-gaeb', 'pdf-schreiben', 'weitere-formate', 'austausch-schreiben'];
+  it('an LV read by „LV lesen“ reaches „LV ausgeben“: one preparation per ticked format, none writes', async () => {
+    // KA2.4: the formats of GAEB, PDF, Tabelle and Austausch schreiben, ticked at one block.
+    const formats = ['x83', 'bieter', 'excel-lv', 'csv', 'lvstudio-lv/1'];
     const w = wf(
-      [['lesen', 'gaeb-tabelle'], ...outputs.map((a) => [a, a] as [string, string])],
-      outputs.map((a) => ['lesen', a]),
+      [
+        ['lesen', 'gaeb-tabelle'],
+        ['a', 'lv-ausgeben', { formats }],
+      ],
+      [['lesen', 'a']],
     );
-    for (const a of outputs)
-      expect(
-        w.connections.some((c) => c.from === 'lesen' && c.to === a && c.fromPort === 'lv'),
-      ).toBe(true);
+    expect(w.connections).toEqual([{ from: 'lesen', to: 'a', fromPort: 'lv', toPort: 'lv' }]);
     const filed: FiledFile[] = [];
     loaded.length = 0;
     const report = await runWorkflow(
@@ -95,10 +96,11 @@ describe('Ausgabe-Bausteine: every one runs through runWorkflow and writes nothi
       buildRunners(context({ lesen: [{ name: 'LV.X83', inhalt: X83 }] }, filed)),
     );
     expect(report.skipped).toEqual([]);
-    for (const a of outputs) {
-      expect(report.ran).toContain(a);
-      const p = prepared(report, a);
-      expect(p.outputBlock).toBe(a);
+    expect(report.ran).toContain('a');
+    const all = outputsFromRun(report.outputs.get('a')?.list, 'a');
+    expect(all.map((p) => p.format)).toEqual(formats);
+    for (const p of all) {
+      expect(p.outputBlock).toBe('lv-ausgeben');
       expect(p.lv?.positions.length).toBeGreaterThan(0);
       expect(p.lv?.readFrom).toBe('LV.X83');
       expect(p.lock).toBeNull();
@@ -109,11 +111,28 @@ describe('Ausgabe-Bausteine: every one runs through runWorkflow and writes nothi
     expect(loaded).toEqual([]);
   });
 
+  it('„LV ausgeben“ takes an LV only: a Liste does not connect; nothing ticked is said', async () => {
+    const w = wf([
+      ['l', 'liste'],
+      ['a', 'lv-ausgeben', { formats: [] }],
+    ]);
+    expect(connectionProblem(w, 'l', 'a')).not.toBeNull();
+    expect(connect(w, 'l', 'a').connections).toEqual([]);
+    const report = await runWorkflow(
+      wf([
+        ['lesen', 'gaeb-tabelle'],
+        ['a', 'lv-ausgeben', { formats: [] }],
+      ], [['lesen', 'a']]),
+      buildRunners(context({ lesen: [{ name: 'LV.X83', inhalt: X83 }] })),
+    );
+    expect(report.skipped.find((x) => x.id === 'a')?.reason).toContain('Kein Format angehakt');
+  });
+
   it('a planned format is said, never written; an unknown one too', async () => {
     const w = wf(
       [
         ['lesen', 'gaeb-tabelle'],
-        ['g', 'tabelle-gaeb', { format: 'x84' }],
+        ['g', 'lv-ausgeben', { formats: ['x84', 'x99'] }],
         ['b', 'bericht-schreiben', { format: 'bcf' }],
         ['q', 'lv-qualitaet'],
       ],
@@ -127,7 +146,9 @@ describe('Ausgabe-Bausteine: every one runs through runWorkflow and writes nothi
       w,
       buildRunners(context({ lesen: [{ name: 'LV.X83', inhalt: X83 }] })),
     );
-    expect(prepared(report, 'g').lock).toContain('X84 schreibt der Bieter');
+    const [x84, x99] = outputsFromRun(report.outputs.get('g')?.list, 'g');
+    expect(x84?.lock).toContain('X84 schreibt der Bieter');
+    expect(x99?.lock).toContain('Format „x99“ gibt es hier nicht');
     expect(prepared(report, 'b').lock).toContain('BIM-Prüfung');
   });
 
@@ -166,12 +187,13 @@ describe('Ausgabe-Bausteine: every one runs through runWorkflow and writes nothi
     expect(p.findings?.zeilen.every((z) => z.pruefung === 'Qualitätsprüfung (LV)')).toBe(true);
   });
 
-  it('every Ausgabe-Baustein of 4e is in the catalogue as an Ausgabe', async () => {
-    const { classificationOf, blockById } = await import('@lv-studio/workflow');
+  it('every Ausgabe-Baustein is in the catalogue as an Ausgabe', async () => {
+    const { classificationOf, blockById, isBuilt } = await import('@lv-studio/workflow');
     for (const id of OUTPUT_BLOCKS) {
       expect(classificationOf(id)?.role, id).toBe('ausgabe');
       expect(blockById(id)?.outputs, id).toEqual([]);
-      expect(blockById(id)?.available, id).toBe(true);
+      const def = blockById(id);
+      expect(def && isBuilt(def), id).toBe(true);
     }
   });
 });
@@ -252,7 +274,7 @@ describe('Eingabe-Bausteine: each through runWorkflow, with the reader the app h
     const w = wf(
       [
         ['m', 'modell-lesen'],
-        ['t', 'ifc-tabelle'],
+        ['t', 'modell-liste'],
       ],
       [['m', 't']],
     );
@@ -266,6 +288,8 @@ describe('Eingabe-Bausteine: each through runWorkflow, with the reader the app h
     expect(readPayload.datei).toBe('Sonnenhof.ifc');
     expect(readPayload.objekte).toBeGreaterThan(0);
     expect(report.outputs.get('m')?.model?.length).toBe(1);
+    // „Modell → Liste“ reads the wired model, not a loaded one (there is none here).
+    expect(report.ran).toContain('t');
   });
 
   it('„Termine lesen“ reads a Bauablauf plan and hands it to the Vergabeterminplan on the termine wire', async () => {
@@ -340,26 +364,21 @@ describe('„Schreiben“: only on a click, with the Export-Station’s exporter
   }
 
   it('a run writes nothing; GAEB, PDF and CSV give the station’s bytes', async () => {
-    await withOutputs([
-      ['g', 'tabelle-gaeb', { format: 'x83' }],
-      ['p', 'pdf-schreiben', { format: 'bepreist' }],
-      ['t', 'weitere-formate', { format: 'csv' }],
-    ]);
+    await withOutputs([['a', 'lv-ausgeben', { formats: ['x83', 'bepreist', 'csv'] }]]);
     const before = s().project?.outputs.length ?? 0;
     // The run prepared all three and wrote none.
     expect(loaded).toEqual([]);
     expect(s().project?.outputs.length).toBe(before);
-    for (const id of ['g', 'p', 't'])
-      expect(outputFromRun(s().runReport?.outputs.get(id)?.list, id)).not.toBeNull();
+    expect(outputsFromRun(s().runReport?.outputs.get('a')?.list, 'a')).toHaveLength(3);
 
     const pairs: [string, Parameters<ReturnType<typeof s>['setExport']>[0]][] = [
-      ['g', { format: 'x83' }],
-      ['p', { format: 'pdf', pdfPrices: true }],
-      ['t', { format: 'csv' }],
+      ['x83', { format: 'x83' }],
+      ['bepreist', { format: 'pdf', pdfPrices: true }],
+      ['csv', { format: 'csv' }],
     ];
-    for (const [id, patch] of pairs) {
+    for (const [format, patch] of pairs) {
       loaded.length = 0;
-      const r = await s().outputWrite(id);
+      const r = await s().outputWrite('a', { format });
       expect(r.ok, JSON.stringify(r)).toBe(true);
       const block = loaded.splice(0);
       const fromStation = await station(patch);
@@ -370,22 +389,20 @@ describe('„Schreiben“: only on a click, with the Export-Station’s exporter
     }
     // Each click is one output with its checksum and one log line.
     expect(s().project?.outputs.length).toBe(before + 6);
-    expect(s().project?.log.some((e) => e.text.includes('Baustein „GAEB schreiben“'))).toBe(true);
+    expect(s().project?.log.some((e) => e.text.includes('Baustein „LV ausgeben“'))).toBe(true);
   });
 
   it('Excel with the page’s exporter, lvstudio-lv/1 with the command line’s; a planned format refuses', async () => {
-    await withOutputs([
-      ['x', 'weitere-formate', { format: 'excel-lv' }],
-      ['a', 'austausch-schreiben', {}],
-      ['g', 'tabelle-gaeb', { format: 'da11' }],
-    ]);
+    await withOutputs([['a', 'lv-ausgeben', { formats: ['excel-lv', 'lvstudio-lv/1', 'da11'] }]]);
     expect(loaded).toEqual([]);
-    const x = await s().outputWrite('x');
+    // Without a format the first ticked one, in the order of the formats: here the planned DA11.
+    expect(await s().outputWrite('a')).toEqual({ ok: false, reason: expect.stringContaining('DA11') });
+    const x = await s().outputWrite('a', { format: 'excel-lv' });
     expect(x.ok).toBe(true);
     const excel = loaded.splice(0);
     expect(excel[0]?.inhalt).toEqual(s().exportExcelLv({ prices: false, longText: true })?.bytes);
 
-    const a = await s().outputWrite('a');
+    const a = await s().outputWrite('a', { format: 'lvstudio-lv/1' });
     expect(a.ok).toBe(true);
     const json = JSON.parse(loaded.splice(0)[0]?.inhalt as string) as {
       format: string;
@@ -394,8 +411,8 @@ describe('„Schreiben“: only on a click, with the Export-Station’s exporter
     expect(json.format).toBe('lvstudio-lv/1');
     expect(json.lvs[0]?.positionen.length).toBeGreaterThan(0);
 
-    const g = await s().outputWrite('g');
-    expect(g).toEqual({ ok: false, reason: expect.stringContaining('DA11') });
+    // A format that is not ticked is not written.
+    expect(await s().outputWrite('a', { format: 'word-lv' })).toEqual({ ok: false, reason: expect.stringContaining('nicht angehakt') });
     expect(loaded).toEqual([]);
   });
 
@@ -405,7 +422,7 @@ describe('„Schreiben“: only on a click, with the Export-Station’s exporter
     useStore.setState({
       workflow: {
         ...w,
-        blocks: [...w.blocks, { id: 'p', definition: 'pdf-schreiben', config: {} }],
+        blocks: [...w.blocks, { id: 'p', definition: 'lv-ausgeben', config: { formats: ['bieter'] } }],
       },
       runReport: null,
     });

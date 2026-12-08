@@ -11,8 +11,8 @@ import { textHash } from './fingerprint.js';
 import { CONTENT_FORMAT, type ContentPosition, type LvContent } from './types.js';
 
 /**
- * The full content of an exchanged LV (decision 0048) — the base of the
- * three-way comparison. Recorded with every dispatch from 0048 on, and with
+ * The full content of an exchanged LV — the base of the
+ * three-way comparison. Recorded with every dispatch, and with
  * every file read as „bearbeitetes LV“ (so the next return is compared with
  * what the AVA had, not with an older dispatch).
  */
@@ -48,7 +48,7 @@ export function lvContent(positions: readonly Position[], titles: readonly Title
 
 /**
  * A file as our reader read it. The kind is `null`: the reader reads none
- * (open question 2 of 21 Oct) — that is the reader's limit, not the file's.
+ * — that is the reader's limit, not the file's.
  * A second item with the same OZ is left out, as everywhere.
  */
 export function contentFromFile(file: AvaFile, titleValue: readonly FileTitle[]): LvContent {

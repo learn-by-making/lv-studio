@@ -154,7 +154,6 @@ describe('proposeConnections', () => {
     const p = proposeConnections(w, 'wf-quantities');
     expect(p.map((x) => `${x.from}>${x.to}:${x.kind}`).sort()).toEqual([
       'wf-planning>wf-quantities:list',
-      'wf-planning>wf-quantities:rooms',
       'wf-quantities>wf-lv-assembly:positions',
     ]);
     expect(p[0]?.reason).toMatch(/gibt .* nimmt /);
@@ -236,7 +235,7 @@ describe('the Ausgabe holds the AVA-Datenaustausch', () => {
     const w = graph('lv-assembly', 'output');
     const out = w.blocks.find((b) => b.id === 'wf-output');
     expect(nodeRevision(out as never)).toBe(2);
-    expect(inside(w).blocks.map((b) => b.definition)).toEqual([INPUT_NODE_ID, 'tabelle-gaeb', 'pdf-schreiben', 'ava-austausch', OUTPUT_NODE_ID]);
+    expect(inside(w).blocks.map((b) => b.definition)).toEqual([INPUT_NODE_ID, 'lv-ausgeben', 'ava-austausch']);
     expect(wires(inside(w))).toContain('eingang-2>ava-austausch:lv');
     // A new project's graph is at its revision: reading changes nothing.
     expect(upgradeWorkflowNodes(w)).toBe(w);

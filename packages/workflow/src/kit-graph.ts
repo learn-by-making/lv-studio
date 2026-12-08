@@ -288,7 +288,6 @@ export function upgradeWorkflowNodes(root: Workflow): Workflow {
  * kind switched on later belongs). `addWorkflowKindWired` makes the ones whose other end is there.
  */
 export const KIND_WIRES: readonly { from: WorkflowKind; to: WorkflowKind; kind: PortKind }[] = [
-  { from: 'planning', to: 'quantities', kind: 'rooms' },
   { from: 'planning', to: 'quantities', kind: 'list' },
   { from: 'reference-lvs', to: 'positions', kind: 'positions' },
   { from: 'templates', to: 'positions', kind: 'positions' },

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Where an AI proposal came from (decisions 0013, 0038).
+ * Where an AI proposal came from.
  *
- * The four paths of decision 0038 plus Langdock (later). A path is part of
+ * The four AI paths plus Langdock (later). A path is part of
  * the claim a proposal makes: „KI winzig" computed in the page and nothing
  * left the machine; „Claude über MCP" means Claude read from the project. The
  * planner must be able to tell which, wherever the proposal turns up.

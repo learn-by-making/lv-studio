@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 /**
  * The Beta's cut in the frame: the plus offers no Vergabe and no Abrechnung and
- * nothing from the palette; a project that has them opens them as before; the pages not in the Beta
- * are not opened and the status line says so; „Beta“ with the version stands in the top bar.
+ * nothing from the palette; a project that has them still opens them; the pages not in the Beta
+ * are not opened and the status line says so; „Beta“ with the version stands at the right of the status line.
  */
 import { useStack } from '@lv-studio/app-state';
-import { closeProject, createTrade, LV_STUDIO_VERSION, navigate } from '@lv-studio/gemeinsam';
+import { closeProject, createTrade } from '@lv-studio/gemeinsam/app';
+import { LV_STUDIO_VERSION } from '@lv-studio/gemeinsam/controls';
+import { navigate } from '@lv-studio/gemeinsam/dock';
 import { betaCutOn, setBetaCut } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -48,6 +50,8 @@ it('the plus offers no Vergabe, no Abrechnung and nothing from the palette, and 
   act(() => void fireEvent.click(plus()));
   expect(document.querySelectorAll('[data-frame-add-workflow-item]')).toHaveLength(0);
   expect(document.querySelector('[data-frame-add-workflow-none]')?.textContent).toBe('Eigene Workflows und weitere Workflow-Vorlagen kommen nach der Beta.');
+  // A fact, not a button that waits.
+  expect(document.querySelector('[data-frame-add-workflow-none]')?.tagName).toBe('P');
   expect(document.querySelector('[data-frame-add-workflow-palette-group]')).toBeNull();
   expect(document.querySelector('[data-frame-add-workflow-file]')).toBeNull();
   expect(document.querySelector('[data-frame-add-workflow-line]')).toBeNull();
@@ -100,19 +104,47 @@ it('a page not in the Beta is not opened, the status line says so; a page in it 
   expect(useFrame.getState().page).toBe('ueber');
 });
 
-it('the start page offers exactly one example, Bürohaus Lindenhof, and no „Beispiel Lindenhof“ button', async () => {
+it('the start page offers exactly one example, Kita Lerchenbühl (KA3), as „Beispiel laden“ beside new and open, and no „Beispiel Lindenhof“ button', async () => {
   render(<FrameLayout search="" />);
   await waitFor(() => expect(document.querySelector('[data-frame-empty]')).toBeTruthy(), T_OUT);
-  const examples = [...document.querySelectorAll('[data-frame-empty] .fr-beispiele li button')].map((b) => b.textContent);
-  expect(examples).toEqual(['Bürohaus Lindenhof']);
   const buttons = [...document.querySelectorAll('[data-frame-empty] button')].map((b) => b.textContent);
   expect(buttons).not.toContain('Beispiel Lindenhof');
-  expect(buttons).toEqual(['Neues Projekt', 'Projekt öffnen …', 'Bürohaus Lindenhof']);
+  expect(buttons).toEqual(['Neues Projekt', 'Projekt öffnen …', 'Beispiel laden']);
+  // One example: no list to choose from, the button names it in its tooltip.
+  expect(document.querySelector('[data-frame-empty] .fr-beispiele')).toBeNull();
+  const load = document.querySelector('[data-frame-empty] [data-frame-example-load]') as HTMLElement;
+  expect(load.getAttribute('title')).toMatch(/^Kita Lerchenbühl: /);
+  expect(load.hasAttribute('aria-expanded')).toBe(false);
 });
 
-it('„Beta“ with the version stands in the top bar, as a word', async () => {
+it('„Beispiel laden“ loads Kita Lerchenbühl through the example path', async () => {
+  render(<FrameLayout search="" />);
+  await waitFor(() => expect(document.querySelector('[data-frame-example-load]')).toBeTruthy(), T_OUT);
+  act(() => void fireEvent.click(document.querySelector('[data-frame-example-load]') as HTMLElement));
+  await waitFor(() => expect(useStack.getState().activeTrack).toContain('lv-erstellung'), T_OUT);
+  expect(useStack.getState().stack?.name).toBe('Kita Lerchenbühl');
+  await waitFor(() => expect(document.querySelector('[data-frame-empty]')).toBeNull(), T_OUT);
+});
+
+it('with the cut off and several examples bundled, „Beispiel laden“ opens their list', async () => {
+  setBetaCut(false);
+  render(<FrameLayout search="" />);
+  await waitFor(() => expect(document.querySelector('[data-frame-example-load]')).toBeTruthy(), T_OUT);
+  const load = document.querySelector('[data-frame-example-load]') as HTMLElement;
+  if (!load.hasAttribute('aria-expanded')) return; // this checkout bundles only one example
+  expect(load.getAttribute('aria-expanded')).toBe('false');
+  expect(document.querySelector('[data-frame-empty] .fr-beispiele')).toBeNull();
+  act(() => void fireEvent.click(load));
+  expect(load.getAttribute('aria-expanded')).toBe('true');
+  const names = [...document.querySelectorAll('[data-frame-empty] .fr-beispiele li button')].map((b) => b.textContent);
+  expect(names).toContain('Kita Lerchenbühl');
+  expect(names).toContain('Bürohaus Lindenhof');
+  expect(names.length).toBeGreaterThan(1);
+});
+
+it('„Beta“ with the version stands at the right of the status line, as a word', async () => {
   await demo();
-  const mark = document.querySelector('[data-frame-beta]');
+  const mark = document.querySelector('[data-status-line] [data-status-part="ende"] [data-frame-beta]');
   expect(mark?.textContent).toBe(`Beta ${LV_STUDIO_VERSION}`);
   expect(mark?.getAttribute('title')).toBe(T.beta.markTip);
 });

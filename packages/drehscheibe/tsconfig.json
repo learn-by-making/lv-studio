@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "noEmit": false },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../core" },
+    { "path": "../datei" },
+    { "path": "../gaeb" },
+    { "path": "../leselv" },
+    { "path": "../lv-model" },
+    { "path": "../pdf" },
+    { "path": "../plaene" },
+    { "path": "../qualitaet" },
+    { "path": "../rueckimport" },
+    { "path": "../wandler" },
+    { "path": "../../modules/flaechen" }
+  ]
+}

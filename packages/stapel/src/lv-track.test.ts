@@ -1,7 +1,7 @@
 import { allBlocks, mainLvBlock, wireProblem, type Workflow, WORKFLOW_KINDS } from '@lv-studio/workflow';
 import { describe, expect, it } from 'vitest';
 import { isLvKind, isLvTrack, lvTrackFor, lvTrackOf, lvTracks, workflowNodesOf } from './lv-track.js';
-import { isOldLvKind, LV_CREATION_PHASE, OLD_LV_KINDS, OLD_LV_PHASES, PHASES, PROCESS_PHASE_OF, phaseOf } from './phases.js';
+import { isOldLvKind, LV_CREATION_PHASE, OLD_LV_KINDS, OLD_LV_PHASES, PHASES, PROCESS_PHASE_OF, phaseIdOfTrack, phaseOf } from './phases.js';
 import { createStack } from './stack.js';
 import { LV_CREATION_INFLOWS, LV_CREATION_WIRES, lvCreationWorkflow } from './templates.js';
 import type { ProjectStack, Track } from './types.js';
@@ -39,11 +39,13 @@ describe('lv-track', () => {
     expect(lvTrackFor(stack, 'bodenbelag', 'mengen')).toEqual({ track: merged, node: 'wf-quantities' });
     expect(lvTrackFor(stack, 'bodenbelag', 'leselv')).toEqual({ track: merged, node: null });
     expect(lvTrackFor(stack, 'bodenbelag', 'lv-erstellung')).toEqual({ track: merged, node: null });
-    // A Texte workflow the planner put into the Vergabe is no node of the LV track; without an LV track it answers itself.
+    // A Texte workflow of its own (an older file kept it beside the LV track) is no node of the LV
+    // track; without an LV track it answers itself. Its phase is the Ausschreibung, whatever it stored.
     const own: Track = { ...merged, id: 'fliesen/texte', trade: 'fliesen', phase: 'texte', phaseId: 'vergabe' };
     const s: ProjectStack = { ...stack, tracks: [...stack.tracks, own] };
     expect(lvTrackFor(s, 'fliesen', 'texte')).toEqual({ track: own, node: null });
     expect(isLvTrack(own)).toBe(false);
+    expect(phaseIdOfTrack(own)).toBe('lv-erstellung');
     expect(lvTrackFor(stack, 'fliesen', 'texte')).toBeUndefined();
   });
 });

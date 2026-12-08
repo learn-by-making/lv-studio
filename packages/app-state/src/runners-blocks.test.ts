@@ -4,7 +4,7 @@ import { defaultCheckRules } from '@lv-studio/check';
 import { positionFromProposal } from '@lv-studio/core';
 import type { Position } from '@lv-studio/lv-model';
 import { ALL_PHASES } from '@lv-studio/stapel';
-import { BLOCK_PHASES, BLOCKS, runWorkflow, type Workflow } from '@lv-studio/workflow';
+import { BLOCK_PHASES, BLOCKS, isBuilt, runWorkflow, type Workflow } from '@lv-studio/workflow';
 import { describe, expect, it } from 'vitest';
 import {
   type FiledFile,
@@ -23,6 +23,7 @@ import {
   countText,
 } from './runners.js';
 import { pricedLvOut } from './price-fill.js';
+import { listeTable } from './liste-read.js';
 
 const example = (path: string) => new URL(`../../../beispiele/${path}`, import.meta.url);
 const SONNENHOF = readFileSync(example('Modell_Sonnenhof_Ausschnitt.ifc'), 'utf8');
@@ -48,11 +49,11 @@ describe('runners for the 0024 blocks', () => {
     const runners = buildRunners(context({}));
     const missing = BLOCKS.filter(
       (block) =>
-        block.available &&
+        isBuilt(block) &&
         !runners[block.id] &&
         // Catalogues held as office property, not wired into a chain.
         !['aufmassvorlage', 'bauteilvorgaben', 'eigene-regeln'].includes(block.id) &&
-        // The Ausgang only carries; `runWorkflow` collects what reaches it (0058 4c).
+        // The Ausgang only carries; `runWorkflow` collects what reaches it.
         block.id !== 'ausgang',
     ).map((block) => block.id);
     expect(missing).toEqual([]);
@@ -121,7 +122,8 @@ describe('runners for the 0024 blocks', () => {
     expect(comparison?.bericht.ergebnisse.length).toBeGreaterThan(0);
   });
 
-  it('the ITO puts the same element list on the wire that elementTable builds', async () => {
+  // „Modell → Liste“ (KA2.3) took over the ITO, „IFC → Tabelle“ and the BIM block's two lists.
+  it('Modell → Liste with an evaluation puts the same element list on the wire that elementTable builds (was: the ITO)', async () => {
     const definition = {
       id: 'tueren',
       name: 'Türen',
@@ -129,24 +131,92 @@ describe('runners for the 0024 blocks', () => {
       spalten: ['attr:Name', 'ctx:geschoss'],
     };
     const report = await runWorkflow(
-      one('informationsauswertung', { definition }),
+      one('modell-liste', { rows: 'tueren', definition }),
       buildRunners(context({ ifcModelle: [{ name: 'L.ifc', model: LINDENHOF_1 }] })),
     );
-    const [payload] = (report.outputs.get('informationsauswertung')?.list ?? []) as ListPayload[];
-    expect(payload?.kind).toBe('table');
+    const [payload] = (report.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    expect(payload?.kind).toBe('liste');
+    // The Listenart is the rows the planner chose.
+    expect(payload?.listType).toBe('tueren');
     const expected = elementTable(parseSpf(LINDENHOF_1), 'IFCDOOR', definition.spalten);
-    if (payload?.kind === 'table') expect(payload.table).toEqual(expected.table);
+    if (!payload) throw new Error('no Liste');
+    expect(listeTable(payload)).toEqual(expected.table);
   });
 
-  it('IFC → Tabelle gives the spaces with their origin column', async () => {
+  it('Modell → Liste of Räume gives the spaces with their origin column (was: IFC → Tabelle)', async () => {
     const report = await runWorkflow(
-      one('ifc-tabelle'),
-      buildRunners(context({ ifcModelle: [{ name: 'S.ifc', model: SONNENHOF }] })),
+      one('modell-liste'),
+      buildRunners(context({ bimRooms: [], ifcModelle: [{ name: 'S.ifc', model: SONNENHOF }] })),
     );
-    const [payload] = (report.outputs.get('ifc-tabelle')?.list ?? []) as ListPayload[];
-    if (payload?.kind !== 'table') throw new Error('no table');
-    expect(payload.table.rows).toHaveLength(5);
-    expect(payload.table.header).toContain('Fläche [m²]');
+    const [payload] = (report.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    if (payload?.kind !== 'liste') throw new Error('no Liste');
+    expect(payload.listType).toBe('raeume');
+    expect(payload.read).toBeUndefined();
+    expect(listeTable(payload).rows).toHaveLength(5);
+    expect(listeTable(payload).header).toContain('Fläche [m²]');
+  });
+
+  it('Modell → Liste of Räume hands on the rooms as mapped in the project, read (was: the BIM block)', async () => {
+    const rooms: RunnerContext['bimRooms'] = [
+      {
+        id: '0.01',
+        number: '0.01',
+        name: 'Flur',
+        storey: 'EG',
+        floorArea: 12.5,
+        perimeter: 16,
+        height: 2.75,
+        finishFloor: 'Linoleum',
+        finishWall: 'Anstrich',
+        finishCeiling: 'Anstrich',
+        finishSkirting: '',
+        openingsRaw: '',
+        openings: [],
+        usage: '',
+        note: '',
+      },
+    ];
+    const report = await runWorkflow(
+      one('modell-liste', { rows: 'raeume' }),
+      buildRunners(context({ bimRooms: rooms, ifcModelle: [{ name: 'S.ifc', model: SONNENHOF }] })),
+    );
+    const [payload] = (report.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    expect(payload?.listType).toBe('raeume');
+    expect(payload?.read?.rooms).toBe(rooms);
+    expect(payload?.note).toContain('1 Räume');
+  });
+
+  it('Modell → Liste of Türen or Bauteile hands on the element list picked in the project (was: the BIM block)', async () => {
+    const built = elementTable(parseSpf(LINDENHOF_1), 'IFCDOOR', ['attr:Name']);
+    const bimTable = { table: built.table, note: 'L.ifc · Tür', type: 'IFCDOOR' };
+    const run = (rows: string, picked: RunnerContext['bimTable']) =>
+      runWorkflow(
+        one('modell-liste', { rows }),
+        buildRunners(context({ bimRooms: [], bimTable: picked, ifcModelle: [{ name: 'L.ifc', model: LINDENHOF_1 }] })),
+      );
+    const doors = await run('tueren', bimTable);
+    const [list] = (doors.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    if (!list) throw new Error('no Liste');
+    expect(list.listType).toBe('tueren');
+    expect(list.note).toBe('L.ifc · Tür');
+    expect(listeTable(list)).toEqual(built.table);
+    const parts = await run('bauteile', bimTable);
+    expect(((parts.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0]?.listType).toBe('bauteile');
+    // Picked walls are no doors: Türen read IfcDoor from the model instead.
+    const walls = await run('tueren', { ...bimTable, type: 'IFCWALL' });
+    expect(listeTable(((walls.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0] as ListPayload).header).not.toEqual(built.table.header);
+  });
+
+  it('Modell → Liste of Bauteile reads the IFC class named, and asks for one where none is', async () => {
+    const context_ = context({ bimRooms: [], bimTable: null, ifcModelle: [{ name: 'L.ifc', model: LINDENHOF_1 }] });
+    const none = await runWorkflow(one('modell-liste', { rows: 'bauteile' }), buildRunners(context_));
+    expect(none.skipped[0]?.reason).toContain('Keine IFC-Klasse gewählt');
+    const doors = await runWorkflow(one('modell-liste', { rows: 'bauteile', klasse: 'IfcDoor' }), buildRunners(context_));
+    const [list] = (doors.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    expect(list?.listType).toBe('bauteile');
+    expect(listeTable(list as ListPayload).rows.length).toBeGreaterThan(0);
+    const missing = await runWorkflow(one('modell-liste', { rows: 'bauteile', klasse: 'IfcRamp' }), buildRunners(context_));
+    expect(missing.skipped[0]?.reason).toContain('kommt im Modell nicht vor');
   });
 
   it('GAEB → LV (0058 Nr. 3): the file read as an LV on the wire, tagged, never the project’s LV', async () => {
@@ -183,6 +253,8 @@ describe('runners for the 0024 blocks', () => {
   });
 
   it('Wandler → Tabelle → GAEB: the file goes to the app, never nowhere', async () => {
+    // KA2.4: the table → GAEB step is the Wandler's (`von: 'tabelle'`), no longer „GAEB schreiben“.
+    // KA2.8: the block is retired (the Wandler is a Werkzeug in the right rail); a stored chain still runs it.
     const xml = readFileSync(example('feuerwache-nordtor/01_LV_Trockenbau_Nordtor.X83'));
     const filed: FiledFile[] = [];
     const workflow: Workflow = {
@@ -190,15 +262,15 @@ describe('runners for the 0024 blocks', () => {
       name: 't',
       blocks: [
         { id: 'quelle', definition: 'wandler', config: { nach: 'tabelle' } },
-        { id: 'tabelle-gaeb', definition: 'tabelle-gaeb', config: {} },
+        { id: 'zu-gaeb', definition: 'wandler', config: { von: 'tabelle', nach: 'gaeb' } },
       ],
-      connections: [{ from: 'quelle', to: 'tabelle-gaeb', fromPort: 'list', toPort: 'list' }],
+      connections: [{ from: 'quelle', to: 'zu-gaeb', fromPort: 'list', toPort: 'list' }],
     };
     const runners = buildRunners(
       context({
         files: (id) => (id === 'quelle' ? { name: 'Maler.X83', inhalt: xml } : undefined),
         ablegen: (id, file) => {
-          if (id === 'tabelle-gaeb') filed.push(file);
+          if (id === 'zu-gaeb') filed.push(file);
         },
         now: () => '2026-10-22T10:00:00.000Z',
       }),
@@ -215,22 +287,26 @@ describe('runners for the 0024 blocks', () => {
     expect(withoutSink.skipped.at(-1)?.reason).toBe('Keine Ablage für die erzeugte Datei vorhanden.');
   });
 
-  it('Excel → Tabelle reads the sheet from bytes and refuses text', async () => {
+  it('Liste reads the sheet from bytes and refuses a file that is no table', async () => {
     const bytes = new Uint8Array(
       readFileSync(example('lindenhof/02_Fensterliste_Lindenhof.xlsx')),
     );
     const report = await runWorkflow(
-      one('excel-tabelle'),
+      one('liste'),
       buildRunners(context({ files: () => ({ name: 'F.xlsx', inhalt: bytes }) })),
     );
-    expect(report.ran).toEqual(['excel-tabelle']);
+    expect(report.ran).toEqual(['liste']);
+    const [payload] = (report.outputs.get('liste')?.list ?? []) as ListPayload[];
+    expect(payload?.kind).toBe('liste');
+    expect(payload?.listType).toBe('andere');
+    expect(payload?.zeilen.length).toBeGreaterThan(0);
     const refused = await runWorkflow(
-      one('excel-tabelle'),
-      buildRunners(context({ files: () => ({ name: 'F.xlsx', inhalt: 'x' }) })),
+      one('liste'),
+      buildRunners(context({ files: () => ({ name: 'F.pdf', inhalt: new Uint8Array([37, 80, 68, 70]) }) })),
     );
-    expect(refused.skipped[0]?.reason).toContain('als Bytes');
-    const empty = await runWorkflow(one('excel-tabelle'), buildRunners(context({})));
-    expect(empty.skipped[0]?.reason).toBe('Keine Datei im Baustein geladen.');
+    expect(refused.skipped[0]?.reason).toBe('„F.pdf“ ist keine Tabelle: „Liste“ liest xlsx und CSV.');
+    const empty = await runWorkflow(one('liste'), buildRunners(context({})));
+    expect(empty.skipped[0]?.reason).toBe('Keine Tabelle am Eingang (Liste der Art andere): an IN eine xlsx- oder CSV-Datei laden.');
   });
 
   it('a planned block does not run', async () => {
@@ -258,6 +334,7 @@ describe('helpers', () => {
   });
 });
 
+// KA2.8: retired, not offered; a project that has the block keeps running it exactly as before.
 describe('Wandler block (0042)', () => {
   const x83 = readFileSync(example('feuerwache-nordtor/01_LV_Trockenbau_Nordtor.X83'));
 
@@ -277,11 +354,9 @@ describe('Wandler block (0042)', () => {
     expect(filed[0]?.name).toMatch(/\.pdf$/);
     expect(filed[0]?.mime).toBe('application/pdf');
     expect(filed[0]?.bericht.some((z) => z.startsWith('GAEB → Tabelle · '))).toBe(true);
-    const list = report.outputs.get('wandler')?.list?.[0] as Extract<
-      ListPayload,
-      { kind: 'table' }
-    >;
-    expect(list.table.rows).toHaveLength(15);
+    const list = report.outputs.get('wandler')?.list?.[0] as ListPayload;
+    expect(list.kind).toBe('liste');
+    expect(listeTable(list).rows).toHaveLength(15);
   });
 
   it('a refused pair is the block’s reason; the table on the wire goes to the writer', async () => {

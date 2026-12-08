@@ -34,6 +34,7 @@
     "@lv-studio/stapel": "*",
     "@lv-studio/bim-pruefung": "*",
     "@lv-studio/wandler": "*",
+    "@lv-studio/drehscheibe": "*",
     "@lv-studio/rueckimport": "*",
     "@lv-studio/leselv": "*",
     "@lv-studio/produkte": "*",

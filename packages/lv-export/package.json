@@ -16,5 +16,8 @@
     "@lv-studio/stapel": "*",
     "@lv-studio/kosten": "*",
     "@lv-studio/rueckimport": "*"
+  },
+  "devDependencies": {
+    "@lv-studio/gaeb": "*"
   }
 }

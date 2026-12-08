@@ -26,7 +26,7 @@ import type { History, Position } from '@lv-studio/lv-model';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Package E (2026-11-22): the Prüfmarke „Duplikat“ on a copy, gone with its first change
+ * The Prüfmarke „Duplikat“ on a copy, gone with its first change
  * (gbn/22); „Alle entfallenen Positionen entfernen“ in one undo step, each named in the log.
  */
 

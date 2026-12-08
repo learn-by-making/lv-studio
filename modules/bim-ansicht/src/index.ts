@@ -10,7 +10,7 @@
  *   const lit = highlight(scene, finding.globalIds);        // BIM-Prüfung → view
  *   sceneStatistics(scene).sentence;                        // how complete the view is
  *
- * Geometry is read, never approximated (decision 0032): what cannot be drawn
+ * Geometry is read, never approximated: what cannot be drawn
  * exactly is listed with its reason, and at most shown as the file's own
  * IfcBoundingBox, labelled as such.
  */

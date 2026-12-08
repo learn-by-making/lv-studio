@@ -35,8 +35,9 @@ describe('setModul', () => {
     for (const trk of quantities) {
       expect(allBlocks(trk.workflow).some((f) => f.block.definition === 'flaechengewerke')).toBe(false);
       expect(s1.moduleMemory?.[trk.id]?.flaechen?.blocks.length).toBeGreaterThan(0);
-      expect(s1.moduleMemory?.[trk.id]?.flaechen?.path).toEqual(['wf-positions']);
-      expect(s1.moduleMemory?.[trk.id]?.['flaechen@wf-quantities']?.path).toEqual(['wf-quantities']);
+      // KA2.7: „Eigene Regeln“ left the module (and the Positionen node); its one block is in Mengen.
+      expect(s1.moduleMemory?.[trk.id]?.flaechen?.path).toEqual(['wf-quantities']);
+      expect(s1.moduleMemory?.[trk.id]?.['flaechen@wf-positions']).toBeUndefined();
     }
     expect(origin.ok && origin.report?.length).toBe(2);
     expect(s1.log.at(-1)?.what).toBe('Modul Flächengewerke aus (in 2 Workflow(s))');
@@ -98,10 +99,10 @@ describe('quellBloecke and the list Spur', () => {
 
   it('a wired Listen → LV block is not counted twice', () => {
     let wf = defaultWorkflow();
-    wf = addBlock(wf, 'tuerliste').workflow;
-    wf = addBlock(wf, 'list2lv').workflow;
-    wf = connect(wf, 'tuerliste', 'list2lv');
-    expect(sourceBlocks(wf).map((b) => b.id)).toEqual(['raumliste', 'tuerliste']);
+    const added = addBlock(wf, 'liste');
+    wf = addBlock(added.workflow, 'list2lv').workflow;
+    wf = connect(wf, added.instance.id, 'list2lv');
+    expect(sourceBlocks(wf).map((b) => b.id)).toEqual(['liste', added.instance.id]);
   });
 });
 
@@ -211,7 +212,7 @@ describe('reading an lvprojekt/1 written before the ports were named (0058)', ()
   it('gives every wire of every Spur its ports, one per kind both blocks share', () => {
     const s = stack();
     const track = s.tracks[0] as ProjectStack['tracks'][number];
-    const wf = addBlock(defaultWorkflow(), 'bim').workflow;
+    const wf = addBlock(defaultWorkflow(), 'modell-liste').workflow;
     const old = {
       ...s,
       tracks: [
@@ -221,7 +222,7 @@ describe('reading an lvprojekt/1 written before the ports were named (0058)', ()
             ...wf,
             connections: [
               ...wf.connections.map(({ from, to }) => ({ from, to })),
-              { from: 'bim', to: 'flaechengewerke' },
+              { from: 'modell-liste', to: 'flaechengewerke' },
             ],
           },
         },
@@ -229,8 +230,9 @@ describe('reading an lvprojekt/1 written before the ports were named (0058)', ()
       ],
     };
     const parsed = parse(JSON.stringify(old));
-    const wires = (parsed.tracks[0]?.workflow.connections ?? []).filter((c) => c.from === 'bim');
-    expect(wires.map((c) => c.fromPort)).toEqual(['rooms', 'list']);
+    const wires = (parsed.tracks[0]?.workflow.connections ?? []).filter((c) => c.from === 'modell-liste');
+    // The model gives its rooms on the one Datenart Liste since KA2: one wire, not two.
+    expect(wires.map((c) => c.fromPort)).toEqual(['list']);
     expect(parsed.tracks[0]?.workflow.connections.every((c) => c.fromPort === c.toPort)).toBe(true);
   });
 });

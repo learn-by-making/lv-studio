@@ -15,7 +15,7 @@ import {
 } from './workflow.js';
 
 /**
- * Nesting (0058): several blocks become one Workflow node, and a Workflow node opens up
+ * Nesting: several blocks become one Workflow node, and a Workflow node opens up
  * again. Like a subgraph in a node program, the node keeps its inside as a workflow with an Eingang
  * and an Ausgang; every wire that crossed the selection's edge now runs to the node from outside
  * and from the Eingang or to the Ausgang inside.
@@ -310,7 +310,7 @@ export function reportId(path: readonly string[], id: string): string {
   return [...path, id].join('/');
 }
 
-/* ---------- every level: finding a block wherever it sits (0058, D3 rest) ---------- */
+/* ---------- every level: finding a block wherever it sits ---------- */
 
 /** A block and the path of Workflow nodes it sits in (empty: the top level). */
 export interface FoundBlock {
@@ -365,13 +365,13 @@ export function changeBlock(workflow: Workflow, id: string, change: (b: BlockIns
 }
 
 /**
- * Add a connection to a Workflow node from inside (0058, D3 rest): a plug of one more kind on its
- * Eingang (what the node takes from outside) or its Ausgang (what it hands out), 752. `innen` is the
+ * Add a connection to a Workflow node from inside: a plug of one more kind on its
+ * Eingang (what the node takes from outside) or its Ausgang (what it hands out). `innen` is the
  * workflow inside the node; the node's ports outside follow from it (`definitionOf`), so the wires
  * outside are judged by `connectionProblem()` like any other. A free plug takes the kind (the first
  * free one without a name of its own, else the first free one); without one a plug is added, and
  * without an Eingang or Ausgang one is added. `name` names the plug as if by hand (left out: the
- * kind's name, 768).
+ * kind's name).
  * Refused, with the reason, when the kind is there already, or the Ausgang was placed by hand and
  * takes every kind anyway.
  */
