@@ -18,7 +18,8 @@ import { clickNode } from '@lv-studio/gemeinsam/node-check';
 import { blockCategoryOf, CATEGORIES, CATEGORY_GROUPS, categoryGroupOf, classificationOf, instanceLabel, isFamily, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { CREATE_EXPLANATION_KEY, FRAME_START, useFrame } from './design.js';
+import { hintsOn, setHintsOn } from '@lv-studio/gemeinsam/controls';
+import { FRAME_START, useFrame } from './design.js';
 import { FrameLayout } from './layout.js';
 
 const T_OUT = { timeout: 30000 };
@@ -28,7 +29,8 @@ beforeEach(() => {
   showKitSidebar(false);
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
-  useFrame.setState({ ...FRAME_START, createExplanation: true });
+  useFrame.setState({ ...FRAME_START });
+  setHintsOn(true);
 });
 
 afterEach(() => {
@@ -59,9 +61,10 @@ it('„+ Baustein“ opens „Baustein einfügen“ unfiltered: no head and no t
   click(document.querySelector('[data-bk-hinzufuegen]'));
   const dialog = kit.querySelector('[data-erstelldialog]') as HTMLElement;
   expect(dialog.hasAttribute('data-create-flow')).toBe(true);
-  // Named, but no head: no window word, no key hint, no ✕, no tabs; the search is first and has the focus.
+  // Named, but no head: no window word, no key hint, no tabs (its ✕ stands since 14 Dec 2026); the search is first and has the focus.
   expect(dialog.getAttribute('aria-label')).toBe('Baustein einfügen');
-  expect(dialog.querySelector('[data-window-title], [data-create-head], [data-create-close], [role="tablist"], [data-create-tab]')).toBeNull();
+  expect(dialog.querySelector('[data-window-title], [data-create-head], [role="tablist"], [data-create-tab]')).toBeNull();
+  expect(dialog.querySelector('button[data-create-close]')?.getAttribute('aria-label')).toBe('schließen');
   const search = dialog.querySelector('[data-kit-search] input') as HTMLInputElement;
   expect(dialog.firstElementChild?.contains(search)).toBe(true);
   expect(document.activeElement).toBe(search);
@@ -106,7 +109,7 @@ it('„+ Baustein“ opens „Baustein einfügen“ unfiltered: no head and no t
   await waitFor(() => expect(level().blocks.length).toBe(before + 1), T_OUT);
 }, 90000);
 
-it('the explanations at the foot of „Baustein einfügen“ are switched on and off in Einstellungen → Darstellung, on at the start, remembered in this browser; off, a block keeps its reason in its tooltip; Esc closes', async () => {
+it('„Baustein einfügen“ has no sentence at its foot (NF8b); a click on an unfit block says why at it while the switch „Hinweise“ in Einstellungen → Darstellung is on, remembered in this browser; Esc closes', async () => {
   await flatDemo();
   const kit = document.querySelector<HTMLElement>('[data-frame-kit]') as HTMLElement;
   const room = level().blocks.find((b) => b.definition === 'liste');
@@ -116,35 +119,41 @@ it('the explanations at the foot of „Baustein einfügen“ are switched on and
     return kit.querySelector('[data-erstelldialog]') as HTMLElement;
   };
   let dialog = open();
-  // On: the explanation stands at the foot; no triangle to fold it.
-  expect(dialog.querySelector('[data-create-sentence]')).toBeTruthy();
+  // No sentence at the foot and no line on Vorbereitung (NF8b); no triangle to fold anything.
+  expect(dialog.querySelector('[data-create-sentence], [data-vorbereitung-zeile]')).toBeNull();
   expect(dialog.querySelector('[aria-expanded]')).toBeNull();
+  // On: a click on a block that does not fit says why, in a hint at it.
+  const unfitOn = dialog.querySelector('[data-kandidat][data-passt="nein"]:not([data-vorbereitung])') as HTMLElement;
+  click(unfitOn);
+  expect(document.querySelector('[data-hint="baustein-einfuegen.passt-nicht"] [data-hint-text]')?.textContent).toContain('passt hier nicht');
   // The switch in Einstellungen, under Darstellung.
   click(document.querySelector('[data-rail-item="einstellungen"]'));
   await pause();
-  const choice = document.querySelector('[data-frame-settings] [data-settings-choice][aria-label="Erklärungen im Fenster „Baustein einfügen“"]') as HTMLElement;
+  const choice = document.querySelector('[data-frame-settings] [data-settings-choice][aria-label="Hinweise"]') as HTMLElement;
   expect(choice).toBeTruthy();
   const segment = (word: string) => [...choice.querySelectorAll('[data-kit-segment]')].find((b) => b.textContent === word) as HTMLElement;
   expect(segment('an').getAttribute('aria-pressed')).toBe('true');
   click(segment('aus'));
-  expect(localStorage.getItem(CREATE_EXPLANATION_KEY)).toBe('folded');
-  expect(useFrame.getState().createExplanation).toBe(false);
-  // Off: neither the explanation nor the note on Vorbereitung is drawn; the box follows at once.
-  expect(dialog.querySelector('[data-create-sentence], [data-vorbereitung-zeile]')).toBeNull();
-  // An unfit block still says why: in its tooltip and its accessible name.
+  expect(localStorage.getItem('lvs.hinweise')).toBe('aus');
+  expect(hintsOn()).toBe(false);
+  // Off: an unfit block still says why in its tooltip and its accessible name; a click stays silent.
   const unfit = dialog.querySelector('[data-kandidat][data-passt="nein"]:not([data-vorbereitung])') as HTMLElement;
   expect(unfit.getAttribute('title')).toMatch(/nimmt nichts entgegen|liefert|erwartet|gebaut/);
   expect(unfit.getAttribute('aria-label')).toContain('passt hier nicht');
+  click(unfit);
+  expect(document.querySelector('[data-hint]')).toBeNull();
   // „nur passende zeigen“ stays beside the search.
   expect(dialog.querySelector('[data-create-search] [data-create-only-fitting]')).toBeTruthy();
-  // Esc closes; opened again, the explanation stays off until switched on.
+  // Esc closes; opened again, hints stay off until switched on.
   act(() => void fireEvent.keyDown(dialog.querySelector('[data-kit-search] input') as HTMLElement, { key: 'Escape' }));
   expect(kit.querySelector('[data-erstelldialog]')).toBeNull();
   dialog = open();
-  expect(dialog.querySelector('[data-create-sentence]')).toBeNull();
+  click(dialog.querySelector('[data-kandidat][data-passt="nein"]:not([data-vorbereitung])'));
+  expect(document.querySelector('[data-hint]')).toBeNull();
   click(segment('an'));
-  expect(localStorage.getItem(CREATE_EXPLANATION_KEY)).toBe('open');
-  expect(dialog.querySelector('[data-create-sentence]')).toBeTruthy();
+  expect(localStorage.getItem('lvs.hinweise')).toBe('an');
+  click(dialog.querySelector('[data-kandidat][data-passt="nein"]:not([data-vorbereitung])'));
+  expect(document.querySelector('[data-hint="baustein-einfuegen.passt-nicht"]')).toBeTruthy();
 }, 90000);
 
 it('a click on an output opens „An ‚X‘ anhängen“, filtered, with „nur passende zeigen“; choosing places and wires the block', async () => {
@@ -204,13 +213,21 @@ it('no bar „Eigenschaften im Baukasten“ (given up 06.12.2026): a click on a 
   expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties-kind="block"]')).toBeTruthy();
 }, 90000);
 
-it('the Baukasten’s head carries „+ Baustein“ and no cable switch (square wires dropped 07.12.2026): every wire is round, even with „eckig“ left in this browser by an earlier version', async () => {
+it('„Baustein hinzufügen“ (NF2) stands at the top right of the Baukasten’s own area, primary, without a plus; the head of the middle has neither it nor a cable switch (square wires dropped 07.12.2026): every wire is round, even with „eckig“ left in this browser by an earlier version', async () => {
   // The key an earlier version remembered the shape under: ignored now.
   localStorage.setItem('lvs.frame.cable', 'eckig');
   await flatDemo();
   const head = document.querySelector('[data-dock-middle-head]') as HTMLElement;
-  expect(head.querySelector('[data-bk-hinzufuegen]')).toBeTruthy();
+  expect(head.querySelector('[data-bk-hinzufuegen]')).toBeNull();
   expect(head.querySelector('[data-frame-cable], [data-frame-cable-button]')).toBeNull();
+  // The last thing of the level's row, the first row of the Baukasten's own area (NE1.2).
+  const row = document.querySelector('[data-frame-kit] [data-bk-graph] > [data-workflow-ebene]:first-child > [data-level-head]') as HTMLElement;
+  const add = row.lastElementChild as HTMLElement;
+  expect(add.matches('[data-bk-hinzufuegen]')).toBe(true);
+  expect(add.getAttribute('data-kit-button')).toBe('primary');
+  expect(add.textContent).toBe('Baustein hinzufügen');
+  expect(add.getAttribute('title')).toBe('Baustein hinzufügen');
+  expect(document.querySelectorAll('[data-bk-hinzufuegen]')).toHaveLength(1);
   // jsdom measures no position, but every wire is still drawn: a curve (C), never a square run (H, V).
   const wires = [...document.querySelectorAll('[data-frame-kit] [data-bk-ebene] > svg path[d]')].map((p) => p.getAttribute('d') as string);
   expect(wires.length).toBeGreaterThan(0);

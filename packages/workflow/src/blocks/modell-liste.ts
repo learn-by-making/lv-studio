@@ -16,13 +16,13 @@ export const modellListeBlock = defineBlock({
     short: 'Räume, Türen oder Bauteile aus dem IFC-Modell als Liste',
     long: 'Liest aus dem IFC-Modell eine Liste. Der Planer wählt, was die Zeilen sind: Räume (mit Fläche, Höhe, Umfang und Belägen), Türen oder die Bauteile einer IFC-Klasse, auf Wunsch mit gewählten Spalten und einem Gruppierungsvorschlag. Jeder Wert nennt seine Herkunft: Basismenge, Property-Set oder Geometrie. Ein leeres Feld bleibt leer; Elemente ohne Wert im Auswahlfeld werden als unklar gezählt, nicht still aussortiert.',
   },
-  status: 'preparation', // IFC kommt nach der Beta
+  status: 'ready', // NE8.2: eigene Seite nach der Regel
   phase: 'grundlagen',
   inputs: [],
   outputs: ['list'],
-  // The model on the file port: wired from „Modell lesen“, else the block reads the loaded one.
+  // The model on the file port, from IN; without a wire the block reads the model loaded in the project.
   files: { inputs: [{ label: 'IFC', format: 'ifc', kind: 'model' }], outputs: [] },
-  steps: ['Modell', 'Zeilen', 'Spalten', 'Liste'],
+  steps: ['Zeilen', 'Spalten'],
   contains: [
     'Zeilen: Räume, Türen oder Bauteile einer IFC-Klasse',
     'Räume mit Basismengen, Belägen und Öffnungen',

@@ -70,17 +70,34 @@ modified version, including parts taken into other programs.
 Third-party software
 ====================
 
-The application files (lv-studio.html, lv-studio-wandler.html,
-lv-studio-pdf.html) bundle third-party software and fonts under their own
-licences, all compatible with AGPL-3.0. THIRD-PARTY-LICENSES.md lists each
+The application files (lv-studio.html, lv-studio-texterkennung.html,
+wandler.html, pdf-werkzeug.html, pdf-werkzeug-texterkennung.html) bundle third-party
+software and fonts under their own licences, all compatible with AGPL-3.0. THIRD-PARTY-LICENSES.md lists each
 package with its version and licence; in short:
 
 - React, React DOM, scheduler, zustand, zod, fflate, fast-xml-parser and its
   helper packages — MIT License.
+- @cantoo/pdf-lib (a maintained fork of pdf-lib, Andrew Dillon and
+  contributors; writes annotations into a new copy of a PDF) and the packages
+  it uses, culori, node-html-better-parser and html-entities — MIT License;
+  tslib — 0BSD.
 - pdf.js (pdfjs-dist, Mozilla) — Apache License 2.0.
-- The typefaces Inter and Inter Tight, via @fontsource/inter and
-  @fontsource/inter-tight — Copyright 2016 The Inter Project Authors
-  (https://github.com/rsms/inter), SIL Open Font License, Version 1.1.
+- Only in pdf-werkzeug-texterkennung.html („PDF-Werkzeug mit Texterkennung“)
+  and lv-studio-texterkennung.html („LV-Studio mit Texterkennung“):
+  tesseract.js and tesseract.js-core (Project Naptha and contributors) — Apache
+  License 2.0. Compiled into its WebAssembly core: Tesseract OCR (Apache License
+  2.0), Leptonica (BSD-2-Clause), libjpeg of the Independent JPEG Group (IJG
+  License: this software is based in part on the work of the Independent JPEG
+  Group), libpng (PNG Reference Library License), LibTIFF (libtiff License),
+  GIFLIB (MIT), libwebp (BSD-3-Clause), zlib (zlib License) and OpenLibm (MIT,
+  ISC, BSD-2-Clause, FDLIBM). Bundled into its worker script: regenerator-runtime,
+  zlib.js, bmp-js, is-url, buffer (MIT) and ieee754 (BSD-3-Clause). The German
+  language data, @tesseract.js-data/deu (the package declares MIT), comes from
+  the Tesseract project's tessdata_best (Apache License 2.0). The full texts are
+  in THIRD-PARTY-NOTICES.txt.
+- The typeface Inter, via @fontsource/inter — Copyright 2016 The Inter
+  Project Authors (https://github.com/rsms/inter), SIL Open Font License,
+  Version 1.1.
 - The typefaces IBM Plex Sans Condensed and IBM Plex Mono, via
   @fontsource/ibm-plex-sans-condensed and @fontsource/ibm-plex-mono — Copyright
   2017, 2019 IBM Corp. (https://github.com/IBM/plex), SIL Open Font License,

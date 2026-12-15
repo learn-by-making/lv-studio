@@ -10,7 +10,7 @@ export const lvMorphBlock = defineBlock({
   code: 'LVM',
   help: {
     short: 'LV umbauen: Titel, OZ-Maske, Nummerierung; erst als Vorschau',
-    long: 'Legt Titel zusammen, teilt oder benennt sie um und ändert OZ-Maske und Nummerierung. Jede Änderung erscheint zuerst als Vorschau. Übernehmen ist ein einziger Rückgängig-Schritt; feste OZ bleiben stehen.',
+    long: 'Legt Titel zusammen, teilt oder benennt sie um und ändert OZ-Maske und Nummerierung. Jede Änderung erscheint zuerst als Vorschau. Übernehmen ist ein einziger Rückgängig-Schritt.',
   },
   status: 'preparation', // läuft, im Rahmen ohne Oberfläche
   phase: 'vorlagen',

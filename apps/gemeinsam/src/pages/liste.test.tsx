@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { type ListeOnWire, onWire, useStore } from '@lv-studio/app-state';
-import { type ColumnChoice, listeFromRows } from '@lv-studio/wandler';
+import { type ListeOnWire, legendsOf, onWire, useStore } from '@lv-studio/app-state';
+import { type ColumnChoice, listeFromRows, listeWithLegends } from '@lv-studio/wandler';
 import type { RunReport, Workflow } from '@lv-studio/workflow';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +8,7 @@ import { DesignFrame } from '../controls/design.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
 import { ListePage } from './liste.js';
+import { ListeLegendsOut } from './liste-legend.js';
 
 const t = TEXTS.trackPages.liste;
 const before = { workflow: useStore.getState().workflow, runReport: useStore.getState().runReport };
@@ -123,9 +124,130 @@ describe('„Liste“ as a shared page (KA2)', () => {
     cleanup();
     runWith(null);
     page('lst');
-    expect(screen.getByText(t.notRun)).toBeTruthy();
+    // The state in words; what to do is its tooltip (NF8b).
+    expect(screen.getByText(t.notRun).getAttribute('title')).toBe(t.notRunTip);
     cleanup();
     page();
-    expect(screen.getByText(t.noBlock)).toBeTruthy();
+    expect(screen.getByText(t.noBlock).getAttribute('title')).toBe(t.noBlockTip);
+  });
+});
+
+describe('the Legende of a column on the page of „Liste“ (NE13.3)', () => {
+  const L = t.legend;
+  /** An invented list of stair flights: the covering as abbreviations, one the office has no word for, one empty. */
+  const STAIRS = [
+    ['Lauf', 'Belag', 'Stufen [St]'],
+    ['Lauf 1', 'KAU', '10'],
+    ['Lauf 2', 'KAU', '10'],
+    ['Lauf 3', 'lin', '12'],
+    ['Lauf 4', 'XPS', '8'],
+    ['Lauf 5', '', '8'],
+  ];
+  const legend = [
+    { short: 'KAU', word: 'Kautschuk' },
+    { short: 'LIN', word: 'Linoleum' },
+    { short: 'TEP', word: 'Teppich' },
+  ];
+  const stairs = (legends: Record<string, typeof legend> = {}) =>
+    listeWithLegends(onWire(listeFromRows(STAIRS, { name: 'Treppen.csv', listType: 'andere', headerRow: 0 }).liste), legends);
+  const legendRow = (value: string) => document.querySelector(`[data-liste-legende-zeile="${value}"]`)?.closest('tr') as HTMLElement;
+  const library = useStore.getState().library;
+  afterEach(() => useStore.setState({ library }));
+
+  it('shows each abbreviation as it stands with its count and word, the ones without an entry by a word, the empty cells as missing', () => {
+    useStore.setState({ workflow: workflowWith({ listType: 'andere', legenden: { belag: legend } }) });
+    runWith(stairs({ belag: legend }));
+    page('lst');
+    const part = document.querySelector('[data-liste-legende]') as HTMLElement;
+    expect(part.getAttribute('data-liste-legende')).toBe('belag');
+    // Only text columns can have a legend; the one with a legend is chosen.
+    const choice = screen.getByRole('combobox', { name: L.column }) as HTMLSelectElement;
+    expect([...choice.options].map((o) => o.textContent)).toEqual(['Lauf', L.columnOption('Belag', 3)]);
+    expect(choice.value).toBe('belag');
+    expect(legendRow('KAU').textContent).toContain('2');
+    expect((legendRow('KAU').querySelector('input') as HTMLInputElement).value).toBe('Kautschuk');
+    // „lin“ is „LIN“: case does not count.
+    expect((legendRow('lin').querySelector('input') as HTMLInputElement).value).toBe('Linoleum');
+    const state = (v: string) => legendRow(v).querySelector('[data-liste-legende-stand]') as HTMLElement;
+    expect(state('KAU').getAttribute('data-liste-legende-stand')).toBe('eingetragen');
+    expect(state('XPS').getAttribute('data-liste-legende-stand')).toBe('ohne-eintrag');
+    expect(state('XPS').textContent).toBe(L.unknown);
+    expect(document.querySelector('[data-liste-legende-offen]')?.textContent).toBe(L.unknownLine(L.valueCount('XPS', 1)));
+    expect(screen.getByText(L.unused('TEP = Teppich'))).toBeTruthy();
+    expect(screen.getByText(L.emptyCells(1))).toBeTruthy();
+  });
+
+  it('a word typed for a value goes into the block config by column key; the values of the Liste stay', () => {
+    useStore.setState({ workflow: workflowWith({ listType: 'andere', legenden: { belag: legend } }) });
+    const read = stairs({ belag: legend });
+    runWith(read);
+    page('lst');
+    const field = screen.getByRole('textbox', { name: L.wordLabel('XPS') });
+    fireEvent.change(field, { target: { value: 'Polystyrol' } });
+    fireEvent.blur(field);
+    const config = useStore.getState().workflow.blocks.find((b) => b.id === 'lst')?.config ?? {};
+    expect(legendsOf(config).belag?.at(-1)).toEqual({ short: 'XPS', word: 'Polystyrol' });
+    expect(read.zeilen.map((z) => z.belag)).toEqual(['KAU', 'KAU', 'lin', 'XPS', null]);
+  });
+
+  it('takes a legend of the library into the column and offers to save one', () => {
+    useStore.setState({
+      workflow: workflowWith({ listType: 'andere' }),
+      // A Legende kept in the library of the own settings, as `saveLegend` writes it.
+      library: {
+        format: 'lvstudio-bibliothek/3',
+        eintraege: [
+          {
+            id: 'legende:bodenbelaege@1',
+            stamm: 'legende:bodenbelaege',
+            art: 'legende',
+            gewerk: '',
+            titel: 'Bodenbeläge',
+            tags: [],
+            quelle: { datei: 'Legende', datum: '2026-12-10', pruefsumme: '00000000' },
+            fassung: 1,
+            inhalt: { art: 'legende', listenart: 'andere', spalte: 'Belag', zeilen: [{ kurz: 'KAU', wort: 'Kautschuk' }] },
+            produktHinweise: [],
+            produktPruefung: 'nurVerdacht',
+          },
+        ],
+      },
+    });
+    runWith(stairs());
+    page('lst');
+    // Without a legend the first text column is chosen; every value is without an entry.
+    expect((screen.getByRole('combobox', { name: L.column }) as HTMLSelectElement).value).toBe('lauf');
+    fireEvent.change(screen.getByRole('combobox', { name: L.column }), { target: { value: 'belag' } });
+    expect(document.querySelector('[data-liste-legende-offen]')?.getAttribute('data-liste-legende-offen')).toBe('3');
+    const save = document.querySelector('[data-liste-legende-sichern]') as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    const offer = screen.getByRole('combobox', { name: L.libraryLegends }) as HTMLSelectElement;
+    expect([...offer.options].map((o) => o.textContent)).toEqual([L.choose, 'Bodenbeläge']);
+    fireEvent.change(offer, { target: { value: offer.options[1]?.value } });
+    fireEvent.click(document.querySelector('[data-liste-legende-nehmen]') as HTMLElement);
+    const config = useStore.getState().workflow.blocks.find((b) => b.id === 'lst')?.config ?? {};
+    expect(legendsOf(config)).toEqual({ belag: [{ short: 'KAU', word: 'Kautschuk' }] });
+  });
+
+  it('beside what goes out, says the legends of the Liste in words; nothing without one', () => {
+    runWith(stairs({ belag: legend }));
+    render(
+      <DesignFrame value={BARE}>
+        <ListeLegendsOut block="lst" />
+      </DesignFrame>,
+    );
+    const out = document.querySelector('[data-liste-legende-aus]') as HTMLElement;
+    expect(out.textContent).toContain(L.outLine('Belag', 'KAU = Kautschuk, LIN = Linoleum, TEP = Teppich'));
+    // What goes out with them is the tooltip, not a sentence (NF8b).
+    expect(out.textContent).not.toContain(L.outNote);
+    expect(out.getAttribute('title')).toBe(L.outNote);
+    cleanup();
+    runWith(stairs());
+    render(
+      <DesignFrame value={BARE}>
+        <ListeLegendsOut block="lst" />
+      </DesignFrame>,
+    );
+    expect(document.querySelector('[data-liste-legende-aus]')).toBeNull();
   });
 });

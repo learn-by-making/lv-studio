@@ -24,7 +24,7 @@ import {
   reconcileFixtures,
 } from '@lv-studio/flaechen';
 import { exportGaeb, importGaeb } from '@lv-studio/gaeb';
-import { demoDoorList, detectList, generateFromList } from '@lv-studio/list-lv';
+import { fanPositions } from '@lv-studio/list-lv';
 import { quantityOf, round2, subjectOf } from '@lv-studio/lv-model';
 import {
   confirmFactors,
@@ -46,6 +46,7 @@ import {
   position,
   row,
   tableOf,
+  fanListOfTable,
   textOf,
 } from './demo-helpers.js';
 
@@ -248,8 +249,8 @@ describe('Einbauten_Sonnenhof_EG.csv — fixtures per room and component', () =>
   });
 });
 
-describe('Regelsatz_Sonnenhof_Buero.json — an office rule set', () => {
-  const file = parseRuleSet(textOf('Regelsatz_Sonnenhof_Buero.json'));
+describe('Eigener-Regelsatz_Sonnenhof.json — an own rule set', () => {
+  const file = parseRuleSet(textOf('Eigener-Regelsatz_Sonnenhof.json'));
   const { rules, report } = applyRuleSet(defaultRules(), file);
 
   it('is recognised by its marker and carries numbers and citations only', () => {
@@ -264,7 +265,7 @@ describe('Regelsatz_Sonnenhof_Buero.json — an office rule set', () => {
       'edition',
       'confirmed',
     ];
-    const raw = JSON.parse(textOf('Regelsatz_Sonnenhof_Buero.json')) as {
+    const raw = JSON.parse(textOf('Eigener-Regelsatz_Sonnenhof.json')) as {
       entries: Record<string, unknown>[];
     };
     for (const entry of raw.entries) {
@@ -545,46 +546,26 @@ describe('Bauteilvorgaben_Sonnenhof_Tragwerk.txt — requirements per designatio
  * Listen → LV on the same door list, and the product-neutral rule.
  * ------------------------------------------------------------------------ */
 
-describe('Listen → LV on the door list — „Fabrikat" stays out of the text', () => {
+describe('„Listen → Positionen“ on the door list — „Fabrikat“ stays out of the text', () => {
   // The door list carries a „Fabrikat" column with the fictional maker
   // „Musterwerk". It is there only to demonstrate the product-neutral rule.
   const table = tableOf('Tuerliste_Sonnenhof_EG.csv');
-  const detection = detectList(table);
-  const generated = generateFromList(table, detection.mapping, detection.kind);
-
-  it('recognises the door list', () => {
-    expect(detection.kind.id).toBe('tueren');
-    expect(detection.unmapped).toContain('Fabrikat');
-  });
+  const list = fanListOfTable(table, 'Türen', 'Tür-Nr.');
+  // The planner puts the maker into the text: the product policy still keeps the name out.
+  const generated = fanPositions(list, { uses: { Typ: 'trennt', Material: 'trennt', Breite: 'trennt', Höhe: 'trennt', Fabrikat: 'text' } });
 
   it('writes no product name into any position, and reports the column without criteria', () => {
     for (const proposal of generated.proposals) {
       expect(proposal.shortText).not.toContain('Musterwerk');
       expect(proposal.longText).not.toContain('Musterwerk');
     }
-    expect(generated.warnings.map((warning) => warning.text)).toContain(
-      '1 Produktspalte(n) ohne Beschreibung: Fabrikat',
-    );
+    expect(generated.warnings.map((warning) => warning.text)).toContain('1 Produktspalte(n) ohne Beschreibung: Fabrikat');
   });
 
-  it('Grenze: the door kind writes „mm" behind the size — a list in metres reads wrongly', () => {
-    // The surface module needs metres for the skirting, this kind assumes mm;
-    // one door list cannot serve both without one of the texts being wrong.
-    expect(generated.proposals[0]?.shortText).toBe('Außentür Aluminium, 2,20 × 2,10 mm');
-  });
-
-  // Fixed (was a bug): the placeholder patterns in `renderLine()` used `\w`,
-  // which does not match „ü", so „Drückergarnitur: {drücker}." reached every
-  // door position unfilled.
-  it('never leaves a raw placeholder in a position text', () => {
-    const own = generateFromList(
-      demoDoorList,
-      detectList(demoDoorList).mapping,
-      detectList(demoDoorList).kind,
-    );
-    for (const proposal of [...generated.proposals, ...own.proposals]) {
-      expect(proposal.longText).not.toMatch(/\{[^}]+\}/);
-    }
+  it('writes the unit the headings name — a list in metres says „m“ (NB1.1, was a Grenze)', () => {
+    // The surface module needs metres for the skirting; the door text takes the unit from
+    // „Breite [m]“, so one door list serves both.
+    expect(generated.proposals[0]?.shortText).toBe('Außentür, Aluminium, Breite 2,20 m, Höhe 2,10 m');
   });
 });
 

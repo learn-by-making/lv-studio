@@ -14,6 +14,8 @@
     "@lv-studio/datei": "*",
     "@lv-studio/wandler": "*",
     "@lv-studio/leselv": "*",
-    "@lv-studio/lv-model": "*"
+    "@lv-studio/lv-model": "*",
+    "@lv-studio/pdf": "*",
+    "@lv-studio/pdf-aendern": "*"
   }
 }

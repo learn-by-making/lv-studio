@@ -12,6 +12,7 @@ import {
   sameSource,
 } from '@lv-studio/lv-model';
 import { blockById, holdsOneFile, readConnections, type StoredConnection } from '@lv-studio/workflow';
+import { releaseLvLayer } from './lv-layers.js';
 
 /**
  * Reading and writing `.gbn` project files.
@@ -33,11 +34,13 @@ export interface Migration {
 }
 
 /**
- * Ordered migration chain, oldest first.
+ * Ordered migration chain, oldest first, up to gbn/22.
  *
- * A project saved by an older build must open in a newer one, without the
- * planner doing anything. Each step is small, pure and has its own test; the
- * chain runs until the data reaches the current version.
+ * A project saved by an older build opened in a newer one, without the planner doing anything,
+ * until gbn/23: the outline of four levels (decision 0070, 09.12.2026) is not migrated. The
+ * chain still runs, and a file it brings only to gbn/22 is refused with `OLDER_PROJECT_REFUSAL`.
+ * `gbn/24` (the Stände of the LV, decision 0071, 09.12.2026) is not migrated either: a `gbn/23`
+ * project is refused with `STANDS_PROJECT_REFUSAL`. The steps stay as the record of what each format was.
  */
 export const MIGRATIONS: readonly Migration[] = [
   {
@@ -655,6 +658,28 @@ export class ProjectFormatError extends Error {
   }
 }
 
+/**
+ * Why a project before gbn/23 is not opened: one German sentence (decision 0070). It names what the
+ * file is, never the version that will carry the new format.
+ */
+export const OLDER_PROJECT_REFUSAL =
+  'Dieses Projekt stammt aus einer LV-Studio-Version bis Beta 0.2 und lässt sich mit dieser Version nicht öffnen, weil die Gliederung des LV seitdem neu aufgebaut ist (bis zu vier Ebenen, kein eigenes Los).';
+
+/**
+ * Why a `gbn/23` project is not opened (decision 0071): it was written by a version under
+ * development before the LV kept its Stände. One German sentence, no version named.
+ */
+export const STANDS_PROJECT_REFUSAL =
+  'Dieses Projekt stammt aus einer Vorabfassung von LV-Studio und lässt sich mit dieser Version nicht öffnen, weil ein LV seitdem seine Stände im Projekt führt.';
+
+/** The format before `gbn/24`: refused with `STANDS_PROJECT_REFUSAL`, not migrated. */
+const BEFORE_STANDS = 23;
+
+function gbnNumber(version: string): number | null {
+  const m = /^gbn\/(\d+)$/.exec(version);
+  return m ? Number(m[1]) : null;
+}
+
 function versionOf(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null;
   const v = (data as Record<string, unknown>).schemaVersion;
@@ -673,6 +698,11 @@ export function migrate(input: Record<string, unknown>): Record<string, unknown>
     }
     seen.add(version);
     const step = MIGRATIONS.find((m) => m.from === version);
+    const n = gbnNumber(version);
+    if (!step && n !== null && n < (gbnNumber(SCHEMA_VERSION) ?? 0)) {
+      // gbn/23: refused, not migrated (decision 0071); older: decision 0070.
+      throw new ProjectFormatError(n === BEFORE_STANDS ? STANDS_PROJECT_REFUSAL : OLDER_PROJECT_REFUSAL);
+    }
     if (!step) {
       throw new ProjectFormatError(
         `Projektversion ${version} ist unbekannt. Diese Datei wurde mit einer neueren LV-Studio-Version gespeichert.`,
@@ -686,7 +716,8 @@ export function migrate(input: Record<string, unknown>): Record<string, unknown>
 }
 
 export function serializeProject(project: ProjectType): string {
-  return `${JSON.stringify(project, null, 2)}\n`;
+  // Written as it is kept: the main LV's layer in the LV fields, never a Teil-LV held (NE10).
+  return `${JSON.stringify(releaseLvLayer(project), null, 2)}\n`;
 }
 
 /** Parse, migrate and validate. Throws `ProjectFormatError` with a readable reason. */

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { elementTable, parseSpf } from '@lv-studio/bim';
+import { elementTable, extractRoomData, mapSpacesToRooms, parseSpf } from '@lv-studio/bim';
 import { defaultCheckRules } from '@lv-studio/check';
 import { positionFromProposal } from '@lv-studio/core';
 import type { Position } from '@lv-studio/lv-model';
@@ -23,7 +23,7 @@ import {
   countText,
 } from './runners.js';
 import { pricedLvOut } from './price-fill.js';
-import { listeTable } from './liste-read.js';
+import { listeTable, openingsFromListe } from './liste-read.js';
 
 const example = (path: string) => new URL(`../../../beispiele/${path}`, import.meta.url);
 const SONNENHOF = readFileSync(example('Modell_Sonnenhof_Ausschnitt.ifc'), 'utf8');
@@ -198,13 +198,38 @@ describe('runners for the 0024 blocks', () => {
     const [list] = (doors.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
     if (!list) throw new Error('no Liste');
     expect(list.listType).toBe('tueren');
-    expect(list.note).toBe('L.ifc · Tür');
+    expect(list.note).toMatch(/^L\.ifc · Tür · \d+ Türen? mit Raumbezug aus dem Modell$/);
     expect(listeTable(list)).toEqual(built.table);
     const parts = await run('bauteile', bimTable);
     expect(((parts.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0]?.listType).toBe('bauteile');
     // Picked walls are no doors: Türen read IfcDoor from the model instead.
     const walls = await run('tueren', { ...bimTable, type: 'IFCWALL' });
     expect(listeTable(((walls.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0] as ListPayload).header).not.toEqual(built.table.header);
+  });
+
+  it('Modell → Liste of Türen hands on the model’s door openings with their rooms as the model has them (KA2.6, NB5.3); Bauteile and Räume do not', async () => {
+    const expected = mapSpacesToRooms(extractRoomData(SONNENHOF, 'S.ifc')).openings.filter((o) => o.kind === 'door');
+    expect(expected.length).toBeGreaterThan(0);
+    const context_ = context({ bimRooms: [], bimTable: null, ifcModelle: [{ name: 'S.ifc', model: SONNENHOF }] });
+    const doors = await runWorkflow(one('modell-liste', { rows: 'tueren' }), buildRunners(context_));
+    const [list] = (doors.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    if (!list) throw new Error('no Liste');
+    expect(list.read?.openings).toEqual(expected);
+    // `rooms` as the model has them: never a second room made up for a door with one side unknown.
+    for (const o of list.read?.openings ?? []) expect(o.rooms.length).toBeLessThanOrEqual(2);
+    // A reader behind (Flächengewerke) takes them as they are.
+    expect(openingsFromListe(list).openings).toEqual(expected);
+    // The same door list from an evaluation of IfcDoor.
+    const ito = await runWorkflow(one('modell-liste', { rows: 'tueren', definition: { id: 't', name: 'Türen', klasse: 'IFCDOOR', spalten: ['attr:Name'] } }), buildRunners(context_));
+    expect(((ito.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0]?.read?.openings).toEqual(expected);
+    // Bauteile of IfcDoor are no door list: no openings.
+    const parts = await runWorkflow(one('modell-liste', { rows: 'bauteile', klasse: 'IfcDoor' }), buildRunners(context_));
+    expect(((parts.outputs.get('modell-liste')?.list ?? []) as ListPayload[])[0]?.read).toBeUndefined();
+    // A model without space boundaries (Lindenhof) has no relations: no openings, the note says 0, the table is read as before.
+    const flat = await runWorkflow(one('modell-liste', { rows: 'tueren' }), buildRunners(context({ bimRooms: [], bimTable: null, ifcModelle: [{ name: 'L.ifc', model: LINDENHOF_1 }] })));
+    const [plain] = (flat.outputs.get('modell-liste')?.list ?? []) as ListPayload[];
+    expect(plain?.read).toBeUndefined();
+    expect(plain?.note).toContain('0 Türen mit Raumbezug aus dem Modell');
   });
 
   it('Modell → Liste of Bauteile reads the IFC class named, and asks for one where none is', async () => {

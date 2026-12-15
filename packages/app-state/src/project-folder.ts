@@ -20,6 +20,9 @@
  *   never loaded by itself; `loadChangedAsNewVersion` reads it through the normal entry of its source
  *   (a new version, a new copy, nothing recalculated). A file that is there is never
  *   replaced, only the project file and the Ablage's own directory files (`planFiling`'s `ersetzen`).
+ * - A renamed Vergabeeinheit takes its folder along (`followTradeRenames`): each file copied, read
+ *   back and compared, its original removed only after the manifest is written, the versions' links
+ *   following; a file that cannot be moved stays where it is. This is the one deletion.
  * - The same content in `01_Grundlagen` lies there once: before filing there the manifest is asked
  *   for the SHA-256, and the existing path is linked.
  * - Without a connected folder nothing is filed, and a version has no link („nicht im Ordner“).
@@ -52,6 +55,9 @@ import {
   planFiling,
   PROJECT_FILE,
   readManifest,
+  renamedTrades,
+  type CurrentTrade,
+  type TradeRename,
   versionPath,
   writeManifest,
 } from '@lv-studio/ablage';
@@ -66,6 +72,7 @@ import { folderHooks, type LinkedRead, originalBytesOf, type PlacedOutput } from
 import type { BlockFile } from './runners.js';
 import { useStack } from './stack-store.js';
 import { blockFileSource, sourceLabel, type StandResult } from './stands.js';
+import { backupDelete } from './storage/backup-store.js';
 import { type DirectoryHandle, type FolderEntry, type FolderStatus, ProjectFolder, projectFolder } from './storage/folder.js';
 import { useStore } from './store.js';
 import { base64ToBytes } from './kette.js';
@@ -173,8 +180,12 @@ export function manifestOf(stack: ProjectStack | null): Manifest | null {
   return m && Array.isArray(m.dateien) ? m : null;
 }
 
+/**
+ * The folder's manifest into the project. Bookkeeping of the folder, not the planner's change: the
+ * project's unsaved state stays as it is (a file loaded, which wrote it, has marked it already).
+ */
 function setManifest(manifest: Manifest): void {
-  useStack.getState().aendere((s) => ({ ...s, tools: { ...s.tools, filing: { ...((s.tools.filing as object | undefined) ?? {}), manifest } } }));
+  useStack.getState().aendere((s) => ({ ...s, tools: { ...s.tools, filing: { ...((s.tools.filing as object | undefined) ?? {}), manifest } } }), { edit: false });
 }
 
 /** The folder's own manifest, when it has a readable one: it is newer than the copy in a saved project. */
@@ -206,6 +217,78 @@ const baseName = (path: string) => path.split('/').pop() ?? path;
 
 /* ---------------------------------------------------------------- carrying out a plan */
 
+/** A file moved from one path of the folder to another (a renamed Vergabeeinheit). */
+interface Move {
+  von: string;
+  nach: string;
+}
+
+/**
+ * The copy half of a move: the original read and compared with its record, written at the target
+ * (never over a file that lies there), read back and compared again. The target's modified time, or
+ * why the file stays where it is.
+ */
+async function copyVerified(from: string, to: string, expected: string): Promise<number | string> {
+  const bytes = await projectFolder.readFile(from);
+  if (!bytes) return 'nicht lesbar';
+  if ((await sha256(bytes)).toLowerCase() !== expected.toLowerCase()) return 'außerhalb von LV-Studio geändert';
+  const w = await projectFolder.writeFile(to, bytes);
+  if (!w) return `${to}: dort liegt schon eine Datei`;
+  const back = await projectFolder.readFile(to);
+  if (!back || (await sha256(back)).toLowerCase() !== expected.toLowerCase()) return `die Kopie in ${to} weicht ab`;
+  return w.modified;
+}
+
+/** The manifest's lines with the moves that did not happen taken back: the file is where it was. */
+function withoutMoves(lines: readonly ManifestFile[], notMoved: readonly Move[]): ManifestFile[] {
+  if (notMoved.length === 0) return [...lines];
+  const targets = new Set(notMoved.map((m) => keyOf(m.nach)));
+  const back = new Map(notMoved.map((m) => [keyOf(m.von), m.nach]));
+  return lines
+    .filter((d) => d.entfernt || !targets.has(keyOf(d.pfad)))
+    .map((d) => {
+      const nach = back.get(keyOf(d.pfad));
+      if (!d.entfernt || nach === undefined || !d.entfernt.grund.startsWith(`Verschoben nach ${nach}.`)) return d;
+      const { entfernt: _undone, ...rest } = d;
+      return rest;
+    });
+}
+
+/** The links of every Spur's versions follow moved files (the open Spur's in the engine, the others' in their content). */
+function relink(moved: readonly Move[]): void {
+  if (moved.length === 0) return;
+  const to = new Map(moved.map((m) => [keyOf(m.von), m.nach]));
+  const follow = (stands: readonly SourceStand[]): SourceStand[] | null => {
+    let changed = false;
+    const out = stands.map((s) => {
+      const nach = s.file ? to.get(keyOf(s.file.path)) : undefined;
+      if (!s.file || nach === undefined) return s;
+      changed = true;
+      return { ...s, file: { ...s.file, path: nach } };
+    });
+    return changed ? out : null;
+  };
+  let changed = false;
+  const project = useStore.getState().project;
+  const open = useStack.getState().activeTrack;
+  const stands = project ? follow(project.stands) : null;
+  if (project && stands) {
+    useStore.setState({ project: { ...project, stands } });
+    changed = true;
+  }
+  const tracks = (stackNow()?.tracks ?? []).filter((t) => t.id !== open && follow(storedStands(t)) !== null);
+  if (tracks.length > 0) {
+    const ids = new Set(tracks.map((t) => t.id));
+    useStack.getState().aendere(
+      (st) => ({ ...st, tracks: st.tracks.map((t) => (ids.has(t.id) ? { ...t, content: { ...(t.content as object), stands: follow(storedStands(t)) ?? storedStands(t) } } : t)) }),
+      { edit: false },
+    );
+    changed = true;
+  }
+  // The links are part of the project file: it is unsaved until saved again.
+  if (changed) useStore.setState({ dirty: true, saved: false });
+}
+
 /**
  * Carry out a plan through the handle: new files (never over a file that is there), the project file
  * and directory files replaced, the log appended, backups copied. The manifest's `abgelegt` of every
@@ -216,8 +299,24 @@ const baseName = (path: string) => path.split('/').pop() ?? path;
 async function carryOut(plan: FilingPlan): Promise<{ ok: true; manifest: Manifest } | { ok: false; reason: string }> {
   const replaceable = new Set([PROJECT_FILE, ...DIRECTORY_FILES].map(keyOf));
   const modified = new Map<string, number>();
+  const moved: Move[] = [];
+  const notMoved: (Move & { reason: string })[] = [];
+  const emptied: string[] = [];
   for (const v of plan.vorgaenge) {
     if (v.art === 'ueberspringen') continue;
+    if (v.art === 'ordner-entfernen') {
+      emptied.push(v.pfad);
+      continue;
+    }
+    if (v.art === 'verschieben') {
+      const r = await copyVerified(v.von, v.nach, v.sha256);
+      if (typeof r === 'string') notMoved.push({ von: v.von, nach: v.nach, reason: r });
+      else {
+        modified.set(keyOf(v.nach), r);
+        moved.push({ von: v.von, nach: v.nach });
+      }
+      continue;
+    }
     if (v.art === 'kopieren') {
       const w = await projectFolder.copyFile(v.von, v.nach);
       if (!w) return { ok: false, reason: `${v.nach}: nicht geschrieben (${v.grund})` };
@@ -236,7 +335,7 @@ async function carryOut(plan: FilingPlan): Promise<{ ok: true; manifest: Manifes
   }
   const manifest: Manifest = {
     ...plan.manifest,
-    dateien: plan.manifest.dateien.map((d) => {
+    dateien: withoutMoves(plan.manifest.dateien, notMoved).map((d) => {
       const m = modified.get(keyOf(d.pfad));
       if (m === undefined) return d;
       const was = Date.parse(d.abgelegt);
@@ -244,8 +343,15 @@ async function carryOut(plan: FilingPlan): Promise<{ ok: true; manifest: Manifes
     }),
   };
   if (!(await projectFolder.writeFile(MANIFEST_PATH, writeManifest(manifest), { replace: true }))) {
+    // The originals of the moves are all still there: the copies show up as unknown, nothing is lost.
     return { ok: false, reason: `${MANIFEST_PATH}: nicht geschrieben` };
   }
+  // Only now, with the manifest saying where the files lie, the originals of the moves go.
+  const stayed: string[] = notMoved.map((m) => `${m.von}: nicht verschoben (${m.reason})`);
+  for (const m of moved) if (!(await projectFolder.removeFile(m.von))) stayed.push(`${m.von}: verschoben nach ${m.nach}, das Original blieb liegen`);
+  for (const folder of emptied) await projectFolder.removeEmptyFolder(folder);
+  relink(moved);
+  if (stayed.length > 0) useProjectFolder.setState({ message: stayed.join(' · ') });
   // What the tool wrote itself is what lies there now: the last check must not call it „geändert“.
   const check = useProjectFolder.getState().check;
   if (check && modified.size > 0) {
@@ -891,7 +997,7 @@ async function fileHeldBytesNow(): Promise<number> {
     }
     if (changed) {
       const nextContent = { ...content, stands, ...(log ? { log } : {}) };
-      useStack.getState().aendere((st) => ({ ...st, tracks: st.tracks.map((x) => (x.id === t.id ? { ...x, content: nextContent } : x)) }));
+      useStack.getState().aendere((st) => ({ ...st, tracks: st.tracks.map((x) => (x.id === t.id ? { ...x, content: nextContent } : x)) }), { edit: false });
     }
   }
   return n;
@@ -950,13 +1056,61 @@ function watchFocus(): void {
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', again);
 }
 
-/** After a folder became the open project's: its manifest, the held bytes, the check. */
+/* ---------------------------------------------------------------- a renamed Vergabeeinheit */
+
+/** The Vergabeeinheit of each Workflow of the project now, for `renamedTrades`. */
+function currentTrades(stack: ProjectStack): CurrentTrade[] {
+  return stack.tracks.flatMap((t) => {
+    const g = t.trade ? stack.trades.find((x) => x.id === t.trade) : undefined;
+    return g ? [{ spur: t.id, gewerk: g.name, ...(g.lot ? { losNr: g.lot } : {}) }] : [];
+  });
+}
+
+/** The renamed Vergabeeinheiten whose folder the open project's manifest has not followed yet. */
+export function tradeRenamesNow(): TradeRename[] {
+  const stack = stackNow();
+  return stack ? renamedTrades(manifestOf(stack), currentTrades(stack)) : [];
+}
+
+async function followRenamesNow(): Promise<void> {
+  const stack = stackNow();
+  if (!stack || !connected()) return;
+  const umbenannt = renamedTrades(manifestOf(stack), currentTrades(stack));
+  if (umbenannt.length === 0) return;
+  const listing = await projectFolder.listFiles();
+  const plan = await planFiling(manifestOf(stack), [], { projekt: stack.name, jetzt: at(), vorhandenePfade: listing.map((e) => e.path), umbenannt });
+  const done = await carryOut(plan);
+  if (!done.ok) {
+    useProjectFolder.setState({ message: done.reason });
+    return;
+  }
+  setManifest(done.manifest);
+  if (plan.hinweise.length > 0 && !useProjectFolder.getState().message) useProjectFolder.setState({ message: plan.hinweise.join(' ') });
+}
+
+/**
+ * A Vergabeeinheit was renamed: with the project's folder connected, its files move into the folder
+ * of the new name (`planFiling`'s `verschieben`: copied, read back and compared, the original removed
+ * after the manifest is written, the old folder removed when empty), the versions' links follow, and
+ * the check runs. Without a folder nothing is written: the manifest still names the old folder, and
+ * the move is made when the folder is connected next.
+ */
+export function followTradeRenames(): Promise<void> {
+  return queued(async () => {
+    if (!connected() || tradeRenamesNow().length === 0) return;
+    await followRenamesNow();
+    await checkLinkedNow();
+  });
+}
+
+/** After a folder became the open project's: its manifest, a renamed VE's folder, the held bytes, the check. */
 async function afterConnect(): Promise<void> {
   watchProject();
   watchFocus();
   const fromFolder = await manifestFromFolder();
   if (fromFolder) setManifest(fromFolder);
   publish('verbunden');
+  await followRenamesNow();
   await fileHeldBytesNow();
   await checkLinkedNow();
 }
@@ -1050,6 +1204,8 @@ export async function saveProjectFile(): Promise<SaveResult | null> {
     const name = projectDownloadName(stack);
     download(name, text, 'application/json');
     useStore.setState({ dirty: false, saved: true });
+    // Saved: the backup of the unsaved work is not needed any more (NB2).
+    await backupDelete();
     return { where: 'download', name };
   }
   return queued(async () => {
@@ -1070,6 +1226,7 @@ export async function saveProjectFile(): Promise<SaveResult | null> {
     }
     setManifest(done.manifest);
     useStore.setState({ dirty: false, saved: true });
+    await backupDelete();
     // The check runs again after saving: what changed outside shows without a click.
     await checkLinkedNow();
     const backup = plan.vorgaenge.find((v) => v.art === 'anlegen' && v.pfad !== PROJECT_FILE && v.grund.startsWith('Sicherung'));
@@ -1086,3 +1243,4 @@ folderHooks.connect = connectProjectFolder;
 folderHooks.disconnect = disconnectProjectFolder;
 folderHooks.fileOutput = fileOutput;
 folderHooks.fileLineage = fileLineage;
+folderHooks.followRenames = followTradeRenames;

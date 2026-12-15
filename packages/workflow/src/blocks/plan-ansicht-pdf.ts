@@ -12,10 +12,6 @@ export const planAnsichtPdfBlock = defineBlock({
     short: 'Einen Vektor-PDF-Plan mit Linien, Texten und Blöcken lesen',
     long: 'Liest einen Vektor-PDF-Plan als Zeichnung mit Linien, Texten und Blöcken. Was nicht ausgewertet wird, wird gezählt und genannt. Ein gescannter Plan enthält keine Vektoren und lässt sich nicht auswerten.',
   },
-  stationGroup: {
-    group: 'eingang',
-    reason: 'A viewer that reads a PDF plan and hands nothing on; the rule would call it computed.',
-  },
   status: 'ready',
   phase: 'grundlagen',
   inputs: [],

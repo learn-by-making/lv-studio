@@ -115,7 +115,7 @@ export const PROJECT_TEMPLATES: readonly ProjectTemplateDefinition[] = [
   {
     key: 'vorlagen',
     label: 'Vorlagen-Projekt',
-    description: 'Start aus Büro- oder Fremd-LVs, Schwerpunkt Vergleich und Gliederung.',
+    description: 'Start aus eigenen oder fremden LVs, Schwerpunkt Vergleich und Gliederung.',
     project: ['grundlagen', 'offen'],
     trade: ['lv-erstellung'],
     workflow: { 'lv-erstellung': () => lvCreationWorkflow() },

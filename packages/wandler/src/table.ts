@@ -26,6 +26,7 @@ import {
   type CellValue,
 } from './types.js';
 import { detectTemplate, markerRow } from './template.js';
+import { isMoneyColumn } from './number-text.js';
 
 /**
  * Spreadsheet rows ⇄ `Tabelle`.
@@ -540,10 +541,6 @@ export function tableToRows(table: ConvertedTable): {
   return { zeilen: lines, kopfzeile: headerRow };
 }
 
-function isMoney(column: Column): boolean {
-  return /^(€|eur)$/i.test(column.einheit ?? '');
-}
-
 /** Keys in rows that no column declares — reported, because they are not written. */
 function foreignKeys(table: ConvertedTable): string[] {
   const known = new Set(table.spalten.map((s) => s.key));
@@ -562,7 +559,7 @@ function sheetOf(table: ConvertedTable): XlsxWriteSheet {
     name: table.name,
     zeilen: lines,
     kopfzeile: headerRow,
-    spaltenformate: table.spalten.map((s) => (isMoney(s) ? 'zwei-dezimalen' : undefined)),
+    spaltenformate: table.spalten.map((s) => (isMoneyColumn(s) ? 'zwei-dezimalen' : undefined)),
   };
 }
 

@@ -103,7 +103,7 @@ entstehenden Positionen / Liste / Befunde als Tabelle und jede nicht
 
 Setzt „teilen“ und prüft für die Stufe:
   privat        nur für mich: prüft nur und sagt, wo der Baustein liegt (Bibliothek im Browser)
-  team          für das eigene Team oder Büro: schreibt <id>-<version>.lvbaustein.json
+  team          für das eigene Team: schreibt <id>-<version>.lvbaustein.json
                 für den gemeinsamen Ordner <Ablage>/12_Bausteine/
   oeffentlich   für alle, über GitHub: baut <id>-<version>.lvbaustein.zip (Definition, LIESMICH.md, beispiel.*,
                 datei-ids.txt) — nur wenn die Veröffentlichungsprüfung besteht

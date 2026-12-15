@@ -36,7 +36,7 @@ describe('a locked setting in the project file (3b-2)', () => {
     inner.lockedSettings = ['files', 'refresh'];
     node.lockedSettings = ['name'];
     const text = serialize(stack);
-    expect(JSON.parse(text).format).toBe('lvstudio/7');
+    expect(JSON.parse(text).format).toBe('lvstudio/9');
     const opened = places(parse(text));
     expect(opened.inner.lockedSettings).toEqual(['files', 'refresh']);
     expect(isSettingLocked(opened.inner, 'files')).toBe(true);

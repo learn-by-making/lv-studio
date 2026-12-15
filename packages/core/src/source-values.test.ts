@@ -96,7 +96,7 @@ describe('neue Quellwerte', () => {
     expect(perRow.rows[0]).toMatchObject({ kind: 'Menge', before: '100,00', after: '120,00' });
     const perTitle = confirmSourceValues(perRow.offen, { title: '02' });
     expect(perTitle.offen.map((x) => x.key)).toEqual(['b']);
-    expect(perTitle.text).toContain('Titel 02');
+    expect(perTitle.text).toContain('Gliederungspunkt 02');
     expect(confirmSourceValues(diff, { alle: true }).offen).toEqual([]);
   });
 });

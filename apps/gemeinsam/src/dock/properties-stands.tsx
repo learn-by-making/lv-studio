@@ -97,7 +97,7 @@ function FileOfSource({ source, several }: { source: SourceRef; several: boolean
     <div data-stand-source={keyOf(source)}>
       <SourceName source={source} shown={several} />
       {!active ? (
-        <p className={classes.quiet} data-stand-none="">
+        <p className={classes.quiet} data-stand-none="" title={hasData ? w.noStandYetTip : undefined}>
           {hasData ? w.noStandYet : w.nothingLoaded}
         </p>
       ) : (
@@ -187,7 +187,9 @@ function Comparison({ older, current }: { older: SourceStand; current: SourceSta
     return (
       <div data-stand-comparison="">
         {head}
-        <p className={classes.quiet}>{older.table ? w.noCompareCurrent : w.noCompare}</p>
+        <p className={classes.quiet} title={older.table ? w.noCompareCurrentTip : w.noCompareTip}>
+          {w.noCompare}
+        </p>
       </div>
     );
   }
@@ -215,7 +217,7 @@ function Comparison({ older, current }: { older: SourceStand; current: SourceSta
       {head}
       <ui.Choice label={w.keyColumn} name={`stand-key-${older.id}`} value={key} options={options} onChoice={(c) => setChosen(c)} list />
       {!v.keyed ? (
-        <p data-stand-without-key="">
+        <p data-stand-without-key="" title={w.withoutKeyTip}>
           {missing.length > 0 ? w.keyMissing(v.keyColumns.map(w.quoted).join(', '), missing.join(' und ')) : w.withoutKey}
         </p>
       ) : null}
@@ -290,7 +292,7 @@ function StandsOfSource({ source, several }: { source: SourceRef; several: boole
     <div data-stand-source={keyOf(source)}>
       <SourceName source={source} shown={several} />
       {stands.length === 0 ? (
-        <p className={classes.quiet} data-stand-none="">
+        <p className={classes.quiet} data-stand-none="" title={hasData ? w.noStandYetTip : undefined}>
           {hasData ? w.noStandYet : w.nothingLoaded}
         </p>
       ) : (
@@ -324,8 +326,8 @@ function StandsOfSource({ source, several }: { source: SourceRef; several: boole
                         {w.compare}
                       </ui.Button>
                     ) : (
-                      <span className={classes.quiet} data-stand-no-compare="">
-                        {s.table ? w.noCompareCurrent : w.noCompare}
+                      <span className={classes.quiet} data-stand-no-compare="" title={s.table ? w.noCompareCurrentTip : w.noCompareTip}>
+                        {w.noCompare}
                       </span>
                     )}
                     <ConfirmButton label={w.goBackLabel(n)} question={w.goBackQuestion} onYes={() => void back(s)} data={{ 'data-stand-back': s.id }}>

@@ -10,7 +10,7 @@ async function read() {
 }
 
 describe('pdfToLv: a printed LV → LV (LV aus PDF lesen)', () => {
-  it('reads the titles and every position with its figures as printed', async () => {
+  it('reads the titles and every position with its figures as printed; an OZ without a lot keeps none (KA4.2)', async () => {
     const { ergebnis: lv } = await read();
     expect(lv.name).toBe('LV_Kita_Lerchenbuehl_gedruckt');
     expect(lv.titel).toEqual([
@@ -18,13 +18,13 @@ describe('pdfToLv: a printed LV → LV (LV aus PDF lesen)', () => {
       { key: '02', name: 'Bodenbeschichtung' },
     ]);
     expect(lv.positionen.map((p) => [p.oz, p.title, p.source.shortText, p.unit, p.unitPrice])).toEqual([
-      ['1.01.0010', '01', 'Baustelle einrichten', 'psch', 850],
-      ['1.01.0020', '01', 'Trennlage PE-Folie', 'm²', 1.8],
-      ['1.01.0030', '01', 'Zementestrich CT-C25-F4, d = 50 mm', 'm²', 24.6],
-      ['1.01.0040', '01', 'Randdämmstreifen', 'm', 1.2],
-      ['1.02.0010', '02', 'Grundierung Epoxidharz', 'm²', 6.5],
-      ['1.02.0020', '02', 'Beschichtung Technikraum', 'm²', 31.8],
-      ['1.02.0030', '02', 'Ausgleichsspachtel bis 5 mm', '', null],
+      ['01.0010', '01', 'Baustelle einrichten', 'psch', 850],
+      ['01.0020', '01', 'Trennlage PE-Folie', 'm²', 1.8],
+      ['01.0030', '01', 'Zementestrich CT-C25-F4, d = 50 mm', 'm²', 24.6],
+      ['01.0040', '01', 'Randdämmstreifen', 'm', 1.2],
+      ['02.0010', '02', 'Grundierung Epoxidharz', 'm²', 6.5],
+      ['02.0020', '02', 'Beschichtung Technikraum', 'm²', 31.8],
+      ['02.0030', '02', 'Ausgleichsspachtel bis 5 mm', '', null],
     ]);
     expect(lv.positionen[2]?.source.quantity).toBe(412.5);
     expect(lv.positionen[1]?.source.longText).toBe('Trennlage aus PE-Folie, d = 0,2 mm, Stöße 10 cm überlappt, an den Wänden hochgezogen.');
@@ -32,7 +32,7 @@ describe('pdfToLv: a printed LV → LV (LV aus PDF lesen)', () => {
 
   it('keeps a position without quantity as missing, never as 0', async () => {
     const { ergebnis: lv } = await read();
-    const p = lv.positionen.find((x) => x.oz === '1.02.0030');
+    const p = lv.positionen.find((x) => x.oz === '02.0030');
     expect(p?.quantityMissing).toBe(true);
     expect(lv.positionen.filter((x) => x.quantityMissing === true)).toHaveLength(1);
   });

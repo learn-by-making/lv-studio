@@ -25,7 +25,6 @@ describe('AI blocks (0038)', () => {
     expect(AI_PROFILES['ki-lokal'].stage).toBe('vorschau');
     expect(AI_PROFILES['claude-mcp'].stage).toBe('vorschau');
     expect(AI_PROFILES['ki-winzig'].stage).toBe('geplant');
-    expect(AI_PROFILES.langdock.stage).toBe('geplant');
     expect(
       blocksByPhase()
         .find((g) => g.phase === null)

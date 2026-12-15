@@ -298,7 +298,7 @@ describe('typing mode: session state, not the project file', () => {
     const stored = serializeProject(again);
     expect(serializeProject(parseProject(stored))).toBe(stored);
     expect(again.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe('gbn/22');
+    expect(SCHEMA_VERSION).toBe('gbn/24');
   });
 
   it('a mode belongs to its project: another project ends it', () => {

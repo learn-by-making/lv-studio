@@ -161,7 +161,9 @@ describe('a missing price and the test with replacements (0063)', () => {
     // Nothing is replaced before the planner says so.
     expect(screen.queryByText(t.substituteTitle)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: t.substituteQuestion }));
-    expect(screen.getByText(t.substituteLead)).toBeTruthy();
+    // What a replacement does is the tooltip of „Ja, Ersatzpreise einsetzen …“, no sentence on the surface (NF8).
+    expect(screen.queryByText(t.substituteTip)).toBeNull();
+    expect(document.querySelector(`[title="${t.substituteTip}"]`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: t.substituteInsert }));
     expect(screen.getByText(t.substituteTitle)).toBeTruthy();
     const substitute = screen.getByText(/Ersatzpreis 01\.0020/);

@@ -27,7 +27,7 @@ describe('Spur pages as shared parts (0055)', () => {
     const { unmount } = renderWith(<ExecutionPart lv={lv} changeLongText={(key, text) => changed.push(`${key}=${text}`)} />);
     const title = lv?.titles[0];
     expect(screen.getAllByText(t.executionEmpty).length).toBe(lv?.titles.length);
-    fireEvent.click(screen.getAllByRole('button', { name: t.executionNew })[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: t.executionNewFor(title?.name ?? '') })[0] as HTMLElement);
     expect(useStore.getState().notes.some((n) => n.scope === title?.key)).toBe(true);
     const first = lv?.positions.find((p) => !p.flags.isRemoved);
     const field = screen.getByLabelText(t.longTextOf(first?.oz ?? '')) as HTMLTextAreaElement;
@@ -36,7 +36,9 @@ describe('Spur pages as shared parts (0055)', () => {
     expect(changed).toEqual([`${first?.key}=Neuer Langtext`]);
     unmount();
     renderWith(<ExecutionPart lv={lv} />);
-    expect(screen.getByText(t.readLongTextsOnly)).toBeTruthy();
+    // Read only: no sentence on the surface; where to edit is the long text's tooltip (NF8b).
+    expect(screen.queryByText(t.readLongTextsOnly)).toBeNull();
+    expect(screen.getAllByTitle(t.readLongTextsOnly).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText(t.longTextOf(first?.oz ?? ''))).toBeNull();
   });
 

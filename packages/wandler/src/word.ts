@@ -188,6 +188,40 @@ export async function wordToTable(
   return { ...result, bericht: [...report, ...result.bericht] };
 }
 
+/** One block of a Word document, in reading order: a paragraph's text, or a table's rows of cell texts. */
+export type WordBlock = { art: 'absatz'; text: string } | { art: 'tabelle'; zeilen: string[][] };
+
+/**
+ * The paragraphs and tables of a `.docx` in the order they stand, as plain text: a reading of the
+ * document, not a picture of it (no fonts, no page breaks, no pictures). Empty paragraphs are left out.
+ * For a preview; `wordToTable` reads the tables into a `Tabelle`.
+ */
+export async function wordBlocks(bytes: Uint8Array): Promise<ConverterResult<WordBlock[]>> {
+  let xml: string | null;
+  try {
+    xml = textFrom(await readZip(bytes), 'word/document.xml');
+  } catch (error) {
+    return { ok: false, fehler: `Keine Word-Datei (.docx): ${errorText(error)}`, bericht: [] };
+  }
+  if (xml === null) {
+    return { ok: false, fehler: 'Keine Word-Datei (.docx): word/document.xml fehlt.', bericht: [] };
+  }
+  const body = /<w:body>([\s\S]*)<\/w:body>/.exec(xml)?.[1] ?? xml;
+  const tables = elements(body, 'tbl');
+  const inTable = (at: number) => tables.some((t) => at >= t.start && at < t.ende);
+  const found: { start: number; block: WordBlock }[] = tables.map((t, i) => ({
+    start: t.start,
+    block: { art: 'tabelle', zeilen: readTable(t.inhalt, i).zeilen },
+  }));
+  for (const p of elements(body, 'p')) {
+    if (inTable(p.start)) continue;
+    const text = cellText(`<w:p>${p.inhalt}</w:p>`);
+    if (text !== '') found.push({ start: p.start, block: { art: 'absatz', text } });
+  }
+  found.sort((a, b) => a.start - b.start);
+  return { ok: true, ergebnis: found.map((f) => f.block), bericht: [] };
+}
+
 /* ------------------------------------------------------------------ *
  * Tabelle → plain text
  * ------------------------------------------------------------------ */

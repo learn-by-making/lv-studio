@@ -2,8 +2,8 @@
 /**
  * Everything follows the open Workflow. „Eigenschaften“ drops a
  * selection left over from another Workflow and shows the open Workflow itself; „Hinweise“ lists
- * the open Workflow's notices and the other Workflows as one line each; „Stationen“ lists the open
- * Workflow's Stationen for every kind, selectable; „Grundlagen“ shows what is loaded.
+ * the open Workflow's notices and the other Workflows as one line each; the window „Workflow“ lists the
+ * open Workflow's Bausteine or steps for every kind, selectable; „Grundlagen“ shows what is loaded.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
 import { closeProject, emptyProject, loadExampleFiles } from '@lv-studio/gemeinsam/app';
@@ -21,7 +21,7 @@ beforeEach(() => {
   localStorage.clear();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
-  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'stationen' });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'ablauf' });
 });
 
 afterEach(() => {
@@ -47,11 +47,15 @@ const lvTrack = () => useStack.getState().stack?.tracks.find((t) => t.phase === 
 
 it('„Eigenschaften“: a Station chosen in the LV-Erstellung is dropped on going to Vergabe; the window shows the open Workflow', async () => {
   await demo();
-  // A Station of the LV-Erstellung chosen in „Stationen“: „Eigenschaften“ shows it.
-  const station = [...strip().querySelectorAll('[data-workflow-tab]')][1] as HTMLElement;
-  await act(async () => void fireEvent.click(station));
-  await waitFor(() => expect(selectionNow()?.kind).toBe('block'), T_OUT);
-  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('block'), T_OUT);
+  // Another Workflow of the LV-Erstellung by its tab (NF1: one tab per Workflow): „Eigenschaften“ shows it, chosen as such (NE1.3).
+  const second = [...document.querySelectorAll('[data-top-tabs-list] [data-top-tab="lv-erstellung"]')][1] as HTMLElement;
+  await act(async () => void fireEvent.click(second));
+  await waitFor(() => expect(useStack.getState().activeNode).toBe(second.getAttribute('data-node')), T_OUT);
+  await waitFor(() => expect(selectionNow()?.kind).toBe('workflow'), T_OUT);
+  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('workflow'), T_OUT);
+  expect(properties()?.getAttribute('data-properties-workflow-node')).toBe(second.getAttribute('data-node'));
+  // The window „Workflow“ names that one only.
+  expect([...strip().querySelectorAll('[data-workflow-tab]')].map((b) => b.getAttribute('data-workflow-tab'))).toEqual([second.getAttribute('data-node')]);
   // To Vergabe (created by the jump): nothing of the LV-Erstellung stays selected.
   await act(async () => void navigate({ kind: 'workflow', phase: 'vergabe', track: null, trade: 'bodenbelag', station: null }));
   await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
@@ -65,7 +69,7 @@ it('„Eigenschaften“: a Station chosen in the LV-Erstellung is dropped on goi
   await act(async () => void fireEvent.click(tab('lv-erstellung')));
   await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack()), T_OUT);
   const sel = selectionNow();
-  if (sel?.kind === 'block') expect(sel.track).toBe(lvTrack());
+  if (sel?.kind === 'block' || sel?.kind === 'workflow') expect(sel.track).toBe(lvTrack());
 }, 90000);
 
 it('„Eigenschaften“: the phase of the open Workflow with the lock; locked it is grey and cannot change; the LV-Erstellung stays in the Ausschreibung', async () => {
@@ -83,8 +87,8 @@ it('„Eigenschaften“: the phase of the open Workflow with the lock; locked it
   expect(lock().getAttribute('data-properties-phase-lock')).toBe('open');
   expect(lock().getAttribute('aria-pressed')).toBe('false');
   expect(lock().getAttribute('aria-label')).toBe('Phase nicht gesperrt: sperren');
-  // the lock is the windows' sign, not a second one
-  expect(lock().querySelector('svg')?.outerHTML).toBe(document.querySelector('[data-window-buttons] svg')?.outerHTML);
+  // the lock is one of the frame's signs (the windows have none since 14 Dec 2026)
+  expect(lock().querySelector('svg[data-frame-sign]')).not.toBeNull();
   // Into Abrechnung, then locked: the list is set and cannot change.
   act(() => void fireEvent.change(choice(), { target: { value: 'bau' } }));
   expect(track()?.phaseId).toBe('bau');
@@ -101,8 +105,9 @@ it('„Eigenschaften“: the phase of the open Workflow with the lock; locked it
   // The LV-Erstellung: Ausschreibung, locked by its kind, the lock cannot be pressed; the reason is its name.
   await act(async () => void fireEvent.click(tab('lv-erstellung')));
   await waitFor(() => expect(useStack.getState().activeTrack).toBe(lvTrack()), T_OUT);
-  act(() => select(null));
-  await waitFor(() => expect(properties()?.getAttribute('data-properties-kind')).toBe('workflow'), T_OUT);
+  // The LV-Erstellung itself, chosen as such (its line in the Projekt-Browser; nothing chosen shows the open tab, 15 Dec 2026).
+  act(() => select({ kind: 'workflow', track: lvTrack() as string, node: null }));
+  await waitFor(() => expect(properties()?.hasAttribute('data-properties-lv-track')).toBe(true), T_OUT);
   expect(choice().value).toBe('lv-erstellung');
   expect(choice().disabled).toBe(true);
   expect(lock().getAttribute('data-properties-phase-lock')).toBe('kind');
@@ -154,9 +159,9 @@ it('„Stationen“: Vergabe lists its steps as Stationen, a click opens the pag
   await waitFor(() => expect(useFrame.getState().station).toBe(id), T_OUT);
   expect(vergabe()?.phase).toBe('vergabe');
   expect(strip().querySelector('[data-workflow-step][aria-current="true"]')?.getAttribute('data-workflow-tab')).toBe(id);
-  // The view „Kategorie“ lists the same steps (no Bausteine to sort).
-  await act(async () => void useFrame.setState({ stationsView: 'kategorie' }));
-  await waitFor(() => expect(strip().getAttribute('data-tab-view')).toBe('kategorie'), T_OUT);
+  // The sorting „Art“ lists the same steps (no Bausteine to sort).
+  await act(async () => void useFrame.setState({ stationsView: 'art' }));
+  await waitFor(() => expect(strip().getAttribute('data-tab-view')).toBe('art'), T_OUT);
   expect(steps()).toHaveLength(vergabe()?.steps.length ?? -1);
 }, 90000);
 
@@ -171,8 +176,14 @@ it('„Grundlagen“: with Lindenhof it shows what is loaded per LV, never „No
   const loaded = () => document.querySelector('[data-loaded-stands]') as HTMLElement | null;
   await waitFor(() => expect(loaded()).not.toBeNull(), T_OUT);
   expect(loaded()?.hasAttribute('data-loaded-none')).toBe(false);
-  expect(loaded()?.querySelector(`[data-loaded-lv="${lvTrack()}"] [data-loaded-lv-name]`)?.textContent).toBe('Bodenbelag');
+  // One VE with files: the heading is „Dateien“, not the VE's name; a row is the file's name alone, the
+  // Baustein that holds it only in its tooltip (NF6).
+  expect(loaded()?.querySelector(`[data-loaded-lv="${lvTrack()}"] [data-loaded-lv-name]`)?.textContent).toBe('Dateien');
   expect(loaded()?.querySelectorAll('[data-loaded-stand]')).toHaveLength(live);
+  for (const row of loaded()?.querySelectorAll('[data-loaded-stand]') ?? []) {
+    expect(row.querySelector('[data-kit-tree-label]')?.textContent ?? '').not.toContain('im Baustein');
+  }
+  expect([...(loaded()?.querySelectorAll('[data-loaded-stand]') ?? [])].some((r) => (r.getAttribute('title') ?? '').includes('im Baustein'))).toBe(true);
   // The same page „Dateien“ carries the Ablage below what is loaded.
   expect(loaded()?.closest('[data-frame-documents]')?.querySelector('[data-ablage]')).not.toBeNull();
   // Nothing in the middle says nothing is loaded, or offers to make an LV.

@@ -114,7 +114,8 @@ describe('a project that has them keeps them, and says once that they are no lon
     );
     const notes = [...document.querySelectorAll('[data-retired="kind"]')];
     expect(notes).toHaveLength(1);
-    expect(notes[0]?.textContent).toBe(TEXTS.workflowTabs.kindRetired('Übergeordnete Positionen', workflowKind('overarching').retired?.reason ?? ''));
+    expect(notes[0]?.textContent).toBe(TEXTS.workflowTabs.kindRetired('Übergeordnete Positionen'));
+    expect(notes[0]?.getAttribute('title')).toBe(TEXTS.workflowTabs.kindRetiredTip(workflowKind('overarching').retired?.reason ?? ''));
   });
 
   it('its stations are the three blocks; the station view and the node’s help carry the note, a sign and words', () => {
@@ -126,11 +127,13 @@ describe('a project that has them keeps them, and says once that they are no lon
     if (!w || !station) throw new Error('keine Station Gerüst');
     frame(<StationView workflow={w} station={station} />);
     const note = document.querySelector('[data-station-view] [data-retired]');
-    expect(note?.textContent).toBe(`${TEXTS.node.retiredSign} ${TEXTS.node.retired(blockById('geruest')?.retiredReason ?? '')}`);
+    // The state in a sign and a word; the reason and that it stays are its tooltip (NF8b).
+    expect(note?.textContent).toBe(`${TEXTS.node.retiredSign} ${TEXTS.node.retiredWord}`);
+    expect(note?.getAttribute('title')).toBe(TEXTS.node.retired(blockById('geruest')?.retiredReason ?? ''));
     cleanup();
     useStore.setState({ kitPath: ['wf-overarching'] });
     frame(<NodeHelp id={station.id} />);
-    expect(document.querySelector('[data-kp-hilfe-text] [data-retired]')?.textContent).toContain('Wird nicht mehr angeboten');
+    expect(document.querySelector('[data-kp-hilfe-text] [data-retired]')?.getAttribute('title')).toContain('Wird nicht mehr angeboten');
   });
 
   it('a block that is offered carries no note', () => {

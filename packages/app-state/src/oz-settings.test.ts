@@ -38,13 +38,38 @@ describe('OZ settings reach the edit actions', () => {
     expect(numbers).toEqual(numbers.map((_n, i) => (i + 1) * 10));
   });
 
-  it('the mask and the setting are saved with the project and an old mask is read unchanged', () => {
-    s().setLvOptions({ mask: { ...DEFAULT_OZ_MASK, levels: ['title', 'subtitle'], subtitle: 2 }, autoNumber: true });
+  it('the mask and the setting are saved with the project; a mask that is not one reads as the default', () => {
+    s().setLvOptions({ mask: { headings: [2, 2], position: 4, step: 10 }, autoNumber: true });
     const saved = workStateFrom(s());
     expect(saved.lvOptions?.autoNumber).toBe(true);
-    expect(saved.lvOptions?.mask.levels).toEqual(['title', 'subtitle']);
-    s().setLvOptions({ mask: { lot: 1, title: 2, position: 4, step: 10 } });
-    expect(s().lvOptions.mask).toEqual({ lot: 1, title: 2, position: 4, step: 10 });
+    expect(saved.lvOptions?.mask.headings).toEqual([2, 2]);
+    // A mask of the format before gbn/23 is never in a file this version opens (decision 0070).
+    s().setLvOptions({ mask: { lot: 1, title: 2, position: 4, step: 10 } as never });
+    expect(s().lvOptions.mask).toEqual(DEFAULT_OZ_MASK);
+  });
+
+  it('the settings „Gliederung“ renumber in one undo step that takes the mask back too', async () => {
+    await s().startDemo();
+    const first = live()[0]?.key as string;
+    const ozOf = () => live().find((p) => p.key === first)?.oz ?? '';
+    const before = ozOf();
+    const mask = s().lvOptions.mask;
+    const r = s().setOutlineMask({ ...mask, headings: mask.headings.map((d, i) => (i === mask.headings.length - 1 ? 3 : d)), position: 5 });
+    expect(r.ok).toBe(true);
+    expect(s().lvOptions.mask.position).toBe(5);
+    expect(ozOf().split('.').at(-1)).toHaveLength(5);
+    expect(ozOf().split('.').at(-2)).toHaveLength(3);
+    expect(s().project?.log.some((l) => l.text.startsWith('Gliederung eingestellt'))).toBe(true);
+    expect(s().undoLv().ok).toBe(true);
+    expect(ozOf()).toBe(before);
+    expect(s().lvOptions.mask).toEqual(mask);
+    expect(s().redoLv().ok).toBe(true);
+    expect(s().lvOptions.mask.position).toBe(5);
+    // Refused: positions in tens need two digits; nothing changes.
+    const now = s().project?.positions;
+    const no = s().setOutlineMask({ ...s().lvOptions.mask, position: 1 });
+    expect(no).toEqual({ ok: false, grund: 'Die Position hat 1 Stelle; in Zehnerschritten zu zählen braucht sie 2.' });
+    expect(s().project?.positions).toBe(now);
   });
 
   it('renumberLv takes 1er or 10er for the run and keeps the project step', async () => {

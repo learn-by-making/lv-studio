@@ -10,9 +10,9 @@ export const vergabeterminplanBlock = defineBlock({
   code: 'VTP',
   help: {
     short: 'Vergabe- und LV-Termine je Los rückwärts aus dem Bauzeitenplan',
-    long: 'Nimmt Termine (einen Plan aus Bauablauf-Studio) oder eine Liste der Art Termine und meldet fehlende Spalten. Rechnet aus dem Bauzeitenplan rückwärts, wann Vergabe und LV je Los fertig sein müssen. Ein Los ohne Kostenschätzung wird vorläufig mit den längeren Fristen gerechnet und so markiert. Ins Projekt kommt der Plan erst, wenn der Planer ihn übernimmt.',
+    long: 'Nimmt Termine (einen Plan aus Bauablauf-Studio) oder eine Liste mit den Vorgängen je Gewerk (die Listenart Termine ist nur eine Vorgabe), ohne beides den Terminplan des Projekts, und meldet fehlende Spalten. Rechnet aus dem Bauzeitenplan rückwärts, wann Vergabe und LV je Los fertig sein müssen. Ein Los ohne Kostenschätzung wird vorläufig mit den längeren Fristen gerechnet und so markiert. Ins Projekt kommt der Plan erst, wenn der Planer ihn übernimmt.',
   },
-  status: 'preparation', // der Plan kommt erst über die Seite Terminplan ins Projekt, die nicht in der Beta ist
+  status: 'ready', // NE8.6: eigene Seite mit den Terminen je Los
   phase: 'grundlagen',
   inputs: [],
   outputs: [],
@@ -25,6 +25,7 @@ export const vergabeterminplanBlock = defineBlock({
     ],
     outputs: [{ label: 'Terminplan', format: 'dokument' }],
   },
+  steps: ['Termine'],
   contains: [
     'Lose aus den Gewerken des Projekts',
     '80/20-Regel und Verfahrensarten, Werte vom Planer zu bestätigen',

@@ -42,6 +42,7 @@ describe('catalogue', () => {
       'baustelleneinrichtung',
       'bauteilvorgaben',
       'bericht-schreiben',
+      'bezugspositionen',
       'bim-pruefung',
       'eigene-regeln',
       'einarbeiten',
@@ -55,7 +56,7 @@ describe('catalogue', () => {
       'ifc-ansicht',
       'kostenabgleich',
       'kostengruppen-din276',
-      'leistungsfaecher',
+      // 'leistungsfaecher' is planned since B5.24: postponed, it does not run.
       'list2lv',
       'liste',
       'lv',
@@ -99,12 +100,12 @@ describe('catalogue', () => {
     // … and the description of another.
     expect(searchBlocks('Kostenberechnung').map((b) => b.id)).toContain('kostenabgleich');
     expect(searchBlocks('räume').map((b) => b.id)).toContain('modell-liste');
-    // The first three in catalogue order; the BIM checks follow them.
+    // The first three in catalogue order (NB3.2: the Übersetzer one can insert, by name).
     expect(
       searchBlocks('', 'BEF')
         .map((b) => b.id)
         .slice(0, 3),
-    ).toEqual(['mengencheck', 'qualitaetspruefung', 'produktcheck']);
+    ).toEqual(['ava-rueckimport', 'bezugspositionen', 'einarbeiten']);
   });
 });
 

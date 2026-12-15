@@ -7,7 +7,7 @@
     "url": "git+https://github.com/learn-by-making/lv-studio.git"
   },
   "bugs": "https://github.com/learn-by-making/lv-studio/issues",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "workspaces": [
@@ -25,6 +25,8 @@
     "dev:wandler": "npm run dev --workspace @lv-studio/wandler-werkzeug",
     "build": "npm run build --workspaces --if-present",
     "build:single": "npm run build:single --workspaces --if-present",
+    "build:texterkennung": "npm run build:single --workspace @lv-studio/studio -- --mit-texterkennung && npm run build:single --workspace @lv-studio/pdf-werkzeug -- --mit-texterkennung",
+    "pruefen:texterkennung": "npm run build:single --workspace @lv-studio/wandler-werkzeug && npm run build:texterkennung && node scripts/einzeldatei-probe.mjs --mit-texterkennung && node scripts/texterkennung-probe.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --build && tsc -p tsconfig.apps.json",

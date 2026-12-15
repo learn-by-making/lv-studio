@@ -9,7 +9,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { defaultKeyColumns, loadExample, type NavTarget, standsOf, trackLastRun, useStack, useStore } from '@lv-studio/app-state';
-import { innerWorkflow, STATION_GROUP_LABEL } from '@lv-studio/workflow';
+import { detect, pickSheet, readXlsx, toTable } from '@lv-studio/import';
+import { changeWorkflowAtPath, innerWorkflow, ROLE_NAME, roleOf } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
@@ -86,7 +87,7 @@ const kind = () => root()?.getAttribute('data-properties-kind');
 const cursorTo = (r: number) => act(() => view.set({ cur: { r, c: 1 } }));
 
 describe('the window „Eigenschaften“ (3b-1)', () => {
-  it('selecting a station shows that Baustein: its name, group and state', () => {
+  it('selecting a station shows that Baustein: its name, Art and state', () => {
     draw();
     expect(kind()).toBe('none');
     expect(root().textContent).toBe(t.nothing);
@@ -94,9 +95,8 @@ describe('the window „Eigenschaften“ (3b-1)', () => {
     expect(kind()).toBe('block');
     const head = root().querySelector('[data-properties-head]') as HTMLElement;
     expect(head.querySelector('[data-properties-name]')?.textContent).toBe('Qualitätsprüfung (LV)');
-    const group = head.getAttribute('data-group');
-    if (!group) throw new Error('LV-Qualität has no group');
-    expect(head.querySelector('[data-properties-group]')?.textContent).toContain(STATION_GROUP_LABEL[group as keyof typeof STATION_GROUP_LABEL]);
+    expect(head.getAttribute('data-art')).toBe(roleOf('lv-qualitaet'));
+    expect(head.querySelector('[data-properties-art]')?.textContent).toBe(` · ${ROLE_NAME[roleOf('lv-qualitaet') ?? 'uebersetzer']}`);
     const stage = head.getAttribute('data-state') as string;
     expect(head.querySelector('[data-properties-state]')?.textContent).toContain(TEXTS.node.tier[stage]);
     // On the kit's level (standAt moved the kit into the workflow): its settings are here.
@@ -212,7 +212,7 @@ describe('the window „Eigenschaften“ (3b-1)', () => {
     for (const [node, station] of [
       ['wf-lv-assembly', 'lv-qualitaet'],
       ['wf-positions', 'uebernehmen-bewerten'],
-      ['wf-positions', 'gaeb-tabelle'],
+      ['wf-planning', 'liste-tueren'],
     ] as const) {
       goTo(node, station);
       const before = jumps.length;
@@ -223,8 +223,8 @@ describe('the window „Eigenschaften“ (3b-1)', () => {
       }
       expect(jumps.slice(before).some((j) => j.kind === 'workflow' && j.kit === true)).toBe(false);
       expect(root().querySelector('[data-workflow-open-kit]')).toBeNull();
-      expect(root().textContent).not.toContain(TEXTS.node.into);
-      expect(root().textContent).not.toContain(TEXTS.workflowTabs.openKit);
+      expect(root().textContent).not.toContain('Hineingehen');
+      expect(root().textContent).not.toContain('Im Baukasten öffnen');
     }
   });
 
@@ -261,6 +261,21 @@ describe('„Datei“ and „Versionen“ of a Baustein that reads an input', ()
   const CHECKSUM = 'b'.repeat(64);
 
   beforeAll(async () => {
+    // KA3.1: Lindenhof loads its room list and door list at IN. The Versionen of a list loaded into the
+    // project (the page Quellen's path) are shown here as before: the wires from IN into the two Listen
+    // go, and the two files are loaded into the project, as a project without IN has them.
+    await act(async () => {
+      const s = useStore.getState();
+      useStore.setState({
+        workflow: changeWorkflowAtPath(s.workflow, ['wf-planning'], (w) => ({ ...w, connections: w.connections.filter((c) => !(c.from === 'eingang-6' && (c.to === 'liste-raeume' || c.to === 'liste-tueren'))) })),
+      });
+      const rooms = FILES['lindenhof/01_Raumliste_Lindenhof_Stand-2026-10-01.xlsx'] as Uint8Array;
+      // Under a name of its own: the file at IN stays in the Ablage under its name.
+      await useStore.getState().importSourceFile(new File([rooms.slice()], 'Raumliste_Lindenhof_Quellen.xlsx'));
+      const doors = FILES['lindenhof/11_Tuerliste_Lindenhof_Stand-2026-10-01.xlsx'] as Uint8Array;
+      const rows = pickSheet(readXlsx(doors)).rows;
+      await useStore.getState().adoptDoorList(toTable(rows, detect(rows).headerRow), '11_Tuerliste_Lindenhof_Stand-2026-10-01.xlsx');
+    });
     const [stand] = doorStands();
     if (!stand?.table) throw new Error('Lindenhof: the door list has no Stand with a table');
     first = stand.id;
@@ -317,7 +332,8 @@ describe('„Datei“ and „Versionen“ of a Baustein that reads an input', ()
     // The sections are „Versionen“ and „Status“, the version „Version 1“.
     expect(section('stands').getAttribute('aria-label')).toBe('Versionen');
     expect(root().querySelector('[data-properties-signs]')?.getAttribute('aria-label')).toBe('Status');
-    expect(section('stands').textContent).toContain('Version 1');
+    // Numbered across the project (the files at IN came first since KA3.1).
+    expect(section('stands').textContent).toMatch(/Version \d+/);
     expect(section('stands').textContent).not.toMatch(/Stand|Stände/);
   });
 

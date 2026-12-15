@@ -7,7 +7,7 @@
  * would recognise. `detect.ts` adds the other half, which looks at what is
  * actually in the column.
  *
- * It is deliberately *data*, editable by the planner later: a büro-specific
+ * It is deliberately *data*, editable by the planner later: a planner's own
  * header like `OB-Boden` belongs in a mapping profile, not in a commit.
  */
 

@@ -13,6 +13,7 @@ import {
   elementTypes as typesOf,
 } from '@lv-studio/bim';
 import { parseDe } from '@lv-studio/lv-model';
+import { completeTables } from './ifc-complete.js';
 import {
   errorText,
   type Message,
@@ -82,19 +83,54 @@ export interface IfcOptions {
   felder?: Readonly<Record<string, readonly string[]>>;
   /** Extra space property keys (`Pset.Name`) as columns. */
   raumFelder?: readonly string[];
+  /**
+   * `standard` (default): the rooms' fixed columns and, per element class, the fields every element
+   * carries, numbers on two decimals — what LV-Studio's workflow („Modell → Liste") reads.
+   * `vollstaendig`: the whole model (ifc-complete.ts) — every field, structure and type tables, the
+   * long table „Alle Werte" and exact numbers. `klassen`, `felder` and `raumFelder` do not apply there:
+   * nothing is left to choose.
+   */
+  umfang?: 'standard' | 'vollstaendig';
+  /**
+   * Complete mode: rows of „Alle Werte" per table before it continues in „Alle Werte 2" …
+   * Default: what fits on one Excel sheet.
+   */
+  zeilenJeBlatt?: number;
 }
 
 export interface IfcTables {
   raeume: ConvertedTable;
   elemente: ConvertedTable[];
   schema: string;
+  /** Complete mode: IfcProject, IfcSite, IfcBuilding, IfcBuildingStorey, as far as present. */
+  struktur?: ConvertedTable[];
+  /** Complete mode: one table per type-object class (IfcDoorType, IfcWindowStyle …). */
+  typen?: ConvertedTable[];
+  /** Complete mode: „Alle Werte", one row per value, continued in „Alle Werte 2" … when too long. */
+  alleWerte?: ConvertedTable[];
 }
 
-function roomTable(
+/** Every table of a result in the order a workbook takes them: rooms first. */
+export function ifcTablesInOrder(tables: IfcTables): ConvertedTable[] {
+  return [
+    tables.raeume,
+    ...tables.elemente,
+    ...(tables.struktur ?? []),
+    ...(tables.typen ?? []),
+    ...(tables.alleWerte ?? []),
+  ];
+}
+
+/**
+ * The spaces with their fixed columns. `exact` (the complete mode) keeps the numbers unrounded and
+ * leaves out the line about properties not taken: the complete mode takes them all.
+ */
+export function roomTable(
   ifcText: string,
   fileName: string,
   roomFields: readonly string[],
   report: Message[],
+  exact = false,
 ): { tabelle: ConvertedTable; schema: string } {
   const data = extractRoomData(ifcText, fileName);
   const mapping = defaultMapping();
@@ -122,7 +158,7 @@ function roomTable(
       // A quantity of the wrong kind (a „Height" given as an area) is not
       // taken: the heading promises the unit.
       if (found && found.kind === kind) {
-        row[key] = Math.round(found.value * 1000) / 1000;
+        row[key] = exact ? found.value : Math.round(found.value * 1000) / 1000;
         row[`${key}_herkunft`] = `${found.set}.${found.name}`;
       } else {
         row[key] = null;
@@ -169,7 +205,7 @@ function roomTable(
   for (const space of data.spaces) {
     for (const key of Object.keys(space.properties)) if (!offered.has(key)) otherProps.add(key);
   }
-  if (otherProps.size > 0) {
+  if (otherProps.size > 0 && !exact) {
     report.push({
       art: 'verworfen',
       text: `Raumeigenschaften nicht als Spalte übernommen (über „raumFelder“ wählbar): ${[...otherProps].sort().join(', ')}.`,
@@ -270,9 +306,17 @@ export function ifcToTable(
   const report: Message[] = [];
   let model: SpfModel;
   let rooms: { tabelle: ConvertedTable; schema: string };
+  const complete = options.umfang === 'vollstaendig';
   try {
     model = parseSpf(ifcText);
-    rooms = roomTable(ifcText, fileName, options.raumFelder ?? [], report);
+    rooms = roomTable(ifcText, fileName, complete ? [] : (options.raumFelder ?? []), report, complete);
+    if (complete) {
+      return {
+        ok: true,
+        ergebnis: completeTables(model, rooms, fileName, options, report),
+        bericht: report,
+      };
+    }
   } catch (error) {
     return { ok: false, fehler: errorText(error), bericht: report };
   }

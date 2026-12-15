@@ -1,6 +1,6 @@
 /**
  * The general station view: a station whose block has no page of its own shows
- * what the block gave in the last run — its name, its group (Eingang, übersetzt, Arbeit, Ausgabe),
+ * what the block gave in the last run — its name, its Art (`roleOf`, the word of `ROLE_NAME`),
  * its state as a word, and per output its table or tables. Without a table it says why in one
  * sentence. Read only: nothing is edited here.
  *
@@ -21,9 +21,7 @@ import {
   blockTablesOf,
   type NavStation,
   type NavWorkflow,
-  PREVIEW_MAX_ROWS,
   type ResultFile,
-  type ResultTable,
   type StationEntry,
   type StationModel,
   stationModel,
@@ -33,14 +31,15 @@ import {
   withLiveGraph,
 } from '@lv-studio/app-state';
 import { workflowNodesOf } from '@lv-studio/stapel';
-import { PORT_NAME } from '@lv-studio/workflow';
+import { ROLE_NAME } from '@lv-studio/workflow';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type Design, useDesign } from '../controls/design.js';
-import { stationGroupWord } from '../texts.js';
 import { openFilePreview } from './file-preview.js';
 import { RetiredNote } from './node.js';
-import { RunProgressBar, StaleRefresh } from './refresh.js';
+import { useRunMarks } from './refresh.js';
+import { BlockHead } from './block-head.js';
 import { useResultFilesOf } from './result-tile.js';
+import { BlockRulePage } from './block-flow.js';
 import { handOut, MissingQuantityWarning } from './results.js';
 
 /**
@@ -58,6 +57,7 @@ export function useStationModelOf(w: Pick<NavWorkflow, 'track' | 'node'> | null)
   const report = useStore((s) => s.runReport);
   const fingerprints = useStore((s) => s.runFingerprints);
   const blockFiles = useStore(fingerprintFilesNow);
+  const textMoved = useRunMarks().textMoved;
   const nodeId = w?.node ?? null;
   const trackId = w?.track ?? null;
   return useMemo(() => {
@@ -65,31 +65,8 @@ export function useStationModelOf(w: Pick<NavWorkflow, 'track' | 'node'> | null)
     const track = withLiveGraph(stack, active, live).tracks.find((t) => t.id === trackId);
     const node = track ? workflowNodesOf(track).find((n) => n.id === nodeId) : undefined;
     if (!track || !node) return null;
-    return stationModel(track, node, track.trade ?? null, { report, fingerprints, blockFiles });
-  }, [stack, active, live, report, fingerprints, blockFiles, nodeId, trackId]);
-}
-
-/**
- * The station models of several workflows of the open track at once (the view „Kategorie“ of the
- * frame's window „Stationen“ lists the blocks of all of them): the same computation as
- * `useStationModelOf`, one model per workflow, in the order given; null for a workflow that is not a
- * node of the open track.
- */
-export function useStationModelsOf<W extends Pick<NavWorkflow, 'track' | 'node'>>(list: readonly W[]): { workflow: W; model: StationModel | null }[] {
-  const stack = useStack((s) => s.stack);
-  const active = useStack((s) => s.activeTrack);
-  const live = useStore((s) => s.workflow);
-  const report = useStore((s) => s.runReport);
-  const fingerprints = useStore((s) => s.runFingerprints);
-  const blockFiles = useStore(fingerprintFilesNow);
-  const models = useMemo(() => {
-    const out = new Map<string, StationModel>();
-    const track = stack && active ? withLiveGraph(stack, active, live).tracks.find((t) => t.id === active) : undefined;
-    if (!track) return out;
-    for (const node of workflowNodesOf(track)) out.set(node.id, stationModel(track, node, track.trade ?? null, { report, fingerprints, blockFiles }));
-    return out;
-  }, [stack, active, live, report, fingerprints, blockFiles]);
-  return list.map((workflow) => ({ workflow, model: workflow.track === active && workflow.node ? (models.get(workflow.node) ?? null) : null }));
+    return stationModel(track, node, track.trade ?? null, { report, fingerprints, blockFiles, ...(textMoved ? { textMoved } : {}) });
+  }, [stack, active, live, report, fingerprints, blockFiles, nodeId, trackId, textMoved]);
 }
 
 /** One station of the model, by its id inside the node. */
@@ -115,28 +92,6 @@ export function stationCell(value: unknown, t: Design['texts']['workflowTabs'], 
   if (typeof value === 'number') return Number.isFinite(value) ? FIGURE.format(value) : String(value);
   if (typeof value === 'boolean') return value ? t.stationYes : t.stationNo;
   return String(value);
-}
-
-/** One table of a port: the layout's own table control, cut at `PREVIEW_MAX_ROWS` with a line that says so. */
-function StationTable({ table }: { table: ResultTable }) {
-  const { ui, texts, classes } = useDesign();
-  const t = texts.workflowTabs;
-  // A column of figures is right-aligned: every cell that has a value is a number.
-  const figures = table.header.map((_, k) => {
-    const filled = table.rows.map((r) => r[k]).filter((c) => c !== null && c !== undefined);
-    return filled.length > 0 && filled.every((c) => typeof c === 'number');
-  });
-  const columns = table.header.map((h, i) => ({ key: String(i), label: h || t.stationNoValueSign, ...(figures[i] ? { count: true } : {}) }));
-  // The part cuts itself: a layout's table cuts at `max` without saying how many rows were left out.
-  const shown = table.rows.slice(0, PREVIEW_MAX_ROWS);
-  const more = table.rows.length - shown.length;
-  return (
-    <div data-station-table="">
-      <ui.Table columns={columns} rows={shown.map((r, i) => ({ key: String(i), cells: Object.fromEntries(columns.map((c, k) => [c.key, stationCell(r[k], t, classes.quiet)])) }))} />
-      {table.rows.length === 0 ? <p className={classes.quiet}>{t.stationNoRows}</p> : null}
-      {more > 0 ? <p className={classes.quiet}>{t.stationMoreRows(more)}</p> : null}
-    </div>
-  );
 }
 
 /**
@@ -194,8 +149,10 @@ function StationFileRow({ file, t }: { file: ResultFile; t: Design['texts']['wor
 }
 
 /**
- * The view of one station of the open LV workflow. `station` is the navigation's station (label and
- * target); its facts come from the station model.
+ * The page of a block without a page of its own, by the one rule (NE7): its head (`BlockHead`, NF5a: name,
+ * Art, the state in a word, ↻ and the Prüfpunkt's „bestätigen“), then its steps (`BlockRulePage`): left what arrived at each input and that
+ * nothing is decided here, right what goes out in the form the next block gets it, and the result files
+ * below. `station` is the navigation's station (label and target); its facts come from the station model.
  */
 export function StationView({ workflow, station }: { workflow: NavWorkflow; station: NavStation }) {
   const { ui, texts, services, classes } = useDesign();
@@ -206,72 +163,44 @@ export function StationView({ workflow, station }: { workflow: NavWorkflow; stat
   const tables = blockTablesOf(report?.outputs, rid);
   // The files of this one station, made once per run (`resultFilesOf` keeps them with the run).
   const files = useResultFilesOf(rid);
-  const ports = new Set(tables.ports.map((p) => p.port));
-  const loose = files.filter((f) => !ports.has(f.port));
-  // The state is the block's live state (`entry.state`, from `nodeStates`: what the Baukasten shows on
-  // the node), not the navigation's step state (`entry.nav.state`), which the row of stations draws.
+  // The state is the block's live state (from `nodeState`: what the Baukasten shows on the node), not the
+  // navigation's step state (`entry.nav.state`), which the row of stations draws.
   const stage = entry?.state.stage ?? null;
-  const sign = stage ? texts.node.sign[stage] : undefined;
   return (
     <div data-station-view={rid}>
-      <p data-station-head="" data-state={stage ?? undefined} data-group={entry?.group ?? undefined}>
-        <span className={classes.strong} data-station-name="">
-          {station.label}
+      {/* The head line every block's page has (NF5a): here first the block's name and Art. */}
+      <BlockHead rid={rid}>
+        <span data-station-head="" data-state={stage ?? undefined} data-art={entry?.role ?? undefined}>
+          <span className={classes.strong} data-station-name="">
+            {station.label}
+          </span>
+          {entry ? <span data-station-art="">{` · ${ROLE_NAME[entry.role]}`}</span> : null}
         </span>
-        {entry?.group ? <span data-station-group="">{` · ${stationGroupWord(texts, entry.group)}`}</span> : null}
-        {stage ? <span data-station-state="">{` · ${sign ? `${sign} ` : ''}${texts.node.tier[stage] ?? stage}`}</span> : null}
-        {/* ↻ right at „nicht aktuell“: this station and what it needs before it. */}
-        {stage === 'veraltet' ? (
-          <>
-            {' '}
-            <StaleRefresh rid={rid} />
-            <RunProgressBar rid={rid} />
-          </>
-        ) : null}
-      </p>
+      </BlockHead>
       <RetiredNote definition={station.definition} />
       {entry?.state.error ? <p className={classes.warning}>{entry.state.error.text}</p> : null}
-      <p className={classes.quiet} data-station-note="">
-        {t.stationReadOnly}
-      </p>
-      {tables.hasTable ? null : (
-        <p className={classes.quiet} data-station-reason="">
-          {tables.reason}
-        </p>
-      )}
-      {tables.ports.map((p) => {
-        const own = files.filter((f) => f.port === p.port);
-        return (
-          <div key={p.port} data-station-port={p.port} data-station-port-content={p.tables.length > 0 ? 'table' : own.length > 0 ? 'file' : 'none'}>
-            <ui.Subheading>{t.stationPort(PORT_NAME[p.port] ?? p.port, p.tables.length)}</ui.Subheading>
-            {p.reasons.map((r) => (
-              <p key={r} className={classes.quiet} data-station-port-reason="">
-                {r}
-              </p>
-            ))}
-            {p.tables.map((table, i) => (
-              // The tables of a port have no id but their place.
-              <StationTable key={`${p.port}-${i}`} table={table} />
-            ))}
-            {/* Table first, the files below. */}
-            {own.length > 0 ? <StationFiles files={own} label={t.stationFilesOf(PORT_NAME[p.port] ?? p.port)} stale={stage === 'veraltet'} /> : null}
-          </div>
-        );
-      })}
-      {loose.length > 0 ? (
-        <div data-station-files-loose="">
-          <ui.Subheading>{t.stationFiles}</ui.Subheading>
-          <StationFiles files={loose} label={t.stationFiles} stale={stage === 'veraltet'} />
-        </div>
-      ) : null}
-      {/* No way into the Baukasten from here: it opens from the layout's own button only. */}
-      {!tables.hasTable && tables.cause === 'not-run' ? (
-        <ui.Row kind="aktionen">
-          <ui.Button onClick={() => void services.recalculate()} data={{ 'data-station-refresh': '' }}>
-            {t.partLvRefresh}
-          </ui.Button>
-        </ui.Row>
-      ) : null}
+      <BlockRulePage
+        block={rid}
+        definition={station.definition ?? entry?.type ?? ''}
+        after={
+          <>
+            {files.length > 0 ? (
+              <div data-station-files-loose="">
+                <ui.Subheading>{t.stationFiles}</ui.Subheading>
+                <StationFiles files={files} label={t.stationFiles} stale={stage === 'veraltet'} />
+              </div>
+            ) : null}
+            {/* No way into the Baukasten from here: it opens from the layout's own button only. */}
+            {!tables.hasTable && tables.cause === 'not-run' ? (
+              <ui.Row kind="aktionen">
+                <ui.Button onClick={() => void services.recalculate()} data={{ 'data-station-refresh': '' }}>
+                  {t.partLvRefresh}
+                </ui.Button>
+              </ui.Row>
+            ) : null}
+          </>
+        }
+      />
     </div>
   );
 }

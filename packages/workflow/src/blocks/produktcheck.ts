@@ -16,6 +16,8 @@ export const produktcheckBlock = defineBlock({
   // Positions or the finished LV; the Leitfabrikat list on `products` is optional.
   inputs: ['positions', 'lv', 'list'],
   outputs: ['findings'],
+  // NE7: the one step of its page by the rule.
+  steps: ['Prüfen'],
   contains: [
     'Herstellernamen im Text',
     'Fehlendes „oder gleichwertig“',

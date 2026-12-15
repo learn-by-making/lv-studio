@@ -35,7 +35,7 @@ export function exampleEntries(): PaletteEntry[] {
         ['lv', 'mengencheck'],
       ]),
     ),
-    example('liste-lv', 'Listen → LV', 'Eine beliebige Liste (Fenster, Türen, Einbauten) als Positionen ins LV.', chain('Listen → LV', ['list2lv', 'lv'], [['list2lv', 'lv']])),
+    example('liste-lv', 'Listen → Positionen', 'Eine beliebige Liste (Fenster, Türen, Einbauten) als Positionen ins LV.', chain('Listen → Positionen', ['list2lv', 'lv'], [['list2lv', 'lv']])),
     example(
       'raum-positionen',
       'Flächen aus der Raumliste, mit Ausgang',

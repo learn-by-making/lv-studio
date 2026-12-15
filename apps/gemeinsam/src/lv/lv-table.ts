@@ -38,12 +38,16 @@ import {
   matchesSearch,
   type RowOpen,
   type RowsFilter,
+  lvChangesNow,
+  standBlockOf,
   useStack,
   useStore,
 } from '@lv-studio/app-state';
-import type { PositionKindOptions, Target } from '@lv-studio/core';
+import type { ChangesSinceStand, StandChange } from '@lv-studio/lv-vergleich';
+import type { OutlineDrop, PositionKindOptions, Target } from '@lv-studio/core';
 import { kindOf, fmt, longTextOf, type OverridableField, parseDe, type Position, type PositionKind } from '@lv-studio/lv-model';
 import { useSyncExternalStore } from 'react';
+import { LV_KEYS } from './lv-keys.js';
 
 const st = () => useStore.getState();
 
@@ -197,7 +201,32 @@ export function avaExchangePresent(): boolean {
 }
 
 export function columnData(): ColumnsData {
-  return { kg: st().moduleResults.kostengruppen.length > 0, sync: avaExchangePresent() };
+  return { kg: st().moduleResults.kostengruppen.length > 0, sync: avaExchangePresent(), stand: standChangesNow() !== null };
+}
+
+let standCache: { project: unknown; workflow: unknown; changes: ChangesSinceStand | null } | null = null;
+
+/**
+ * What changed in the main LV against its last Stand (NE9, `lvChangesNow`), once per LV and graph;
+ * null without a Stand. The grid's column „Seit Stand“ reads it per position (`standChangeFor`).
+ */
+export function standChangesNow(): ChangesSinceStand | null {
+  const s = st();
+  if (!standCache || standCache.project !== s.project || standCache.workflow !== s.workflow) {
+    let changes: ChangesSinceStand | null = null;
+    try {
+      changes = s.project?.lvStands?.length ? lvChangesNow(s, standBlockOf(s.workflow)) : null;
+    } catch {
+      /* kein Stand, keine Wörter */
+    }
+    standCache = { project: s.project, workflow: s.workflow, changes };
+  }
+  return standCache.changes;
+}
+
+/** How a position of the main LV stands against the last Stand: new or changed; nothing when equal. */
+export function standChangeFor(key: string): StandChange | undefined {
+  return standChangesNow()?.byKey.get(key);
 }
 
 type ComparisonRow = NonNullable<ReturnType<ReturnType<typeof useStore.getState>['avaSynchronstatus']>>['zeilen'][number];
@@ -254,8 +283,8 @@ export interface LvTable {
   paste(text?: string, html?: string): Promise<void>;
   duplicate(): void;
   setKind(kind: PositionKind, options?: string | PositionKindOptions): void;
-  ozFixed(fixed: boolean): void;
-  move(keys: string[], target: Target, copy: boolean): void;
+  /** Move (or with `copy` first duplicate) positions to a drop of the outline (`moveInOutline`). */
+  move(keys: string[], drop: OutlineDrop, copy: boolean): void;
   /** Gezogene Zeilen vor einer Zeile ablegen; mit Alt kopiert. */
   putFrom(keys: string[], before: string, copy: boolean): void;
   /** Von einer Liste (Prüfen, Punkte) zur Zeile springen, aufgeklappt. */
@@ -338,7 +367,7 @@ export function lvTable(binding: LvTableBinding): LvTable {
       }
       set((x) => ({
         unlockAsk: null,
-        editing: { key: p.key, field: field, value: editorValue(p, field, fmt), reason: editorJustification(p, field) },
+        editing: { key: p.key, field: field, value: editorValue(p, field, fmt, st().project?.positions), reason: editorJustification(p, field) },
         open: field === 'longText' ? { ...x.open, [p.key]: { ...x.open[p.key], long: true } } : x.open,
       }));
     },
@@ -353,11 +382,19 @@ export function lvTable(binding: LvTableBinding): LvTable {
         t.cancelEdit();
         return true;
       }
-      const e = checkInput(p, ed.field, ed.value, ed.reason, parseDe, {
-        quantityReason: T.quantityReason,
-        priceReason: T.priceReason,
-        ...(binding.reasonOptional ? { reasonOptional: true } : {}),
-      });
+      const e = checkInput(
+        p,
+        ed.field,
+        ed.value,
+        ed.reason,
+        parseDe,
+        {
+          quantityReason: T.quantityReason,
+          priceReason: T.priceReason,
+          ...(binding.reasonOptional ? { reasonOptional: true } : {}),
+        },
+        st().project?.positions,
+      );
       if (!e.ok) {
         set({ editing: { ...ed, problem: e.problem === 'keineZahl' ? T.noCount : T.justificationMissing } });
         if (e.problem === 'begruendungFehlt') {
@@ -508,22 +545,20 @@ export function lvTable(binding: LvTableBinding): LvTable {
     setKind(kind, options) {
       t.report(st().setPositionKind(t.marked(), kind, options));
     },
-    ozFixed(fixed) {
-      t.report(st().setOzFixed(t.marked(), fixed));
-    },
-    move(keys, target, copy) {
+    move(keys, drop, copy) {
+      // Through the outline's one plan (GL.4): refused with its reason, written as one undo step.
       if (copy) {
         const d = st().duplicatePositions(keys);
         if (!t.report(d)) return;
-        t.report(st().movePositions(d.ok ? d.keys : [], target), true);
+        t.report(st().moveInOutline({ kind: 'positionen', keys: d.ok ? d.keys : [] }, drop), true);
         return;
       }
-      t.report(st().movePositions(keys, target), true);
+      t.report(st().moveInOutline({ kind: 'positionen', keys }, drop), true);
     },
     putFrom(keys, before, copy) {
       const target = st().project?.positions.find((p) => p.key === before);
       if (!target || keys.includes(before)) return;
-      t.move(keys, { title: target.title, before: before }, copy);
+      t.move(keys, { kind: 'before', position: before }, copy);
       set({ sel: [] });
     },
     jumpTo(key) {
@@ -564,25 +599,25 @@ export function lvTable(binding: LvTableBinding): LvTable {
 
     keyCtrl(e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || inField(e)) return false;
-      const k = e.key.toLowerCase();
-      if (k === 'f') {
+      // The keys are the grid's one table (`LV_KEYS`): a layout shows the same beside its commands.
+      if (LV_KEYS.search.matches(e)) {
         e.preventDefault();
         t.openSearch();
         return true;
       }
-      if (k === 'a') {
+      if (LV_KEYS.markAll.matches(e)) {
         e.preventDefault();
         t.markAll();
         return true;
       }
-      if (k === 'c' || k === 'x') {
+      if (LV_KEYS.copy.matches(e) || LV_KEYS.cut.matches(e)) {
         // Markierter Text auf der Seite wird wie gewohnt kopiert.
         if (typeof window !== 'undefined' && window.getSelection?.()?.toString()) return false;
         e.preventDefault();
-        void t.copy(k === 'x');
+        void t.copy(LV_KEYS.cut.matches(e));
         return true;
       }
-      if (k === 'd') {
+      if (LV_KEYS.duplicate.matches(e)) {
         e.preventDefault();
         t.duplicate();
         return true;
@@ -598,26 +633,27 @@ export function lvTable(binding: LvTableBinding): LvTable {
         t.moveCell(z[0], z[1]);
         return true;
       }
-      switch (e.key) {
-        case 'Tab':
-          e.preventDefault();
-          t.moveCell(0, e.shiftKey ? -1 : 1);
-          return true;
-        case 'Enter':
-          e.preventDefault();
-          t.enterCell();
-          return true;
-        case 'Delete':
-          e.preventDefault();
-          t.remove();
-          return true;
-        case '+':
-          e.preventDefault();
-          t.newPositionHere();
-          return true;
-        default:
-          return false;
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        t.moveCell(0, e.shiftKey ? -1 : 1);
+        return true;
       }
+      if (LV_KEYS.edit.matches(e)) {
+        e.preventDefault();
+        t.enterCell();
+        return true;
+      }
+      if (LV_KEYS.remove.matches(e)) {
+        e.preventDefault();
+        t.remove();
+        return true;
+      }
+      if (LV_KEYS.newPosition.matches(e)) {
+        e.preventDefault();
+        t.newPositionHere();
+        return true;
+      }
+      return false;
     },
     insertFrom(e) {
       if (inField(e) || !st().project) return false;

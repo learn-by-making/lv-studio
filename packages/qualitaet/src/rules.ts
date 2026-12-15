@@ -31,6 +31,7 @@ export type QualityRuleKey =
   | 'bedarfWahlOhneKennung'
   | 'wahlGruppeGrund'
   | 'ausfuehrungWieOhneAb'
+  | 'bezugOhneZiel'
   | 'bedarfOhneGp';
 
 export type QualityRules = Record<QualityRuleKey, RuleValue>;
@@ -73,6 +74,7 @@ export function defaultQualityRules(): QualityRules {
     bedarfWahlOhneKennung: onTo('Bedarfs-/Wahlpositionen ohne Gruppe oder Kennung melden'),
     wahlGruppeGrund: onTo('Wahlgruppen ohne oder mit zwei Grundpositionen melden'),
     ausfuehrungWieOhneAb: onTo('„Ausführung wie" ohne Ausführungsbeschreibung melden'),
+    bezugOhneZiel: onTo('Verweise auf Bezugspositionen ohne Ziel melden'),
     bedarfOhneGp: onTo('Bedarfspositionen ohne GP erklären'),
   };
 }
@@ -96,6 +98,8 @@ export const QUALITY_RULE_NOTE: Record<QualityRuleKey, string> = {
     'Je Wahlgruppe steht genau eine Grundposition in der Summe; die Alternativen nicht (0047).',
   ausfuehrungWieOhneAb:
     'Ein Verweis „Ausführung wie AB …" ohne die Ausführungsbeschreibung lässt die Position ohne Beschreibung.',
+  bezugOhneZiel:
+    'Ein Text „wie Pos. …“, dessen Bezugsposition gelöscht ist, lässt die Position ohne die Beschreibung, auf die sie sich stützt.',
   bedarfOhneGp: 'Ohne GP wird kein Gesamtpreis gebildet; der Betrag steht in keiner Summe (0047).',
   bedarfWahlOhneKennung:
     'Die Positionsart geht heute nicht in die GAEB-Datei (0025); der Text muss sie deshalb selbst sagen.',

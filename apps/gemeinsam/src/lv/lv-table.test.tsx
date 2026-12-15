@@ -22,7 +22,7 @@ const TEXTS = {
   quantityReason: 'Menge eingetragen',
   priceReason: 'EP von Hand',
   textReason: 'Text bearbeitet',
-  newTitle: 'Neuer Titel',
+  newTitle: 'Neuer Gliederungspunkt',
   copied: (n: number) => `${n} kopiert`,
 };
 
@@ -119,7 +119,7 @@ function Grid({ t }: { t: ReturnType<typeof lvTable> }) {
             <tr key={z.key} data-summe>
               <td>{z.net ?? 'fehlt'}</td>
             </tr>
-          ) : (
+          ) : z.type === 'text' || z.type === 'titelsumme' ? null : (
             <tr key={z.key} data-pos={z.oz} aria-selected={view.cur.r === z.r}>
               {columns.map((c) => (
                 <td key={c.k}>{c.k === 'oz' ? z.oz : c.k === 'short' ? z.shortText : c.k === 'qty' ? (z.quantityMissing ? 'fehlt' : z.quantity) : ''}</td>

@@ -37,12 +37,12 @@ export interface PreviewTitle {
 
 /**
  * The full OZ of a title: the OZ of its first position without the last part (`1.01.0010` → `1.01`),
- * else the grid's way (`1.` + key).
+ * else its key, which is the whole path since gbn/23.
  */
 function titleOzOf(key: string, positions: readonly Pick<Position, 'oz' | 'title'>[]): string {
   const first = positions.find((p) => p.title === key)?.oz;
   const cut = first ? first.lastIndexOf('.') : -1;
-  return first && cut > 0 ? first.slice(0, cut) : `1.${key}`;
+  return first && cut > 0 ? first.slice(0, cut) : key;
 }
 
 export type Preview =

@@ -161,7 +161,7 @@ export type SlotStamps = Readonly<Partial<Record<SlotSourceKind, string>>>;
 /** What the runners of the slot blocks read (`buildRunners` in store.ts, runners.ts). */
 export type SlotData = Pick<
   StoreState,
-  'rooms' | 'openings' | 'fixtures' | 'bim' | 'listTable' | 'listKind' | 'listMapping' | 'listSettings' | 'fansTable' | 'fansMapping' | 'fansDerived'
+  'rooms' | 'openings' | 'fixtures' | 'bim'
 >;
 
 const stampCache = new WeakMap<object, string>();
@@ -194,7 +194,6 @@ function modelSerial(model: object): number {
  * - raumliste: the rooms (the reading of table and mapping);
  * - tuerliste / einbauten: the openings / the fixtures;
  * - liste: table, kind, mapping and settings of „Listen → LV“;
- * - mengenfaecher: table, mapping and derived columns;
  * - ifc: the rooms taken from the model and, with a model, the model (by identity) and its selection.
  */
 export function slotStampsOf(s: SlotData): SlotStamps {
@@ -202,8 +201,6 @@ export function slotStampsOf(s: SlotData): SlotStamps {
   if (s.rooms.length > 0) out.raumliste = stampOf(s.rooms);
   if (s.openings.length > 0) out.tuerliste = stampOf(s.openings);
   if (s.fixtures.length > 0) out.einbauten = stampOf(s.fixtures);
-  if (s.listTable) out.liste = fnv(`${stampOf(s.listTable)}|${s.listKind?.id ?? ''}|${stampOf(s.listMapping)}|${stampOf(s.listSettings)}`);
-  if (s.fansTable) out.mengenfaecher = fnv(`${stampOf(s.fansTable)}|${s.fansMapping ? stampOf(s.fansMapping) : ''}|${stampOf(s.fansDerived)}`);
   const bimRooms = s.bim.mapped?.rooms ?? [];
   if (bimRooms.length > 0 || s.bim.model) {
     const selection = s.bim.model
@@ -463,6 +460,11 @@ export type StandRefusal =
 
 export type StandResult = { ok: true; text: string } | { ok: false; reason: StandRefusal; grund: string };
 
+/** Since KA6 a list is loaded at IN and read by a „Liste“; the project holds no list of its own. */
+const LIST_AT_IN = 'Eine Liste wird am Eingang geladen und von einem Baustein „Liste“ gelesen; „Listen → Positionen“ liest sie dort.';
+/** Since B5.24 the Mengenfächer holds no component list either: it reads the Liste on its wire. */
+const FANS_AT_IN = 'Eine Bauteilliste wird am Eingang geladen und von einem Baustein „Liste“ gelesen; der Mengenfächer liest sie dort.';
+
 const NO_CONTENT =
   'Der Inhalt dieser Version ist nicht im Projekt gespeichert. Die Datei bitte erneut laden: ist sie inhaltlich gleich, wird diese Version wieder aktiv.';
 
@@ -562,17 +564,12 @@ export function standsActions(set: Set, get: Get): StandsState {
           if (!r.ok) return refuse('no-content', r.grund);
           break;
         }
-        case 'liste': {
-          get().adoptList(table, fileName, { step, ...(Array.isArray(mapping) ? { mapping } : {}), ...(stand.listKind ? { listKind: stand.listKind } : {}) });
-          await get().sourceLoaded(source);
-          break;
-        }
-        case 'mengenfaecher': {
-          if (!mapping || Array.isArray(mapping)) return refuse('no-content', NO_CONTENT);
-          get().adoptComponentList(table, fileName, { step, mapping });
-          await get().sourceLoaded(source);
-          break;
-        }
+        case 'liste':
+          // A Stand of the one list per project before KA6: „Listen → Positionen“ reads the Liste on its wire.
+          return refuse('no-content', LIST_AT_IN);
+        case 'mengenfaecher':
+          // A Stand of the component list per project before B5.24: the Mengenfächer reads the Liste on its wire.
+          return refuse('no-content', FANS_AT_IN);
       }
       return { ok: true, text: get().lastStand?.text ?? `Version ${standNumber(stand)} wieder aktiv` };
     },
@@ -589,14 +586,12 @@ export function standsActions(set: Set, get: Get): StandsState {
           if (!same()) await get().sourceLoaded(source);
           return done();
         }
-        case 'liste': {
-          await get().loadList(asFile());
-          if (!same()) await get().sourceLoaded(source);
-          return done();
-        }
+        case 'liste':
+          return refuse('no-content', LIST_AT_IN);
+        case 'mengenfaecher':
+          return refuse('no-content', FANS_AT_IN);
         case 'tuerliste':
-        case 'einbauten':
-        case 'mengenfaecher': {
+        case 'einbauten': {
           let table: SourceTable | null;
           try {
             table = tableOfBytes(fileName, bytes);
@@ -604,11 +599,6 @@ export function standsActions(set: Set, get: Get): StandsState {
             return refuse('no-content', `${fileName}: ${e instanceof Error ? e.message : 'nicht lesbar'}`);
           }
           if (!table) return refuse('no-content', `${fileName}: keine Tabelle.`);
-          if (source.kind === 'mengenfaecher') {
-            get().adoptComponentList(table, fileName, { step });
-            if (!same()) await get().sourceLoaded(source);
-            return done();
-          }
           const adopt = source.kind === 'tuerliste' ? get().adoptDoorList : get().adoptFixtureList;
           const r = await adopt(table, fileName, undefined, step);
           return r.ok ? done() : refuse('no-content', r.grund);

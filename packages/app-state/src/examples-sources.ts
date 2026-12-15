@@ -10,7 +10,8 @@
  */
 import { detect, pickSheet, readCsv, readXlsx, toTable } from '@lv-studio/import';
 import type { SourceTable } from '@lv-studio/lv-model';
-import { addBlock, connect, emptyWorkflow, type Workflow } from '@lv-studio/workflow';
+import { DEMO_WALL_FILE, demoWallList } from '@lv-studio/mengenfaecher';
+import { addBlock, allBlocks, connect, emptyWorkflow, INPUT_NODE_ID, type PlugRole, readPlugs, type Workflow } from '@lv-studio/workflow';
 import { blockInsertIn, columnsProposal, listInsertIn } from './kette.js';
 import { standLoadOf } from './stands.js';
 import type { GaebAs } from './module-actions.js';
@@ -57,7 +58,7 @@ function kette(name: string, defs: string[], wires: [string, string][]): Workflo
 
 /** Any list → Listen → LV → LV. */
 export function listsWorkflow(): Workflow {
-  return kette('Listen → LV', ['list2lv', 'lv'], [['list2lv', 'lv']]);
+  return kette('Listen → Positionen', ['list2lv', 'lv'], [['list2lv', 'lv']]);
 }
 
 /** An LV read from GAEB: its positions are hand positions, the chain is the LV alone. */
@@ -83,17 +84,8 @@ export function sourcesClear(): void {
     fixtures: project?.fixtures ?? [],
     fixtureFile: null,
     fixtureWarnings: [],
-    listTable: null,
-    listFile: null,
-    listKind: null,
-    listMapping: [],
-    listSettings: {},
-    listNote: '',
-    fansTable: null,
-    fansFile: null,
-    fansMapping: null,
-    fansDerived: [],
-    fansNote: '',
+    workStateList: null,
+    workStateFans: null,
     notes: [],
     checkResult: null,
     runReport: null,
@@ -156,13 +148,42 @@ export async function roomListLoad(source: ExampleSource): Promise<string | null
   return null;
 }
 
-/** Any list into „Listen → LV" through `loadList`, then the chain. */
-export async function listLoad(source: ExampleSource): Promise<string | null> {
-  await st().loadList(asFile(source));
-  if (!st().listTable) return `${source.name}: keine Tabelle gelesen`;
-  blockEnsure('list2lv');
+/**
+ * A list at IN, read by a „Liste“ of its Listenart, into „Listen → Positionen“ behind it (KA6), then
+ * the chain. The block reads the Liste on its wire and names it, since other Listen may arrive too.
+ */
+export async function listLoad(source: ExampleSource, listType = 'tueren'): Promise<string | null> {
+  const r = await st().inFileLoad('liste', { name: source.name, inhalt: source.bytes }, { instanceId: listEnsure(listType) });
+  if (r.refused) return `${source.name}: ${r.refused}`;
+  st().setBlockConfig(blockEnsure('list2lv'), { liste: source.name });
   await calculate();
   return null;
+}
+
+/**
+ * Any list (KA6): at IN, read by a new „Liste“ of no Listenart, into „Listen → Positionen“ behind it,
+ * which names it. Does not run the chain: the caller says `sourceLoaded` for `source`.
+ */
+export async function listToPositions(file: { name: string; inhalt: Uint8Array }) {
+  const r = await st().inFileLoad('liste', file, { instanceId: listEnsure('andere') });
+  if (!r.refused) st().setBlockConfig(blockEnsure('list2lv'), { liste: file.name });
+  return r;
+}
+
+/**
+ * A component list (B5.24): at IN, read by a „Liste“ of the Listenart „Bauteile“, into a Mengenfächer
+ * behind it, which names it. Does not run the chain: the caller says `sourceLoaded` for `source`.
+ */
+export async function wallListToFan(file: { name: string; inhalt: Uint8Array }) {
+  const r = await st().inFileLoad('liste', file, { instanceId: listEnsure('bauteile') });
+  if (!r.refused) st().setBlockConfig(blockEnsure('mengenfaecher'), { liste: file.name });
+  return r;
+}
+
+/** The fictional demo wall list (`demoWallList`) as a CSV file, the way a planner would load it. */
+export function demoWallListFile(): { name: string; inhalt: Uint8Array } {
+  const csv = [demoWallList.header, ...demoWallList.rows].map((row) => row.join(';')).join('\n');
+  return { name: DEMO_WALL_FILE, inhalt: new TextEncoder().encode(`${csv}\n`) };
 }
 
 /** An IFC model: rooms through `readIfc` + `adoptBimRooms`, then the chain (loading alone does not run it). */
@@ -177,7 +198,7 @@ export async function modelRoomsLoad(source: ExampleSource): Promise<string | nu
 }
 
 /**
- * The doors of an IFC model as a list for „Listen → LV": `readIfc`, the door
+ * The doors of an IFC model as a list for „Listen → Positionen“: `readIfc`, the door
  * type with its proposed columns, `adoptElementList`, then the chain.
  */
 export async function modelDoorsLoad(source: ExampleSource): Promise<string | null> {
@@ -188,8 +209,9 @@ export async function modelDoorsLoad(source: ExampleSource): Promise<string | nu
   if (!type) return `${source.name}: das Modell enthält keine Türen (IfcDoor)`;
   st().setBimType(type);
   st().setBimFields('vorschlag');
+  const before = st().workflow;
   st().adoptElementList();
-  if (!st().listTable) return `${source.name}: Türliste aus dem Modell nicht übernommen`;
+  if (st().workflow === before) return `${source.name}: Türliste aus dem Modell nicht übernommen`;
   await calculate();
   return null;
 }
@@ -222,6 +244,35 @@ export async function gaebLoad(
   return r.ok
     ? { grund: null, hinweise: r.meldungen?.length ?? 0 }
     : { grund: r.grund, hinweise: 0 };
+}
+
+/**
+ * NE14: the plug of IN that holds the file `fileName` gets the Rolle `role`, through the store's action as the
+ * planner sets it (`kitPlugs`). The reason when no IN holds the file on a plug or the store refuses.
+ */
+export function plugRoleSet(fileName: string, role: PlugRole): string | null {
+  for (const { path, block } of allBlocks(st().workflow)) {
+    if (block.definition !== INPUT_NODE_ID) continue;
+    const index = readPlugs(block.config).findIndex((p) => p.source?.file === fileName);
+    if (index >= 0) return st().kitPlugs(block.id, { op: 'role', index, role }, path);
+  }
+  return `„${fileName}“ liegt an keinem Stecker von IN.`;
+}
+
+/**
+ * NE14: on the IN that holds `fileName`, the plug of the same Datenart that takes the cable from outside (the
+ * LV a Workflow before hands in) gets the Rolle `role`. The reason when there is none.
+ */
+export function cablePlugRoleSet(fileName: string, role: PlugRole): string | null {
+  for (const { path, block } of allBlocks(st().workflow)) {
+    if (block.definition !== INPUT_NODE_ID) continue;
+    const plugs = readPlugs(block.config);
+    const kind = plugs.find((p) => p.source?.file === fileName)?.kind;
+    if (!kind) continue;
+    const index = plugs.findIndex((p) => p.kind === kind && !p.source);
+    return index >= 0 ? st().kitPlugs(block.id, { op: 'role', index, role }, path) : `Neben „${fileName}“ nimmt kein Stecker ein Kabel.`;
+  }
+  return `„${fileName}“ liegt an keinem Stecker von IN.`;
 }
 
 /** A file into a block (added and wired when missing). Returns the instance id. */

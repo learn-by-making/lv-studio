@@ -1,7 +1,7 @@
 import { DEFAULT_OZ_MASK, type OzMask, type Position } from '@lv-studio/lv-model';
 import { describe, expect, it } from 'vitest';
-import { historyStep, type Lv, rememberStep, setOzFixed, undo } from './lvedit.js';
-import { insertSubtitle, type OutlinePlan, planChangesOz, planOutlineInsert, outlineTitleOz, withSubtitleLevel } from './outline-insert.js';
+import { historyStep, type Lv, rememberStep, undo } from './lvedit.js';
+import { type OutlinePlan, planChangesOz, planHeadingInsert, planOutlineInsert, outlineTitleOz, withOutlineLevel } from './outline-insert.js';
 
 function pos(key: string, oz: string, title: string, extra: Partial<Position> = {}): Position {
   return {
@@ -24,14 +24,15 @@ function pos(key: string, oz: string, title: string, extra: Partial<Position> = 
   };
 }
 
-/** Two titles: 01 with 10, 20, 30; 02 with 10. */
+/** Under the level-1 Gliederungspunkt 1: 1.01 with 10, 20, 30; 1.02 with 10. */
 function flat(): Lv {
   return {
     titles: [
-      { key: '01', name: 'Boden' },
-      { key: '02', name: 'Maler' },
+      { key: '1', name: 'Ausbau' },
+      { key: '1.01', name: 'Boden' },
+      { key: '1.02', name: 'Maler' },
     ],
-    positions: [pos('a', '1.01.0010', '01'), pos('b', '1.01.0020', '01'), pos('c', '1.01.0030', '01'), pos('d', '1.02.0010', '02')],
+    positions: [pos('a', '1.01.0010', '1.01'), pos('b', '1.01.0020', '1.01'), pos('c', '1.01.0030', '1.01'), pos('d', '1.02.0010', '1.02')],
   };
 }
 
@@ -41,88 +42,83 @@ function ok(p: OutlinePlan): Extract<OutlinePlan, { ok: true }> {
 }
 
 const ozOf = (lv: Lv, key: string) => lv.positions.find((p) => p.key === key)?.oz;
-const SUB: OzMask = withSubtitleLevel(DEFAULT_OZ_MASK);
+const SUB: OzMask = withOutlineLevel(DEFAULT_OZ_MASK);
 
-describe('the mask grows an Untertitel level', () => {
-  it('Los.Titel → Los.Titel.Untertitel, Titel → Titel.Untertitel; a mask with one stays', () => {
-    expect(withSubtitleLevel(DEFAULT_OZ_MASK)).toEqual({ ...DEFAULT_OZ_MASK, levels: ['lot', 'title', 'subtitle'], subtitle: 2 });
-    expect(withSubtitleLevel({ ...DEFAULT_OZ_MASK, levels: ['title'] }).levels).toEqual(['title', 'subtitle']);
-    expect(withSubtitleLevel(SUB)).toBe(SUB);
+describe('the mask grows a level', () => {
+  it('one level more of two digits, up to four; a mask with four stays', () => {
+    expect(withOutlineLevel(DEFAULT_OZ_MASK)).toEqual({ ...DEFAULT_OZ_MASK, headings: [1, 2, 2] });
+    expect(withOutlineLevel({ headings: [2], position: 4, step: 10 }).headings).toEqual([2, 2]);
+    const four: OzMask = { ...DEFAULT_OZ_MASK, headings: [1, 2, 2, 2] };
+    expect(withOutlineLevel(four)).toBe(four);
   });
 });
 
-describe('an Untertitel in a Titel with positions', () => {
-  it('takes every position along; only the title part of their OZ changes', () => {
-    const r = insertSubtitle(flat(), '01', 'Estrich', { mask: SUB });
-    if (!r.ok) throw new Error(r.grund);
-    expect(r.titleKey).toBe('01.01');
-    expect(r.lv.titles.map((t) => t.key)).toEqual(['01', '01.01', '02']);
-    expect(['a', 'b', 'c'].map((k) => ozOf(r.lv, k))).toEqual(['1.01.01.0010', '1.01.01.0020', '1.01.01.0030']);
-    expect(r.lv.positions.find((p) => p.key === 'a')?.title).toBe('01.01');
+describe('a Gliederungspunkt below one that holds positions', () => {
+  it('takes every position along; only the heading part of their OZ changes', () => {
+    const p = ok(planOutlineInsert(flat(), { kind: 'sub', title: '1.01', name: 'Estrich' }, { mask: SUB }));
+    expect(p.titleKey).toBe('1.01.01');
+    expect(p.lv.titles.map((t) => t.key)).toEqual(['1', '1.01', '1.01.01', '1.02']);
+    expect(['a', 'b', 'c'].map((k) => ozOf(p.lv, k))).toEqual(['1.01.01.0010', '1.01.01.0020', '1.01.01.0030']);
+    expect(p.lv.positions.find((x) => x.key === 'a')?.title).toBe('1.01.01');
+    expect(p.moved).toEqual(['a', 'b', 'c']);
     // a generated position keeps its new place on regeneration
-    expect(r.lv.positions.find((p) => p.key === 'a')?.ozSet).toBe(true);
-    expect(ozOf(r.lv, 'd')).toBe('1.02.0010');
+    expect(p.lv.positions.find((x) => x.key === 'a')?.ozSet).toBe(true);
+    expect(ozOf(p.lv, 'd')).toBe('1.02.0010');
+    expect(p.text).toBe('Gliederungspunkt 1.01.01 Estrich eingefügt; 3 Position(en) aus 1.01 hineinverschoben');
   });
 
-  it('from the cursor row: the positions before go under a first Untertitel with the Titel’s name', () => {
-    const r = insertSubtitle(flat(), '01', 'Fliesen', { mask: SUB }, 'b');
-    if (!r.ok) throw new Error(r.grund);
-    expect(r.lv.titles).toEqual([
-      { key: '01', name: 'Boden' },
-      { key: '01.01', name: 'Boden', manual: true },
-      { key: '01.02', name: 'Fliesen', manual: true },
-      { key: '02', name: 'Maler' },
+  it('there is no split at a cursor row: all positions move, removed ones too', () => {
+    const lv: Lv = { ...flat(), positions: flat().positions.map((x) => (x.key === 'b' ? { ...x, flags: { isRemoved: true } } : x)) };
+    const p = ok(planOutlineInsert(lv, { kind: 'sub', title: '1.01' }, { mask: SUB }));
+    expect(p.added).toEqual(['1.01.01']);
+    expect(p.lv.titles[2]?.name).toBe('Neuer Gliederungspunkt');
+    expect(p.lv.positions.filter((x) => x.title === '1.01')).toEqual([]);
+    expect(p.lv.positions.filter((x) => x.title === '1.01.01').map((x) => x.key)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('a generated Gliederungspunkt hands its generator key on to the new one', () => {
+    const lv: Lv = { ...flat(), titles: [{ key: '1', name: 'Ausbau' }, { key: '1.01', name: 'Boden', origin: '01' }, { key: '1.02', name: 'Maler' }] };
+    const p = ok(planOutlineInsert(lv, { kind: 'sub', title: '1.01' }, { mask: SUB }));
+    expect(p.lv.titles.slice(1, 3)).toEqual([
+      { key: '1.01', name: 'Boden' },
+      { key: '1.01.01', name: 'Neuer Gliederungspunkt', manual: true, origin: '01' },
     ]);
-    expect(['a', 'b', 'c'].map((k) => ozOf(r.lv, k))).toEqual(['1.01.01.0010', '1.01.02.0020', '1.01.02.0030']);
-    expect(r.moved).toEqual(['b', 'c']);
-    expect(r.titleKey).toBe('01.02');
+    const hand = { ...lv, titles: lv.titles.map((t) => (t.key === '1.01' ? { key: '1.01', name: 'Boden', manual: true } : t)) };
+    expect(ok(planOutlineInsert(hand, { kind: 'sub', title: '1.01' }, { mask: SUB })).lv.titles[2]?.origin).toBeUndefined();
   });
 
-  it('from the first position: no split', () => {
-    const r = insertSubtitle(flat(), '01', '', { mask: SUB }, 'a');
-    if (!r.ok) throw new Error(r.grund);
-    expect(r.added).toEqual(['01.01']);
-    expect(r.lv.titles[1]?.name).toBe('Neuer Untertitel');
-  });
-
-  it('refuses a fixed OZ with its number, and a mask without the level', () => {
-    const fixed = setOzFixed(flat(), ['b'], true);
-    if (!fixed.ok) throw new Error(fixed.grund);
-    const r = insertSubtitle(fixed.lv, '01', 'x', { mask: SUB });
-    expect(r.ok).toBe(false);
-    expect(r.ok ? '' : r.grund).toContain('1.01.0020');
-    const m = insertSubtitle(flat(), '01', 'x', { mask: DEFAULT_OZ_MASK });
-    expect(m.ok ? '' : m.grund).toBe('Die OZ-Maske hat keine Untertitel-Ebene.');
-  });
-
-  it('a Titel that holds Untertitel and positions at once is refused with its reason, never with a key twice', () => {
+  it('a Gliederungspunkt that holds Gliederungspunkte and positions at once is refused with its reason, never with a key twice', () => {
     const lv: Lv = {
-      titles: [{ key: '01', name: 'Boden' }, { key: '01.01', name: 'A' }],
-      positions: [pos('a', '1.01.0010', '01'), pos('b', '1.01.01.0010', '01.01')],
+      titles: [{ key: '1', name: 'Ausbau' }, { key: '1.01', name: 'Boden' }, { key: '1.01.01', name: 'A' }],
+      positions: [pos('a', '1.01.0010', '1.01'), pos('b', '1.01.01.0010', '1.01.01')],
     };
-    for (const from of [undefined, 'a']) {
-      const r = insertSubtitle(lv, '01', 'B', { mask: SUB }, from);
-      expect(r.ok).toBe(false);
-      expect(r.ok ? '' : r.grund).toContain('Titel 01 hat schon Untertitel');
-    }
-    const plan = planOutlineInsert(lv, { kind: 'sub', title: '01', name: 'B' }, { mask: SUB });
-    expect(plan.ok).toBe(false);
+    const plan = planOutlineInsert(lv, { kind: 'sub', title: '1.01', name: 'B' }, { mask: SUB });
+    expect(plan.ok ? '' : plan.grund).toContain('Gliederungspunkt 1.01 hält Gliederungspunkte und Positionen');
   });
 
-  it('a Titel without positions gets the Untertitel at the end of its Untertitel', () => {
-    const lv: Lv = { titles: [{ key: '01', name: 'Boden' }, { key: '01.01', name: 'A' }], positions: [pos('a', '1.01.01.0010', '01.01')] };
-    const r = insertSubtitle(lv, '01', 'B', { mask: SUB });
-    if (!r.ok) throw new Error(r.grund);
-    expect(r.titleKey).toBe('01.02');
-    expect(r.moved).toEqual([]);
+  it('one without positions gets the new one at the end of its Gliederungspunkte', () => {
+    const lv: Lv = { titles: [{ key: '1', name: 'Ausbau' }, { key: '1.01', name: 'Boden' }, { key: '1.01.01', name: 'A' }], positions: [pos('a', '1.01.01.0010', '1.01.01')] };
+    const p = ok(planOutlineInsert(lv, { kind: 'sub', title: '1.01', name: 'B' }, { mask: SUB }));
+    expect(p.titleKey).toBe('1.01.02');
+    expect(p.moved).toEqual([]);
+  });
+
+  it('planHeadingInsert: at a place among the siblings, on the top level too', () => {
+    const p = ok(planHeadingInsert(flat(), '1', 1, 'Fliesen'));
+    expect(p.lv.titles.map((t) => `${t.key} ${t.name}`)).toEqual(['1 Ausbau', '1.01 Boden', '1.02 Fliesen', '1.03 Maler']);
+    const top = ok(planHeadingInsert(flat(), null, 0, 'Vorarbeiten'));
+    expect(top.lv.titles.map((t) => t.key)).toEqual(['1', '2', '2.01', '2.02']);
+    expect(top.lv.titles[0]?.name).toBe('Vorarbeiten');
+    expect(ok(planHeadingInsert({ titles: [], positions: [] }, null, 0, 'Erster')).titleKey).toBe('1');
+    expect(planHeadingInsert(flat(), '9', 0).ok).toBe(false);
   });
 });
 
 describe('planOutlineInsert: what changes, on a copy', () => {
-  it('„Untertitel“ without the level: the plan carries the widened mask and the OZ old → new', () => {
+  it('„darunter“ without the level: the plan carries the widened mask and the OZ old → new', () => {
     const lv = flat();
-    const p = ok(planOutlineInsert(lv, { kind: 'sub', title: '01', name: 'Estrich' }, { mask: DEFAULT_OZ_MASK }));
-    expect(p.mask?.levels).toEqual(['lot', 'title', 'subtitle']);
+    const p = ok(planOutlineInsert(lv, { kind: 'sub', title: '1.01', name: 'Estrich' }, { mask: DEFAULT_OZ_MASK }));
+    expect(p.mask?.headings).toEqual([1, 2, 2]);
     expect(p.positions).toEqual([
       { key: 'a', oz: '1.01.0010', ozNew: '1.01.01.0010' },
       { key: 'b', oz: '1.01.0020', ozNew: '1.01.01.0020' },
@@ -130,24 +126,24 @@ describe('planOutlineInsert: what changes, on a copy', () => {
     ]);
     expect(p.titles).toEqual([]);
     expect(planChangesOz(p)).toBe(true);
-    expect(p.text).toContain('OZ-Maske um die Untertitel-Ebene erweitert');
+    expect(p.text).toContain('OZ-Maske um Ebene 3 erweitert');
     // the LV itself is untouched (the plan is a copy)
     expect(lv).toEqual(flat());
   });
 
-  it('„Titel danach“ at the end takes a free number: nothing else changes', () => {
-    const p = ok(planOutlineInsert(flat(), { kind: 'after', title: '02', name: 'Fliesen' }));
-    expect(p.titleKey).toBe('03');
+  it('„danach“ at the end takes a free number: nothing else changes', () => {
+    const p = ok(planOutlineInsert(flat(), { kind: 'after', title: '1.02', name: 'Fliesen' }));
+    expect(p.titleKey).toBe('1.03');
     expect(planChangesOz(p)).toBe(false);
     expect(p.mask).toBeNull();
   });
 
-  it('„Titel davor“ without a free number renumbers the titles after it, their positions with them', () => {
-    const p = ok(planOutlineInsert(flat(), { kind: 'before', title: '01', name: 'Vorab' }));
-    expect(p.titleKey).toBe('01');
+  it('„davor“ without a free number renumbers the Gliederungspunkte after it, their positions with them', () => {
+    const p = ok(planOutlineInsert(flat(), { kind: 'before', title: '1.01', name: 'Vorab' }));
+    expect(p.titleKey).toBe('1.01');
     expect(p.titles).toEqual([
-      { key: '01', oz: '1.01', ozNew: '1.02', keyNew: '02' },
-      { key: '02', oz: '1.02', ozNew: '1.03', keyNew: '03' },
+      { key: '1.01', oz: '1.01', ozNew: '1.02', keyNew: '1.02' },
+      { key: '1.02', oz: '1.02', ozNew: '1.03', keyNew: '1.03' },
     ]);
     expect(p.positions.map((x) => [x.key, x.ozNew])).toEqual([
       ['a', '1.02.0010'],
@@ -157,40 +153,39 @@ describe('planOutlineInsert: what changes, on a copy', () => {
     ]);
   });
 
-  it('„Titel danach“ in the middle renumbers only what follows; a fixed OZ there refuses with its reason', () => {
-    const p = ok(planOutlineInsert(flat(), { kind: 'after', title: '01' }));
-    expect(p.titleKey).toBe('02');
-    expect(p.titles).toEqual([{ key: '02', oz: '1.02', ozNew: '1.03', keyNew: '03' }]);
-    const fixed = setOzFixed(flat(), ['d'], true);
-    if (!fixed.ok) throw new Error(fixed.grund);
-    const refused = planOutlineInsert(fixed.lv, { kind: 'after', title: '01' });
-    expect(refused.ok).toBe(false);
-    expect(refused.ok ? '' : refused.grund).toContain('1.02.0010');
+  it('„danach“ in the middle renumbers only what follows', () => {
+    const p = ok(planOutlineInsert(flat(), { kind: 'after', title: '1.01' }));
+    expect(p.titleKey).toBe('1.02');
+    expect(p.titles).toEqual([{ key: '1.02', oz: '1.02', ozNew: '1.03', keyNew: '1.03' }]);
   });
 
-  it('a sibling of an Untertitel stays on its level', () => {
-    const lv = ok(planOutlineInsert(flat(), { kind: 'sub', title: '01' }, { mask: SUB })).lv;
-    const p = ok(planOutlineInsert(lv, { kind: 'after', title: '01.01', name: 'Zwei' }, { mask: SUB }));
-    expect(p.titleKey).toBe('01.02');
+  it('a sibling stays on its level', () => {
+    const lv = ok(planOutlineInsert(flat(), { kind: 'sub', title: '1.01' }, { mask: SUB })).lv;
+    const p = ok(planOutlineInsert(lv, { kind: 'after', title: '1.01.01', name: 'Zwei' }, { mask: SUB }));
+    expect(p.titleKey).toBe('1.01.02');
     expect(planChangesOz(p)).toBe(false);
   });
 
-  it('no third level', () => {
-    const lv = ok(planOutlineInsert(flat(), { kind: 'sub', title: '01' }, { mask: SUB })).lv;
-    expect(planOutlineInsert(lv, { kind: 'sub', title: '01.01' }, { mask: SUB }).ok).toBe(false);
+  it('four levels, no fifth: refused with the reason', () => {
+    const three = ok(planOutlineInsert(flat(), { kind: 'sub', title: '1.01' }, { mask: SUB }));
+    const four = ok(planOutlineInsert(three.lv, { kind: 'sub', title: '1.01.01' }, { mask: SUB }));
+    expect(four.mask?.headings).toEqual([1, 2, 2, 2]);
+    expect(four.lv.positions.find((p) => p.key === 'a')?.oz).toBe('1.01.01.01.0010');
+    const fifth = planOutlineInsert(four.lv, { kind: 'sub', title: '1.01.01.01' }, { mask: four.mask ?? SUB });
+    expect(fifth.ok ? '' : fifth.grund).toBe('Ein LV hat höchstens 4 Gliederungsebenen; unter 1.01.01.01 entstünde die fünfte.');
   });
 
-  it('one undo step brings titles and OZ back', () => {
+  it('one undo step brings Gliederungspunkte and OZ back', () => {
     const before = flat();
-    const p = ok(planOutlineInsert(before, { kind: 'sub', title: '01', from: 'b' }));
-    const step = historyStep(before, p.lv, 'Titel einfügen', '2026-11-28T10:00:00.000Z');
+    const p = ok(planOutlineInsert(before, { kind: 'sub', title: '1.01' }));
+    const step = historyStep(before, p.lv, 'Gliederungspunkt einfügen', '2026-11-28T10:00:00.000Z');
     const back = undo(p.lv, rememberStep({ undo: [], redo: [] }, step));
     expect(back?.lv.titles).toEqual(before.titles);
     expect(back?.lv.positions.map((x) => x.oz)).toEqual(before.positions.map((x) => x.oz));
   });
 
-  it('outlineTitleOz: the Los and the title key', () => {
-    expect(outlineTitleOz(flat(), '02')).toBe('1.02');
-    expect(outlineTitleOz(flat(), '02', { ...DEFAULT_OZ_MASK, levels: ['title'] })).toBe('02');
+  it('outlineTitleOz: the key, each part padded to its level', () => {
+    expect(outlineTitleOz(flat(), '1.02')).toBe('1.02');
+    expect(outlineTitleOz(flat(), '2', { headings: [2], position: 4, step: 10 })).toBe('02');
   });
 });

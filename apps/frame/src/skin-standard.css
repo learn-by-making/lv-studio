@@ -113,6 +113,13 @@
   --fr-schwebe-kante: transparent;
   --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
   /*
+   * The ground of a note that talks to the planner: the guided demo's text (under its head) and its box at
+   * the place, and the floating hint (14.12.2026: no blue line; first pale yellow, then on the same day the
+   * plainer ground the maintainer saw in the demo's own browser window: the frame's ground, the value of
+   * `--fr-grund` in each skin and mode). Ink 11.3 : 1, quiet 4.6 : 1 on it; in the evening ink 14.3, quiet 8.6.
+   */
+  --fr-hinweis-grund: #dfe1e4;
+  /*
    * The Baukasten: its wires (ink-faint); a node white on the dotted plane, with the design's line
    * (the line of a pressed segment) and a faint shadow.
    */
@@ -134,6 +141,14 @@
   --fr-dokument-leise: #6a6f74;
   --fr-dokument-linie: #dadde0;
   --fr-dokument-kopf: #eceef0;
+  /* the comment view on the page: the highlighter, a note's ground, a comment open and done */
+  --fr-dokument-markierung: #fbe9a6;
+  --fr-dokument-notiz: #fff8d6;
+  --fr-dokument-offen: #b3261e;
+  --fr-dokument-erledigt: #3d6fa8;
+  /* „Vergleichen“: the old and the new plan state over each other; what both draw multiplies to near black */
+  --fr-dokument-vergleich-alt: #c62828;
+  --fr-dokument-vergleich-neu: #1565c0;
   /* text on a family colour: a plaque, a node's code */
   --fr-plakette: #ffffff;
   /* what the shared grid's small sheets and the Baukasten's node marks (kit-window.css) read */
@@ -218,6 +233,7 @@
   --fr-schwebe-schatten: 0 0 0 1px #3a3f45, 0 8px 24px rgba(0, 0, 0, 0.5);
   --fr-pop-schatten: 0 0 0 1px #3a3f45, 0 8px 24px rgba(0, 0, 0, 0.5);
   --fr-schleier: rgba(0, 0, 0, 0.5);
+  --fr-hinweis-grund: #141618;
   --fr-kabel: #8b9197;
   --fr-knoten-grund: #202328;
   --fr-knoten-kante: #50565c;
@@ -256,7 +272,16 @@
 [data-fam='PLN'], [data-bk-family='PLN'] { --fr-fam-h: 273; --fr-fam-s: 1; }
 [data-fam='LV'], [data-bk-family='LV'] { --fr-fam-h: 295; --fr-fam-s: 1; }
 [data-fam='HIN'], [data-bk-family='HIN'] { --fr-fam-h: 323; --fr-fam-s: 1; }
+/* The groups of the IFC-Ansicht (NE8.1) take the same recipe: eight hues, the legend names each group. */
+[data-ifc-group='0'] { --fr-fam-h: 251; }
+[data-ifc-group='1'] { --fr-fam-h: 53; }
+[data-ifc-group='2'] { --fr-fam-h: 165; }
+[data-ifc-group='3'] { --fr-fam-h: 323; }
+[data-ifc-group='4'] { --fr-fam-h: 87; }
+[data-ifc-group='5'] { --fr-fam-h: 200; }
+[data-ifc-group='6'] { --fr-fam-h: 20; }
+[data-ifc-group='7'] { --fr-fam-h: 273; --fr-fam-s: 0.3; }
 
-[data-fam], [data-bk-family] {
+[data-fam], [data-bk-family], [data-ifc-group] {
   --fr-fam: oklch(var(--fr-fam-l) calc(var(--fr-fam-c) * var(--fr-fam-s, 1)) var(--fr-fam-h, 250));
 }

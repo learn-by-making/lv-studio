@@ -13,6 +13,7 @@ import { type ReactNode, useSyncExternalStore } from 'react';
 import { useDesign } from '../controls/design.js';
 import type { LvTable } from '../lv/lv-table.js';
 import { SharedPage } from '../pages.js';
+import { BlockHead } from './block-head.js';
 import { isMainLv, PartLv } from './part-lv.js';
 import { WindowFrame } from './window-frame.js';
 import { LV_GRID } from './workflow-tabs.js';
@@ -50,6 +51,13 @@ export function closePageWindow(key: string): void {
   tell();
 }
 
+/** Close every page window (the project they belong to was closed, „zurück zur Startseite“). */
+export function closeAllPageWindows(): void {
+  if (open.length === 0) return;
+  open = [];
+  tell();
+}
+
 /** The open page windows, in the order they were opened. */
 export function usePageWindows(): readonly PageWindow[] {
   return useSyncExternalStore(subscribe, () => open, () => open);
@@ -72,7 +80,11 @@ export function PageWindows({ lvGrid, table, toLv }: { lvGrid: ReactNode; table:
         >
           <div data-page-window={w.key}>
             {w.page !== LV_GRID ? (
-              <SharedPage id={w.page} title={w.name} table={table} toLv={toLv} {...(w.block ? { block: w.block } : {})} />
+              <>
+                {/* The head line of every block's page (NF5a). */}
+                {w.block ? <BlockHead rid={w.block} /> : null}
+                <SharedPage id={w.page} title={w.name} table={table} toLv={toLv} {...(w.block ? { block: w.block } : {})} />
+              </>
             ) : w.block && !isMainLv(root, w.block) ? (
               <PartLv block={w.block} toLv={toLv} />
             ) : (

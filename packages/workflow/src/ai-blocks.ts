@@ -3,8 +3,8 @@
  *
  * An AI block carries nothing on a wire: it does not produce rooms or
  * positions, it **enables** a chat whose model calls the command layer
- * (`packages/befehle`). So all four have no ports and never run inside
- * `runWorkflow()` — and all four are `planned` in the catalogue
+ * (`packages/befehle`). So all three have no ports and never run inside
+ * `runWorkflow()` — and all three are `planned` in the catalogue
  * sense, because none of them is a link of the chain that executes.
  *
  * What the chat may do is a separate fact, `AiStage`:
@@ -12,14 +12,14 @@
  *   adapter, the chat loop and the evaluation harness; Claude über MCP: the
  *   proposal file and its reader). Whether a page from `file://` reaches the
  *   runtime is an open test, so it is not called „verfügbar".
- * - `geplant` — no runtime at all yet (KI winzig, Langdock).
+ * - `geplant` — no runtime at all yet (KI winzig).
  *
  * Each description says **where it computes and what leaves the machine**.
  * That sentence is the promise of the block, so it is written where the
  * planner switches the block on, not in a global setting.
  */
 
-export type AiBlockId = 'ki-winzig' | 'ki-lokal' | 'claude-mcp' | 'langdock';
+export type AiBlockId = 'ki-winzig' | 'ki-lokal' | 'claude-mcp';
 
 export type AiStage = 'vorschau' | 'geplant';
 
@@ -35,7 +35,7 @@ export interface AiProfile {
   /** Why it is a preview or only planned, in one sentence. */
   reason: string;
   /** Does the chat window live inside LV-Studio (local models) or in Claude's own app? */
-  chatPlace: 'in-lv-studio' | 'in-claude' | 'in-langdock';
+  chatPlace: 'in-lv-studio' | 'in-claude';
 }
 
 export const AI_PROFILES: Readonly<Record<AiBlockId, AiProfile>> = {
@@ -51,9 +51,9 @@ export const AI_PROFILES: Readonly<Record<AiBlockId, AiProfile>> = {
   },
   'ki-lokal': {
     id: 'ki-lokal',
-    computesWhere: 'Ollama oder llama.cpp auf diesem Rechner oder einem Rechner mit Grafikkarte im Büronetz',
+    computesWhere: 'Ollama oder llama.cpp auf diesem Rechner oder einem Rechner mit Grafikkarte im eigenen Netz',
     leaves:
-      'nichts, solange der Dienst auf diesem Rechner läuft; über das Büronetz verlässt es den Rechner, bleibt aber im Büro',
+      'nichts, solange der Dienst auf diesem Rechner läuft; über das eigene Netz verlässt es den Rechner, bleibt aber in diesem Netz',
     needs: 'einen laufenden lokalen Dienst mit genug Grafikspeicher, als Adresse eingetragen',
     stage: 'vorschau',
     reason:
@@ -70,23 +70,12 @@ export const AI_PROFILES: Readonly<Record<AiBlockId, AiProfile>> = {
       'Befehle und Vorschlagsdatei sind gebaut; der Begleitprozess entsteht gerade, und LV-Studio übernimmt nur, was hier einzeln bestätigt wird.',
     chatPlace: 'in-claude',
   },
-  langdock: {
-    id: 'langdock',
-    computesWhere: 'bei Langdock (Cloud oder selbst betrieben)',
-    leaves: 'die Projektdaten, die Langdock über die Befehle abruft',
-    needs: 'einen MCP-Server, den Langdock über eine Web-Adresse erreicht',
-    stage: 'geplant',
-    reason:
-      'Langdock erreicht nur entfernte MCP-Server; die Frage nach einem gesicherten, erreichbaren Server ist offen.',
-    chatPlace: 'in-langdock',
-  },
 };
 
 export const AI_BLOCK_IDS: readonly AiBlockId[] = [
   'ki-winzig',
   'ki-lokal',
   'claude-mcp',
-  'langdock',
 ];
 
 export function isAiBlock(definition: string): definition is AiBlockId {
@@ -166,5 +155,5 @@ export function hardwareHint(neededGb: number, presentGb: number | null): Hardwa
 /** Two example machines for the block's detail panel: graphics memory in GB. */
 export const KNOWN_COMPUTERS = [
   { name: 'Rechner mit kleiner Grafikkarte', vramGb: 8 },
-  { name: 'leistungsstarker Rechner im Büronetz', vramGb: 32 },
+  { name: 'leistungsstarker Rechner im eigenen Netz', vramGb: 32 },
 ] as const;

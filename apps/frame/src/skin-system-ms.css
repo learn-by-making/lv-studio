@@ -86,6 +86,8 @@
   --fr-pop-schatten: 0 0 0 1px #d5d5d5, 0 8px 16px rgba(0, 0, 0, 0.14);
   --fr-schwebe-kante: transparent;
   --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the ground of the demo's text and of a hint: the frame's ground, as `--fr-grund` (ink 15.5 : 1, quiet 5.9); no evening */
+  --fr-hinweis-grund: #f3f3f3;
   /* the Baukasten: grey wires that curve, white Bausteine */
   --fr-kabel: #8a8a8a;
   --fr-knoten-grund: #ffffff;
@@ -100,6 +102,13 @@
   --fr-dokument-leise: #616161;
   --fr-dokument-linie: #e0e0e0;
   --fr-dokument-kopf: #f3f3f3;
+  /* the comment view on the page: the highlighter, a note's ground, a comment open and done */
+  --fr-dokument-markierung: #fff38a;
+  --fr-dokument-notiz: #fff4ce;
+  --fr-dokument-offen: #c42b1c;
+  --fr-dokument-erledigt: #005fb8;
+  --fr-dokument-vergleich-alt: #c42b1c;
+  --fr-dokument-vergleich-neu: #005fb8;
   --fr-plakette: #ffffff;
   --pop-shadow: var(--fr-pop-schatten);
   --kn-fg: var(--fr-tinte);
@@ -157,7 +166,8 @@
 /* The Workflow tabs: no hairlines; the open one a tab with rounded top corners on the ground, bold. */
 :root[data-skin='system-ms'] [data-top-tabs-list] > [data-top-tab],
 :root[data-skin='system-ms'] [data-top-tabs-more-button],
-:root[data-skin='system-ms'] [data-top-tabs-after] [data-frame-add-workflow-button] {
+:root[data-skin='system-ms'] [data-top-tabs-after] [data-frame-add-workflow-button],
+:root[data-skin='system-ms'] [data-top-tabs-after] [data-tool-tab-add] {
   border-color: transparent;
 }
 

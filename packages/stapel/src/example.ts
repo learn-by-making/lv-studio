@@ -123,7 +123,7 @@ export function exampleStack(now = '2026-10-02T09:00:00.000Z'): ProjectStack {
   s = addHint(
     s,
     {
-      text: 'Bürostandard: Sockel nur bei Belagwechsel getrennt ausschreiben, sonst als Zulage.',
+      text: 'Eigener Standard: Sockel nur bei Belagwechsel getrennt ausschreiben, sonst als Zulage.',
       scope: { track: 'bodenbelag/lv-erstellung' },
       provenance: 'eigene',
       author: 'büro',

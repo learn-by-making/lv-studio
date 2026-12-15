@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * Every window says top left, small, what it shows: a fixed word for the kind of view, the same for
- * every VE and Workflow, never the name of a project, VE, Workflow, LV or folder. The middle has no
- * name and says only that word („LV-Ansicht“, „Baukasten“). „Eigenschaften“ too says only its word: a
+ * every VE and Workflow, never the name of a project, VE, LV or folder. The middle names the open
+ * Workflow before that word (NF1, 13.12.2026: Fahrplan and Baukasten may be closed), in the Baukasten only
+ * the word („LV-Ansicht“, „Baukasten“). „Eigenschaften“ says only its word: a
  * position's kind and OZ stand in the window's first line, above its tabs (07.12.2026; the design's
  * screen AnsichtEigenschaftenUnten has „Eigenschaften · Position <OZ>“ in the head).
  */
@@ -35,7 +36,7 @@ const head = (id: string) => {
   return { name: title?.querySelector('[data-window-name]')?.textContent ?? null, subject: title?.querySelector('[data-window-subject]')?.textContent ?? null };
 };
 
-it('the heads say the kind of view, never a name: Workflow, Eigenschaften (the OZ in its first line), LV-Ansicht and Baukasten in the middle (Lindenhof)', async () => {
+it('the heads say the kind of view: Workflow, Eigenschaften (the OZ in its first line), the open Workflow’s name with LV-Ansicht and Baukasten in the middle (Lindenhof)', async () => {
   render(<FrameLayout search="?beispiel=lindenhof" />);
   await waitFor(() => expect(useStack.getState().activeNode).not.toBeNull(), T_OUT);
   expect(head('stationen')).toEqual({ name: 'Workflow', subject: null });
@@ -54,17 +55,21 @@ it('the heads say the kind of view, never a name: Workflow, Eigenschaften (the O
   expect(first?.nextElementSibling?.matches('[data-properties-tabs]')).toBe(true);
   act(() => select({ kind: 'table' }));
   expect(head(PROPERTIES_WINDOW_ID).subject).toBeNull();
-  // The middle has no name: only the kind of view, never the LV's name.
+  // The middle names the open Workflow (NF1: Fahrplan and Baukasten may be closed), then the kind of view; never the LV's name.
   const middle = document.querySelector('[data-dock-middle-head] [data-window-title]');
-  expect(middle?.querySelector('[data-window-name]')).toBeNull();
+  const open = useStore.getState().workflow.blocks.find((b) => b.id === useStack.getState().activeNode);
+  expect(middle?.querySelector('[data-window-name]')?.textContent).toBe(open?.label);
   expect(middle?.querySelector('[data-window-subject]')?.textContent).toBe('LV-Ansicht');
   // The word stands first and alone; the view's tools stand after it in the slot, which gives way to it
   // (middle-head.test.ts reads those rules).
   const slot = '[data-dock-middle-tools] > [data-window-title]:first-child + [data-frame-middle-slot]';
   await waitFor(() => expect(document.querySelector(`${slot} > [data-lv-grid-head]`)).not.toBeNull(), T_OUT);
-  act(() => useFrame.getState().set({ middle: 'baukasten' }));
-  expect(document.querySelector('[data-dock-middle-head] [data-window-subject]')?.textContent).toBe('Baukasten');
-  await waitFor(() => expect(document.querySelector(`${slot} > [data-bk-werkzeuge]`)).not.toBeNull(), T_OUT);
+  // The Baukasten is a window (NF2): its head says „Baukasten“; its crumbs name the Workflow, its head does not.
+  act(() => void fireEvent.click(document.querySelector('[data-dock-top] [data-dock-toggle="baukasten"]') as HTMLElement));
+  expect(head('baukasten')).toEqual({ name: 'Baukasten', subject: null });
+  // The Baukasten's „Baustein hinzufügen“ stands in its own area, not in a head (NE1.2).
+  await waitFor(() => expect(document.querySelector('[data-frame-kit] [data-level-head] > [data-bk-hinzufuegen]')).not.toBeNull(), T_OUT);
+  expect(document.querySelector('[data-window="baukasten"] [data-window-bar] [data-bk-hinzufuegen], [data-dock-middle-head] [data-bk-hinzufuegen]')).toBeNull();
   // No head names the project, the VE, the Workflow or the LV.
   const names = [useStack.getState().stack?.name, ...(useStack.getState().stack?.trades.map((g) => g.name) ?? []), 'LV-Erstellung', 'Bodenbelag'];
   for (const title of document.querySelectorAll('[data-window-title]')) for (const n of names) if (n) expect(title.textContent).not.toContain(n);
@@ -90,18 +95,19 @@ it('without a project the middle has its head too: the word „Startseite“, th
   // The middle head's buttons: only Vollbild; no lock, no docking, no floating, no closing.
   const buttons = [...middleHead().querySelectorAll('[data-dock-middle-buttons] button')];
   expect(buttons.map((b) => b.hasAttribute('data-dock-middle-full'))).toEqual([true]);
-  for (const sel of ['[data-dock-lock]', '[data-dock-to]', '[data-window-close]', '[data-window-popout]']) expect(middleHead().querySelector(sel)).toBeNull();
+  for (const sel of ['[data-dock-to]', '[data-window-close]', '[data-window-popout]']) expect(middleHead().querySelector(sel)).toBeNull();
   expect(document.querySelector('[data-dock-middle-body] [data-frame-empty]')).not.toBeNull();
-  // „Baukasten“ beside „Fahrplan“: an honest empty state in the middle, and the way back.
+  // „Baukasten“ beside „Fahrplan“: its window fills the middle with an honest empty state, and the way back.
   const kit = document.querySelector('[data-dock-top] [data-dock-toggle="baukasten"]') as HTMLElement;
   expect(kit).not.toBeNull();
   expect(kit.getAttribute('aria-pressed')).toBe('false');
   act(() => void fireEvent.click(kit));
   expect(kit.getAttribute('aria-pressed')).toBe('true');
-  expect(middleHead().querySelector('[data-window-subject]')?.textContent).toBe('Baukasten');
-  const empty = document.querySelector('[data-dock-middle-body] [data-frame-kit-empty]') as HTMLElement;
+  expect(head('baukasten')).toEqual({ name: 'Baukasten', subject: null });
+  const empty = document.querySelector('[data-dock-large-slot] [data-window="baukasten"] [data-frame-kit-empty]') as HTMLElement;
   expect(empty.textContent).toContain(T.kit.noProject);
   act(() => void fireEvent.click(empty.querySelector('button') as HTMLElement));
+  expect(document.querySelector('[data-window="baukasten"]')).toBeNull();
   expect(document.querySelector('[data-dock-middle-body] [data-frame-empty]')).not.toBeNull();
   expect(middleHead().querySelector('[data-window-subject]')?.textContent).toBe(T.head.start);
 });
@@ -111,5 +117,5 @@ it('with a project the middle head has the same buttons: only Vollbild (Lindenho
   await waitFor(() => expect(useStack.getState().activeNode).not.toBeNull(), T_OUT);
   const buttons = [...document.querySelectorAll('[data-dock-middle-head] [data-dock-middle-buttons] button')];
   expect(buttons.map((b) => b.hasAttribute('data-dock-middle-full'))).toEqual([true]);
-  expect(document.querySelector('[data-dock-middle-head] [data-dock-lock], [data-dock-middle-head] [data-dock-to], [data-dock-middle-head] [data-window-close]')).toBeNull();
+  expect(document.querySelector('[data-dock-middle-head] [data-dock-to], [data-dock-middle-head] [data-window-close]')).toBeNull();
 }, 90000);

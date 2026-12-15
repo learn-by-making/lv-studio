@@ -14,12 +14,13 @@
  * here. The parts draw with the layout's `Design`; colours come from the layout's CSS through
  * `data-bk-farbe` (`familieFarbe`) and `data-zustand`.
  */
-import { ablageFileIn, type BlockFile, fingerprintFilesNow, inFilesInto, type RunBase, type NodeState, nodeState, readingReportOf, useGraphLock, useStack, useStore } from '@lv-studio/app-state';
+import { ablageFileIn, behaviourOf, type BlockFile, fingerprintFilesNow, inFilesInto, type RunBase, type NodeState, nodeState, readingReportOf, useGraphLock, useStack, useStore } from '@lv-studio/app-state';
 import { readXlsx } from '@lv-studio/import';
 import { asBlockFile } from '../block-file.js';
 import { surfaceOf } from '../blocks/index.js';
 import {
   blockById,
+  type BlockInstance,
   blockRetirement,
   definitionOf,
   classificationOf,
@@ -27,16 +28,17 @@ import {
   familyInfo,
   instanceLabel,
   INPUT_NODE_ID,
+  innerWorkflow,
   isBuilt,
   OUTPUT_NODE_ID,
+  WORKFLOW_NODE_ID,
   portSlots,
   PORT_NAME,
   portFamily,
-  WORKFLOW_NODE_ID,
   workflowAtPath,
   reportId,
 } from '@lv-studio/workflow';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isLvTrack } from '@lv-studio/stapel';
 import { useDesign } from '../controls/design.js';
 import { navigate } from './frame.js';
@@ -67,8 +69,8 @@ export function useRunBase(): RunBase | undefined {
   return useMemo(() => (run ? { run: run, files: (id: string) => files[id] ?? [] } : undefined), [run, files]);
 }
 
-/** The words of a state: its reason first, else its warnings. For the sign's label and the „i" view. */
-function reasonOf(z: NodeState, t: ReturnType<typeof useDesign>['texts']['node']): string {
+/** The words of a state: its reason first, else its warnings. For the sign's label, the „i" view and the head of a block's page. */
+export function reasonOf(z: NodeState, t: ReturnType<typeof useDesign>['texts']['node']): string {
   if (z.error) return z.error.kind === 'eingangFehlt' ? t.inputMissing : z.error.text;
   return z.warnings.map((w) => t.warning[w.kind]?.(w.count) ?? w.kind).join(' · ');
 }
@@ -166,7 +168,12 @@ function SheetChoice({ id, editable }: { id: string; editable: boolean }) {
   });
   const chosen = useStore((s) => workflowAtPath(s.workflow, s.kitPath).blocks.find((b) => b.id === id)?.config.blatt);
   const sheets = useMemo(() => sheetsOf(file), [file]);
-  if (sheets === 'unreadable') return <p className={classes.quiet}>{texts.node.sheetUnread}</p>;
+  if (sheets === 'unreadable')
+    return (
+      <p className={classes.quiet} title={texts.node.sheetUnreadTip}>
+        {texts.node.sheetUnread}
+      </p>
+    );
   if (!sheets || sheets.names.length < 2) return null;
   const value = typeof chosen === 'string' && sheets.names.includes(chosen) ? chosen : typeof chosen === 'number' ? (sheets.names[chosen] ?? sheets.first) : sheets.first;
   if (!editable) {
@@ -204,21 +211,24 @@ function useKitBlock(id: string) {
 
 /**
  * What a block on the Baukasten's level can be set to: its files, the way to its page (`onPage`), the
- * plugs of IN and OUT, the result formats and „einfrieren“ / Prüfpunkt (and ↻ in the normal view). Keyed by the plain id
+ * plugs of IN and OUT, the result formats, „Aktualisieren“ (↻ and „Ergebnis festhalten“) and „Prüfpunkt“. Keyed by the plain id
  * on that level, like every Baustein part. `view` says where it is drawn: in the Baukasten
  * (`kit`) every group is editable and has its lock tick; in the window „Eigenschaften“ (`normal`) a
  * locked group is read only. The plugs are workflow editing and cannot be locked. `fileNames: false`
  * leaves out the list of the block's file names where the caller names each file already („Datei“ in
- * „Eigenschaften“: each name once).
+ * „Eigenschaften“: each name once). `pageWays` stands in place of the own „Seite öffnen“ where the caller
+ * gives the block's page with more ways (`BlockPageWays`: „Seite öffnen“ and „im eigenen Fenster“).
  */
 export function NodeSettings({
   id,
   onPage,
+  pageWays,
   view,
   fileNames = true,
 }: {
   id: string;
   onPage?: (page: string) => void;
+  pageWays?: ReactNode;
   view: SettingsView;
   fileNames?: boolean;
 }) {
@@ -291,22 +301,56 @@ export function NodeSettings({
           )}
         </SettingGroup>
       ) : null}
-      {page && onPage ? (
-        <div data-kp-seite={page}>
-          <p className={classes.quiet}>{t.pageSentence}</p>
-          <ui.Button onClick={() => onPage(page)} data={{ 'data-kp-seite-oeffnen': page }}>
-            {t.openPage}
-          </ui.Button>
-        </div>
-      ) : null}
+      {pageWays ??
+        (page && onPage ? (
+          <div data-kp-seite={page}>
+            <ui.Button onClick={() => onPage(page)} data={{ 'data-kp-seite-oeffnen': page }}>
+              {t.openPage}
+            </ui.Button>
+          </div>
+        ) : null)}
+      {behaviourOf(def.id)?.gewerke ? <GewerkChoice id={id} /> : null}
       {boundary ? <PlugSettings id={id} /> : null}
       {templates ? <TemplateChoice id={id} {...(onPage ? { onPage } : {})} /> : null}
-      {!load && !(page && onPage) && !boundary && !templates ? (
-        <p className={classes.quiet}>{page ? t.pageSentence : def.inputs.length > 0 ? t.noSettings : t.noAtNode}</p>
+      {!load && !(page && onPage) && !pageWays && !boundary && !templates ? (
+        <p className={classes.quiet} title={page ? t.onPageTip : def.inputs.length > 0 ? t.noSettingsTip : t.noAtNodeTip}>
+          {t.noSettings}
+        </p>
       ) : null}
       <ResultFormatChoice id={id} view={view} />
-      <NodeRefreshSettings id={id} view={view} cannotRun={cannotRun} never={z.stage === 'geplant'} />
+      <NodeRefreshSettings id={id} cannotRun={cannotRun} never={z.stage === 'geplant'} />
     </>
+  );
+}
+
+/**
+ * The property „Gewerk“ of a block that calculates by one (Q18; NE16.10): the delivered Gewerke the block's
+ * behaviour names (`gewerke`) and „alle Gewerke“, written into its config (`gewerk`). A list of several kept in
+ * an older file is shown as it is until one is chosen.
+ */
+function GewerkChoice({ id }: { id: string }) {
+  const { ui, texts } = useDesign();
+  const t = texts.node;
+  const { block, def } = useKitBlock(id);
+  const names = def ? (behaviourOf(def.id)?.gewerke?.() ?? []) : [];
+  if (!block || names.length === 0) return null;
+  const raw = block.config.gewerk;
+  const now = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string').join(', ') : typeof raw === 'string' ? raw : '';
+  const known = names.find((n) => n.toLowerCase() === now.trim().toLowerCase());
+  const ALL = '';
+  const options = [{ value: ALL, label: t.gewerkAll }, ...names.map((n) => ({ value: n, label: n })), ...(now !== '' && !known ? [{ value: now, label: now }] : [])];
+  return (
+    <div data-kp-gewerk={id}>
+      <ui.Choice<string>
+        label={t.gewerk}
+        tip={t.gewerkTip}
+        name={`gewerk-${id}`}
+        list
+        value={known ?? now}
+        options={options}
+        onChoice={(v) => useStore.getState().setBlockConfig(id, { gewerk: v === ALL ? undefined : v })}
+      />
+    </div>
   );
 }
 
@@ -354,7 +398,11 @@ export function NodeHelp({ id, retiredNote = true }: { id: string; /** False whe
   return (
     <div data-kp-hilfe-text="">
       <p>{def.description}</p>
-      {!isBuilt(def) ? <p className={classes.strong}>{t.plannedSentence}</p> : null}
+      {!isBuilt(def) ? (
+        <p className={classes.strong} title={t.plannedTip}>
+          {t.plannedSentence}
+        </p>
+      ) : null}
       {replaced ? <p>{t.replacedBy(replaced)}</p> : null}
       {retiredNote ? <RetiredNote definition={def.id} /> : null}
     </div>
@@ -362,17 +410,17 @@ export function NodeHelp({ id, retiredNote = true }: { id: string; /** False whe
 }
 
 /**
- * The sentence for a retired block: „wird nicht mehr angeboten“ with the catalogue's
- * reason, and that it stays and runs in this project. Shown in a node's help and info, the station
- * view and „Eigenschaften“; nothing for any other block. A sign and words, never colour alone.
+ * The state of a retired block: ⊘ „nicht mehr angeboten“; the catalogue's reason and that it stays and runs in
+ * this project are its tooltip (NF8b). Shown in a node's help and info, the station view and „Eigenschaften“;
+ * nothing for any other block. A sign and words, never colour alone.
  */
 export function RetiredNote({ definition }: { definition: string | undefined }) {
   const { texts, classes } = useDesign();
   const r = definition ? blockRetirement(definition) : null;
   if (!r) return null;
   return (
-    <p data-retired="" className={classes.strong}>
-      {texts.node.retiredSign} {texts.node.retired(r.reason)}
+    <p data-retired="" className={classes.strong} title={texts.node.retired(r.reason)}>
+      {texts.node.retiredSign} {texts.node.retiredWord}
     </p>
   );
 }
@@ -454,30 +502,63 @@ export function NodeInfo({ id }: { id: string }) {
 /* ---------- the general part (the window's „Allgemein“, and „Eigenschaften“ in the frame) ---------- */
 
 /**
+ * „aufklappen“ (`kitExpand`): the Bausteine of Workflow node `id` on the Baukasten's level come out onto that level;
+ * the node is gone, so is its choice. `say` gets the reason or `expanded(name)`; false when refused.
+ */
+export function expandWorkflowNode(id: string, say: (text: string) => void, expanded: (name: string) => string): boolean {
+  const st = useStore.getState();
+  const block = workflowAtPath(st.workflow, st.kitPath).blocks.find((b) => b.id === id);
+  if (!block) return false;
+  const reason = st.kitExpand(id);
+  say(reason ?? expanded(instanceLabel(block)));
+  if (reason) return false;
+  const sel = selectionNow();
+  if (sel?.kind === 'block' && sel.id === id) select(null);
+  return true;
+}
+
+/** How many Bausteine a Workflow node holds besides IN and OUT; `null` for any other block. */
+export function workflowNodeInside(block: BlockInstance): number | null {
+  if (block.definition !== WORKFLOW_NODE_ID) return null;
+  return (innerWorkflow(block)?.blocks ?? []).filter((b) => b.definition !== INPUT_NODE_ID && b.definition !== OUTPUT_NODE_ID).length;
+}
+
+/**
  * The node's general part: its own name (unless `name` is false, where the caller names it already),
  * the block, its family, its ports (a plug by its own name; a free one as „frei“), and the
- * actions „hineinsteigen“ (a Workflow node) and „Aus dem Workflow nehmen“ (not while the graph is
- * locked, 732). `onDone` runs before an action (the window closes). Keyed by the plain id on the
- * Baukasten's level, like every node part.
+ * action „Löschen“ (not while the graph is locked, 732; `onRemove` where the caller asks first). A Workflow node has no way in
+ * here (NF1: the tabs switch Workflows), but „aufklappen“ and how many Bausteine it holds (14 Dec 2026: what the
+ * Baukasten's row of the choice offered for one block). `onDone` runs before an action (the window closes). Keyed by
+ * the plain id on the Baukasten's level, like every node part.
  */
 export function NodeGeneral({
   id,
   onDone,
   name: withName = true,
   facts = true,
+  onRemove,
 }: {
   id: string;
   onDone?: () => void;
   name?: boolean;
+  /**
+   * „Löschen“ asks first here (the Baukasten's `KitAsk`: a Workflow on the top level asks as its tab's cross does);
+   * without it the block goes at once (`removeNode`, which still refuses what the authority refuses).
+   */
+  onRemove?: () => void;
   /** False where the caller shows block, family and ports itself (the frame's tabs in „Eigenschaften“): only the actions. */
   facts?: boolean;
 }) {
-  const { ui, texts } = useDesign();
+  const { ui, texts, services } = useDesign();
   const t = texts.node;
-  // „Graph gesperrt“: no „Aus dem Workflow nehmen“ here either.
+  // „Graph gesperrt“: no „Löschen“ here either.
   const locked = useGraphLock((g) => g.locked);
   const { block, def } = useKitBlock(id);
   if (!block || !def) return null;
+  const inside = workflowNodeInside(block);
+  const expand = () => {
+    if (expandWorkflowNode(id, services.reportMessage, texts.level.expanded)) onDone?.();
+  };
   const family = classificationOf(def.id)?.family ?? null;
   const portWords = (side: 'in' | 'out') =>
     portSlots(block, side)
@@ -497,23 +578,26 @@ export function NodeGeneral({
         <dd>{portWords('in') || t.no}</dd>
         <dt>{t.outputs}</dt>
         <dd>{portWords('out') || t.no}</dd>
+        {inside === null ? null : (
+          <>
+            <dt>{texts.level.insideName}</dt>
+            <dd data-kp-innen="">{String(inside)}</dd>
+          </>
+        )}
       </dl>
       ) : null}
+      {/* No „Hineingehen“ for a Workflow node (NF1): Workflows are switched by the tabs alone. */}
       <ui.Row kind="aktionen">
-        {block.definition === WORKFLOW_NODE_ID ? (
-          <ui.Button
-            onClick={() => {
-              onDone?.();
-              openWorkflowNode(id);
-            }}
-          >
-            {t.into}
+        {inside === null || locked ? null : (
+          <ui.Button data={{ 'data-kp-aufklappen': id }} onClick={expand}>
+            {texts.level.expand}
           </ui.Button>
-        ) : null}
+        )}
         {locked ? null : (
           <ui.Button
             data={{ 'data-kp-entfernen': id }}
             onClick={() => {
+              if (onRemove) return onRemove();
               onDone?.();
               void removeNode(id);
             }}
@@ -532,11 +616,14 @@ export function NodeParameter({
   id,
   onClose,
   onPage,
+  pageWays,
 }: {
   id: string;
   onClose: () => void;
   /** Opens a shared page (`pageForBlock`); without it, the window says where the values are. */
   onPage?: (page: string) => void;
+  /** The ways to the block's page in place of the own „Seite öffnen“ (`NodeSettings`). */
+  pageWays?: ReactNode;
 }) {
   const { texts } = useDesign();
   const t = texts.node;
@@ -608,7 +695,7 @@ export function NodeParameter({
       </div>
       {tab ? (
         <div data-kp-inhalt={a} role="tabpanel" aria-label={t[tab]}>
-          {tab === 'einstellungen' ? <NodeSettings id={id} view="kit" {...(onPage ? { onPage } : {})} /> : <NodeGeneral id={id} onDone={onClose} />}
+          {tab === 'einstellungen' ? <NodeSettings id={id} view="kit" {...(onPage ? { onPage } : {})} {...(pageWays ? { pageWays } : {})} /> : <NodeGeneral id={id} onDone={onClose} />}
         </div>
       ) : (
         <section data-kp-inhalt={a} aria-label={a === 'hilfe' ? t.help : t.info}>

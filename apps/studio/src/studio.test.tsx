@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useStack, useStore } from '@lv-studio/app-state';
+import { EXAMPLE_FOLDER, useStack, useStore } from '@lv-studio/app-state';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { Studio, oldLayoutAsked } from './studio.js';
 
 // Read through Vite's raw import, so the studio's tsconfig needs no Node types.
 import pkgText from '../package.json?raw';
-const pkg = JSON.parse(pkgText) as { dependencies: Record<string, string> };
+const pkg = JSON.parse(pkgText) as { dependencies: Record<string, string>; scripts: Record<string, string> };
 
 // Renders the whole frame in jsdom; under a full parallel run that can take a while. Generous, not a hang detector.
 vi.setConfig({ testTimeout: 180000 });
@@ -59,5 +59,13 @@ describe('the Beta: the studio is the frame, nothing else', () => {
   it('depends on the frame and on no layout from before the Beta', () => {
     const deps = Object.keys(pkg.dependencies).filter((d) => d.startsWith('@lv-studio/layout-'));
     expect(deps).toEqual(['@lv-studio/layout-frame']);
+  });
+
+  it('bundles the example prices of the Preisdatenbank into the single file, so „Beispiel ansehen“ shows prices (NB4.1)', () => {
+    const only = /--nur (\S+)/.exec(pkg.scripts['beispiele:beta'] ?? '')?.[1]?.split(',') ?? [];
+    expect(only).toContain('kita-lerchenbuehl');
+    expect(only).toContain(EXAMPLE_FOLDER);
+    // NE4: Realschule Am Kiebitzhang stands beside Kita Lerchenbühl in the Beta's single file.
+    expect(only).toContain('realschule-kiebitzhang');
   });
 });

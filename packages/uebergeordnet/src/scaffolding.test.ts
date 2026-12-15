@@ -173,7 +173,7 @@ describe('Gerüst: Fläche, Zuschläge, Vorhaltung', () => {
 
   it('Gerüst- and Breitenklasse appear only when the planner set them, with the citation', () => {
     const empty = proposeScaffolding({ gewerk: 'Fassade', fassaden: list });
-    expect(empty.proposals[0]?.longText).toBe('[Text vom Büro]');
+    expect(empty.proposals[0]?.longText).toBe('[eigener Text]');
     expect(empty.warnings.find((w) => w.kind === 'geruest-zeile-weggelassen')?.text).toContain(
       'Gerüstklasse, Breitenklasse, Grundstandzeit',
     );

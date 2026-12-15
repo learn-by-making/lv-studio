@@ -22,6 +22,6 @@ describe(`Beispieldatei ${NAME} (LV aus PDF lesen)`, () => {
     expect(r.ergebnis.titel.map((t) => t.name)).toEqual(['Estricharbeiten', 'Bodenbeschichtung']);
     expect(r.bericht.filter((m) => m.art === 'verworfen').map((m) => m.zeile)).toEqual([4]);
     expect(r.bericht.filter((m) => m.text.includes('weicht von Menge × EP'))).toHaveLength(1);
-    expect(r.ergebnis.positionen.filter((p) => p.quantityMissing === true).map((p) => p.oz)).toEqual(['1.02.0030']);
+    expect(r.ergebnis.positionen.filter((p) => p.quantityMissing === true).map((p) => p.oz)).toEqual(['02.0030']);
   });
 });

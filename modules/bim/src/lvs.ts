@@ -1,4 +1,4 @@
-import { parseOz } from '@lv-studio/lv-model';
+import { readOz } from '@lv-studio/lv-model';
 import { definitionsByObject } from './extract.js';
 import { type SpfModel, str } from './spf.js';
 
@@ -95,9 +95,9 @@ export function lvsAssignment(model: SpfModel): LvsAssignment {
     const oz: string[] = [];
     for (const part of rawOz.split(';').map((t) => t.trim())) {
       if (part === '') continue;
-      if (!parseOz(part)) {
+      if (!readOz(part)) {
         problems.push(
-          `${name || globalId || `#${id}`}: OZ „${part}“ in ${LVS_PSETS.zuordnung}.${LVS_ASSIGNMENT_OZ} ist keine OZ (Los.Titel.Position) — nicht zugeordnet.`,
+          `${name || globalId || `#${id}`}: OZ „${part}“ in ${LVS_PSETS.zuordnung}.${LVS_ASSIGNMENT_OZ} ist keine OZ (ein bis vier Gliederungsebenen und die Position) — nicht zugeordnet.`,
         );
         continue;
       }

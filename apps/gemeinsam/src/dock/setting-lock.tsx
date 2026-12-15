@@ -41,7 +41,7 @@ function SettingLockToggle({ id, setting, locked }: { id: string; setting: Setti
   );
 }
 
-/** In the normal view: the sign, the word „gesperrt“ and where the lock is lifted. */
+/** In the normal view: the sign and the word „gesperrt“; no hint where the lock is lifted (NB1.4). */
 function SettingLockedMark({ setting }: { setting: SettingKey }) {
   const { texts, classes } = useDesign();
   const t = texts.properties;
@@ -51,7 +51,7 @@ function SettingLockedMark({ setting }: { setting: SettingKey }) {
       <span role="img" aria-label={label} title={label}>
         {t.lockedSign}
       </span>{' '}
-      <span className={classes.strong}>{t.locked}</span> <span className={classes.quiet}>{t.lockedSentence}</span>
+      <span className={classes.strong}>{t.locked}</span>
     </p>
   );
 }

@@ -4,7 +4,10 @@ import { textFrom, readZipStored } from '@lv-studio/datei';
 import { describe, expect, it } from 'vitest';
 import {
   docxLv,
+  docxText,
   excelLv,
+  textAsDocxBlocks,
+  textFile,
   detectFormat,
   LV_EXPORT_COLUMNS,
   type LvData,
@@ -161,6 +164,39 @@ describe('Word-LV (OOXML)', () => {
       ) ?? '';
     expect(doc.match(/<w:tbl>/g)).toHaveLength(4);
     expect(wellFormed(doc)).toBe(true);
+  });
+});
+
+describe('Text als Word (NF5c)', () => {
+  const text = ['Vorbemerkungen', '{{ol}}{{b}}Baustelle{{/b}} & Zufahrt', '{{ol:2}}nur werktags {{Feld:auftraggeber}}', '{{ul}}Punkt'].join('\n');
+  const fields = { auftraggeber: { label: 'Auftraggeber', value: '' } };
+
+  it('Absätze, fett als fetter Lauf, Listen eingerückt mit ihrer Nummer in der Tiefe der Gliederung, fehlendes Feld in Worten', () => {
+    const blocks = textAsDocxBlocks(text, { fields, outlineDepth: 2 }, 'Vorbemerkungen (fiktiv)');
+    expect(blocks.map((b) => (b.art === 'tabelle' ? '' : b.text))).toEqual([
+      'Vorbemerkungen (fiktiv)',
+      'Vorbemerkungen',
+      '1. Baustelle & Zufahrt',
+      '1.1. nur werktags [Auftraggeber fehlt]',
+      '• Punkt',
+    ]);
+    const doc = textFrom(readZipStored(docxText(text, { fields, outlineDepth: 2 })), 'word/document.xml') ?? '';
+    expect(wellFormed(doc)).toBe(true);
+    expect(doc).toContain('<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Baustelle</w:t></w:r>');
+    expect(doc).toContain('&amp; Zufahrt');
+    expect(doc).toContain('<w:ind w:left="568" w:hanging="284"/>');
+    expect(doc).toContain('1.1. ');
+  });
+
+  it('dieselben Nummern und Werte als Text (CRLF) und als Markdown', () => {
+    const txt = textFile(text, 'txt', { fields, outlineDepth: 2 }, 'Vorbemerkungen (fiktiv)');
+    expect(txt.ext).toBe('txt');
+    expect(new TextDecoder().decode(txt.bytes)).toBe(
+      ['Vorbemerkungen (fiktiv)', '', 'Vorbemerkungen', '1. Baustelle & Zufahrt', '  1.1. nur werktags [Auftraggeber fehlt]', '• Punkt', ''].join('\r\n'),
+    );
+    const md = new TextDecoder().decode(textFile(text, 'md', { fields }).bytes);
+    expect(md).toBe(['Vorbemerkungen', '', '1. **Baustelle** & Zufahrt', '   1. nur werktags \\[Auftraggeber fehlt\\]', '- Punkt', ''].join('\n'));
+    expect(textFile(text, 'docx', {}).mime).toContain('wordprocessingml');
   });
 });
 

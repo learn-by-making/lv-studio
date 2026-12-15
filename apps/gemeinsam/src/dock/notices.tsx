@@ -16,7 +16,7 @@
  *
  * - The list is the open Workflow's: its tasks, then its missing values. Work
  *   waiting in another Workflow of the LV (or the project) is never mixed in: below, one line per such
- *   Workflow with how many of its Stationen need work („3 in LV-Erstellung“, `otherWorkOf`), a click
+ *   Workflow with how many of its Bausteine need work („3 in LV-Erstellung“, `otherWorkOf`), a click
  *   opens it. Drawn only when the layout gives its words (`others`); the button counts only the open
  *   Workflow's tasks.
  *

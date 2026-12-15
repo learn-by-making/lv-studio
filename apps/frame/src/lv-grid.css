@@ -251,10 +251,14 @@
   background: var(--lvg-title);
   font-weight: 600;
 }
+/* the sum after a Gliederungspunkt (NE1.5): bold like its head, a line above it, no fill */
+[data-lv-grid-row='titelsumme'] td {
+  border-top: 1px solid var(--lvg-line-strong);
+  font-weight: 600;
+}
 /* the cursor row and the marked rows filled with the selection, as in the design */
 [data-lv-grid-row='position'][data-cur] td,
-[data-lv-grid-row='position'][aria-selected='true'] td,
-[data-lv-grid-row='dokument'][aria-selected='true'] td {
+[data-lv-grid-row='position'][aria-selected='true'] td {
   background: var(--lvg-mark);
 }
 /* the current cell: a thin frame, where typing goes (not colour alone: a line) */
@@ -267,6 +271,45 @@
 }
 [data-lv-grid-row][data-drop='after'] td {
   box-shadow: inset 0 -2px 0 var(--lvg-ink);
+}
+/* into a Gliederungspunkt: the row framed (GL.4); a refused target: its line dashed, the note says why */
+[data-lv-grid-row][data-drop='into'] td {
+  box-shadow:
+    inset 0 2px 0 var(--lvg-ink),
+    inset 0 -2px 0 var(--lvg-ink);
+  background: var(--lvg-mark);
+}
+[data-lv-grid-row][data-drop][data-drop-refused] td {
+  box-shadow: none;
+  background: none;
+  outline: 1px dashed var(--lvg-quiet);
+  outline-offset: -1px;
+  cursor: no-drop;
+}
+[data-lv-grid-drop-note] {
+  position: fixed;
+  z-index: 80;
+  max-width: 420px;
+  padding: 2px 6px;
+  border: 1px solid var(--lvg-ink);
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  box-shadow: var(--lvg-pop-shadow);
+  pointer-events: none;
+}
+[data-lv-grid-drop-note='refused'] {
+  border-style: dashed;
+  font-weight: 600;
+}
+[data-lv-grid-rename] {
+  width: 100%;
+  height: calc(var(--lvg-row) - 2px);
+  padding: 0 3px;
+  border: 1px solid var(--lvg-ink);
+  background: var(--lvg-paper);
+  color: var(--lvg-ink);
+  font: inherit;
+  font-weight: 600;
 }
 /* a conflict is a word in the row; the left edge repeats it */
 [data-lv-grid-row][data-conflict] td:first-child {
@@ -469,6 +512,13 @@
   margin: 0 0 6px;
   padding: 4px 8px;
   border: 1px solid var(--lvg-line-strong, var(--lvg-ink));
+  background: var(--lvg-title);
+}
+/* positions on different levels (NE1b.3): the lead word and a line at its left, never colour alone */
+[data-lv-grid-uneven] {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--lvg-line-strong, var(--lvg-ink));
   background: var(--lvg-title);
 }
 
@@ -772,6 +822,9 @@
 [data-lv-grid-depth='4'] {
   --lvg-level: 3;
 }
+[data-lv-grid-depth='5'] {
+  --lvg-level: 4;
+}
 [data-lv-grid-table] th[data-lv-grid-col='oz'],
 [data-lv-grid-table] td[data-lv-grid-cell='oz'],
 [data-lv-grid-table] td[data-lv-grid-cell='oz-new'] {
@@ -902,36 +955,12 @@
   font-weight: 400;
   cursor: pointer;
 }
-[data-lv-grid-menu] {
-  position: fixed;
-  z-index: 70;
-  display: grid;
-  min-width: 180px;
-  padding: 3px 0;
-  border: 1px solid var(--lvg-line-strong);
-  background: var(--lvg-paper);
-  box-shadow: var(--lvg-pop-shadow);
-}
-[data-lv-grid-menu] button {
-  padding: 3px 12px;
-  border: 0;
-  background: none;
-  color: var(--lvg-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-[data-lv-grid-menu] button:focus-visible,
 [data-lv-grid-outline-head] button:focus-visible,
 [data-lv-grid-preview-line] button:focus-visible {
   outline: 2px solid var(--lvg-focus);
   outline-offset: -2px;
 }
-@media (hover: hover) and (pointer: fine) {
-  [data-lv-grid-menu] button:hover {
-    background: var(--lvg-head);
-  }
-}
+/* the row's context menu is the shared menu (`[data-menu]` in frame.css), one look with the Baukasten's */
 
 /* ---------- the preview „OZ neu“: nothing written before „übernehmen“ ---------- */
 
@@ -997,7 +1026,6 @@
 
 @media print {
   [data-lv-grid-bar],
-  [data-lv-grid-menu],
   [data-lv-grid-outline-panel],
   [data-lv-grid-typing],
   [data-lv-grid-window],
@@ -1009,25 +1037,66 @@
 
 /* ---------- the table's head in the head of the middle (the frame's work window) ---------- */
 
-/* it fills the slot of the middle's head and never shrinks below its own width: the slot scrolls (frame.css) */
+/*
+ * It fills the slot of the middle's head and gives way when the middle is narrow (NF5h, NF5i): first the
+ * search (down to --lvg-search-usable), then the words since the last Stand (down to „seit Stand: …“); when
+ * the four word toggles (Langtext, Langtexte auf, Eingabemodus, Prüfmarken) still do not fit, they stand as
+ * signs, all four together (`data-lv-grid-signs`, decided with a margin by head-signs.ts in gemeinsam), and the
+ * search may go down to --lvg-search-least. A word is never cut. „Stand sichern“ and „Stände (n)“ never give
+ * way. Only what still does not fit scrolls in the slot (frame.css).
+ *
+ * The order is made by growing, not by shrinking: what gives way starts from nothing (flex-basis 0) and
+ * grows up to its own width (max-width: max-content), the Stand's words first, the search last: the Stand's
+ * words are never cut by a fraction of a pixel while the search still has room, as shrinking both in
+ * proportion would do.
+ */
 [data-lv-grid-bar][data-lv-grid-head] {
   --lvg-text: var(--fr-groesse-schalter, 12px);
   --lvg-row: 18px;
+  --lvg-search-least: 48px;
+  --lvg-search-usable: 96px;
   position: static;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: nowrap;
   gap: 2px;
   padding: 0;
   background: none;
   overflow: visible;
 }
-/* the signs: 20 × 20, no frame, as the design's head */
+[data-lv-grid-head] > * {
+  flex: none;
+}
+/* while the toggles are words the search keeps a usable width: before it gets narrower they become signs */
+[data-lv-grid-bar][data-lv-grid-head]:not([data-lv-grid-signs]) {
+  --lvg-search-least: var(--lvg-search-usable);
+}
+/* B5.27: everything in the head of a window is as high as its sign buttons (--fr-fensterkopf, 22 / 26) */
 [data-lv-grid-head] button {
-  min-width: 20px;
-  height: 20px;
+  min-width: var(--fr-fensterkopf);
+  height: var(--fr-fensterkopf);
   padding: 0;
   border: 0;
   white-space: nowrap;
+}
+[data-lv-grid-head] > [data-lv-grid-search] {
+  flex: 1 1 0;
+  min-width: var(--lvg-search-least);
+  max-width: max-content;
+}
+/* while it searches, the hits stand after the field: room for them as well */
+[data-lv-grid-head] > [data-lv-grid-search]:has(> [data-kit-search-count]) {
+  min-width: calc(var(--lvg-search-least) + 6px + 4em);
+}
+[data-lv-grid-head] > [data-lv-grid-search] > input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: var(--lvg-search-least);
+  max-width: var(--fr-suche);
+  height: var(--fr-fensterkopf);
+}
+[data-lv-grid-head] > [data-lv-grid-search] > [data-kit-search-count] {
+  flex: none;
 }
 /* the views side by side, touching; a fine upright line after them */
 [data-lv-grid-head] [data-lv-grid-views] {
@@ -1047,23 +1116,99 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-/* the words: quiet framed toggles, 18 px high, in the small size; hovering does not darken the frame */
+/*
+ * The words: quiet framed toggles, as high as the head, in the small size; hovering does not darken the frame.
+ * They keep their whole width: in a narrow middle they become signs (below), never „La…“.
+ */
 [data-lv-grid-head] [data-lv-grid-long-texts] {
   gap: 4px;
   margin-right: 4px;
 }
 [data-lv-grid-head] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button], [data-lv-grid-gone]) {
-  height: 18px;
-  padding: 0 6px;
+  position: relative;
+  height: var(--fr-fensterkopf);
+  padding: 0;
   border: 1px solid var(--lvg-field-line);
   font-size: var(--fr-groesse-klein);
+  line-height: calc(var(--fr-fensterkopf) - 2px);
+}
+/* a toggle's word carries the room around it, so that its width is read as well while the sign stands */
+[data-lv-grid-head] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button]) > span,
+[data-lv-grid-head] [data-lv-grid-gone] {
+  padding: 0 6px;
+}
+/* the sign shows only where the bar says so: in the head of a narrow middle (and never in a bar above a grid) */
+[data-lv-grid-bar]:not([data-lv-grid-signs]) :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button]) > [data-lv-grid-sign] {
+  display: none;
+}
+/*
+ * NF5i: the four as signs, as wide as high (--fr-fensterkopf) like every sign button in a window's head; the
+ * word stays their name and tooltip, laid out but not shown. Pressed: the ground and the fine frame of a
+ * pressed sign button (not colour alone); not pressed: no frame, as the views beside them.
+ */
+[data-lv-grid-head][data-lv-grid-signs] [data-lv-grid-long-texts] {
+  gap: 2px;
+  margin-right: 0;
+}
+[data-lv-grid-head][data-lv-grid-signs] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button]) {
+  width: var(--fr-fensterkopf);
+  overflow: hidden;
+  color: var(--lvg-ink);
+}
+[data-lv-grid-head][data-lv-grid-signs] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button]):not([aria-pressed='true']) {
+  border-color: transparent;
+}
+[data-lv-grid-head][data-lv-grid-signs] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button]) > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: nowrap;
 }
 [data-lv-grid-head] :is([data-lv-grid-long-texts] button, [data-lv-grid-typing-button], [data-lv-grid-marks-button], [data-lv-grid-gone])[aria-pressed='true'] {
   box-shadow: none;
   border-color: var(--lvg-pressed-line);
 }
+/* the Stände of the LV at the end of the bar (NF5f): the words since the last Stand, then the same quiet framed toggles */
+[data-lv-stands-bar] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  white-space: nowrap;
+}
+/* a grid as well: only the words since the Stand give way, down to „seit Stand: …“; its buttons keep their width */
+[data-lv-grid-head] > [data-lv-stands-bar] {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  flex: 1000000 1 0;
+  max-width: max-content;
+}
+[data-lv-grid-head] [data-lv-stands-against] {
+  min-width: 4em;
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: var(--fr-groesse-klein);
+  text-overflow: ellipsis;
+}
+[data-lv-grid-head] [data-lv-stands-bar] button {
+  min-width: max-content;
+  height: var(--fr-fensterkopf);
+  padding: 0 6px;
+  border: 1px solid var(--lvg-field-line);
+  font-size: var(--fr-groesse-klein);
+}
+[data-lv-grid-head] [data-lv-stands-bar] button[aria-pressed='true'] {
+  box-shadow: none;
+  border-color: var(--lvg-pressed-line);
+}
 [data-lv-grid-bar-space] {
   flex: 1 1 auto;
+}
+/* in the head the space takes only what is left when everything has its own width */
+[data-lv-grid-head] > [data-lv-grid-bar-space] {
+  flex: 0.001 1 0;
 }
 [data-lv-grid-plus] {
   position: relative;
@@ -1103,4 +1248,60 @@
 }
 [data-lv-grid-head-row] {
   cursor: pointer;
+}
+
+/*
+ * Texts in the Gliederung (GL.5): a text beside Gliederungspunkte has no OZ; the word „Text“ stands in the
+ * OZ cell (a word, not colour alone), its first line in the row, an empty one says „ohne Text“. Its row
+ * takes the keys like the table (the frame of the current cell).
+ */
+[data-lv-grid-table] tr[data-lv-grid-row='text'] td {
+  background: var(--lvg-paper);
+}
+[data-lv-grid-table] td[data-lv-grid-cell='text'] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-style: italic;
+  cursor: default;
+}
+[data-lv-grid-table] td[data-lv-grid-cell='text']:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--lvg-mark-edge);
+}
+[data-lv-grid-text-word] {
+  font-style: normal;
+}
+[data-lv-grid-text-empty] {
+  font-style: normal;
+}
+
+/* An opened text: a page in the middle, the rows give way to it while it is open. */
+[data-lv-grid]:where([data-dock-middle-body] > *) > [data-lv-text-document] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* NF5c: the text editor fills the page, as the table does: no sheet with a frame and a shadow inside it. */
+[data-lv-text-document] {
+  display: flex;
+  flex-direction: column;
+  background: var(--lvg-head);
+}
+[data-lv-text-document-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 4px 6px;
+}
+[data-lv-text-document-where] {
+  flex: 1 1 auto;
+}
+[data-lv-text-document-page] {
+  display: flex;
+  color: var(--lvg-ink);
+  flex: 1 1 auto;
+  min-height: 0;
+  border-top: 1px solid var(--lvg-line-strong);
+  background: var(--lvg-paper);
 }

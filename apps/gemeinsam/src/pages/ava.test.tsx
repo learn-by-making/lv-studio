@@ -27,10 +27,13 @@ describe('AVA-Austausch as shared parts (0046, 0048, 0055)', () => {
         <AvaProtocol />
       </>,
     );
-    expect(screen.getByText(t.noLv)).toBeTruthy();
-    expect(screen.getByText(t.noReturn)).toBeTruthy();
-    expect(screen.getByText(t.editedNone)).toBeTruthy();
+    // A state word in place; what it means is its tooltip, no sentence beside it (NF8b).
+    expect(screen.getByText(t.noLv).getAttribute('title')).toBe(t.noLvTip);
+    expect(screen.getByText(t.noReturn).getAttribute('title')).toBe(t.noReturnTip);
+    expect(screen.getByText(t.editedNone).getAttribute('title')).toBe(t.editedNoneTip);
     expect(screen.getByText(t.empty)).toBeTruthy();
+    expect(screen.getByText(t.send).closest('[title]')?.getAttribute('title')).toBe(t.sendTip);
+    expect(document.querySelector('[data-protokoll]')?.textContent).not.toMatch(/XSD/);
     expect(document.querySelector('[data-syncsumme]')).toBeNull();
     // no Prüfliste, no Anlass: sending is not offered
     expect((screen.getByRole('button', { name: t.send }) as HTMLButtonElement).disabled).toBe(true);

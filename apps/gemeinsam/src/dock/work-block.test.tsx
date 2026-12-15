@@ -43,14 +43,14 @@ const draw = () =>
   );
 
 describe('the Arbeitsbaustein in the Baukasten', () => {
-  it('only an Arbeitsbaustein carries „Oberfläche öffnen“ at its foot and the sign □ of its kind; the marks stay in the head', () => {
+  it('only an Arbeitsbaustein carries „Oberfläche öffnen“ at its foot; the LV has the sign □ of its Art (Hauptbaustein); the marks stay in the head', () => {
     draw();
     const feet = [...document.querySelectorAll('[data-work-foot]')];
     expect(feet.length).toBe(1);
     const node = feet[0]?.closest('[data-node]');
     expect(node?.getAttribute('data-node')).toBe('lv');
     expect(feet[0]?.querySelector('[data-work-open]')?.textContent).toBe(t.openSurface);
-    expect(node?.querySelector('[data-kn-kopf] [data-art-sign]')?.getAttribute('data-art-sign')).toBe('arbeit');
+    expect(node?.querySelector('[data-kn-kopf] [data-art-sign]')?.getAttribute('data-art-sign')).toBe('hauptbaustein');
     // ↻ and ⤓ are not at the foot: they keep their places in the node's head.
     expect(feet[0]?.querySelector('[data-node-marks], [data-result-download]')).toBeNull();
   });

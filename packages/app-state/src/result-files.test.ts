@@ -316,7 +316,10 @@ describe('result files of a run', () => {
     await loadExample('lindenhof', FILES);
     const all = headersOf(allDownloadFilesNow().map((z) => z.file));
     expect(all.length).toBeGreaterThan(0);
-    for (const h of all) expect(h, h).not.toMatch(fieldName);
+    // Since KA3.1 the Listen of Lindenhof are read from their files at IN and keep the files' own
+    // headings: „GlobalId“ is a column of the door list 11 as written, no field name of ours.
+    const ownHeadings = new Set(['GlobalId']);
+    for (const h of all) if (!ownHeadings.has(h)) expect(h, h).not.toMatch(fieldName);
   });
 
   it('a block that did not run has no files', () => {
@@ -341,7 +344,7 @@ describe('the tables of a block in a run', () => {
     // The plain id is not a key of the run; the node is reported through the blocks inside it.
     expect(blockTablesOf(r.outputs, 'raum')).toMatchObject({ hasTable: false, cause: 'not-run' });
     const node = blockTablesOf(r.outputs, 'wf-a');
-    expect(node).toEqual({ hasTable: false, cause: 'workflow-node', reason: 'Ein Workflow-Knoten hat keine eigene Tabelle; die Tabellen stehen an den Bausteinen darin.', ports: [] });
+    expect(node).toEqual({ hasTable: false, cause: 'workflow-node', reason: 'Ein Workflow hat keine eigene Tabelle; die Tabellen stehen an den Bausteinen darin.', ports: [] });
   });
 
   it('not run, no run yet, ran without a value, values no table can show: each with its own reason', () => {

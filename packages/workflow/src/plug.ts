@@ -1,4 +1,5 @@
 import { PORT_KINDS, type PortKind } from './catalogue.js';
+import { isPlugRole, type PlugRole } from './plug-role.js';
 import { PORT_NAME } from './ports.js';
 
 /**
@@ -28,6 +29,12 @@ export interface Plug {
    * (a room list and a door list are two Listen); a wire from such a plug names it (`Connection.plug`).
    */
   source?: PlugSource;
+  /**
+   * The plug's Rolle (NE14): what its file or cable is for — Ausschreibung, Angebot, Vorlage, Vergleich —
+   * chosen by the planner, never guessed. Only a plug of IN has one; missing: no Rolle, as before. It
+   * stays with the plug when the plug gets another file or is renamed, and travels with the value.
+   */
+  role?: PlugRole;
 }
 
 /** Where a plug of an Eingang takes its data from, beside a cable: a file of the Ablage. */
@@ -72,7 +79,8 @@ export function readPlugs(config: Record<string, unknown>): Plug[] {
       const kind = isKind(named) && (source || !seen.has(named)) ? named : undefined;
       if (kind && !source) seen.add(kind);
       const name = p.renamed === true && typeof p.name === 'string' && p.name.trim() ? p.name.trim() : undefined;
-      return { ...(kind ? { kind } : {}), ...(name ? { name, renamed: true } : {}), ...(source && kind ? { source } : {}) };
+      const role = isPlugRole(p.role) ? p.role : undefined;
+      return { ...(kind ? { kind } : {}), ...(name ? { name, renamed: true } : {}), ...(source && kind ? { source } : {}), ...(role ? { role } : {}) };
     });
   }
   if (Array.isArray(config.kinds)) {

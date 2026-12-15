@@ -3,8 +3,9 @@ export const TEXTS_COSTS = {
   keyFigures: {
     own: {
       title: 'Eigene Vergleichsregeln: Leitposition je Kostengruppe',
-      lead: 'Welche LV-Menge für die Menge der Kostenberechnung steht, lässt sich in den eigenen Einstellungen je KG mit einem Stichwort festlegen. Reihenfolge: Wahl im Projekt, dann eigene Vergleichsregel, dann größte Menge.',
-      count: (n: number) => (n === 0 ? 'Noch keine eigene Vergleichsregel.' : n === 1 ? '1 eigene Vergleichsregel' : `${n} eigene Vergleichsregeln`),
+      count: (n: number) => (n === 0 ? 'keine eigene Vergleichsregel' : n === 1 ? '1 eigene Vergleichsregel' : `${n} eigene Vergleichsregeln`),
+      /** The tooltip of the lead quantity's line: which choice wins. */
+      orderTip: 'Leitposition: Wahl im Projekt, dann eigene Vergleichsregel, dann größte Menge',
       load: 'Vergleichsregeln aus Datei laden',
       backUp: 'als Datei sichern',
       loaded: (n: number, hints: number) => `${n} Vergleichsregeln geladen${hints ? `, ${hints} Hinweise` : ''}.`,
@@ -14,13 +15,14 @@ export const TEXTS_COSTS = {
       provenance: 'eigene',
     },
     title: 'Kostenberechnung: Mengen und Preise gegenübergestellt',
-    lead: 'Je Kostengruppe, die die Kostenberechnung als Menge × Kennwert führt: Menge, Kennwert und Betrag aus der Kostenberechnung und aus dem LV. Die Differenz ist zerlegt in „davon Menge“ und „davon Kennwert“ — die beiden ergeben zusammen die Differenz.',
-    formula:
-      'davon Menge = (Menge LV − Menge KB) × Kennwert KB · davon Kennwert = (Kennwert LV − Kennwert KB) × Menge LV',
-    notRun:
-      'Noch kein Abgleich mit der Kostenberechnung. Im Workflow „Kostenberechnung lesen“ und „Abgleich mit der Kostenberechnung“ schalten, dann neu rechnen.',
-    noRows:
-      'Die Kostenberechnung führt keine Kostengruppe mit Menge und Einheit — nur der Betrag lässt sich vergleichen (Abgleich KB).',
+    /** The tooltips of the two parts of the difference (they add up to it). */
+    quantityEffectTip: 'davon Menge = (Menge LV − Menge KB) × Kennwert KB',
+    priceEffectTip: 'davon Kennwert = (Kennwert LV − Kennwert KB) × Menge LV',
+    notRun: 'kein Abgleich',
+    notRunTip:
+      'Im Workflow „Kostenberechnung lesen“ und „Abgleich mit der Kostenberechnung“ schalten, dann neu rechnen.',
+    noRows: 'keine KG mit Menge und Einheit',
+    noRowsTip: 'Die Kostenberechnung führt keine Kostengruppe mit Menge und Einheit: nur der Betrag lässt sich vergleichen (Abgleich KB).',
     recalculate: 'Neu rechnen',
     columns: {
       kg: 'KG',
@@ -66,9 +68,12 @@ export const TEXTS_COSTS = {
   },
   fanOut: {
     title: 'Preisauffächerung',
-    lead: 'Das LV gegen jede geladene Referenz, eine Spalte je Quelle: gleiche OZ, sonst gleiche Einheit, gleiche Zahlen im Kurztext und Ähnlichkeit ab der Mindestähnlichkeit. Je Quelle zählt der beste Treffer; die Zahl daneben ist seine Ähnlichkeit.',
-    notRun:
-      'Noch keine Auffächerung. Im Workflow den Baustein „Schätzpreise“ schalten, Referenzen (Preisspiegel, frühere LVs, Preistabellen) laden oder die Preisdatenbank nutzen, dann neu rechnen.',
+    /** The tooltip of the line with band and minimum similarity: how a reference matches. */
+    matchTip:
+      'Ein Treffer je Quelle: gleiche OZ, sonst gleiche Einheit, gleiche Zahlen im Kurztext und Ähnlichkeit ab der Mindestähnlichkeit; die Zahl in Klammern ist seine Ähnlichkeit.',
+    notRun: 'keine Auffächerung',
+    notRunTip:
+      'Im Workflow den Baustein „Schätzpreise“ schalten, Referenzen (Preisspiegel, frühere LVs, Preistabellen) laden oder die Preisdatenbank nutzen, dann neu rechnen.',
     recalculate: 'Neu rechnen',
     numbers: (p: number, renderWith: number, auff: number, from: number) =>
       `${p} Positionen · ${renderWith} mit Referenz · eigener EP auffällig: ${auff} · Ausreißer unter den Referenzen: ${from}`,

@@ -114,7 +114,7 @@ export function readProtocol(raw: unknown): AvaResult<AvaProtocolData> {
 
 function maskValid(m: OzMask | null): boolean {
   if (m === null) return true;
-  return [m.lot, m.title, m.position, m.step].every((n) => Number.isInteger(n) && n > 0);
+  return Array.isArray(m.headings) && m.headings.length >= 1 && [...m.headings, m.position, m.step].every((n) => Number.isInteger(n) && n > 0);
 }
 
 /** Insert or replace a profile's settings. The experiences of an existing profile are kept as they are. */

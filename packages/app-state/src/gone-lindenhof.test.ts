@@ -32,8 +32,8 @@ const read = (n: string | null) => {
 };
 const TEXTS = { quantityReason: 'Menge eingetragen (fehlte in der Quelle)', priceReason: 'EP von Hand' };
 
-/** The linoleum position: its quantity comes only from the nine rooms (Menge = Bodenfläche of 0.04 … 2.12). */
-const LINO = '1.02.0010';
+/** The linoleum position (in the joined LV under „Teil-LV Böden“, NE10): its quantity comes only from the nine rooms (Menge = Bodenfläche of 0.04 … 2.12). */
+const LINO = '1.1.02.0010';
 let before: Position;
 
 beforeAll(async () => {
@@ -45,8 +45,10 @@ beforeAll(async () => {
   const short = rows.filter((r) => !GONE.includes(String(r[0]).trim()));
   expect(rows.length - short.length).toBe(GONE.length);
   const sheet = { name: 'Raumliste', zeilen: short } as XlsxWriteSheet;
-  await s().importSourceFile(new File([new Uint8Array(writeXlsx([sheet]))], 'Raumliste_Lindenhof_Stand-2026-10-14_ohne-9-Raeume.xlsx'));
-  await sourceLoaded({ kind: 'raumliste' });
+  // KA3.1: the room list is loaded at IN, into the Liste of Räume, as the example loads it.
+  const loaded = await s().inFileLoad('liste', { name: 'Raumliste_Lindenhof_Stand-2026-10-14_ohne-9-Raeume.xlsx', inhalt: new Uint8Array(writeXlsx([sheet])) }, { instanceId: 'liste-raeume' });
+  expect(loaded.atIn).toBe(true);
+  await sourceLoaded(loaded.source);
   await refreshMainLv();
 }, 120_000);
 
@@ -72,7 +74,7 @@ describe('guide D on Lindenhof: the nine rooms gone, ↻ on the LV', () => {
     // The stored conflict keeps the placeholder 0 (its field takes no empty value); it is not a quantity.
     expect(p.conflicts.quantity?.source).toBe(0);
     expect(conflictSource(p, 'quantity')).toBeNull();
-    expect(conflictSource(at('1.02.0020'), 'quantity')).toBeUndefined();
+    expect(conflictSource(at('1.1.02.0020'), 'quantity')).toBeUndefined();
   });
 
   it('(c) „1 übersprungen“ counts one note, not a room: the reason the quantity is open; it stands in the row’s list', () => {

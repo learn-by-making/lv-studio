@@ -19,8 +19,8 @@ import { DEFINITIONS, matches, type PositionDefinition, TITLES } from './definit
 import { recognitionNote, resolveFinishes } from './finishes.js';
 import { MODULE_KEY } from './manifest.js';
 import { MEASURES } from './measures.js';
-import { generateRelations, type RelationUnits } from './relations.js';
-import type { RuleSet } from './rules.js';
+import { generateRelations, RELATIONS, relationKey, type RelationUnits } from './relations.js';
+import type { RuleSet, TradeKey } from './rules.js';
 import type { PriceSet, TemplateSet } from './templates.js';
 import { defaultUnits, measureFor, type UnitSet } from './units.js';
 
@@ -46,6 +46,12 @@ export interface GenerateInput {
    */
   fixtures?: readonly Fixture[];
   relationUnits?: RelationUnits;
+  /**
+   * The Gewerke the block calculates for (its property „Gewerk“, NE4): only their surface and
+   * relation positions are proposed, and their titles are numbered from 01 in LV order, as an LV of
+   * these Gewerke numbers them. Absent: every Gewerk, with the titles of all five.
+   */
+  trades?: readonly TradeKey[];
 }
 
 /** Position keys are namespaced by module so two modules can't collide. */
@@ -88,8 +94,9 @@ export function generate(input: GenerateInput): ProposalResult {
   const openings = input.openings ?? [];
   const fixtures = input.fixtures ?? [];
   const proposals: PositionProposal[] = [];
+  const traded = (trade: TradeKey) => input.trades === undefined || input.trades.includes(trade);
 
-  for (const definition of DEFINITIONS) {
+  for (const definition of DEFINITIONS.filter((d) => traded(d.trade))) {
     const matched = rooms.filter((room) => matches(definition, room));
     if (matched.length === 0) continue;
 
@@ -166,6 +173,7 @@ export function generate(input: GenerateInput): ProposalResult {
   // Relation positions last, so they sort behind the surface positions of the
   // same title — and only when the building model has something to read.
   if (openings.length > 0 || fixtures.length > 0) {
+    const relationTrade = new Map(RELATIONS.map((r) => [relationKey(r.key), r.trade]));
     proposals.push(
       ...generateRelations({
         rooms,
@@ -175,15 +183,24 @@ export function generate(input: GenerateInput): ProposalResult {
         prices,
         templates,
         units: input.relationUnits ?? {},
+      }).filter((p) => {
+        const trade = relationTrade.get(p.key);
+        return trade === undefined || traded(trade);
       }),
     );
   }
 
-  const usedTitles = new Set(proposals.map((p) => p.titleKey));
+  const usedTitles = TITLES.filter((t) => proposals.some((p) => p.titleKey === t.key));
+  if (input.trades === undefined) {
+    return { titles: usedTitles, proposals, warnings: [...finishes.warnings, ...warningsFor(proposals)] };
+  }
+  // The Gewerk's own LV: its titles from 01, in the order of all titles.
+  const renumbered = new Map(usedTitles.map((t, i) => [t.key, String(i + 1).padStart(t.key.length, '0')]));
+  const numbered = proposals.map((p) => ({ ...p, titleKey: renumbered.get(p.titleKey) ?? p.titleKey }));
   return {
-    titles: TITLES.filter((t) => usedTitles.has(t.key)),
-    proposals,
-    warnings: [...finishes.warnings, ...warningsFor(proposals)],
+    titles: usedTitles.map((t) => ({ ...t, key: renumbered.get(t.key) ?? t.key })),
+    proposals: numbered,
+    warnings: [...finishes.warnings, ...warningsFor(numbered)],
   };
 }
 

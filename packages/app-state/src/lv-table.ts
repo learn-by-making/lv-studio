@@ -16,6 +16,10 @@ import {
   isUnlocked,
   isContingencyWithoutTotalPrice,
   longTextOf,
+  plainText,
+  type TextFields,
+  textForEditing,
+  textFromEditing,
   quantityMissing,
   netTotalOrMissing,
   type Position,
@@ -32,9 +36,12 @@ import {
   referenceLines,
   countsInSum,
   kindOf,
+  type OutlineText,
+  outlineEntries,
   parentTitleKey,
   titleKeyDepth,
 } from '@lv-studio/lv-model';
+import { textFieldsOf } from '@lv-studio/projekt';
 import type { StoreState } from './store.js';
 
 /** Was die Tabelle vom Motor liest. */
@@ -43,7 +50,7 @@ export type TablesState = Pick<StoreState, 'project' | 'lvOptions' | 'sourceValu
 /* ---------- Spalten ---------- */
 
 /** Die Spalten, die eine LV-Tabelle kennt. Reihenfolge und Breite sind Sache des Layouts. */
-export type LvColumnsKey = 'oz' | 'art' | 'short' | 'long' | 'qty' | 'unit' | 'ep' | 'gp' | 'kg' | 'sync' | 'src' | 'status';
+export type LvColumnsKey = 'oz' | 'art' | 'short' | 'long' | 'qty' | 'unit' | 'ep' | 'gp' | 'kg' | 'sync' | 'src' | 'status' | 'stand';
 
 export type EditField = 'shortText' | 'longText' | 'quantity' | 'unitPrice';
 
@@ -64,6 +71,8 @@ export const LV_NARROW: readonly string[] = ['oz', 'short', 'qty', 'unit', 'ep',
 export interface ColumnsData {
   kg: boolean;
   sync: boolean;
+  /** The LV has a Stand (NE9): the column „Seit Stand“ says what changed against the last one. */
+  stand?: boolean;
 }
 
 /**
@@ -82,6 +91,7 @@ export function visibleColumns<S extends LvColumn>(
     if (narrow) return LV_NARROW.includes(c.k);
     if (fixed.includes(c.k)) return true;
     if (c.k === 'kg' || c.k === 'sync') return data[c.k] && on[c.k] !== false;
+    if (c.k === 'stand') return data.stand === true && on[c.k] !== false;
     return on[c.k] !== false;
   });
 }
@@ -92,19 +102,25 @@ export function visibleColumns<S extends LvColumn>(
  * scroll bar to reach the quantity and the prices). Menge, Einheit, EP, GP, OZ and the short text
  * never go.
  */
-export const LV_GIVE_WAY: readonly string[] = ['src', 'sync', 'kg', 'art', 'status'];
+export const LV_GIVE_WAY: readonly string[] = ['src', 'sync', 'kg', 'art', 'stand', 'status'];
 
 /** The least width of the short text when it gives way (px). */
 export const LV_TEXT_MIN = 200;
 
 /**
+ * The least width of the long text while its column is shown (px). It takes what is left, but never less:
+ * with nothing left the column was drawn 0 px wide and the button „Langtext“ seemed to do nothing (NE16.3).
+ */
+export const LV_LONG_MIN = 160;
+
+/**
  * The least width a column needs: the short text `LV_TEXT_MIN` (it gives way first), the long text
- * nothing (it takes what is left, unless its edge was dragged), every other column its width
- * (`widths`, set by hand, else its own).
+ * `LV_LONG_MIN` (it takes what is left beyond that, unless its edge was dragged), every other column its
+ * width (`widths`, set by hand, else its own).
  */
 function leastWidth(c: LvColumn, widths: Readonly<Record<string, number | undefined>>): number {
   const set = widths[c.k];
-  if (c.k === 'long') return set ?? 0;
+  if (c.k === 'long') return set ?? LV_LONG_MIN;
   if (c.k === 'short') return set ?? LV_TEXT_MIN;
   return set ?? c.w;
 }
@@ -330,8 +346,9 @@ export function lvTotal(s: TablesState, trade: string | null = null): LvTotal {
   return { net: netTotalOrMissing(live, rule), sums: sumBreakdown(live, rule), luecken: sumWithGaps(live, rule) };
 }
 
+/** Die OZ eines Gliederungspunkts: sein Schlüssel, der seit gbn/23 der ganze Pfad ist (`1.01`). */
 export function titleOz(key: string): string {
-  return `1.${key}`;
+  return key;
 }
 
 /* ---------- Status und fehlende Werte ---------- */
@@ -398,13 +415,16 @@ export function justificationMandatory(p: Position, field: EditField): boolean {
   return field === 'quantity' && !p.manual && !quantityMissingInRow(p);
 }
 
-/** Was im Editor steht, wenn er aufgeht. */
-export function editorValue(p: Position, field: EditField, count: (n: number) => string): string {
+/**
+ * Was im Editor steht, wenn er aufgeht. Ein Verweis im Langtext steht als Marke mit der OZ von jetzt
+ * (`⟦1.01.0010⟧`), wenn die Positionen des LV mitkommen; `checkInput` macht daraus wieder den Verweis.
+ */
+export function editorValue(p: Position, field: EditField, count: (n: number) => string, all?: readonly Position[]): string {
   switch (field) {
     case 'shortText':
       return shortTextOf(p);
     case 'longText':
-      return longTextOf(p);
+      return all ? textForEditing(longTextOf(p), all) : longTextOf(p);
     case 'quantity':
       return quantityMissingInRow(p) ? '' : count(quantityOf(p));
     default:
@@ -451,10 +471,13 @@ export function checkInput(
   reasonInput: string,
   read: (s: string) => number | null,
   texts: InputTexts,
+  all?: readonly Position[],
 ): Input {
   if (field === 'shortText' || field === 'longText') {
     const now = field === 'shortText' ? shortTextOf(p) : longTextOf(p);
-    return value === now ? { ok: true, change: false } : { ok: true, change: true, field, value };
+    // The marks of `editorValue` become the stored references again (NE11.1).
+    const typed = field === 'longText' && all ? textFromEditing(value, now, all) : value;
+    return typed === now ? { ok: true, change: false } : { ok: true, change: true, field, value: typed };
   }
   const reason = reasonInput.trim();
   if (field === 'quantity') {
@@ -602,7 +625,81 @@ export interface LvSumsRow {
   luecken: ReturnType<typeof sumWithGaps>;
 }
 
-export type LvRow = LvTitleRow | LvPositionsRow | LvSumsRow;
+/**
+ * A text beside Gliederungspunkte or at the start of the LV (GL.5): no OZ, no cursor row. Shown only in
+ * the Gliederung (`RowsShape.outline`) and not while a filter or a search is on.
+ */
+export interface LvTextRow {
+  type: 'text';
+  /** `x-` and the text's id. */
+  key: string;
+  level: 0;
+  /** The level it stands on (1: beside the top-level Gliederungspunkte). */
+  depth: number;
+  id: string;
+  /** The Gliederungspunkt it stands in; null: the top level. */
+  parent: string | null;
+  /** Its first line; empty: the text is empty. */
+  first: string;
+  text: string;
+}
+
+/**
+ * The sum row after a Gliederungspunkt (NE1.5): after everything below it, on every level, in the
+ * Gliederung (`RowsShape.outline`) only. A closed Gliederungspunkt has none: its own row says its sum.
+ */
+export interface LvTitleSumRow {
+  type: 'titelsumme';
+  /** `s-` and the Gliederungspunkt's key. */
+  key: string;
+  level: 0;
+  /** The depth of its Gliederungspunkt. */
+  depth: number;
+  title: string;
+  oz: string;
+  text: string;
+  /** `null` while none of its positions has a price, as on its own row. */
+  sum: number | null;
+  /** Shown positions in and below it: none, no sum (an empty cell, never 0). */
+  count: number;
+  sums: SumBreakdown;
+  luecken: ReturnType<typeof sumWithGaps>;
+}
+
+export type LvRow = LvTitleRow | LvPositionsRow | LvSumsRow | LvTextRow | LvTitleSumRow;
+
+const isFiltered = (f: RowsFilter) => f.filter !== 'alle' || !!f.trade || (f.search ?? '').trim() !== '';
+
+/** The first line of a text that has words; empty when it has none. */
+function firstLineOf(text: string, fields?: TextFields): string {
+  // In plain words (NE12): a formatted text shows without its marks, a field with its value now.
+  return (plainText(text, fields ? { fields } : {}).split('\n').find((line) => line.trim() !== '') ?? '').trim();
+}
+
+/**
+ * The rows of the texts beside Gliederungspunkte in reading order (`outlineEntries`): those before each
+ * Gliederungspunkt by its key, the rest at the end. A text inside a closed Gliederungspunkt is not shown.
+ */
+function textsBeforeTitles(
+  project: { titles: readonly Title[]; outlineTexts?: readonly OutlineText[]; info?: Record<string, string>; name?: string } | null,
+  to: Readonly<Record<string, boolean>>,
+): { before: Map<string, LvTextRow[]>; last: LvTextRow[] } | null {
+  if (!project?.outlineTexts || project.outlineTexts.length === 0) return null;
+  const fields = project.info ? textFieldsOf(project.info, project.name ?? '') : undefined;
+  const before = new Map<string, LvTextRow[]>();
+  let pending: LvTextRow[] = [];
+  for (const e of outlineEntries({ titles: project.titles, outlineTexts: project.outlineTexts })) {
+    if (e.kind === 'gliederungspunkt') {
+      if (pending.length > 0) before.set(e.title.key, pending);
+      pending = [];
+      continue;
+    }
+    const parent = e.text.parent ?? null;
+    if (parent !== null && (to[parent] || underClosed(parent, to))) continue;
+    pending.push({ type: 'text', key: `x-${e.text.id}`, level: 0, depth: e.depth, id: e.text.id, parent, first: firstLineOf(e.text.text, fields), text: e.text.text });
+  }
+  return { before, last: pending };
+}
 
 /** Eine Position als Zeile — was jedes Raster zeichnet. */
 export function positionsRow(p: Position, r: number, all: readonly Position[], rule: SumRule): LvPositionsRow {
@@ -619,7 +716,8 @@ export function positionsRow(p: Position, r: number, all: readonly Position[], r
     oz: p.oz,
     kind: kindOf(p),
     shortText: shortTextOf(p),
-    longText: longTextOf(p),
+    // A reference in the text („wie Pos. …“, NE11.1) with the OZ its target has now.
+    longText: plainText(longTextOf(p), { positions: all }),
     verweise: referenceLines(p, all),
     quantity: !merged || missing ? null : quantityOf(p),
     quantityMissing: missing,
@@ -651,8 +749,34 @@ export function tablesRows(
   const groups: (TitleGroup & { nested?: boolean; count?: number })[] = shape.outline
     ? outlineGroups(s, f).filter((g) => !underClosed(g.title.key, to))
     : tablesGroups(s, f);
+  const texts = shape.outline && !isFiltered(f) ? textsBeforeTitles(s.project ?? null, to) : null;
+  // The Gliederungspunkte open above the next row: each gets its sum row once everything below it is out.
+  const open: (TitleGroup & { count?: number })[] = [];
+  const closeUntil = (key: string | null) => {
+    while (open.length > 0) {
+      const top = open[open.length - 1] as TitleGroup & { count?: number };
+      if (key !== null && within(top.title.key, key)) return;
+      open.pop();
+      out.push({
+        type: 'titelsumme',
+        key: `s-${top.title.key}`,
+        level: 0,
+        depth: titleKeyDepth(top.title.key),
+        title: top.title.key,
+        oz: titleOz(top.title.key),
+        text: top.title.name,
+        sum: top.subtotal,
+        count: top.count ?? top.positions.length,
+        sums: top.sums,
+        luecken: top.luecken,
+      });
+    }
+  };
   for (const g of groups) {
+    if (shape.outline) closeUntil(g.title.key);
+    for (const t of texts?.before.get(g.title.key) ?? []) out.push(t);
     const isTo = to[g.title.key] === true;
+    if (shape.outline && !isTo) open.push(g);
     out.push({
       type: 'titel',
       key: `t-${g.title.key}`,
@@ -673,6 +797,8 @@ export function tablesRows(
       r += 1;
     }
   }
+  closeUntil(null);
+  for (const t of texts?.last ?? []) out.push(t);
   if (out.length > 0) {
     const total = lvTotal(s, f.trade);
     out.push({ type: 'summe', key: '__summe', level: 0, ...total });

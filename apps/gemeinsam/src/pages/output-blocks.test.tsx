@@ -135,6 +135,65 @@ describe('Ausgabe-Bausteine on the export page', () => {
     st().removeBlockFromWorkflow(id);
   });
 
+  it('positions on different levels: one sentence with ▲ (NE1b.3), and „Schreiben“ still writes', async () => {
+    const user = userEvent.setup();
+    st().addBlockToWorkflow('lv-ausgeben');
+    const id = st().workflow.blocks.find((b) => b.definition === 'lv-ausgeben')?.id as string;
+    const position = (oz: string, title: string) => ({
+      key: oz,
+      oz,
+      title,
+      unit: 'm²',
+      source: { shortText: `Belag ${oz}`, longText: '', quantity: 4 },
+      unitPrice: null,
+      contributions: [],
+      skipped: [],
+      formula: '',
+      overrides: {},
+      unlocked: {},
+      conflicts: {},
+      changes: {},
+      flags: {},
+    });
+    const titles = [
+      { key: '1', name: 'Haus' },
+      { key: '1.01', name: 'Boden' },
+      { key: '1.01.01', name: 'EG' },
+      { key: '1.02', name: 'Wand' },
+    ];
+    const p = (uneven: boolean): OutputPrepared => ({
+      kind: 'ausgabe',
+      block: id,
+      outputBlock: 'lv-ausgeben',
+      format: 'x83',
+      formatLabel: 'X83',
+      lv: uneven
+        ? { name: 'LV', titles, positions: [position('1.01.01.0010', '1.01.01'), position('1.02.0010', '1.02')] }
+        : { name: 'LV', titles: titles.filter((t) => t.key !== '1.01.01'), positions: [position('1.01.0010', '1.01'), position('1.02.0010', '1.02')] },
+      report: [],
+      lock: null,
+    });
+    const run = (uneven: boolean) =>
+      useStore.setState({ runReport: { ran: [id], skipped: [], outputs: new Map([[id, { list: [p(uneven)] }]]) } as never });
+    const write = vi.fn(async (_: string, __?: { format?: string }) => ({ ok: true as const, text: 'geschrieben' }));
+    useStore.setState({ outputWrite: write });
+    run(true);
+    show();
+    const note = document.querySelector('[data-uneven-outline]');
+    expect(note?.textContent).toBe(
+      '▲ Die Gliederung ist nicht überall gleich tief: Positionen stehen in Gliederungspunkten der Ebene 3, in Gliederungspunkt 1.02 Wand aber schon auf Ebene 2. Die Gliederungstiefe sollte überall gleich sein.',
+    );
+    const button = screen.getByRole('button', { name: t.outputWriteOf('LV ausgeben · X83 Angebotsaufforderung') }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await user.click(button);
+    expect(write).toHaveBeenCalledWith(id, { format: 'x83' });
+    cleanup();
+    run(false);
+    show();
+    expect(document.querySelector('[data-uneven-outline]')).toBeNull();
+    st().removeBlockFromWorkflow(id);
+  });
+
   it('„LV ausgeben“ shows its formats as ticks, X83 ticked at first; a tick changes the config', async () => {
     const user = userEvent.setup();
     st().addBlockToWorkflow('lv-ausgeben');

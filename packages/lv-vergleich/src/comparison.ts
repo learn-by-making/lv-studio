@@ -15,6 +15,7 @@
 
 import {
   longTextOf,
+  plainText,
   type Position,
   quantityOf,
   shortTextOf,
@@ -72,6 +73,8 @@ export function standardThresholds(): ComparisonThresholds {
 
 export interface PositionBrief {
   key: string;
+  /** Only with `ComparisonOptions.prices`: the unit price, `null` when there is none. */
+  unitPrice?: number | null;
   oz: string;
   title: string;
   titleName: string;
@@ -83,15 +86,30 @@ export interface PositionBrief {
 }
 
 export type PairStatus = 'gleich' | 'geaendert' | 'nurLinks' | 'nurRechts';
-/** `oz`: paired over the text, the numbers differ (renumbered). */
-export type Difference = 'kurztext' | 'langtext' | 'menge' | 'einheit' | 'oz';
+/** `oz`: paired over the text, the numbers differ (renumbered). `ep`: only with `ComparisonOptions.prices`. */
+export type Difference = 'kurztext' | 'langtext' | 'menge' | 'einheit' | 'oz' | 'ep';
+
+/**
+ * How two LVs are compared beyond the default. Both off by default, so a returned or a foreign LV
+ * is compared as before.
+ */
+export interface ComparisonOptions {
+  /**
+   * Pair by the position's key only: two LVs of LV-Studio, such as a Stand and the LV of today
+   * (decision 0071). A position keeps its key through every move and renumbering, so the key is its
+   * identity; the OZ and text passes do not run (a position made anew by hand is new, not changed).
+   */
+  byKey?: boolean;
+  /** Also compare the unit price (difference `ep`). */
+  prices?: boolean;
+}
 
 export interface Pair {
   status: PairStatus;
   left: PositionBrief | null;
   right: PositionBrief | null;
-  /** How the two were paired; `null` for an unpaired position. */
-  assignment: 'oz' | 'text' | null;
+  /** How the two were paired; `null` for an unpaired position. `key` only with `ComparisonOptions.byKey`. */
+  assignment: 'key' | 'oz' | 'text' | null;
   /** Similarity of the pair (short + long text), 0…1. */
   similarity: number | null;
   differences: Difference[];
@@ -118,17 +136,19 @@ export interface LvComparison {
   notApplied: string[];
 }
 
-function short(lv: ComparedLv, p: Position): PositionBrief {
+function short(lv: ComparedLv, p: Position, prices: boolean): PositionBrief {
   const missing =
     (lv.missingQuantity ?? []).includes(p.key) ||
     p.skipped.some((s) => s.startsWith('Menge fehlt in der GAEB-Datei'));
   return {
+    ...(prices ? { unitPrice: p.unitPrice } : {}),
     key: p.key,
     oz: p.oz,
     title: p.title,
     titleName: lv.titles.find((t) => t.key === p.title)?.name ?? '',
     shortText: shortTextOf(p),
-    longText: longTextOf(p),
+    // In plain words (NE12): a reference with its OZ now, bold and list marks left out.
+    longText: plainText(longTextOf(p), { positions: lv.positions }),
     unit: p.unit,
     quantity: missing ? null : quantityOf(p),
   };
@@ -136,7 +156,7 @@ function short(lv: ComparedLv, p: Position): PositionBrief {
 
 const total = (p: PositionBrief) => `${p.shortText}\n${p.longText}`;
 
-function buildPair(l: PositionBrief, r: PositionBrief, assignment: 'oz' | 'text'): Pair {
+function buildPair(l: PositionBrief, r: PositionBrief, assignment: 'key' | 'oz' | 'text'): Pair {
   const differences: Difference[] = [];
   if (textNormal(l.shortText) !== textNormal(r.shortText)) differences.push('kurztext');
   if (textNormal(l.longText) !== textNormal(r.longText)) differences.push('langtext');
@@ -145,6 +165,11 @@ function buildPair(l: PositionBrief, r: PositionBrief, assignment: 'oz' | 'text'
   if (!sameQuantity) differences.push('menge');
   if (l.unit.trim() !== r.unit.trim()) differences.push('einheit');
   if (ozKey(l.oz) !== ozKey(r.oz)) differences.push('oz');
+  if (l.unitPrice !== undefined && r.unitPrice !== undefined) {
+    const samePrice =
+      l.unitPrice === null || r.unitPrice === null ? l.unitPrice === r.unitPrice : Math.abs(l.unitPrice - r.unitPrice) < 1e-9;
+    if (!samePrice) differences.push('ep');
+  }
   return {
     status: differences.length === 0 ? 'gleich' : 'geaendert',
     left: l,
@@ -174,6 +199,7 @@ export function pairKind(pair: Pair): string {
     parts.push('Menge/Einheit anders');
   }
   if (pair.differences.includes('oz')) parts.push('OZ anders');
+  if (pair.differences.includes('ep')) parts.push('EP anders');
   return parts.join(' · ');
 }
 
@@ -208,20 +234,36 @@ export function compareLv(
   leftLv: ComparedLv,
   rightLv: ComparedLv,
   thresholds: ComparisonThresholds = standardThresholds(),
+  options: ComparisonOptions = {},
 ): LvComparison {
-  const left = leftLv.positions.filter((p) => !p.flags.isRemoved).map((p) => short(leftLv, p));
-  const right = rightLv.positions.filter((p) => !p.flags.isRemoved).map((p) => short(rightLv, p));
+  const prices = options.prices === true;
+  const left = leftLv.positions.filter((p) => !p.flags.isRemoved).map((p) => short(leftLv, p, prices));
+  const right = rightLv.positions.filter((p) => !p.flags.isRemoved).map((p) => short(rightLv, p, prices));
   const partner = new Map<number, { j: number; paar: Pair }>();
   const rightFree = new Set(right.map((_, j) => j));
+
+  // Pass 0 (`byKey`): the same key on both sides is the same position, wherever it stands now.
+  if (options.byKey) {
+    const byKey = new Map<string, number>();
+    right.forEach((r, j) => {
+      if (r.key && !byKey.has(r.key)) byKey.set(r.key, j);
+    });
+    for (const [i, l] of left.entries()) {
+      const j = l.key ? byKey.get(l.key) : undefined;
+      if (j === undefined || !rightFree.has(j)) continue;
+      rightFree.delete(j);
+      partner.set(i, { j, paar: buildPair(l, right[j] as PositionBrief, 'key') });
+    }
+  }
   const hints = new Map<number, string>();
   const ozMin = thresholds.ozTextMinimum.value;
   const textMin = thresholds.textSimilarity.value;
   const notApplied: string[] = [];
-  if (ozMin === null)
+  if (ozMin === null && !options.byKey)
     notApplied.push(
       `${thresholds.ozTextMinimum.label}: leer — gleiche OZ werden immer gepaart.`,
     );
-  if (textMin === null) {
+  if (textMin === null && !options.byKey) {
     notApplied.push(
       `${thresholds.textSimilarity.label}: leer — keine Zuordnung über den Text.`,
     );
@@ -229,6 +271,7 @@ export function compareLv(
 
   // Pass 1: equal OZ, best text among the candidates (a duplicate OZ has several).
   for (const [i, l] of left.entries()) {
+    if (options.byKey) break;
     const candidates = [...rightFree].filter(
       (j) => ozKey(right[j]?.oz ?? '') === ozKey(l.oz),
     );
@@ -249,7 +292,7 @@ export function compareLv(
   }
 
   // Pass 2: short-text similarity for what is left, best pairs first.
-  if (textMin !== null) {
+  if (textMin !== null && !options.byKey) {
     const candidates: { i: number; j: number; wert: number; lang: number }[] = [];
     for (const [i, l] of left.entries()) {
       if (partner.has(i)) continue;

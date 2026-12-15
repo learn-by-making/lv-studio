@@ -40,7 +40,7 @@ function eurText(value: number | null): string {
 /**
  * Write a manual unit price. The first manual price keeps the price before it
  * as `original`; a second one keeps that first original, so a reset always
- * returns to the price the source had. A Hinweistext has no price.
+ * returns to the price the source had. A text has no price.
  *
  * The reason or source may be empty: it is stored as given, and the log line says
  * „ohne Angabe“. Original and moment are kept either way.

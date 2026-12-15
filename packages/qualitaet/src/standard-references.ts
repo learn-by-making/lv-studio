@@ -6,7 +6,7 @@
  * title or a sentence of a standard. Which edition is valid and what replaced
  * what is a fact the planner looks up and keeps in the own settings; this package
  * ships that list **empty** (`NORM_LISTE_LEER`). Every check needs the list: without one they are
- * reported as not run. A reference without an edition is no finding of its own (KB4, june
+ * reported as not run. A reference without an edition is no finding of its own (KB4, 
  * 08.12.2026: reporting a DIN without its edition is too much).
  *
  * Patterns are about the *shape* of a designation (prefix, number, part,

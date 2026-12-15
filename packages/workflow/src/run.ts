@@ -1,7 +1,8 @@
 import { isBuilt } from './block-status.js';
 import type { BlockId, PortKind } from './catalogue.js';
 import { OUTPUT_NODE_ID, INPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
-import { filePlugs } from './plug.js';
+import { filePlugs, readPlugs } from './plug.js';
+import { bundleWithRole, withPlugRole } from './plug-role.js';
 import { inputKinds } from './ports.js';
 import {
   type BlockInstance,
@@ -132,8 +133,8 @@ export interface RunOptions {
   breathe?: boolean;
 }
 
-/** What a frozen block without a kept output says. */
-export const FROZEN_WITHOUT_OUTPUT = 'Eingefroren, kein gemerkter Stand — einmal aktualisieren.';
+/** What a frozen block („festgehalten“ on screen) without a kept output says. */
+export const FROZEN_WITHOUT_OUTPUT = 'Festgehalten, aber ohne Ergebnis — einmal aktualisieren.';
 
 function merge(target: Bundle, source: Bundle): Bundle {
   const next: Bundle = { ...target };
@@ -325,15 +326,24 @@ async function runLevel(
       continue;
     }
     if (block.definition === INPUT_NODE_ID) {
-      // What reached the node, and the files of the Ablage its plugs hold, read here (KA3).
+      // What reached the node, and the files of the Ablage its plugs hold, read here (KA3). A plug's Rolle
+      // goes with what it hands on (NE14): a cable's values and a file's alike.
+      const plugs = readPlugs(block.config);
       let handed = typed;
+      for (const p of plugs) if (p.kind && !p.source && p.role) handed = bundleWithRole(handed, p.kind, p.role);
       const reader = runners[INPUT_NODE_ID];
       const byPlug = new Map<number, Bundle>();
+      // A wire that names a plug taking a cable carries what came from outside on its kind (NE14).
+      plugs.forEach((p, i) => {
+        if (p.kind && !p.source) byPlug.set(i, { [p.kind]: handed[p.kind] ?? [] });
+      });
       for (const plug of filePlugs(block.config)) {
         if (!reader) continue;
         try {
           const read = await reader({ instance: block, inputs: {}, plug });
-          const only: Bundle = { [plug.kind]: read[plug.kind] ?? [] };
+          const role = plugs[plug.index]?.role;
+          const values = read[plug.kind] ?? [];
+          const only: Bundle = { [plug.kind]: role ? withPlugRole(values, role) : values };
           byPlug.set(plug.index, only);
           handed = merge(handed, only);
         } catch (error) {
@@ -385,7 +395,7 @@ async function runLevel(
       skipped.push(...sub.skipped);
       for (const [id, bundle] of sub.outputs) reported.set(id, bundle);
       if (sub.cyclic) {
-        skip(block, `In „${instanceLabel(block)}“ ist ein Kreis; der Workflow-Knoten wurde nicht ausgeführt.`, false);
+        skip(block, `In „${instanceLabel(block)}“ ist ein Kreis; der Workflow wurde nicht ausgeführt.`, false);
         continue;
       }
       outputs.set(block.id, sub.workflowOutput);

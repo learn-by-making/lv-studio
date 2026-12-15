@@ -23,3 +23,4 @@ export * from './columns.js';
 export * from './demo.js';
 export * from './factors.js';
 export * from './generate.js';
+export * from './groups.js';

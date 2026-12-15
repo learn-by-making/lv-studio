@@ -17,6 +17,7 @@ import { sheetToTable } from '@lv-studio/wandler';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from '../controls/hint.js';
 import { KeyFigureTable, PriceFanTable } from './costs.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
@@ -84,14 +85,32 @@ afterEach(() => {
   set({});
 });
 
+const HINT_WORDS = { label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' };
+const box = () => ({ x: 10, y: 10, left: 10, top: 10, right: 190, bottom: 34, width: 180, height: 24, toJSON: () => ({}) });
+
 describe('KennwertTabelle', () => {
-  it('says what to wire when the comparison has not run', () => {
+  it('not run: the state in a word with what to wire as its tooltip; „Neu rechnen“ without a result brings the hint (NF8b)', async () => {
+    act(() => setHintsOn(true));
     render(
       <DesignFrame value={BARE}>
         <KeyFigureTable />
+        <FloatingHint words={HINT_WORDS} />
       </DesignFrame>,
     );
-    expect(document.body.textContent).toContain(TEXTS.costs.keyFigures.notRun);
+    const t = TEXTS.costs.keyFigures;
+    const state = document.querySelector('[data-kennwerte-zustand]');
+    expect(state?.textContent).toBe(t.notRun);
+    expect(state?.getAttribute('title')).toBe(t.notRunTip);
+    const button = screen.getByRole('button', { name: t.recalculate });
+    button.getBoundingClientRect = box;
+    await act(async () => void fireEvent.click(button));
+    expect(document.querySelector('[data-hint="kennwerte.kein-abgleich"] [data-hint-text]')?.textContent).toBe(t.notRunTip);
+    act(() => closeHint());
+    // Hints off: the click stays silent.
+    act(() => setHintsOn(false));
+    await act(async () => void fireEvent.click(button));
+    expect(document.querySelector('[data-hint]')).toBeNull();
+    act(() => setHintsOn(true));
   });
 
   it('shows quantity, Kennwert and amount side by side; a missing price leaves the split empty', () => {
@@ -104,6 +123,8 @@ describe('KennwertTabelle', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('100 → 150 (+50,00 %)');
     expect(text).toContain(TEXTS.costs.keyFigures.columns.quantityEffect);
+    // the formula of each part of the difference is its tooltip, no sentence above the table
+    expect(document.querySelector(`[title="${TEXTS.costs.keyFigures.quantityEffectTip}"]`)).toBeTruthy();
     // the skirting has no price: no Kennwert, no split, said in words — never 0
     expect(text).toContain('1 ohne Preis');
     expect(text).not.toContain('+0,00 €');
@@ -137,7 +158,7 @@ describe('KennwertTabelle', () => {
         <KeyFigureTable />
       </DesignFrame>,
     );
-    expect(screen.getByText(/Noch keine eigene Vergleichsregel/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(TEXTS.costs.keyFigures.own.count(0)))).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Stichwort der Leitposition für KG 352'), { target: { value: 'Estrich' } });
     fireEvent.click(screen.getByRole('button', { name: 'für KG 352 als eigene Vergleichsregel merken' }));
     const block = useStore.getState().workflow.blocks.find((x) => x.definition === 'kostenabgleich');

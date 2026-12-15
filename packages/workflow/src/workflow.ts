@@ -2,7 +2,8 @@ import { type BlockDefinition, type BlockId, blockById, blockEntry, PORT_KINDS, 
 import { isBuilt } from './block-status.js';
 import { names } from './families.js';
 import { OUTPUT_NODE_ID, INPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
-import { type Plug, hasPlugList, plugKinds, plugLabels, readPlugs } from './plug.js';
+import { type Plug, hasPlugList, plugKinds, plugLabel, plugLabels, readPlugs } from './plug.js';
+import { plugRoleProblem } from './plug-role.js';
 import { outputKinds, inputKinds, sharedKinds, PORT_NAME } from './ports.js';
 import type { SettingKey } from './setting-lock.js';
 
@@ -303,8 +304,56 @@ function definitionsOf(
   };
 }
 
-function exists(workflow: Workflow, from: string, to: string, port: PortKind): boolean {
-  return workflow.connections.some((c) => c.from === from && c.to === to && c.fromPort === port);
+/**
+ * Is the wire there? From IN, a wire that names plug `plug` is one of its own (NE14: two offers are two
+ * wires into the Preisspiegel): it is there when a wire from that plug, or one without a plug (it carries
+ * every plug of its kind), is. Otherwise a wire of the kind between the two is the wire.
+ */
+function exists(workflow: Workflow, from: string, to: string, port: PortKind, plug?: number | null): boolean {
+  return workflow.connections.some(
+    (c) => c.from === from && c.to === to && c.fromPort === port && (plug === undefined || plug === null || c.plug === undefined || c.plug === plug),
+  );
+}
+
+/**
+ * The plug of the IN `source` a new wire of `kind` leaves from (NE14, as `plugOfNewWires` in app-state
+ * gives it one): the first plug of that kind holding a file of the Ablage that no wire leaves yet, else
+ * its plug of that kind without a file (a cable from outside), else none. Null for any other block.
+ */
+export function plugOfNewWire(workflow: Workflow, source: BlockInstance, kind: PortKind): number | null {
+  if (source.definition !== INPUT_NODE_ID) return null;
+  const plugs = readPlugs(source.config);
+  const free = plugs.findIndex((p, i) => p.kind === kind && !!p.source && !workflow.connections.some((c) => c.from === source.id && c.plug === i));
+  if (free >= 0) return free;
+  const cable = plugs.findIndex((p) => p.kind === kind && !p.source);
+  return cable >= 0 ? cable : null;
+}
+
+/** The plugs of IN a wire carries: the one it names, else every plug of its kind. Empty from any other block. */
+export function plugsOfWire(workflow: Workflow, connection: Connection): number[] {
+  const source = workflow.blocks.find((b) => b.id === connection.from);
+  if (source?.definition !== INPUT_NODE_ID) return [];
+  if (connection.plug !== undefined) return [connection.plug];
+  return readPlugs(source.config).flatMap((p, i) => (p.kind === connection.fromPort ? [i] : []));
+}
+
+/**
+ * Why the plugs `plugs` of the IN `source` do not fit the input `kind` of `targetDef` by their Rolle (NE14):
+ * the input asks for one (`inputRoles`) and a plug has another, or none where one is required. Null: fits,
+ * or nothing is asked, or the wire does not come from IN.
+ */
+function roleProblem(source: BlockInstance, targetDef: BlockDefinition, kind: PortKind, plugs: readonly number[]): string | null {
+  if (source.definition !== INPUT_NODE_ID) return null;
+  const asked = targetDef.inputRoles?.[kind];
+  if (!asked) return null;
+  const all = readPlugs(source.config);
+  for (const i of plugs) {
+    const p = all[i];
+    if (!p) continue;
+    const problem = plugRoleProblem(asked, p.role ?? null, plugLabel(p) ?? PORT_NAME[kind], targetDef.name, PORT_NAME[kind]);
+    if (problem) return problem;
+  }
+  return null;
 }
 
 /**
@@ -318,6 +367,8 @@ export function connectionProblem(
   from: string,
   to: string,
   port?: PortKind,
+  /** From IN: the plug the wire leaves from; without it the plug a new wire takes (`plugOfNewWire`). */
+  plug?: number,
 ): string | null {
   if (from === to) return 'Ein Baustein kann nicht mit sich selbst verbunden werden.';
 
@@ -338,7 +389,11 @@ export function connectionProblem(
         ? `„${targetDef.name}“ nimmt nichts entgegen.`
         : `„${targetDef.name}“ nimmt ${PORT_NAME[port]} nicht entgegen, sondern ${names(inbound)}.`;
     }
-    if (exists(workflow, from, to, port)) return 'Diese Verbindung besteht bereits.';
+    const at = source.definition === INPUT_NODE_ID ? (plug ?? plugOfNewWire(workflow, source, port)) : null;
+    if (exists(workflow, from, to, port, at)) return 'Diese Verbindung besteht bereits.';
+    // NE14: the Rolle of IN's plug, where the input asks for one.
+    const role = roleProblem(source, targetDef, port, at === null ? [] : [at]);
+    if (role) return role;
   } else {
     const shared = sharedKinds(sourceDef, targetDef);
     if (shared.length === 0) {
@@ -350,8 +405,15 @@ export function connectionProblem(
       }
       return `„${sourceDef.name}“ liefert ${names(outbound)}, „${targetDef.name}“ erwartet ${names(inbound)}.`;
     }
-    if (shared.every((kind) => exists(workflow, from, to, kind))) {
+    const atOf = (kind: PortKind) => (source.definition === INPUT_NODE_ID ? (plug ?? plugOfNewWire(workflow, source, kind)) : null);
+    const open = shared.filter((kind) => !exists(workflow, from, to, kind, atOf(kind)));
+    if (open.length === 0) {
       return 'Diese Verbindung besteht bereits.';
+    }
+    for (const kind of open) {
+      const at = atOf(kind);
+      const role = roleProblem(source, targetDef, kind, at === null ? [] : [at]);
+      if (role) return role;
     }
   }
 
@@ -382,14 +444,20 @@ function wouldCycle(workflow: Workflow, from: string, to: string): boolean {
  * Wire `from` into `to`: with `port` that one kind, without every kind both share that is not
  * wired yet — one connection each. A refused wire leaves the workflow unchanged.
  */
-export function connect(workflow: Workflow, from: string, to: string, port?: PortKind): Workflow {
-  if (connectionProblem(workflow, from, to, port) !== null) return workflow;
+export function connect(workflow: Workflow, from: string, to: string, port?: PortKind, plug?: number): Workflow {
+  if (connectionProblem(workflow, from, to, port, plug) !== null) return workflow;
   const { sourceDef, targetDef } = definitionsOf(workflow, from, to);
   if (!sourceDef || !targetDef) return workflow;
+  const source = workflow.blocks.find((b) => b.id === from);
   const kinds = port !== undefined ? [port] : sharedKinds(sourceDef, targetDef);
-  const fresh = kinds
-    .filter((kind) => !exists(workflow, from, to, kind))
-    .map((kind): Connection => ({ from, to, fromPort: kind, toPort: kind }));
+  const fresh = kinds.flatMap((kind): Connection[] => {
+    if (plug !== undefined) return exists(workflow, from, to, kind, plug) ? [] : [{ from, to, fromPort: kind, toPort: kind, plug }];
+    if (!exists(workflow, from, to, kind)) return [{ from, to, fromPort: kind, toPort: kind }];
+    // From IN a second wire of the kind into the same block leaves from the next plug that holds a file (NE14).
+    const at = source ? plugOfNewWire(workflow, source, kind) : null;
+    const file = at !== null && source ? readPlugs(source.config)[at]?.source : undefined;
+    return file && at !== null && !exists(workflow, from, to, kind, at) ? [{ from, to, fromPort: kind, toPort: kind, plug: at }] : [];
+  });
   return { ...workflow, connections: [...workflow.connections, ...fresh] };
 }
 
@@ -421,7 +489,9 @@ export function wireProblem(workflow: Workflow, connection: Connection): string 
   if (!inputKinds(targetDef).includes(connection.toPort)) {
     return `„${targetDef.name}“ nimmt ${PORT_NAME[connection.toPort]} nicht entgegen.`;
   }
-  return null;
+  // NE14: a plug of IN whose Rolle was changed after the wire was drawn.
+  const source = workflow.blocks.find((b) => b.id === connection.from);
+  return source ? roleProblem(source, targetDef, connection.toPort, plugsOfWire(workflow, connection)) : null;
 }
 
 /** What a connection carries — shown on the edge and in the inspector. Empty when it does not fit. */
@@ -716,7 +786,7 @@ export function workflowIssues(workflow: Workflow): WorkflowIssue[] {
         level: 'blocker',
         blockId: block.id,
         text: `„${instanceLabel(block)}“ hat keinen Inhalt`,
-        hint: 'Der Workflow-Knoten enthält keinen lesbaren Workflow. Entfernen oder neu zusammenklappen.',
+        hint: 'Der Workflow ist nicht lesbar. Löschen oder neu zusammenfassen.',
       });
       continue;
     }

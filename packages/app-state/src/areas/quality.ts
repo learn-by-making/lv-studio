@@ -39,6 +39,7 @@ import {
 import { withDuplicatesSettled } from '../check-marks.js';
 import type { LvResult } from '../lv-actions.js';
 import type { StoreState } from '../store.js';
+import { fieldsOfProject, lvWithFields } from '../text-notes.js';
 import { excelLvFile, wordLvFile } from './quality-run.js';
 import {
   type ExampleHelp,
@@ -253,6 +254,11 @@ export function qualityActions(set: SetState, get: Read): QualityState {
       positions: p.positions,
     };
   };
+  // Word and Excel carry no formatting; a field in a text is written with the project's value now (NE12.4).
+  const withProjectFields = (lv: LvData): LvData => {
+    const p = get().project;
+    return p ? lvWithFields(lv, fieldsOfProject(p)) : lv;
+  };
   return {
     ownStandards: start.standards,
     ownAncillaryServices: start.ancillaryServices,
@@ -336,12 +342,12 @@ export function qualityActions(set: SetState, get: Read): QualityState {
 
     exportExcelLv: (options = {}, given) => {
       const lv = given ?? lvData();
-      return lv ? excelLvFile(lv, options) : null;
+      return lv ? excelLvFile(withProjectFields(lv), options) : null;
     },
 
     exportWordLv: (options = {}, given) => {
       const lv = given ?? lvData();
-      return lv ? wordLvFile(lv, options) : null;
+      return lv ? wordLvFile(withProjectFields(lv), options) : null;
     },
 
     formatHint: (name, content) => gaebOldHint(name, content),

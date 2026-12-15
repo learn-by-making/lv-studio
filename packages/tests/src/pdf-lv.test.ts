@@ -239,8 +239,9 @@ describe('Positionsart (gbn/7)', () => {
     expect(text).not.toContain('Grundposition');
   });
 
-  it('prints a Hinweistext with no quantity or price and does not call it unpriced', () => {
-    expect(text).toContain('Hinweistext');
+  it('prints a text with the word „Text“, no quantity or price, and does not call it unpriced', () => {
+    expect(text).toContain('Text');
+    expect(text).not.toContain('Hinweistext');
     expect(result.unpriced).not.toContain('01.0040');
   });
 
@@ -274,8 +275,8 @@ describe('Positionsarten as an AVA knows them (0047)', () => {
     alternativeRole: 'alternativ',
   } as Position;
   const doku = {
-    ...position('01.0001', 'Vortext Wachbetrieb', 0, null),
-    kind: 'dokument',
+    ...position('01.0001', 'Text Wachbetrieb', 0, null),
+    kind: 'text',
     unit: '',
   } as Position;
   const alle = [doku, ab, wand, zulage, bedarf, alternativ];
@@ -295,9 +296,9 @@ describe('Positionsarten as an AVA knows them (0047)', () => {
     expect(text).toContain('davon Zulagen 60,00');
   });
 
-  it('prints no OZ for a Dokument and does not call an AB or a Dokument unpriced', () => {
-    expect(text).not.toContain('01.0001');
-    expect(text).toContain('Vortext Wachbetrieb');
+  it('prints a text between positions as „Text“ and does not call an AB or a text unpriced', () => {
+    expect(text).toContain('Text Wachbetrieb');
+    expect(text).not.toContain('Vortext');
     expect(result.unpriced).toEqual([]);
   });
 
@@ -308,5 +309,70 @@ describe('Positionsarten as an AVA knows them (0047)', () => {
       sumRule: { bedarfMitGp: true, zulage: false },
     });
     expect(ohneZulage.net).toBe(400);
+  });
+});
+
+describe('texts beside Gliederungspunkte (GL.5)', () => {
+  const positions = [position('01.0010', 'Kalkgipsputz Wand', 120.5, 24), position('02.0010', 'Anstrich Wand', 98, 9.8)];
+  const result = buildLvPdf(TITLES, positions, {
+    ...OPTIONS,
+    withPrices: false,
+    outlineTexts: [
+      { id: 't1', slot: 0, text: 'Vorbemerkung zum LV\n\nZweiter Absatz der Vorbemerkung' },
+      { id: 't2', slot: 1, text: 'Hinweis vor den Malerarbeiten' },
+      { id: 't3', slot: 2, text: 'Schlusswort nach allem' },
+      { id: 't4', slot: 1, text: '' },
+    ],
+  });
+  const text = textOf(result.bytes);
+  const at = (words: string) => text.indexOf(`(${words})`);
+
+  it('prints each text where it stands in the reading order: before its Gliederungspunkt, the last after all', () => {
+    expect(at('Vorbemerkung zum LV')).toBeGreaterThan(0);
+    expect(at('Vorbemerkung zum LV')).toBeLessThan(at('01   Putzarbeiten'));
+    expect(at('Zweiter Absatz der Vorbemerkung')).toBeLessThan(at('01   Putzarbeiten'));
+    expect(at('Hinweis vor den Malerarbeiten')).toBeGreaterThan(at('Kalkgipsputz Wand'));
+    expect(at('Hinweis vor den Malerarbeiten')).toBeLessThan(at('02   Malerarbeiten'));
+    expect(at('Schlusswort nach allem')).toBeGreaterThan(at('Anstrich Wand'));
+    expect(at('Schlusswort nach allem')).toBeLessThan(at('Zusammenstellung'));
+  });
+
+  it('prints the texts after the last Gliederungspunkt behind its sum on the same sheet (10.12.2026) and no empty text', () => {
+    // Two sheets of positions and the Zusammenstellung: no sheet of their own for the last text.
+    expect(result.pages).toBe(3);
+    expect(at('Schlusswort nach allem')).toBeGreaterThan(at('Summe 02 Malerarbeiten, netto'));
+    const sheets = text.split('Leistungsverzeichnis ohne Preise');
+    expect(sheets.findIndex((s) => s.includes('(Schlusswort nach allem)'))).toBe(sheets.findIndex((s) => s.includes('(Summe 02 Malerarbeiten, netto)')));
+    expect(text).not.toContain('ohne Inhalt');
+  });
+
+  it('is the same file without texts', () => {
+    const plain = buildLvPdf(TITLES, positions, { ...OPTIONS, withPrices: false });
+    expect(buildLvPdf(TITLES, positions, { ...OPTIONS, withPrices: false, outlineTexts: [] }).bytes).toEqual(plain.bytes);
+  });
+});
+
+describe('a sum after each Gliederungspunkt of every level (NE1.5)', () => {
+  const at = (oz: string, short: string, quantity: number, price: number) => ({ ...position(oz, short, quantity, price), title: oz.split('.').slice(0, -1).join('.') });
+  const titles: PdfTitle[] = [
+    { oz: '1', name: 'Ausbau' },
+    { oz: '1.01', name: 'Putzarbeiten' },
+    { oz: '1.02', name: 'Malerarbeiten' },
+    { oz: '2', name: 'Türen' },
+    { oz: '2.01', name: 'Innentüren' },
+  ];
+  const positions = [at('1.01.0010', 'Kalkgipsputz Wand', 10, 20), at('1.02.0010', 'Anstrich Wand', 10, 5), at('2.01.0010', 'Innentür', 2, 500)];
+  const text = textOf(buildLvPdf(titles, positions, { ...OPTIONS, withPrices: true }).bytes);
+  const where = (words: string) => text.indexOf(`(${words})`);
+
+  it('prints the sum of a Gliederungspunkt above after the last one in it, with what all below it cost', () => {
+    expect(where('Summe 1.01 Putzarbeiten, netto')).toBeGreaterThan(0);
+    expect(where('Summe 1.02 Malerarbeiten, netto')).toBeGreaterThan(where('Summe 1.01 Putzarbeiten, netto'));
+    expect(where('Summe 1 Ausbau, netto')).toBeGreaterThan(where('Summe 1.02 Malerarbeiten, netto'));
+    expect(where('Summe 1 Ausbau, netto')).toBeLessThan(where('Innentür'));
+    expect(where('Summe 2 Türen, netto')).toBeGreaterThan(where('Summe 2.01 Innentüren, netto'));
+    // 10 × 20 + 10 × 5 = 250,00 for Ausbau, 2 × 500 = 1.000,00 for Türen.
+    expect(text.slice(where('Summe 1 Ausbau, netto'), where('Summe 1 Ausbau, netto') + 200)).toContain('250,00');
+    expect(text.slice(where('Summe 2 Türen, netto'), where('Summe 2 Türen, netto') + 200)).toContain('1.000,00');
   });
 });

@@ -17,6 +17,7 @@
  * `elementTable` turn any IFC type into a plain table with the columns the
  * planner picked, which „Listen → LV" then turns into positions.
  */
+export * from './complete.js';
 export * from './component-facts.js';
 export * from './demo-model.js';
 export * from './elements.js';

@@ -37,6 +37,12 @@ export interface ButtonProps {
   disabled?: boolean;
   /** A button that opens something stays pressed while it is open. */
   pressed?: boolean;
+  /**
+   * What the button does, as its tooltip and accessible description; the visible word or `label` stays its name
+   * (NF8: the explanation of a control is its tooltip, never a sentence beside it). The tooltip shows `tip`
+   * where both are given.
+   */
+  tip?: string;
 }
 
 export interface SwitchProps {
@@ -45,6 +51,10 @@ export interface SwitchProps {
   /** The block config field it switches (layouts mark it for tests). */
   field: string;
   onSwitch: () => void;
+  /** What the switch does, as its tooltip and accessible description (NF8). */
+  tip?: string;
+  /** Cannot be switched right now (the graph's lock); `tip` then says why. */
+  disabled?: boolean;
 }
 
 export interface Option<T extends string> {
@@ -52,6 +62,10 @@ export interface Option<T extends string> {
   label: string;
   /** Shown but not choosable (a planned format with its reason in the label). */
   disabled?: boolean;
+  /** The group it stands in, by its word (`optionGroups`: options of one group follow each other). */
+  group?: string;
+  /** Drawn bold: the options that come first in their meaning (the files that came in through IN). */
+  strong?: boolean;
 }
 
 /** Choose one of a few options (a select, radios … — the layout's call). */
@@ -64,6 +78,8 @@ export interface ChoiceProps<T extends string> {
   onChoice: (value: T) => void;
   /** Many options or a list that grows (bidders, Gewerke): the layout draws a list, never a row of radios. */
   list?: boolean;
+  /** What the choice means, as its tooltip and accessible description (NF8). */
+  tip?: string;
 }
 
 export interface TickProps {
@@ -72,6 +88,8 @@ export interface TickProps {
   onSwitch: () => void;
   /** Only the box, in a table cell whose column already says what it is; `label` stays its name. */
   onlyBox?: boolean;
+  /** What ticking it does, as its tooltip and accessible description (NF8). */
+  tip?: string;
 }
 
 export interface InputProps {
@@ -90,6 +108,8 @@ export interface InputProps {
   onEnter?: () => void;
   /** Takes the focus when it appears (the search of a dialog opened on purpose). */
   fokus?: boolean;
+  /** What the field is for, as its tooltip and accessible description (NF8). */
+  tip?: string;
 }
 
 /** Several lines of text (synonyms, an index series). */
@@ -101,6 +121,8 @@ export interface TextFieldProps {
   placeholder?: string;
   /** Leaving the field. */
   onDone?: () => void;
+  /** What the field is for, as its tooltip and accessible description (NF8). */
+  tip?: string;
 }
 
 /** Something to open on demand (the placeholders of a formula). */
@@ -194,6 +216,16 @@ export interface EmptyProps {
 export interface AppServices {
   /** A short message for the planner (the layout's toast). */
   reportMessage: (text: string) => void;
+  /**
+   * Take a message back once it no longer fits what is shown (the Wandler's, when another conversion is
+   * shown); a newer message stays. Without it a message stands until the next one.
+   */
+  withdrawMessage?: (text: string) => void;
+  /**
+   * A notice or warning in a note of its own that pops up and can be closed (the frame's `warn`), not a
+   * sentence on the surface. Without it the message goes where `reportMessage` puts it.
+   */
+  reportWarning?: (text: string) => void;
   /** Walk the chain again after an input changed (the layout's `regen`). */
   recalculate: () => Promise<void>;
   /** Open the file dialog. */
@@ -207,11 +239,6 @@ export interface AppServices {
    * removal asks there; without it the part asks once more in the row.
    */
   confirm?: (question: string) => boolean;
-  /**
-   * Whether the explanations at the foot of „Baustein einfügen“ are shown: a hook, so the box follows
-   * the switch (the frame: Einstellungen → Darstellung, remembered in this browser). Without it they are shown.
-   */
-  createExplanation?: { useShown: () => boolean };
 }
 
 /** Text roles every layout styles: quiet, small, bold, figures; a value replaced and its successor. */

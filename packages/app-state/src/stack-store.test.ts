@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { serializeProject } from '@lv-studio/core';
+import { OLDER_PROJECT_REFUSAL, serializeProject } from '@lv-studio/core';
 import { emptyProject } from '@lv-studio/lv-model';
 import { addNote, addTrack, fileKind, isProjectFileName, lastRunStates, catchUp, OLDER_FORMAT_REFUSAL, parse, publish, trackById } from '@lv-studio/stapel';
 import { allBlocks } from '@lv-studio/workflow';
@@ -107,10 +107,10 @@ describe('useStapel', () => {
     expect(engine().project?.positions).toHaveLength(1);
   });
 
-  it('saves lvstudio/7; a file of lvprojekt/4 (a .lvprojekt) is refused with the German reason (KA2)', () => {
+  it('saves lvstudio/8; a file of lvprojekt/4 (a .lvprojekt) is refused with the German reason (KA2)', () => {
     st().newProject('2d', 'Lindenhof', ['Maler']);
     const text = st().saveStack();
-    expect(JSON.parse(text).format).toBe('lvstudio/7');
+    expect(JSON.parse(text).format).toBe('lvstudio/9');
     expect(isProjectFileName('Lindenhof.lvstudio')).toBe(true);
     expect(isProjectFileName('Lindenhof.LVPROJEKT')).toBe(true);
     expect(isProjectFileName('Lindenhof.gbn')).toBe(false);
@@ -121,34 +121,10 @@ describe('useStapel', () => {
     expect(st().message).toContain(OLDER_FORMAT_REFUSAL);
   });
 
-  it('a Spur content of gbn/18 inside lvstudio/7 is lifted to the current gbn version on opening: Stand 1 of its room list, saved so', () => {
-    st().newProject('2d', 'Lindenhof', ['Maler']);
-    engine().addManualPosition();
-    const saved = JSON.parse(st().saveStack()) as { tracks: { id: string; content?: Record<string, unknown> }[] };
-    const track = saved.tracks.find((t) => t.id === 'maler/lv-erstellung');
-    if (!track?.content) throw new Error('Spur ohne Inhalt');
-    const room = {
-      id: '1.01', number: '1.01', name: 'Büro', storey: 'EG', floorArea: 20, perimeter: 18, height: 2.75,
-      finishFloor: '', finishWall: '', finishCeiling: '', finishSkirting: '', openingsRaw: '', openings: [], usage: '', note: '',
-    };
-    const { stands: _none, ...content } = track.content;
-    track.content = { ...content, schemaVersion: 'gbn/18', rooms: [room], sourceFile: 'Raumliste.csv' };
-    const text = JSON.stringify(saved);
-    // The stack reader leaves a gbn/18 content as it is; the project is lifted when it is parsed.
-    expect(trackById(parse(text), 'maler/lv-erstellung').content).toMatchObject({ schemaVersion: 'gbn/18' });
-    engine().newProject();
-    expect(st().loadStack(text, 'Lindenhof.lvstudio').ok).toBe(true);
-    expect(st().activeTrack).toBe('maler/lv-erstellung');
-    const project = engine().project;
-    expect(project?.schemaVersion).toBe('gbn/22');
-    expect(project?.rooms).toEqual([room]);
-    expect(project?.stands).toEqual([{ id: 'stand-1', source: { kind: 'raumliste' }, active: true, fileName: 'Raumliste.csv' }]);
-    // A visit is not an edit: the content is written again (as gbn/22) once the Spur is changed.
-    expect(trackById(parse(st().saveStack()), 'maler/lv-erstellung').content).toMatchObject({ schemaVersion: 'gbn/18' });
-    engine().addManualPosition();
-    const again = parse(st().saveStack());
-    expect(again.format).toBe('lvstudio/7');
-    expect(trackById(again, 'maler/lv-erstellung').content).toMatchObject({ schemaVersion: 'gbn/22', stands: project?.stands });
+  it('a classic .gbn before gbn/24 does not open: the German sentence says why (decision 0070)', () => {
+    const gbn = serializeProject(emptyProject('Altprojekt')).replace('"gbn/24"', '"gbn/22"');
+    const r = st().loadStack(gbn, 'Altprojekt.gbn');
+    expect(r).toEqual({ ok: false, reason: OLDER_PROJECT_REFUSAL });
   });
 
   it('opens a classic .gbn as a stack with one Spur', () => {
@@ -160,7 +136,7 @@ describe('useStapel', () => {
   });
 
   it('a newer file is refused with the German reason', () => {
-    const r = st().loadStack('{"format":"lvstudio/9"}');
+    const r = st().loadStack('{"format":"lvstudio/10"}');
     expect(r.ok).toBe(false);
     expect(st().message).toContain('neueren LV-Studio-Version');
   });
@@ -281,6 +257,36 @@ describe('useStapel', () => {
     expect(st().workflowPhaseLockSet('bodenbelag/lv-erstellung', false)).toMatch(/gehört immer zur Phase „Ausschreibung“/);
     expect(st().workflowPhaseLockSet('grundlagen', false)).toBeNull();
     expect(st().workflowPhaseSet('grundlagen', 'projekt')).toBeNull();
+  });
+
+  it('renames a VE (NF6): one log line, unsaved, the open Workflow’s note follows, saved in the file as it was; a refusal is said', () => {
+    expect(st().tradeRename('bodenbelag', 'Böden')).toBe('Kein Projekt geöffnet.');
+    st().newProject('2d', 'Bürohaus Lindenhof', ['Bodenbelag', 'Maler']);
+    expect(st().activeTrack).toBe('bodenbelag/lv-erstellung');
+    expect(engine().trackContext).toMatchObject({ trade: 'Bodenbelag', name: 'Bodenbelag · LV-Erstellung' });
+    useStore.setState({ dirty: false, saved: true });
+    const n = st().stack?.log.length ?? 0;
+    expect(st().tradeRename('bodenbelag', 'Bodenbeläge')).toBeNull();
+    expect(st().stack?.trades.find((g) => g.id === 'bodenbelag')?.name).toBe('Bodenbeläge');
+    expect(st().stack?.log.length).toBe(n + 1);
+    expect(engine().dirty).toBe(true);
+    // What exports and file names read of the open Workflow follows at once.
+    expect(engine().trackContext).toMatchObject({ track: 'bodenbelag/lv-erstellung', trade: 'Bodenbeläge', name: 'Bodenbeläge · LV-Erstellung' });
+    // Another VE's rename leaves the open Workflow's note alone.
+    expect(st().tradeRename('maler', 'Malerarbeiten')).toBeNull();
+    expect(engine().trackContext?.trade).toBe('Bodenbeläge');
+    // Refused: empty, or another VE's name; nothing changes, the reason stands in `message`.
+    expect(st().tradeRename('bodenbelag', ' ')).toBe('Eine Vergabeeinheit braucht einen Namen.');
+    expect(st().tradeRename('bodenbelag', 'malerarbeiten')).toBe('Die Vergabeeinheit „Malerarbeiten“ gibt es in diesem Projekt schon.');
+    expect(st().message).toBe('Die Vergabeeinheit „Malerarbeiten“ gibt es in diesem Projekt schon.');
+    expect(st().stack?.trades.map((g) => g.name)).toEqual(['Bodenbeläge', 'Malerarbeiten']);
+    // The name was stored already: the file keeps it, the format does not change.
+    const text = st().saveStack();
+    expect(st().loadStack(text).ok).toBe(true);
+    expect(st().stack?.trades.map((g) => [g.id, g.name])).toEqual([
+      ['bodenbelag', 'Bodenbeläge'],
+      ['maler', 'Malerarbeiten'],
+    ]);
   });
 });
 

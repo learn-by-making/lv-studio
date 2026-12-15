@@ -1,4 +1,5 @@
-import { typeLabel } from '@lv-studio/bim';
+import { extractRoomData, mapSpacesToRooms, typeLabel } from '@lv-studio/bim';
+import type { BuildingOpening } from '@lv-studio/lv-model';
 import { evaluation, type ItoDefinition } from '@lv-studio/bim-pruefung';
 import { roomsAsTable } from '@lv-studio/eigene-bausteine';
 import { ifcToTable, listeFromTable } from '@lv-studio/wandler';
@@ -30,6 +31,36 @@ function modelTable(
   return tablePayload(table, source.name, result.bericht, rows);
 }
 
+/**
+ * The model's door openings with the rooms they connect (KA2.6, NB5.3): read from the space
+ * boundaries (`extractRoomData`, `mapSpacesToRooms`), each keeping `rooms` as the model has them; a
+ * second room is never inferred. `null` where the model's text is not at hand: the Liste then goes on
+ * without them and a reader behind it reads the table as before.
+ */
+function doorOpenings(context: RunnerContext, wanted: string | undefined, inputs: Bundle): BuildingOpening[] | null {
+  let source: ReturnType<typeof modelFor>;
+  try {
+    source = modelFor(context, wanted, inputs);
+  } catch {
+    return null;
+  }
+  const text = typeof source.model === 'string' ? source.model : source.text;
+  if (text === undefined) return null;
+  return mapSpacesToRooms(extractRoomData(text, source.name)).openings.filter((opening) => opening.kind === 'door');
+}
+
+/**
+ * A Liste of Türen with the model's openings on it (`read.openings`), and their number in its note. A
+ * model without space boundaries has none: the Liste then carries no openings, so a reader behind it
+ * reads the table and says what it misses, as before.
+ */
+function withDoorOpenings(liste: ListeOnWire, openings: BuildingOpening[] | null): ListeOnWire {
+  if (openings === null) return liste;
+  const related = openings.filter((opening) => opening.rooms.length > 0).length;
+  const note = `${liste.note} · ${related} ${related === 1 ? 'Tür' : 'Türen'} mit Raumbezug aus dem Modell`;
+  return openings.length === 0 ? { ...liste, note } : { ...liste, note, read: { ...liste.read, openings } };
+}
+
 export const modellListeBehaviour = defineBehaviour('modell-liste', {
   kind: 'planning',
   // The model loaded into the project (page Quellen), its mapped rooms and the element list picked
@@ -43,6 +74,8 @@ export const modellListeBehaviour = defineBehaviour('modell-liste', {
    *   `elementTable()`), else the IFC class named (`klasse`; Türen: IfcDoor unless named), else
    *   the element list picked in the project.
    * A model on the file port comes first; without a wire the loaded one (`modelFor`, config `modell`).
+   * Türen also carry the model's door openings with their rooms (`read.openings`, KA2.6), for the door
+   * relations of Flächengewerke.
    */
   runner: (context) => ({ instance, inputs }) => {
     const c = instance.config;
@@ -59,6 +92,8 @@ export const modellListeBehaviour = defineBehaviour('modell-liste', {
       }
       return { list: [modelTable(context, wanted, inputs, undefined, rows)] };
     }
+    // Türen hand the model's openings on, so that Flächengewerke get the door relations (KA2.6).
+    const doors = (liste: ListeOnWire): ListeOnWire => (rows === 'tueren' ? withDoorOpenings(liste, doorOpenings(context, wanted, inputs)) : liste);
     if (c.definition !== undefined) {
       const definition = c.definition as ItoDefinition;
       if (typeof definition?.klasse !== 'string' || !Array.isArray(definition.spalten)) {
@@ -69,7 +104,7 @@ export const modellListeBehaviour = defineBehaviour('modell-liste', {
         throw new Error(`Die Auswertung ergab keine Elemente (${ito.liste.note}).`);
       }
       const table = listeFromTable(sourceToTable(ito.liste.table, ito.listenName), rows);
-      return { list: [onWire({ ...table, hinweise: [...ito.probleme] }, ito.listenName)] };
+      return { list: [doors(onWire({ ...table, hinweise: [...ito.probleme] }, ito.listenName))] };
     }
     const klasse = configText(c, 'klasse');
     const picked = context.bimTable;
@@ -80,12 +115,12 @@ export const modellListeBehaviour = defineBehaviour('modell-liste', {
       (rows === 'bauteile' || picked.type?.toUpperCase() === DOOR_CLASS.toUpperCase())
     ) {
       const table = listeFromTable(sourceToTable(picked.table, picked.note), rows);
-      return { list: [onWire(table, picked.note)] };
+      return { list: [doors(onWire(table, picked.note))] };
     }
     const chosen = klasse ?? (rows === 'tueren' ? DOOR_CLASS : undefined);
     if (chosen === undefined) {
       throw new Error('Keine IFC-Klasse gewählt: für Bauteile im Baustein eine Klasse wählen (z. B. IfcWall).');
     }
-    return { list: [modelTable(context, wanted, inputs, chosen, rows)] };
+    return { list: [doors(modelTable(context, wanted, inputs, chosen, rows))] };
   },
 });

@@ -224,22 +224,11 @@ describe('door list, free list, block files', () => {
     expect(project().stands[0]?.mapping).toEqual(mapping);
   });
 
-  it('free list: two versions, the same again, the first again; going back restores its table', async () => {
-    await s().loadList(file('Liste.csv', DOORS_V1));
-    await s().loadList(file('Liste.csv', DOORS_V2));
-    const source = { kind: 'liste' } as const;
-    expect(ids(standsOf(project(), source))).toEqual([['stand-2', true], ['stand-1', false]]);
-    expect(standsOf(project(), source)[0]?.listKind).toBeTruthy();
-    await s().loadList(file('Liste.csv', DOORS_V2));
-    expect(s().lastStand?.outcome).toBe('same');
-    expect(project().stands).toHaveLength(2);
-    const table2 = s().listTable;
-    await s().loadList(file('Liste.csv', DOORS_V1));
-    expect(s().lastStand?.outcome).toBe('reactivated');
-    expect(ids(project().stands)).toEqual([['stand-1', true], ['stand-2', false]]);
-    const r = await s().activateStand(source, 'stand-2');
-    expect(r.ok).toBe(true);
-    expect(s().listTable).toEqual(table2);
+  it('free list (KA6): the project holds none; a version of it is refused with where a list is loaded now', async () => {
+    const r = await s().loadInputFile({ kind: 'liste' }, 'Liste.csv', enc(DOORS_V1));
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.grund).toContain('am Eingang');
+    expect(standsOf(project(), { kind: 'liste' })).toEqual([]);
   });
 
   it('a block file’s second version: the first keeps its facts, the project holds only the active bytes', async () => {

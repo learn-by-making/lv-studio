@@ -5,7 +5,7 @@ import { COMMANDS, commandById } from './register.js';
 import { testContext } from './test-data.js';
 import type { Caller, Command } from './types.js';
 
-const AI_RULES: Caller[] = ['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock'];
+const AI_RULES: Caller[] = ['ki-winzig', 'ki-lokal', 'claude-mcp'];
 
 const EXAMPLE_ARGS: Record<string, Record<string, unknown>> = {
   vorschlag_annehmen: { id: 'v-00000000' },

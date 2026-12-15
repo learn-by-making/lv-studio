@@ -85,6 +85,12 @@ export interface PositionProposal {
   wahlRolle?: AlternativeRole;
   /** Bedarfsposition mit (default) or ohne GP (gbn/11); only with `positionsart: 'bedarf'`. */
   mitGp?: boolean;
+  /**
+   * The key of the base position of a Zulage, a proposal of the same result (KA6.2); only with
+   * `positionsart: 'zulage'`. Core sets it as the position's `addOnTo`; a base the planner sets by
+   * hand afterwards wins on every later run.
+   */
+  addOnTo?: string;
 }
 
 /**

@@ -3,7 +3,6 @@ export const TEXTS_ITEMS = {
   title: 'Offene Punkte',
   /** The narrow list in a window beside the work. */
   panel: { asTable: 'als Tabelle', none: 'Noch keine offenen Punkte.', doneSign: '✓', openSign: '○' },
-  lead: 'Notizen und Fragen, Konflikte und Programm-Hinweise aus allen Workflows in einer Liste, dazu Punkte von Hand. Abhaken und Antworten eintragen hier oder in der zurückgelesenen Tabelle.',
   collect: 'aus den Workflows sammeln',
   collected: (n: number) => `${n} Punkt${n === 1 ? '' : 'e'} neu gesammelt.`,
   info: (at: string, n: number, open: number) => `Stand ${at} · ${n} Punkte, ${open} offen`,
@@ -22,7 +21,7 @@ export const TEXTS_ITEMS = {
   kind: 'Art',
   kinds: { frage: 'Frage', notiz: 'Notiz', konflikt: 'Konflikt', hinweis: 'Hinweis', kommentar: 'Kommentar' } as Record<string, string>,
   create: 'anlegen',
-  empty: 'Noch keine offenen Punkte. „aus den Workflows sammeln" holt Notizen und Fragen, Konflikte und Programm-Hinweise aus allen Workflows; ein Punkt lässt sich auch von Hand anlegen.',
+  empty: 'noch keine offenen Punkte',
   openOf: (open: number, all: number) => `${open} offen von ${all}`,
   toggleResolved: 'erledigt umschalten',
   resolved: 'erledigt',
@@ -31,22 +30,21 @@ export const TEXTS_ITEMS = {
   answerTo: (number: number | string) => `Antwort zu Punkt ${number}`,
   hin: 'hin',
   hinTo: (whereTo: string) => `zu ${whereTo}`,
-  // the table view
-  sort: 'Sortieren',
-  quick: { spur: 'Bereich', art: 'Art', erledigt: 'Erledigt', nr: 'Nr.' } as Record<string, string>,
+  // the table view (a table like the LV's, NF10): a click on a head sorts, ascending then descending
   sortTo: (s: string) => `sortieren nach ${s}`,
+  /** The sign and word of the sorted column's direction (the word is its tooltip; never the sign alone for a reader). */
+  sortSign: { ascending: '▲', descending: '▼' },
+  sortWord: { ascending: 'aufsteigend sortiert', descending: 'absteigend sortiert' },
   filter: (s: string) => `filtern: ${s}`,
+  filterSign: '⏷',
   chooseAll: '(alle auswählen)',
   emptyValue: '(leer)',
   reset: 'Sortierung und Filter löschen',
-  sheet: 'Offene Punkte',
-  status: (shown: number, all: number) => (shown === all ? `${all} Datensätze` : `${shown} von ${all} Datensätzen gefiltert`),
-  hint: (template: string) =>
-    `Wie in Excel: Spaltenkopf sortiert, ▼ filtert. Antwort direkt in der Zelle schreiben, „Erledigt" per Klick. Spalten nach Vorlage „${template}"; der Export übernimmt Sortierung und Filter nicht.`,
+  widthOf: (s: string) => `Breite von „${s}“ ziehen`,
+  status: (shown: number, all: number) => (shown === all ? `${all} Punkte` : `${shown} von ${all} Punkten gefiltert`),
   fileTitle: (name: string) => `Offene Punkte – ${name}`,
   // Zwischenstände
   subheadingTitle: 'Zwischenstände',
-  subheadingLead: 'Ein Zwischenstand sammelt erst aus allen Workflows und hält dann die offenen Punkte fest, z. B. vor einer Besprechung mit dem Bauherrn.',
   subheadingName: 'Name (frei lassen: Datum)',
   createSubheading: 'Zwischenstand erstellen',
   subheadingCreated: (n: number) => `Zwischenstand erstellt: ${n} Punkte aus Notizen, Konflikten und Hinweisen.`,
@@ -54,13 +52,11 @@ export const TEXTS_ITEMS = {
   subheadingRow: (n: number, open: number) => `${n} Punkte · ${open} offen · eingefroren`,
   // Antworten
   answersTitle: 'Antworten zurücklesen',
-  answersLead: 'Antworten auf die offenen Punkte aus einer Tabelle zurücklesen (Nr., OZ, Antwort, erledigt). Zugeordnet wird über die Nr., dann die OZ; was nicht eindeutig passt, wird genannt. Kein Sprachmodell: nichts verlässt den Rechner.',
   chooseAnswers: 'Antworttabelle wählen …',
   answersRead: (f: string, n: number) => `${f}: ${n} Antworten übernommen.`,
   row: (n: number, reason: string) => `Zeile ${n}: ${reason}`,
   // Einarbeiten
   incorporateTitle: 'Einarbeiten',
-  incorporateLead: 'Offene Punkte mit OZ: zur Position springen, einarbeiten, abhaken.',
   incorporateEmpty: 'Kein offener Punkt mit OZ.',
   toPosition: 'zur Position',
   // the pinned list

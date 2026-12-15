@@ -11,11 +11,6 @@ export const bauteilvorgabenBlock = defineBlock({
     short: 'Wird nicht mehr angeboten: die Bauteilvorgaben liegen in den Eigenen Einstellungen',
     long: 'Wird nicht mehr angeboten: der Katalog je Bauteiltyp wird in den Eigenen Einstellungen gepflegt. Vorgaben aus Unterlagen werden mit Herkunft gelesen und einmal zugeordnet. Ein Leitfabrikat steht nur mit Kriterien und nur auf Wunsch.',
   },
-  // A person works here, though the block is not an Arbeitsbaustein.
-  stationGroup: {
-    group: 'arbeit',
-    reason: 'A catalogue the planner maintains by hand; it has no ports.',
-  },
   // KA2.7: the catalogue is an own setting, not a block. It never ran: other blocks read the catalogue.
   status: 'retired', // ausgemustert: nicht angeboten, bleibt in alten Projekten
   retiredReason:

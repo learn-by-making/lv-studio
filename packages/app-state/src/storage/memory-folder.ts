@@ -24,6 +24,12 @@ export interface MemoryFolder {
   put(path: string, data: Uint8Array | string, modified?: number): void;
   /** The text of a file (UTF-8), or undefined. */
   text(path: string): string | undefined;
+  /** Paths whose removal the folder refuses (a file held open on a share). */
+  refuseRemove: Set<string>;
+  /** Paths whose written bytes arrive altered (a write that went wrong on the way). */
+  alterWrites: Set<string>;
+  /** Folders that exist, also empty ones (`a/b/`). */
+  dirs(): string[];
 }
 
 const encode = (d: Uint8Array | string) => (typeof d === 'string' ? new TextEncoder().encode(d) : d);
@@ -50,6 +56,16 @@ export function memoryFolder(name = 'Projektordner', initial: Record<string, Uin
     text(path) {
       const f = state.files.get(path);
       return f ? new TextDecoder().decode(f.bytes) : undefined;
+    },
+    refuseRemove: new Set(),
+    alterWrites: new Set(),
+    dirs() {
+      const out = new Set<string>(madeDirs);
+      for (const p of state.files.keys()) {
+        const parts = p.split('/');
+        for (let i = 1; i < parts.length; i += 1) out.add(`${parts.slice(0, i).join('/')}/`);
+      }
+      return [...out].sort();
     },
   };
   for (const [path, data] of Object.entries(initial)) state.files.set(path, { bytes: encode(data), modified: state.now });
@@ -80,6 +96,7 @@ export function memoryFolder(name = 'Projektordner', initial: Record<string, Uin
         },
         close: async () => {
           state.now += 1;
+          if (state.alterWrites.has(path)) content = new Uint8Array([...content, 0x21]);
           state.files.set(path, { bytes: content, modified: state.now });
         },
       };
@@ -133,6 +150,20 @@ export function memoryFolder(name = 'Projektordner', initial: Record<string, Uin
         for (const f of files.sort()) yield fileHandle(`${prefix}${f}`, f);
       },
     }),
+    removeEntry: async (child, o) => {
+      const p = `${prefix}${child}`;
+      if (state.refuseRemove.has(p) || state.refuseRemove.has(`${p}/`)) throw new Error(`${p} gesperrt`);
+      if (state.files.has(p)) {
+        state.files.delete(p);
+        return;
+      }
+      const dir = `${p}/`;
+      const inside = [...state.files.keys()].some((k) => k.startsWith(dir)) || [...madeDirs].some((d) => d !== dir && d.startsWith(dir));
+      if (!madeDirs.has(dir) && !inside) throw new Error(`${p} fehlt`);
+      if (inside && !o?.recursive) throw new Error(`${p} ist nicht leer`);
+      for (const k of [...state.files.keys()]) if (k.startsWith(dir)) state.files.delete(k);
+      for (const d of [...madeDirs]) if (d.startsWith(dir)) madeDirs.delete(d);
+    },
     queryPermission: async () => state.permission,
     requestPermission: async () => {
       state.permission = 'granted';

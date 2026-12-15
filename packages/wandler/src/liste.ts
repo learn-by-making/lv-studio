@@ -1,4 +1,5 @@
 import { type ExpectedFields, findHeaderRow } from '@lv-studio/import';
+import type { LegendEntry } from '@lv-studio/lv-model';
 import { columnKey, headingOf, unitFromHeading } from './table.js';
 import type { CellValue, Column, ConvertedTable, Message } from './types.js';
 
@@ -37,6 +38,11 @@ export interface ListColumn extends Column {
   type: ColumnType;
   /** Whether the planner set name, kind or unit (`true`) or the program proposed them. */
   confirmed?: boolean;
+  /**
+   * NE13: the Legende the planner filled for this column in the block „Liste“: what its abbreviations
+   * mean. It travels beside the values and never changes them (`legendAnswer` in lv-model reads it).
+   */
+  legende?: LegendEntry[];
 }
 
 export interface Liste extends ConvertedTable {
@@ -186,6 +192,22 @@ export function listeFromRows(rows: readonly (readonly string[])[], options: Lis
   };
   report.push(...typeProblems(liste));
   return { liste, headerRow, report };
+}
+
+/**
+ * The Liste with the legends of its columns (NE13), by column key: each column that has a legend with
+ * at least one line carries it (`legende`); a legend of a key the Liste has not is left out. The cells
+ * stay exactly as they were.
+ */
+export function listeWithLegends<T extends Liste>(liste: T, legends: Readonly<Record<string, readonly LegendEntry[]>>): T {
+  if (!liste.spalten.some((s) => (legends[s.key]?.length ?? 0) > 0)) return liste;
+  return {
+    ...liste,
+    spalten: liste.spalten.map((s) => {
+      const legend = legends[s.key];
+      return legend && legend.length > 0 ? { ...s, legende: legend.map((e) => ({ ...e })) } : s;
+    }),
+  };
 }
 
 /** A converted table (an element list, a sheet) as a Liste: every column proposed from its values. */

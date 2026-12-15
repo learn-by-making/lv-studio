@@ -368,8 +368,7 @@
                           "wahl",
                           "zulage",
                           "ausfuehrungsbeschreibung",
-                          "text",
-                          "dokument"
+                          "text"
                         ]
                       },
                       "wahlGruppe": {

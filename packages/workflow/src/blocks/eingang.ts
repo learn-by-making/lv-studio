@@ -15,7 +15,7 @@ export const eingangBlock = defineBlock({
   code: 'IN',
   help: {
     short: 'Was von außen in diesen Workflow kommt: je Stecker ein Eingang des Knotens',
-    long: 'IN ist der Ort, an dem Dateien geladen werden. Je Stecker eine Quelle: eine Datei der Ablage oder, außen am Workflow-Knoten, ein Kabel. Die Datei bestimmt die Datenart. Er selbst ändert nichts.',
+    long: 'IN ist der Ort, an dem Dateien geladen werden. Je Stecker eine Quelle: eine Datei der Ablage oder, außen am Workflow, ein Kabel. Die Datei bestimmt die Datenart. Er selbst ändert nichts.',
   },
   status: 'ready',
   inputs: [],

@@ -9,10 +9,11 @@ import {
   livePositions,
   openProposalsFor,
   type PartKind,
+  teilLvForPosition,
   useStore,
   useProposals,
 } from '@lv-studio/app-state';
-import { conflictSource, eur, fmt, longTextOf, type OverridableField, type Position, POSITION_KIND_LABEL } from '@lv-studio/lv-model';
+import { conflictSource, eur, fmt, longTextOf, type OverridableField, type Position, POSITION_KIND_LABEL, plainText } from '@lv-studio/lv-model';
 import { useSyncExternalStore } from 'react';
 import { useDesign } from '../controls/design.js';
 import { comparisonFor, type LvTable } from './lv-table.js';
@@ -119,6 +120,8 @@ export function PositionParts({
   useView(table);
   useStore((s) => s.project);
   const list = useProposals((s) => s.list);
+  // Where the position came from in a joined LV (NE10): the Teil-LV, read from the last run.
+  const teil = useStore((s) => teilLvForPosition(s, p.key));
   const ai = openProposalsFor(p.oz, list).length;
   const parts = (only ?? table.parts(p, ai)).filter((x) => !without.includes(x));
   if (parts.length === 0) return null;
@@ -134,7 +137,7 @@ export function PositionParts({
         // No heading: the open long text reads as the continuation of the row.
         return (
           <p data-teil-langtext="">
-            {longTextOf(p) || '—'}
+            {plainText(longTextOf(p), { positions: st().project?.positions ?? [] }) || '—'}
           </p>
         );
       case 'aufschluesselung':
@@ -174,8 +177,8 @@ export function PositionParts({
         );
       case 'quelle':
         return (
-          <p className={classes.quiet} data-teil-quelle="">
-            {w.source}: {p.manual ? w.fromManualCreated : w.fromModule(p.module ?? '—')}
+          <p className={classes.quiet} data-teil-quelle="" title={teil ? w.fromTeilLvTip : undefined}>
+            {w.source}: {teil ? w.fromTeilLv(teil.name, teil.key) : p.manual ? w.fromManualCreated : w.fromModule(p.module ?? '—')}
           </p>
         );
       case 'handwerte':

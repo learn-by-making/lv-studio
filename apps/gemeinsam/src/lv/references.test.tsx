@@ -15,7 +15,7 @@ import { TEXTS } from '../texts.js';
 
 const t = TEXTS.positionView;
 const EXAMPLES = join(__dirname, '..', '..', '..', '..', 'beispiele');
-const PAINTER = { name: '02_Buero-Standard-LV_Maler.X81', path: 'atelierhaus-glashuette/02_Buero-Standard-LV_Maler.X81' };
+const PAINTER = { name: '02_Eigenes-Standard-LV_Maler.X81', path: 'atelierhaus-glashuette/02_Eigenes-Standard-LV_Maler.X81' };
 const BID = { name: '02_Angebot_Hanseklar.X84', path: 'feuerwache-nordtor/02_Angebot_Hanseklar_Trockenbau_Nordtor.X84' };
 const file = (d: { name: string; path: string }) => new File([readFileSync(join(EXAMPLES, d.path), 'utf8')], d.name);
 const positions = (d: { name: string; path: string }) => {
@@ -79,14 +79,14 @@ describe('Mehrere Referenz-LVs', () => {
     expect(tab()).toEqual([t.this]);
     await load(PAINTER);
     await load(BID);
-    expect(tab()).toEqual([t.this, '02_Buero-Standard-LV_Maler', '02_Angebot_Hanseklar']);
+    expect(tab()).toEqual([t.this, '02_Eigenes-Standard-LV_Maler', '02_Angebot_Hanseklar']);
     expect(chosen()).toBe('02_Angebot_Hanseklar');
     const panel = () => screen.getByRole('tabpanel');
     expect(within(panel()).getByText(/X84 Angebot/)).toBeTruthy();
     expect(panel().querySelectorAll('[data-pa-position]').length).toBe(positions(BID).length);
     // umschalten
-    fireEvent.click(screen.getByRole('tab', { name: '02_Buero-Standard-LV_Maler' }));
-    expect(chosen()).toBe('02_Buero-Standard-LV_Maler');
+    fireEvent.click(screen.getByRole('tab', { name: '02_Eigenes-Standard-LV_Maler' }));
+    expect(chosen()).toBe('02_Eigenes-Standard-LV_Maler');
     expect(panel().querySelectorAll('[data-pa-position]').length).toBe(positions(PAINTER).length);
     // nur lesen, mit den Abweichungen zum eigenen LV
     expect(panel().querySelectorAll('[data-pa-vergleich]').length).toBeGreaterThan(0);
@@ -121,12 +121,12 @@ describe('Mehrere Referenz-LVs', () => {
     const id = references().liste.aktiv as string;
     const p = positions(PAINTER)[0];
     if (!p) throw new Error('keine Position');
-    fireEvent.click(screen.getByRole('button', { name: t.pinFrom(p.oz, '02_Buero-Standard-LV_Maler') }));
+    fireEvent.click(screen.getByRole('button', { name: t.pinFrom(p.oz, '02_Eigenes-Standard-LV_Maler') }));
     expect(pinned().zettel[0]).toMatchObject({ quelle: `ref:${id}`, key: p.key });
     const slip = document.querySelector(`[data-pa-zettel="ref:${id}|${p.key}"]`) as HTMLElement;
     expect(slip).not.toBeNull();
     expect(slip.textContent).toContain(p.oz);
-    expect(slip.querySelector('[data-pa-zettel-herkunft]')?.textContent).toContain(`${t.fromLv('02_Buero-Standard-LV_Maler')} · ${t.onlyReadShort}`);
+    expect(slip.querySelector('[data-pa-zettel-herkunft]')?.textContent).toContain(`${t.fromLv('02_Eigenes-Standard-LV_Maler')} · ${t.onlyReadShort}`);
     // nur lesen: ein Doppelklick bearbeitet nichts, kein Sprung ins eigene LV
     fireEvent.doubleClick(slip.querySelector('[data-pa-zettel-text]') as HTMLElement);
     expect(view.getState().editing).toBeNull();
@@ -149,7 +149,7 @@ describe('Mehrere Referenz-LVs', () => {
     await load(PAINTER);
     const p = positions(PAINTER)[0];
     if (!p) throw new Error('keine Position');
-    fireEvent.click(screen.getByRole('button', { name: t.pinFrom(p.oz, '02_Buero-Standard-LV_Maler') }));
+    fireEvent.click(screen.getByRole('button', { name: t.pinFrom(p.oz, '02_Eigenes-Standard-LV_Maler') }));
     fireEvent.click(screen.getByRole('button', { name: t.asTemplate }));
     await waitFor(() => expect(document.querySelector(`[data-pa-zettel-uebernehmen="${p.key}"]`)).not.toBeNull());
     expect(screen.queryByRole('button', { name: t.asTemplate })).toBeNull();
@@ -189,7 +189,7 @@ describe('Mehrere Referenz-LVs', () => {
       fireEvent.click(screen.getByRole('button', { name: t.secondInWindow }));
       await waitFor(() => expect(positionView().zweitesImFenster).toBe(false));
       expect(document.querySelector('[data-pa-zweites-ort="daneben"] [data-pa-referenz-liste="oben"]')).not.toBeNull();
-      expect(tab()).toEqual([t.this, '02_Buero-Standard-LV_Maler']);
+      expect(tab()).toEqual([t.this, '02_Eigenes-Standard-LV_Maler']);
     } finally {
       window.open = open;
     }

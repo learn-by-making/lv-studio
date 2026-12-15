@@ -4,7 +4,7 @@ export const vorlagenbibliothekBlock = defineBlock({
   id: 'vorlagenbibliothek',
   name: 'Vorlagenbibliothek',
   description:
-    'Büro-Standard-LVs, Positionen und Textbausteine als Vorlage — die Bibliothek liegt in den eigenen Einstellungen, nicht im Projekt; Positionen kommen ohne Menge und Preis',
+    'Eigene Standard-LVs, Positionen und Textbausteine als Vorlage — die Bibliothek liegt in den eigenen Einstellungen, nicht im Projekt; Positionen kommen ohne Menge und Preis',
   family: 'POS',
   role: 'uebersetzer',
   code: 'VLB',

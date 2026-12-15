@@ -19,9 +19,13 @@ import type { ModuleMemory, Workflow } from '@lv-studio/workflow';
  * The project file's format (the number goes on from `lvprojekt/4`). `lvstudio/7` (KA2, 08.12.2026):
  * every table is one Datenart Liste and one block „Liste“; Raumliste, Türliste, Einbauten,
  * „Excel → Tabelle“, Leitfabrikat-Liste and „Kostenberechnung lesen“ are gone. An older file is
- * refused, not migrated (june, 08.12.2026: there are no old projects).
+ * refused, not migrated (08.12.2026: there are no old projects). `lvstudio/8` (GL.1, 09.12.2026):
+ * the LV inside is `gbn/23`, an outline of up to four levels without a Los of its own; a file of
+ * `lvstudio/7` (Beta 0.2) is refused, not migrated (09.12.2026; decision 0070). `lvstudio/9`
+ * (NE9, 10.12.2026): the LV inside is `gbn/24`, which keeps the Stände of each LV block; a file of
+ * `lvstudio/8` (never released) is refused, not migrated (09.12.2026; decision 0071).
  */
-export const STACK_FORMAT = 'lvstudio/7' as const;
+export const STACK_FORMAT = 'lvstudio/9' as const;
 
 export type PhaseKey =
   /**

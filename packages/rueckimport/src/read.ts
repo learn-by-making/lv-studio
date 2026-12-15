@@ -1,5 +1,5 @@
 import { GaebImportError, importGaeb, parseXmlNumber } from '@lv-studio/gaeb';
-import { parseOz } from '@lv-studio/lv-model';
+import { readOz } from '@lv-studio/lv-model';
 import {
   type AvaFile,
   type FilePosition,
@@ -280,7 +280,7 @@ function readWithReader(
   const numbersFit =
     rawValue.length === lv.positions.length &&
     rawValue.every((r, i) => {
-      const part = parseOz(lv.positions[i]?.oz ?? '')?.position ?? '';
+      const part = readOz(lv.positions[i]?.oz ?? '')?.position ?? '';
       return Number(r.nummer || '10') === Number(part);
     });
   if (!numbersFit && rawValue.some((r) => r.gp !== null)) {

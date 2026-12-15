@@ -1,5 +1,5 @@
 import { BLOCKS, type BlockDefinition, type PortKind } from './catalogue.js';
-import { type BlockCategory, type BlockRole, blockCategoryOf, CATEGORIES, type CategoryInfo, classificationOf, FAMILY_PORTS, type Family, isFamily } from './families.js';
+import { type BlockCategory, type BlockRole, blockCategoryOf, CATEGORIES, type CategoryInfo, classificationOf, FAMILY_PORTS, type Family, isFamily, roleOf } from './families.js';
 import { isAiBlock, AI_PROFILES } from './ai-blocks.js';
 import { outputKinds, inputKinds, familyFormat, type PortFormat, portFamily } from './ports.js';
 import { blockOffered, inPreparation, isBuilt } from './block-status.js';
@@ -74,11 +74,6 @@ export interface OverviewOptions {
   onlyFilled?: boolean;
 }
 
-/** The Art of an own block, from its ports (only a shipped definition names its `role`): nothing out → Ausgabe, else Übersetzer. */
-function ownRole(b: BlockDefinition): BlockRole {
-  return outputKinds(b).length === 0 ? 'ausgabe' : 'uebersetzer';
-}
-
 function matches(b: BlockDefinition, category: BlockCategory, needle: string): boolean {
   if (needle === '') return true;
   return [b.name, b.description, category, ...(b.contains ?? [])].some((s) => s.toLowerCase().includes(needle));
@@ -134,7 +129,8 @@ export function kitOverview(o: OverviewOptions): OverviewFamily[] {
       family: family,
       category: family,
       colour: familyColour(family),
-      role: ownRole(b),
+      // An own block's Art from its ports (`roleOf`: only a shipped definition names its `role`).
+      role: roleOf(b) ?? 'uebersetzer',
       readsIn: inputKinds(b).length === 0 && outbound.length > 0,
       status: status(b, false),
       own: true,

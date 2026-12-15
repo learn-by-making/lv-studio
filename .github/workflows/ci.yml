@@ -16,6 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         # mcp-helper runs TypeScript directly (Node ≥ 22.18 strips types).
+        # One full pass, on Node 24 (14 Dec 2026): licences, workspace dependencies, the whole suite, lint, the
+        # single-file builds and their probe do not depend on the Node version and ran twice before. Node 22 keeps
+        # what does depend on it: the install, the typecheck, and the tests of mcp-helper.
         node: [22, 24]
     steps:
       - uses: actions/checkout@v4
@@ -30,36 +33,52 @@ jobs:
 
       # THIRD-PARTY-LICENSES.md matches node_modules, and every licence is compatible with AGPL-3.0-or-later.
       - name: Lizenzen
+        if: matrix.node == 24
         run: node scripts/lizenzen.mjs --pruefen
 
       # Every workspace declares the @lv-studio/* workspaces it imports, and only those; tsconfig references match.
       - name: Abhängigkeiten der Workspaces
+        if: matrix.node == 24
         run: node scripts/abhaengigkeiten.mjs --pruefen
 
       # Packages in build mode, then every app in one program (tsconfig.apps.json).
       - name: Typecheck (Pakete und Apps)
         run: npm run typecheck
 
+      # Every workspace, the Wandler's and the PDF tool's app tests included (vitest.config.ts: apps/**).
       - name: Tests
+        if: matrix.node == 24
         run: npx vitest run
 
+      # The one workspace whose behaviour depends on the Node version (it runs TypeScript directly).
+      - name: Tests (mcp-helper, Node 22)
+        if: matrix.node == 22
+        run: npx vitest run packages/mcp-helper
+
       - name: Lint
+        if: matrix.node == 24
         run: npx biome lint .
 
       # Writes lv-studio.html (one build, decision 0065); the build
       # script refuses a file that contains an external address (no runtime network).
       - name: Single-File-Build
+        if: matrix.node == 24
         run: npm run build:single --workspace @lv-studio/studio
 
-      # The Wandler and the PDF tool ship as their own single files (lv-studio-wandler.html, lv-studio-pdf.html).
+      # The Wandler and the PDF tool ship as their own single files (wandler.html, pdf-werkzeug.html).
+      # The files with text recognition (pdf-werkzeug-texterkennung.html, lv-studio-texterkennung.html) are built only on
+      # request (npm run pruefen:texterkennung before a release).
       - name: Single-File-Build (Wandler, PDF-Werkzeug)
+        if: matrix.node == 24
         run: |
           npm run build:single --workspace @lv-studio/wandler-werkzeug
           npm run build:single --workspace @lv-studio/pdf-werkzeug
 
       # Sizes under their limits, and the two tools opened from file:// as a user does:
       # Wandler CSV → GAEB, PDF tool opens a PDF and sets a markup. Chrome is on the runner.
+      # Without the files with text recognition the probe skips their checks in one line each.
       - name: Einzeldateien prüfen
+        if: matrix.node == 24
         env:
           PROBE_BROWSER: chrome
         run: node scripts/einzeldatei-probe.mjs
@@ -71,6 +90,6 @@ jobs:
           name: lv-studio-${{ github.sha }}
           path: |
             apps/studio/dist-single/lv-studio.html
-            apps/wandler-werkzeug/dist-single/lv-studio-wandler.html
-            apps/pdf-werkzeug/dist-single/lv-studio-pdf.html
+            apps/wandler-werkzeug/dist-single/wandler.html
+            apps/pdf-werkzeug/dist-single/pdf-werkzeug.html
           if-no-files-found: error

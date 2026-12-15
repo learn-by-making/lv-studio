@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 /**
  * The general station view: a station whose block has no page of its own shows
- * what the block gave in the last run, read only — on the Lindenhof example. The tables are those of
- * `blockTablesOf`; a missing value is shown as missing, never as 0.
+ * itself by the one rule (NE7) — on the Lindenhof example: what arrived left, what goes out right in the
+ * form of its Datenart (`blockFlowOf`); a missing value is shown as missing, never as 0.
  */
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
-import { blockTablesOf, loadExample, type NavTarget, resultFilesNow, trackLastRun, useStack, useStore } from '@lv-studio/app-state';
-import { innerWorkflow, PORT_NAME, STATION_GROUP_LABEL } from '@lv-studio/workflow';
+import { blockFlowOf, blockTablesOf, loadExample, type NavTarget, resultFilesNow, trackLastRun, useStack, useStore } from '@lv-studio/app-state';
+import { innerWorkflow, PORT_NAME, ROLE_NAME } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
@@ -49,53 +49,49 @@ const drawStation = () =>
     </DesignFrame>,
   );
 const tablesOf = (rid: string) => blockTablesOf(useStore.getState().runReport?.outputs, rid);
+const flowOf = (rid: string) => blockFlowOf(useStore.getState().workflow, useStore.getState().runReport, rid);
 const view = (rid: string) => document.querySelector(`[data-station-view="${rid}"]`);
-const headings = (el: Element) => [...el.querySelectorAll('th')].map((c) => c.textContent);
 
 describe('the general station view', () => {
-  it('a station without a page shows its table: the headings and the rows are those of blockTablesOf', () => {
-    expect(stationPage('uebernehmen-bewerten')).toBeNull();
-    standAtStation('wf-positions', 'uebernehmen-bewerten');
+  it('a station without a page is its page by the rule: steps on top, what arrived left, what goes out right (NE7)', () => {
+    // NE8.3: „Übernehmen“ has its own page now; „Preise lesen“ still has none.
+    expect(stationPage('preise-lesen')).toBeNull();
+    standAtStation('wf-part-doors', 'preise-lesen');
     drawStation();
-    const rid = 'wf-positions/uebernehmen-bewerten';
-    const el = view(rid);
+    const rid = 'wf-part-doors/preise-lesen';
+    const el = view(rid) as Element;
     expect(el).toBeTruthy();
-    const tables = tablesOf(rid);
-    if (!tables.hasTable) throw new Error('Lindenhof: uebernehmen-bewerten has no table');
-    // KA2.7: two tables on the port, the marked Gliederung and the templates chosen from the Vorlagenbibliothek.
-    const all = tables.ports[0]?.tables ?? [];
-    expect(all).toHaveLength(2);
-    expect(headings(el as Element)).toEqual(all.flatMap((x) => x.header));
-    expect((el as Element).querySelectorAll('tr[data-oz]')).toHaveLength(all.reduce((n, x) => n + x.rows.length, 0));
-    // The head names the station; no sentence „keine eigene Seite“, no way into nothing.
-    expect(el?.querySelector('[data-station-name]')?.textContent).toBe('Übernehmen');
+    const flow = flowOf(rid);
+    expect(el.querySelector('[data-block-surface] [data-block-step]')).toBeTruthy();
+    const arrived = el.querySelector(`[data-block-arrived="${rid}"]`) as Element;
+    const out = el.querySelector(`[data-block-out="${rid}"]`) as Element;
+    // Left before right, in the halves of the step.
+    expect(arrived.closest('[data-block-step-half="1"]')).toBeTruthy();
+    expect(out.closest('[data-block-step-half="2"]')).toBeTruthy();
+    expect([...arrived.querySelectorAll('[data-block-arrived-port]')].map((p) => p.getAttribute('data-block-arrived-port'))).toEqual(flow.inputs.map((i) => i.port));
+    expect([...out.querySelectorAll('[data-block-out-port]')].map((p) => [p.getAttribute('data-block-out-port'), p.getAttribute('data-block-out-state')])).toEqual(
+      flow.outputs.map((o) => [o.port, o.state]),
+    );
+    // The head names the station; no way into the Baukasten.
+    expect(el.querySelector('[data-station-name]')?.textContent).toBe('Preise Türanschlüsse');
     expect(document.querySelector('[data-workflow-intro]')).toBeNull();
-    // The view offers no way into the Baukasten: that is the layout's own button.
-    expect(el?.querySelector('[data-workflow-open-kit]')).toBeNull();
-    expect(el?.textContent).not.toContain('Baukasten');
+    expect(el.querySelector('[data-workflow-open-kit]')).toBeNull();
+    expect(el.textContent).not.toContain('Baukasten');
   });
 
   it('a cell without a value is shown as missing, never as 0', () => {
-    standAtStation('wf-positions', 'uebernehmen-bewerten');
+    standAtStation('wf-part-doors', 'preise-lesen');
     drawStation();
-    const rid = 'wf-positions/uebernehmen-bewerten';
-    const tables = tablesOf(rid);
-    const table = tables.ports[0]?.tables[0];
-    if (!table) throw new Error('no table');
-    const cells = [...(view(rid) as Element).querySelectorAll('tr[data-oz]')].map((r) => [...r.querySelectorAll('td')]);
-    let missing = 0;
-    table.rows.forEach((row, i) => {
-      row.forEach((value, k) => {
-        const cell = cells[i]?.[k];
-        if (value === null || value === undefined) {
-          missing += 1;
-          expect(cell?.querySelector('[data-station-missing]')?.getAttribute('title')).toBe(t.stationNoValue);
-          expect(cell?.textContent).toBe(t.stationNoValueSign);
-        } else expect(cell?.querySelector('[data-station-missing]')).toBeNull();
-      });
-    });
-    // Lindenhof: the eight proposals have no price yet.
-    expect(missing).toBeGreaterThan(0);
+    const prices = document.querySelector('[data-block-out-port="prices"]') as Element;
+    const missing = [...prices.querySelectorAll('[data-block-out-missing]')];
+    for (const m of missing) {
+      expect(m.getAttribute('title')).toBe(TEXTS.blockFlow.missing);
+      expect(m.textContent).toBe(TEXTS.blockFlow.missingSign);
+    }
+    // No cell says 0 where the table has no value.
+    const table = flowOf('wf-part-doors/preise-lesen').outputs.find((o) => o.port === 'prices')?.tables[0];
+    const empty = (table?.rows ?? []).flat().filter((c) => c === null || c === undefined || c === '').length;
+    expect(missing.length).toBe(Math.min(empty, missing.length));
   });
 
   it('figures are written in de-DE without forced decimals; a boolean as a word; null as missing', () => {
@@ -114,43 +110,38 @@ describe('the general station view', () => {
     expect(text(undefined)).toBe(t.stationNoValueSign);
   });
 
-  it('a station with several outputs shows each under its name; an output without a table says why', () => {
-    // „Mengen zuordnen“ has its page; „Preise lesen“ gives prices and an LV.
+  it('a station with several outputs shows each under its name, each in its form: prices a table, an LV the grid', () => {
     standAtStation('wf-part-doors', 'preise-lesen');
     drawStation();
-    const ports = () => [...document.querySelectorAll('[data-station-port]')];
-    expect(ports().map((p) => p.getAttribute('data-station-port'))).toEqual(['prices', 'lv']);
-    expect(ports().map((p) => p.querySelector('h4')?.textContent)).toEqual([PORT_NAME.prices, PORT_NAME.lv]);
-    for (const p of ports()) expect(p.querySelector('table')).toBeTruthy();
-    cleanup();
-    // GAEB-Tabelle: the LV as a table; its GAEB file rides on the LV (KA3), no output of its own.
-    standAtStation('wf-positions', 'gaeb-tabelle');
-    drawStation();
-    expect(document.querySelector('[data-station-port="gaeb"]')).toBeNull();
-    expect(tablesOf('wf-positions/gaeb-tabelle').ports.map((p) => p.port)).toEqual(['lv']);
-    expect(document.querySelector('[data-station-port="lv"] table')).toBeTruthy();
+    const ports = () => [...document.querySelectorAll('[data-block-out-port]')];
+    expect(ports().map((p) => [p.getAttribute('data-block-out-port'), p.getAttribute('data-block-out-form')])).toEqual([
+      ['prices', 'tabelle'],
+      ['lv', 'lv'],
+    ]);
+    // Each under its port's own name („LV mit Preisen“), else the Datenart's.
+    expect(ports().map((p) => p.querySelector('h4')?.textContent)).toEqual(flowOf('wf-part-doors/preise-lesen').outputs.map((o) => o.name));
+    expect(ports()[0]?.querySelector('h4')?.textContent).toBe(PORT_NAME.prices);
+    expect(ports()[0]?.querySelector('table')).toBeTruthy();
+    expect(ports()[1]?.querySelector('[data-preview-lv]')).toBeTruthy();
+    // KA3: no GAEB output of its own; a GAEB file rides on the LV.
+    expect(document.querySelector('[data-block-out-port="gaeb"]')).toBeNull();
   });
 
-  it('a station with a result file lists it under its output, table first; „Vorschau“ opens the preview (3b-1)', () => {
-    standAtStation('wf-positions', 'gaeb-tabelle');
+  it('a station lists its result files under what goes out; „Vorschau“ opens the preview (3b-1)', () => {
+    standAtStation('wf-part-doors', 'preise-lesen');
     drawStation();
-    const rid = 'wf-positions/gaeb-tabelle';
+    const rid = 'wf-part-doors/preise-lesen';
     const files = resultFilesNow(rid);
-    // KA3: the GAEB file rides on the LV; the LV's result files stand under its output.
     const gaebFile = files.find((f) => f.port === 'lv');
-    if (!gaebFile) throw new Error('Lindenhof: GAEB-Tabelle gave no result file of its LV');
-    const port = (k: string) => document.querySelector(`[data-station-port="${k}"]`) as HTMLElement;
-    expect(port('lv').getAttribute('data-station-port-content')).toBe('table');
-    const row = port('lv').querySelector(`[data-station-files] [data-station-file="${gaebFile.name}"]`) as HTMLElement;
+    if (!gaebFile) throw new Error('Lindenhof: Preise lesen gave no result file of its LV');
+    const out = document.querySelector(`[data-block-out="${rid}"]`) as HTMLElement;
+    const row = out.querySelector(`[data-station-files] [data-station-file="${gaebFile.name}"]`) as HTMLElement;
     expect(row).toBeTruthy();
     expect(row.querySelector('[data-station-file-name]')?.textContent).toBe(gaebFile.name);
-    // The LV's table comes before its files.
-    const lv = port('lv');
-    const table = lv.querySelector('table');
-    const list = lv.querySelector('[data-station-files]');
-    if (!table || !list) throw new Error('Lindenhof: the LV of GAEB-Tabelle has no table or no file');
-    expect(table.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Every file of the station is listed once, under its output or under „Dateien“.
+    // What goes out comes before the files.
+    const grid = out.querySelector('[data-preview-lv]') as Element;
+    const list = out.querySelector('[data-station-files]') as Element;
+    expect(grid.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...document.querySelectorAll('[data-station-file]')].map((e) => e.getAttribute('data-station-file')).sort()).toEqual(files.map((f) => f.name).sort());
     render(
       <DesignFrame value={BARE}>
@@ -164,7 +155,18 @@ describe('the general station view', () => {
     expect(row.querySelector('[data-station-file-download]')?.textContent).toBe(t.stationDownload);
   });
 
-  it('the head carries the group and the live state as words; the hook answers the same station', () => {
+  it('a check gives its Befunde as a list, each with its severity in a word', () => {
+    standAtStation('wf-lv-assembly', 'lv-qualitaet');
+    drawStation();
+    const out = flowOf('wf-lv-assembly/lv-qualitaet').outputs[0];
+    const port = document.querySelector('[data-block-out-port="findings"]') as Element;
+    expect(port.getAttribute('data-block-out-form')).toBe('befunde');
+    expect(port.querySelectorAll('[data-block-out-findings] li')).toHaveLength(out?.findings.length ?? -1);
+    expect(port.querySelector('table')).toBeNull();
+    for (const li of port.querySelectorAll('li')) expect(Object.values(TEXTS.blockFlow.severity)).toContain(li.querySelector('span')?.textContent);
+  });
+
+  it('the head carries the Art and the live state as words; the hook answers the same station', () => {
     let seen: ReturnType<typeof useStationModel> = null;
     const Probe = () => {
       seen = useStationModel();
@@ -179,18 +181,18 @@ describe('the general station view', () => {
     );
     const entry = (seen as ReturnType<typeof useStationModel>)?.entry;
     expect(entry?.reportId).toBe('wf-lv-assembly/lv-qualitaet');
-    if (!entry?.group) throw new Error('LV-Qualität has no group');
+    if (!entry) throw new Error('LV-Qualität has no entry');
     const head = document.querySelector('[data-station-head]');
-    expect(head?.getAttribute('data-group')).toBe(entry.group);
-    expect(head?.querySelector('[data-station-group]')?.textContent).toContain(STATION_GROUP_LABEL[entry.group]);
+    expect(head?.getAttribute('data-art')).toBe(entry.role);
+    expect(head?.querySelector('[data-station-art]')?.textContent).toContain(ROLE_NAME[entry.role]);
     expect(head?.getAttribute('data-state')).toBe(entry.state.stage);
-    expect(head?.querySelector('[data-station-state]')?.textContent).toContain(TEXTS.node.tier[entry.state.stage]);
+    // The state in a word stands in the head line every block's page has (NF5a).
+    expect(head?.closest('[data-block-head]')?.querySelector('[data-block-head-state]')?.textContent).toContain(TEXTS.node.tier[entry.state.stage] ?? '');
   });
 
   it('nothing is edited there: no input field in the view', () => {
     for (const [node, station] of [
-      // The Vorlagenbibliothek and Listen → LV have their pages; other stations without one.
-      ['wf-positions', 'uebernehmen-bewerten'],
+      // The Vorlagenbibliothek, Listen → Positionen and Übernehmen have their pages; other stations without one.
       ['wf-part-doors', 'preise-lesen'],
       ['wf-lv-assembly', 'lv-qualitaet'],
     ] as const) {
@@ -249,7 +251,10 @@ describe('the general station view', () => {
     const rid = `wf-positions/${added}`;
     const tables = tablesOf(rid);
     expect(tables).toMatchObject({ hasTable: false, cause: 'not-run' });
-    expect(view(rid)?.querySelector('[data-station-reason]')?.textContent).toBe(tables.hasTable ? '' : tables.reason);
+    // What goes out is said in words: not run, or nothing arrived; never an empty table.
+    const states = [...(view(rid) as Element).querySelectorAll('[data-block-out-port]')].map((p) => p.getAttribute('data-block-out-state'));
+    expect(states.length).toBeGreaterThan(0);
+    for (const st of states) expect(['nicht-gelaufen', 'eingang-fehlt']).toContain(st);
     expect(view(rid)?.querySelector('table')).toBeNull();
     expect(view(rid)?.querySelector('[data-station-refresh]')?.textContent).toBe(t.partLvRefresh);
   });

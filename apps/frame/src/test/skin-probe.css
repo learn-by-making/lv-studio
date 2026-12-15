@@ -72,6 +72,7 @@
   --fr-pop-schatten: 0 0 0 2px #00a896, 6px 6px 0 #d1009a80;
   --fr-schwebe-kante: #00ffee;
   --fr-schleier: color-mix(in srgb, #d1009a 30%, transparent);
+  --fr-hinweis-grund: #f0ff70;
   --fr-kabel: #d1009a;
   --fr-knoten-kante: #00a896;
   --fr-knoten-schatten: 3px 3px 0 #d1009a66;
@@ -84,6 +85,12 @@
   --fr-dokument-leise: #6a4a00;
   --fr-dokument-linie: #e0b0ff;
   --fr-dokument-kopf: #f0e0ff;
+  --fr-dokument-markierung: #b0ff60;
+  --fr-dokument-notiz: #ffe0f0;
+  --fr-dokument-offen: #c000a0;
+  --fr-dokument-erledigt: #0060c0;
+  --fr-dokument-vergleich-alt: #d02060;
+  --fr-dokument-vergleich-neu: #2040d0;
   --fr-plakette: #fff0fb;
   --pop-shadow: var(--fr-pop-schatten);
   --kn-fg: var(--fr-tinte);
@@ -153,6 +160,7 @@
   --fr-schwebe-schatten: 0 0 0 3px #00d6c0, 10px 10px 0 #ff5cd6a0;
   --fr-pop-schatten: 0 0 0 2px #ff5cd6, 6px 6px 0 #00d6c080;
   --fr-schleier: #00201ecc;
+  --fr-hinweis-grund: #3a4000;
   --fr-kabel: #ff5cd6;
   --fr-knoten-kante: #00d6c0;
   --fr-knoten-grund: #1a3040;

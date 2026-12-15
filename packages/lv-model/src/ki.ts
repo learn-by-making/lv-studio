@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Where an AI proposal came from.
  *
- * The four AI paths plus Langdock (later). A path is part of
+ * The three AI paths. A path is part of
  * the claim a proposal makes: „KI winzig" computed in the page and nothing
  * left the machine; „Claude über MCP" means Claude read from the project. The
  * planner must be able to tell which, wherever the proposal turns up.
@@ -12,7 +12,7 @@ import { z } from 'zod';
  * (`lvstudio-vorschlaege/1`), and an accepted rule value carries this as
  * `ConfirmableValue.ki` inside the opaque module settings.
  */
-export const aiPaths = ['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock'] as const;
+export const aiPaths = ['ki-winzig', 'ki-lokal', 'claude-mcp'] as const;
 export const AiPath = z.enum(aiPaths);
 export type AiPath = z.infer<typeof AiPath>;
 
@@ -20,7 +20,6 @@ export const AI_PATH_LABEL: Readonly<Record<AiPath, string>> = {
   'ki-winzig': 'KI winzig',
   'ki-lokal': 'KI lokal',
   'claude-mcp': 'Claude über MCP',
-  langdock: 'Langdock',
 };
 
 export const AiProvenance = z.object({

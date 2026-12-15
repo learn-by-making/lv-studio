@@ -8,6 +8,7 @@ export const TEXTS_RESULTS = {
   fileNames: 'Dateinamen',
   fileNamesTitle: 'Muster der Ergebnis-Dateinamen',
   pattern: 'Muster',
+  /** The format of a pattern: a hint at the field while it has the focus, and its tooltip. */
   placeholders: 'Platzhalter: {datum} {projekt} {spur} {baustein} {art}; nur Buchstaben ohne Umlaute, Ziffern, _ und -.',
   level: { default: 'Voreinstellung', eigene: 'eigene', projekt: 'Projekt' } as Record<'default' | 'eigene' | 'projekt', string>,
   levelNow: (level: string) => `gilt: ${level}`,
@@ -26,6 +27,11 @@ export const TEXTS_RESULTS = {
   openPreview: 'Klick öffnet die Vorschau',
   moreFiles: (n: number) => `+ ${n} weitere`,
   ins: 'ein',
+  // NF1: a click on IN or OUT lists its files in place
+  boundaryFiles: (block: string) => `Dateien von ${block}`,
+  boundaryNone: 'keine Dateien',
+  boundaryToAblage: 'in der Ablage zeigen',
+  boundaryClose: 'schließen',
   formatFor: (port: string) => `Ergebnis ${port} als`,
   outs: 'aus',
   // The format at ⤓ and the warning before a GAEB file without quantities
@@ -36,6 +42,7 @@ export const TEXTS_RESULTS = {
   missingTitle: 'Positionen ohne Menge',
   missingIn: (file: string, list: string) => `${file}: ${list}`,
   missingCount: (n: number) => `${n} ${n === 1 ? 'Position' : 'Positionen'} ohne Menge`,
+  /** What happens to the file (the tooltip of the warning's heading). */
   missingLead: 'Die GAEB-Datei wird ohne diese Mengen geschrieben (ohne <Qty>); sie werden dann in der AVA eingetragen.',
   missingZip: 'Im ZIP liegt neben jeder dieser Dateien eine …_Hinweis.txt mit den Positionen.',
   downloadAnyway: 'Trotzdem herunterladen',
@@ -51,7 +58,7 @@ export const TEXTS_RESULTS = {
   rows: (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
   lines: (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Zeile' : 'Zeilen'}`,
   positions: (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Position' : 'Positionen'}`,
-  titles: (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Titel' : 'Titel'}`,
+  titles: (n: number) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Gliederungspunkt' : 'Gliederungspunkte'}`,
   search: 'In der Vorschau suchen',
   searchHits: (n: number) => (n === 1 ? '1 Treffer' : `${n.toLocaleString('de-DE')} Treffer`),
   download: 'herunterladen',

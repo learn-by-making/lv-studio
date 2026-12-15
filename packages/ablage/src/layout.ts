@@ -73,7 +73,13 @@ export const FOUNDATIONS_KINDS = [
   'Bauzeitenplan',
   'Sonstiges',
 ] as const;
-export const TEMPLATES_KINDS = ['Buero-LV', 'Fremd-LV', 'Herstellertexte'] as const;
+export const TEMPLATES_KINDS = ['Eigene-LV', 'Fremd-LV', 'Herstellertexte'] as const;
+/**
+ * Sub-folder names of an older layout and the name that took their place (maintainer,
+ * 14.12.2026: „Büro“ is „eigen“). A folder of the old name on disk is never renamed: the manifest
+ * keeps its paths as the record of where the files lie, and only a new file goes to the new name.
+ */
+export const OLD_SUBFOLDER_NAMES: Readonly<Record<string, string>> = { 'Buero-LV': 'Eigene-LV' };
 export const PROOF_LV_KINDS = ['ausgang', 'eingang', 'hinweise'] as const;
 export const AWARD_KINDS = ['Angebote', 'Ruecklaeufe', 'Preisspiegel', 'Auftrag'] as const;
 export const BILLING_KINDS = ['Aufmass', 'Rechnungen'] as const;
@@ -140,7 +146,7 @@ export const TRADE_PHASE_FOLDERS = [
     ordner: '1_Ausschreibung',
     titel: 'Ausschreibung',
     erklaerung:
-      'Mengenermittlung (auch ein Regelsatz für dieses Projekt und die Messliste), Preisermittlung (Preisspiegel früherer Vergaben und alles, worauf die geschätzten Preise beruhen), Vorlagen (Buero-LV, Fremd-LV, Herstellertexte), Vortexte, Produkte, LV je Fassung (GAEB, PDF, XLSX und herkunft.json) und Lese-LV je Fassung (ausgang, eingang, Hinweistabelle).',
+      'Mengenermittlung (auch ein Regelsatz für dieses Projekt und die Messliste), Preisermittlung (Preisspiegel früherer Vergaben und alles, worauf die geschätzten Preise beruhen), Vorlagen (Eigene-LV, Fremd-LV, Herstellertexte), Vortexte, Produkte, LV je Fassung (GAEB, PDF, XLSX und herkunft.json) und Lese-LV je Fassung (ausgang, eingang, Hinweistabelle).',
   },
   {
     ordner: '2_Vergabe',
@@ -178,7 +184,7 @@ export const TRADE_FOLDER = {
     ordner: '1_Ausschreibung/Vorlagen',
     titel: 'Vorlagen',
     erklaerung:
-      'Texte, aus denen das LV gebaut wird: Buero-LV (eigene Muster), Fremd-LV (übernommene LV anderer), Herstellertexte.',
+      'Texte, aus denen das LV gebaut wird: Eigene-LV (eigene Standard-LVs; in älteren Projekten heißt der Ordner Buero-LV und bleibt so), Fremd-LV (übernommene LV anderer), Herstellertexte.',
   },
   vortext: {
     ordner: '1_Ausschreibung/Vortexte',
@@ -342,8 +348,12 @@ function subfolder(
   hints: string[],
 ): string {
   if (value === undefined || value === '') return substitute;
-  const hits = allowed.find((e) => e.toLowerCase() === pathPart(value).toLowerCase());
+  const key = pathPart(value).toLowerCase();
+  const hits = allowed.find((e) => e.toLowerCase() === key);
   if (hits) return hits;
+  // A stored sub-kind of an older name: a new file goes to the folder of the new name.
+  const renamed = Object.entries(OLD_SUBFOLDER_NAMES).find(([old]) => old.toLowerCase() === key)?.[1];
+  if (renamed && allowed.includes(renamed)) return renamed;
   hints.push(
     substitute === ''
       ? `Unterart „${value}" ist nicht vorgesehen, ohne Unterordner abgelegt.`

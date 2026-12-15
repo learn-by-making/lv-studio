@@ -18,6 +18,8 @@ export const assignQuantitiesBlock = defineBlock({
   inputs: ['lv', 'positions'],
   inputLabels: { lv: 'Positionsliste' },
   outputs: ['lv', 'findings'],
+  // NE7: the one step of its page by the rule.
+  steps: ['Zuordnen'],
   contains: [
     'Positionsliste am Eingang LV, gerechnete Positionen am Eingang Positionen',
     'Zuordnung je Position in der Baustein-Einstellung, sonst gleicher Schlüssel',

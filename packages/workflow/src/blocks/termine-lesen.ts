@@ -12,10 +12,6 @@ export const termineLesenBlock = defineBlock({
     short: 'Wird nicht mehr angeboten: IN liest einen Bauablaufplan als Termine',
     long: 'Wird nicht mehr angeboten: ein Plan aus Bauablauf-Studio (bauablauf-plan/1) wird an IN geladen und geht als Termine weiter; ein Bauzeitenplan als Tabelle ist an IN eine Liste der Art Termine. Ein Projekt, das den Baustein hat, behält ihn; er liest weiter wie bisher.',
   },
-  stationGroup: {
-    group: 'eingang',
-    reason: 'Reads a schedule file; isSource leaves out TRM only because the Vergabeterminplan is computed.',
-  },
   // KA3: IN is the one loader and calls this block's reading function (Section C: it goes).
   status: 'retired', // ausgemustert: nicht angeboten, läuft in alten Projekten
   retiredReason: 'IN liest einen Bauablaufplan selbst: die Datei an IN laden, sie geht als Termine weiter; eine Tabelle ist eine Liste der Art Termine.',

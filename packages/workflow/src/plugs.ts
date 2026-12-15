@@ -2,6 +2,7 @@ import type { PortKind } from './catalogue.js';
 import { changeWorkflowAtPath, validPath, workflowAtPath } from './nesting.js';
 import { INPUT_NODE_ID, OUTPUT_NODE_ID } from './nodes.js';
 import { hasPlugList, type Plug, plugLabel, readPlugs } from './plug.js';
+import type { PlugRole } from './plug-role.js';
 import { inputKinds, outputKinds, PORT_NAME } from './ports.js';
 import { type BlockInstance, type Connection, connectionProblem, definitionOf, innerWorkflow, instanceLabel, type Workflow } from './workflow.js';
 
@@ -119,7 +120,7 @@ export function adoptPlug(level: Workflow, blockId: string, side: PlugSide, inde
   if (other) {
     return { ok: false, reason: `${holderWord(block)} hat schon einen Stecker für ${PORT_NAME[kind]} („${plugLabel(other)}“). Das Kabel dort anstecken.` };
   }
-  const taken: Plug = plug.renamed && plug.name ? { kind, name: plug.name, renamed: true } : { kind };
+  const taken: Plug = { ...(plug.renamed && plug.name ? { kind, name: plug.name, renamed: true } : { kind }), ...(plug.role ? { role: plug.role } : {}) };
   return { ok: true, workflow: changePlugs(level, blockId, side, (all) => all.map((p, i) => (i === index ? taken : p))) };
 }
 
@@ -151,9 +152,9 @@ function cabled(level: Workflow, holder: BlockInstance, kind: PortKind, outside:
   return outside.some((c) => (input ? c.to === nodeId && c.toPort === kind : c.from === nodeId && c.fromPort === kind));
 }
 
-/** A plug without cable: free again, a name given by hand kept. */
+/** A plug without cable: free again, a name given by hand and its Rolle kept. */
 function freed(p: Plug): Plug {
-  return p.renamed && p.name ? { name: p.name, renamed: true } : {};
+  return { ...(p.renamed && p.name ? { name: p.name, renamed: true } : {}), ...(p.role ? { role: p.role } : {}) };
 }
 
 /**
@@ -206,7 +207,9 @@ export type PlugEdit =
   | { op: 'add' }
   | { op: 'remove'; index: number }
   | { op: 'rename'; index: number; name: string }
-  | { op: 'count'; count: number };
+  | { op: 'count'; count: number }
+  /** NE14: the plug's Rolle, chosen from the fixed list; null takes it away. Only on IN. */
+  | { op: 'role'; index: number; role: PlugRole | null };
 
 /** Most plugs an Eingang or Ausgang can hold: one per kind, plus room for free ones. */
 export const MAX_PLUGS = 15;
@@ -253,8 +256,16 @@ export function editPlugs(root: Workflow, path: readonly string[], blockId: stri
       const p = start[edit.index];
       if (!p) return { ok: false, reason: 'Diesen Stecker gibt es hier nicht.' };
       const name = edit.name.trim();
-      const next: Plug = name ? { ...(p.kind ? { kind: p.kind } : {}), name, renamed: true } : p.kind ? { kind: p.kind } : {};
+      const next: Plug = { ...(name ? { ...(p.kind ? { kind: p.kind } : {}), name, renamed: true } : p.kind ? { kind: p.kind } : {}), ...(p.role ? { role: p.role } : {}) };
       plugs = start.map((x, i) => (i === edit.index ? next : x));
+      break;
+    }
+    case 'role': {
+      const p = start[edit.index];
+      if (!p) return { ok: false, reason: 'Diesen Stecker gibt es hier nicht.' };
+      if (block.definition !== INPUT_NODE_ID) return { ok: false, reason: 'Eine Verwendung hat nur ein Stecker von IN.' };
+      const { role: _, ...rest } = p;
+      plugs = start.map((x, i) => (i === edit.index ? (edit.role ? { ...rest, role: edit.role } : rest) : x));
       break;
     }
     case 'count': {
@@ -361,7 +372,8 @@ export function plugFileSet(
     index = plugs.length;
   }
   const old = plugs[index];
-  const next: Plug = { kind, ...(old?.renamed && old.name ? { name: old.name, renamed: true } : {}), source: { file } };
+  // The plug's Rolle stays: it says what the plug is for, whatever file it reads (NE14).
+  const next: Plug = { kind, ...(old?.renamed && old.name ? { name: old.name, renamed: true } : {}), source: { file }, ...(old?.role ? { role: old.role } : {}) };
   const all = [...plugs];
   all[index] = next;
   const fresh = withPlugs(block, all);

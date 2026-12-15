@@ -6,7 +6,7 @@
  *   and of everything before it, on every level; when one of them changes, the Prüfpunkt is open
  *   again by itself. An open Prüfpunkt does not stop the run: what runs behind it is
  *   „ungeprüft“ (`uncheckedBehind`).
- * - **Freezing** („aktualisieren aus“, `BlockInstance.frozen`): the block passes its kept output on
+ * - **Freezing** (on screen „Ergebnis festhalten“, `BlockInstance.frozen`): the block passes its kept output on
  *   (`runWorkflow` options `frozen`) instead of running.
  *
  * Pure: report ids (`wf-x/id`) name blocks on every level; files come as a function of the plain id

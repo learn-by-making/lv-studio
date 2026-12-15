@@ -1,4 +1,4 @@
-# Entscheidungen 0001–0069
+# Entscheidungen 0001–0072
 
 Kommentare im Code verweisen auf Entscheidungen mit ihrer Nummer, etwa „(0049)" oder „decision
 0029". Diese Datei sagt zu jeder Nummer, **was entschieden wurde und warum**. Die ausführlichen
@@ -166,10 +166,10 @@ reproduzierbar. *Warum:* jedes Werkzeug braucht eine Datei, an der es sich zeige
 ein unbenannter Fehler in Demodaten ist ein Fehler.
 
 ### 0021 — (frühere Oberfläche)
-Für 0.1.0 ohne Bedeutung.
+Abgelöst durch 0066: es gibt eine Oberfläche.
 
 ### 0022 — (frühere Oberfläche)
-Für 0.1.0 ohne Bedeutung.
+Abgelöst durch 0066: es gibt eine Oberfläche.
 
 ### ★ 0023 — Lücken der Engine aus den Demodaten: Fehlendes bleibt fehlend
 Eine in der GAEB-Datei fehlende Menge bleibt **fehlend**, wird gemeldet und nie als 0 gelesen; eine
@@ -226,8 +226,8 @@ Fassungen statt Überschreiben), STLB-Bau-Verweise ohne Inhalt, LV-Morph zum Umg
 tragen keine Mengen und Preise.
 
 ### 0034 — Übergeordnete Positionen und Kostengruppen
-Baustelleneinrichtung, Gerüst, Planungs- und Stundenlohnleistungen als Titel im LV jedes Gewerks,
-nur als Vorschläge; Kostengruppen je Position.
+Kostengruppen je Position. Die Bausteine für übergeordnete Positionen (Baustelleneinrichtung, Gerüst,
+Stundenlohn) sind abgelöst: sie werden nicht mehr angeboten; ein Projekt, das sie hat, rechnet sie weiter.
 
 ### 0035 — Qualitätsprüfung, Normverweise, weitere Formate
 Ein zusammengesetzter Prüfbericht (Struktur, Produkt, Text, Norm), nur berichtend; „nicht geprüft"
@@ -296,10 +296,10 @@ Export, Rückimport und Ablage allein sagen nicht, was an welche AVA ging, was z
 Position zwischen beiden steht.
 
 ### ★ 0047 — Positionsarten wie in der AVA
-Sieben Positionsarten in drei Familien: mit Menge und Preis (Grundposition, Bedarf mit/ohne GP, Wahl
+Positionsarten in drei Familien: mit Menge und Preis (Grundposition, Bedarf mit/ohne GP, Wahl
 als Grund oder Alternative, Zulage zu einer Position), ohne Menge und Preis mit OZ
-(Ausführungsbeschreibung — angezeigt als „—" mit Wort, nie als 0) und Textelemente (Hinweistext,
-Dokument/Vortext). Eine Stelle beantwortet, welche Familie eine Art hat. Bedarf ohne GP und
+(Ausführungsbeschreibung — angezeigt als „—" mit Wort, nie als 0) und der Text (eine Art; in einer
+GAEB-Datei ein Hinweistext). Eine Stelle beantwortet, welche Familie eine Art hat. Bedarf ohne GP und
 Alternativen zählen nie zur Summe. Bedarf mit GP bildet seinen GP, zählt aber in der
 Voreinstellung **nicht** zur Summe; Zulagen zählen — beides ist eine Projekteinstellung. Stundenlohn
 ist keine eigene Art: der Planer macht Stundenlohnarbeiten zur Grund- oder Bedarfsposition. Die
@@ -440,18 +440,18 @@ hält die Herkunft sichtbar. Apache-2.0, MIT, BSD und ISC der mitgelieferten Pak
 ## Oberfläche und Beta (0066–0069)
 
 ### 0066 — Eine Oberfläche
-Für 0.1.0 gibt es eine Oberfläche (`apps/frame`): oben eine Leiste mit den LVs des Projekts,
-„Unterlagen“, „Offene Punkte“ und einer Karteikarte je Workflow; Fenster für Stationen, Fahrplan,
-Baukasten und Eigenschaften, die an jeder Seite andocken oder frei schweben; in der Mitte das
-LV-Raster. Weitere Ansichten folgen; die gemeinsame Engine und die gemeinsamen Teile (0055) bleiben.
+Es gibt eine Oberfläche (`apps/frame`): oben eine Leiste mit einer Karteikarte je Workflow, links und
+rechts Leisten mit den Fenstern (Workflow, Dateien, Offene Punkte, Eigenschaften …); Fenster für den
+Workflow, Fahrplan, Baukasten und Eigenschaften, die an einer Seite andocken oder frei schweben; in der
+Mitte das LV-Raster. Weitere Ansichten folgen; die gemeinsame Engine und die gemeinsamen Teile (0055) bleiben.
 *Warum:* Ein Kern, eine Oberfläche; eine Gestaltung ist nur Aussehen.
 
 ### ★ 0067 — Ein Graph je Gewerk, Workflows als Knoten
 Die LV-Erstellung eines Gewerks ist **ein** Graph. Ihre Workflows (Planung auswerten, Positionen,
 Mengen, Texte, LV zusammenstellen, Preise, Ausgabe …) sind Workflow-Knoten darin, jeder mit einem
 eigenen Graph innen und neutralen Anschlüssen IN und OUT, deren Stecker die Datenart vom ersten
-Kabel übernehmen. Ein Gewerk kann mehrere LVs zusammenstellen (Teil-LVs und Haupt-LV); nur das
-Haupt-LV trägt die Eingaben von Hand. Fahrplan und Projektebene lesen dasselbe Modell. *Warum:*
+Kabel übernehmen. Ein Gewerk kann mehrere LVs zusammenstellen (Teil-LVs und Haupt-LV); seit 0072
+führt jeder LV-Baustein seine eigenen Eingaben von Hand. Fahrplan und Projektebene lesen dasselbe Modell. *Warum:*
 Getrennte Workflows für Mengen, Texte und Preise desselben Gewerks ohne gemeinsamen Graph verbergen,
 was zwischen ihnen fließt. In einem Graph steht der Datenfluss an einer Stelle, und jede Ansicht
 zeigt denselben.
@@ -472,18 +472,60 @@ In der Beta ist nichts erreichbar, ohne zu funktionieren. Eine Tabelle neben dem
 steht im Baukasten grau mit „in Vorbereitung“ und wird nicht angeboten: in der Beta 0.1.0 IFC-Modelle
 und die BIM-Prüfung, Vergabe und Abrechnung, der AVA-Datenaustausch, die KI-Bausteine, die Palette,
 das Erstellen eigener Bausteine in der App und die Bausteine, die noch keine eigene Seite haben. Ein
-Projekt, das einen solchen Baustein schon enthält, behält ihn, und er rechnet wie bisher. Für 0.1.0
-gibt es eine Oberfläche; weitere Ansichten folgen. Als Beispiel liegt nur das Bürohaus Lindenhof
+Projekt, das einen solchen Baustein schon enthält, behält ihn, und er rechnet wie bisher. Es gibt eine
+Oberfläche (0066). Als Beispiele liegen die Kita Lerchenbühl und die Realschule Am Kiebitzhang
 bei; die übrigen Beispiele bleiben im Repository für die Tests. *Warum:* Ein Knopf, der nichts tut
 oder ein halbes Ergebnis liefert, kostet mehr Vertrauen als einer, der ehrlich sagt, dass er noch
 kommt.
+
+## Gliederung (0070)
+
+### ★ 0070 — Gliederung in bis zu vier Ebenen; Dateien der Beta 0.2 werden nicht migriert
+Ein LV hat bis zu vier Gliederungsebenen, ohne Namen je Ebene. Ein Gliederungspunkt hält entweder
+Gliederungspunkte oder Positionen, dazu Texte; ein Text neben Gliederungspunkten hat keine OZ. Das Los
+ist keine Sache für sich, sondern die oberste Ebene; eine OZ ohne Los bekommt keins dazu. Die feste OZ
+entfällt (0025). Das Projektformat steigt auf `gbn/23` und `lvstudio/8`; Dateien der Beta 0.2
+(`lvstudio/7`, `gbn/22`) werden auf Entscheidung der Maintainerin (9. Dezember 2026) **nicht
+migriert**, sondern mit einem deutschen Satz abgelehnt, mit Test. Für diesen Schnitt tritt die
+Ablehnung an die Stelle der Migration, die die Invariante „Projektformat ist versioniert“ sonst
+verlangt. *Warum:* Es gibt keine
+Projekte der Beta 0.2, die weiterleben müssen, und eine Migration hätte raten müssen, wohin ein Los
+und eine feste Nummer gehören.
+
+## Stände (0071)
+
+### 0071 — Stände des LV; Dateien vor `gbn/24` werden nicht migriert
+Der Hauptbaustein führt Stände: das LV eines LV-Bausteins, wie es zu einem Zeitpunkt war, bei jedem
+„LV ausgeben“ und von Hand („Stand sichern“, mit Namen). Ein Stand wird nie geändert; man kann ihn
+ansehen und zwei vergleichen. Das LV zeigt, was sich seit dem letzten Stand geändert hat, gepaart über
+den Schlüssel der Position mit dem einen Vergleich zweier LVs (`compareLv`). Stände gehören zum
+LV-Baustein (Report-Id), nicht zur Art. Ein Stand hält nur, was das Haus verlässt (Gliederung, Texte,
+je Position Schlüssel, OZ, Texte, Menge, Einheit, EP), nicht die Herleitung. Das Format steigt auf
+`gbn/24` und `lvstudio/9`; `lvstudio/8` und `gbn/23` werden mit einem deutschen Satz abgelehnt, nicht
+migriert (Maintainerin, 9. Dezember 2026).
+*Warum:* Ohne Stände sieht niemand, was sich seit dem Versand geändert hat.
+
+## Teil-LVs (0072)
+
+### 0072 — Teil-LVs: jeder LV-Baustein ist ein Hauptbaustein
+Jeder LV-Baustein führt seine eigene Handarbeit, auch ein Teil-LV (im Projekt nach Report-Id,
+`Project.lvLayers`); welches das Haupt-LV ist, sagt `mainLvBlock`. Bekommt ein LV-Baustein die LVs von
+zwei oder mehr anderen, steht jedes Teil-LV unter einem eigenen Gliederungspunkt der obersten Ebene, nach
+ihm benannt; eines mit vier Ebenen wird gemeldet und nicht übernommen, nie abgeschnitten. Was im Teil-LV
+von Hand geändert wurde, kommt als Quellwert an; dieselbe Stelle im Gesamt-LV von Hand anders ist ein
+Konflikt, den die Planerin je Position entscheidet (Maintainerin, 9. Dezember 2026).
+*Warum:* Handarbeit geht in keiner Richtung
+stillschweigend verloren.
 
 ---
 
 ## Begriffe
 
-- **Workflow** — ein Arbeitsstrang einer Phase für ein Gewerk (z. B. Maler / Mengen).
+- **Workflow** — ein Arbeitsstrang einer Vergabeeinheit (z. B. Mengen); er hält Bausteine, nie einen
+  anderen Workflow.
 - **Baustein** — ein Arbeitsschritt mit Ein- und Ausgängen im Baukasten.
+- **Art** — was ein Baustein mit seinen Daten tut: Übersetzer, Hauptbaustein, Ausgabe oder Ansicht;
+  Eingang, Ausgang und der Workflow als Knoten sind Strukturbausteine.
 - **Vorschlag** (`PositionProposal`) — was ein Modul liefert; ins LV kommt er erst über `packages/core`.
 - **vorbelegt** — ein mitgelieferter Platzhalterwert, kein Normwert, vom Planer zu bestätigen.
 - **default · eigene · projekt** — die drei Ebenen der Einstellungen, im Satz

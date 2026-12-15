@@ -8,7 +8,7 @@
  * Type: IBM Plex Sans Condensed and IBM Plex Mono (both OFL), bundled from @fontsource (latin and
  * latin-ext, imported by the app's entry), never loaded from the network.
  *
- * Its evening (june, 08.12.2026) has the colours june accepted in the prototype; the variables the
+ * Its evening (08.12.2026) has the colours accepted in the prototype; the variables the
  * prototype did not name are derived in their character.
  *
  * Contrast (WCAG AA for text), by day: ink on the window 16.8 : 1, quiet on the window 5.8, on the
@@ -87,6 +87,8 @@
   --fr-pop-schatten: 0 0 0 1px #111111, 4px 4px 0 rgba(0, 0, 0, 0.12);
   --fr-schwebe-kante: transparent;
   --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the ground of the demo's text and of a hint: the frame's ground, as `--fr-grund` (ink 15.8 : 1, quiet 5.5; evening 17.3 and 9.2) */
+  --fr-hinweis-grund: #f4f4f2;
   /* the Baukasten: dark grey wires that run square, white Bausteine */
   --fr-kabel: #555555;
   --fr-knoten-grund: #ffffff;
@@ -101,6 +103,13 @@
   --fr-dokument-leise: #666666;
   --fr-dokument-linie: #cfcfcf;
   --fr-dokument-kopf: #ececea;
+  /* the comment view on the page: the highlighter, a note's ground, a comment open and done */
+  --fr-dokument-markierung: #f2e6a0;
+  --fr-dokument-notiz: #f7f3e3;
+  --fr-dokument-offen: #9b2c1f;
+  --fr-dokument-erledigt: #1a1a1a;
+  --fr-dokument-vergleich-alt: #b3261e;
+  --fr-dokument-vergleich-neu: #1f5fa8;
   --fr-plakette: #ffffff;
   --pop-shadow: var(--fr-pop-schatten);
   --kn-fg: var(--fr-tinte);
@@ -178,6 +187,7 @@
   --fr-schwebe-schatten: 0 0 0 1px #d4d4d2, 6px 6px 0 rgba(0, 0, 0, 0.6), 0 10px 30px rgba(0, 0, 0, 0.6);
   --fr-pop-schatten: 0 0 0 1px #d4d4d2, 4px 4px 0 rgba(0, 0, 0, 0.6);
   --fr-schleier: rgba(0, 0, 0, 0.6);
+  --fr-hinweis-grund: #101010;
   --fr-kabel: #8a8a88;
   --fr-knoten-grund: #1c1c1c;
   --fr-knoten-kante: #5a5a58;

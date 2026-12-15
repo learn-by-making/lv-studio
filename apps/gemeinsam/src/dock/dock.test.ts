@@ -24,7 +24,6 @@ import {
   startArrangement,
   toggleFold,
   toggleLarge,
-  toggleLock,
   toggleWindow,
   writeArrangement,
   zoneMin,
@@ -191,6 +190,42 @@ describe('large', () => {
     const back = readArrangement(writeArrangement(a), CONFIG, VIEW);
     expect(back.arrangement.large).toBeNull();
     expect(back.repairs).toEqual([]);
+  });
+
+  it('a window closed large opens large again; closed at its place it opens there (NF2: the Baukasten)', () => {
+    let a = toggleWindow(start(), 'baukasten', VIEW, CONFIG);
+    a = toggleLarge(a, 'baukasten', CONFIG);
+    a = closeWindow(a, 'baukasten', CONFIG);
+    expect(a.large).toBeNull();
+    expect(a.windows.baukasten?.backLarge).toBe(true);
+    // Remembered with the arrangement, as the place is.
+    a = readArrangement(writeArrangement(a), CONFIG, VIEW).arrangement;
+    a = openWindow(a, 'baukasten', VIEW, CONFIG);
+    expect(a.large).toBe('baukasten');
+    expect(a.windows.baukasten?.place).toBe('bottom');
+    expect(a.windows.baukasten?.backLarge).toBeUndefined();
+    consistent(a);
+    // Back from large by its own button, then closed: it opens at its place, not large.
+    a = closeWindow(toggleLarge(a, 'baukasten', CONFIG), 'baukasten', CONFIG);
+    expect(a.windows.baukasten?.backLarge).toBeUndefined();
+    expect(openWindow(a, 'baukasten', VIEW, CONFIG).large).toBeNull();
+  });
+
+  it('`startLarge`: a window that starts closed opens large the first time; only one that may be large', () => {
+    const config: DockConfig = {
+      windows: [
+        { id: 'baukasten', start: 'closed', back: 'top', canBeLarge: true, startLarge: true, places: ['top', 'bottom', 'float'] },
+        { id: 'eigenschaften', start: 'closed', back: 'right', startLarge: true },
+      ],
+    };
+    let a = startArrangement(config, VIEW);
+    expect(a.windows.baukasten?.backLarge).toBe(true);
+    expect(a.windows.eigenschaften?.backLarge).toBeUndefined();
+    a = toggleWindow(a, 'baukasten', VIEW, config);
+    expect(a.large).toBe('baukasten');
+    expect(a.zones.top.windows).toEqual(['baukasten']);
+    expect(dockLayout(a, false, null, config).zones.top).toEqual([]);
+    expect(toggleWindow(a, 'eigenschaften', VIEW, config).large).toBe('baukasten');
   });
 });
 
@@ -489,7 +524,7 @@ describe('a top or bottom zone that holds only a window following its content (f
     // the Fahrplan comes back by its switch: not squeezed to two rows
     expect(toggleWindow(alone, 'fahrplan', VIEW, FIT).zones.bottom.size).toBe(DOCK_SIZE.bottom);
     expect(moveWindow(alone, 'eigenschaften', 'bottom', VIEW, undefined, FIT).zones.bottom.size).toBe(DOCK_SIZE.bottom);
-    // „Stationen“ leaves: whoever comes next finds the start size
+    // „Workflow“ leaves: whoever comes next finds the start size
     expect(moveWindow(alone, 'stationen', 'left', VIEW, undefined, FIT).zones.bottom.size).toBe(DOCK_SIZE.bottom);
     expect(closeWindow(alone, 'stationen', FIT).zones.bottom.size).toBe(DOCK_SIZE.bottom);
     // a zone the planner made higher keeps its height
@@ -498,66 +533,69 @@ describe('a top or bottom zone that holds only a window following its content (f
   });
 });
 
-describe('the lock, a side that replaces, retired windows, the middle in full', () => {
+describe('no window replaces another (14 Dec 2026), retired windows, the middle in full', () => {
   const V: DockView = { vw: 1600, vh: 1000, top: 60 };
   const RULES: DockConfig = {
-    replaceIn: ['left', 'right'],
     retired: ['baukasten'],
     windows: [
-      { id: 'workflow', start: 'left', places: ['left', 'float'], lockable: true },
-      { id: 'dateien', start: 'closed', back: 'left', places: ['left', 'float'], lockable: true },
-      { id: 'eigenschaften', start: 'right', places: ['right', 'bottom', 'float'], lockable: true, stacksWith: ['gliederung'] },
-      { id: 'gliederung', start: 'closed', back: 'right', places: ['right', 'bottom', 'float'], lockable: true, stacksWith: ['eigenschaften'] },
-      { id: 'verlauf', start: 'closed', back: 'right', places: ['right', 'bottom', 'float'], lockable: true },
-      { id: 'fahrplan', start: 'bottom', places: ['bottom', 'float'] },
+      { id: 'workflow', start: 'left', places: ['left', 'float'] },
+      { id: 'projekte', start: 'closed', back: 'left', places: ['left', 'float'] },
+      { id: 'dateien', start: 'closed', back: 'left', places: ['left', 'float'] },
+      { id: 'eigenschaften', start: 'right', places: ['right', 'bottom', 'float'], stacksWith: ['gliederung'] },
+      { id: 'gliederung', start: 'closed', back: 'right', places: ['right', 'bottom', 'float'], stacksWith: ['eigenschaften'] },
+      { id: 'verlauf', start: 'closed', back: 'right', places: ['right', 'bottom', 'float'] },
+      { id: 'fahrplan', start: 'bottom', places: ['top', 'bottom', 'float'] },
     ],
   };
 
-  it('opening replaces the unlocked windows of its side; a locked one stays, the new one stacks below', () => {
+  it('opening a window stacks it below the open windows of its side; none is closed, the side is shared evenly', () => {
     let a = startArrangement(RULES, V);
     a = openWindow(a, 'dateien', V, RULES);
-    expect(a.zones.left.windows).toEqual(['dateien']);
-    expect(a.windows.workflow?.place).toBe('closed');
-    expect(a.windows.workflow?.back).toBe('left');
-    a = toggleLock(a, 'dateien', RULES);
-    a = openWindow(a, 'workflow', V, RULES);
-    expect(a.zones.left.windows).toEqual(['dateien', 'workflow']);
-    // toggleWindow opens the same way.
+    expect(a.zones.left.windows).toEqual(['workflow', 'dateien']);
+    expect(a.windows.workflow?.place).toBe('left');
+    a = toggleWindow(a, 'projekte', V, RULES);
+    expect(a.zones.left.windows).toEqual(['workflow', 'dateien', 'projekte']);
+    const shares = a.zones.left.windows.map((x) => a.windows[x]?.share);
+    expect(new Set(shares).size).toBe(1);
+    // closed and opened again it comes back at the end of the stack
     a = toggleWindow(closeWindow(a, 'workflow', RULES), 'workflow', V, RULES);
-    expect(a.zones.left.windows).toEqual(['dateien', 'workflow']);
+    expect(a.zones.left.windows).toEqual(['dateien', 'projekte', 'workflow']);
   });
 
-  it('windows that stack with each other share the side; another replaces both unless locked', () => {
+  it('at the right as well: Verlauf stacks below Eigenschaften and Gliederung', () => {
     let a = startArrangement(RULES, V);
     a = openWindow(a, 'gliederung', V, RULES);
-    expect(a.zones.right.windows).toEqual(['eigenschaften', 'gliederung']);
     a = openWindow(a, 'verlauf', V, RULES);
-    expect(a.zones.right.windows).toEqual(['verlauf']);
-    a = toggleLock(openWindow(closeWindow(a, 'verlauf', RULES), 'eigenschaften', V, RULES), 'eigenschaften', RULES);
-    a = openWindow(a, 'verlauf', V, RULES);
-    expect(a.zones.right.windows).toEqual(['eigenschaften', 'verlauf']);
-  });
-
-  it('a zone that does not replace stacks; an open window stays as it is; only a lockable window locks', () => {
-    let a = startArrangement(RULES, V);
-    const moved = moveWindow(a, 'eigenschaften', 'bottom', V, undefined, RULES);
-    expect(moved.zones.bottom.windows).toEqual(['fahrplan', 'eigenschaften']);
+    expect(a.zones.right.windows).toEqual(['eigenschaften', 'gliederung', 'verlauf']);
     expect(openWindow(a, 'workflow', V, RULES)).toBe(a);
-    a = toggleLock(a, 'fahrplan', RULES);
-    expect(a.windows.fahrplan?.locked).toBeUndefined();
   });
 
-  it('the lock is remembered; a retired window in a stored arrangement goes without a word', () => {
-    let a = startArrangement(RULES, V);
-    a = toggleLock(a, 'workflow', RULES);
-    const stored = JSON.parse(writeArrangement(a));
+  it('a stored arrangement with the old lock reads without a word; the lock is dropped; a retired window goes silently', () => {
+    const stored = JSON.parse(writeArrangement(startArrangement(RULES, V)));
+    stored.windows.workflow.locked = true;
     stored.windows.baukasten = { place: 'bottom', share: 1, rect: { x: 0, y: 80, w: 400, h: 300 }, back: 'bottom' };
     stored.zones.bottom.windows = ['fahrplan', 'baukasten'];
     const { arrangement, repairs } = readArrangement(JSON.stringify(stored), RULES, V);
-    expect(arrangement.windows.workflow?.locked).toBe(true);
+    expect(arrangement.windows.workflow?.place).toBe('left');
+    expect(arrangement.windows.workflow).not.toHaveProperty('locked');
     expect(arrangement.windows.baukasten).toBeUndefined();
     expect(arrangement.zones.bottom.windows).toEqual(['fahrplan']);
     expect(repairs).toEqual([]);
+    expect(writeArrangement(arrangement)).not.toContain('locked');
+  });
+
+  it('the side goes before the middle: docking at the top or the bottom never changes a side, nor a side the rows', () => {
+    let a = openWindow(startArrangement(RULES, V), 'dateien', V, RULES);
+    const left = a.zones.left;
+    const right = a.zones.right;
+    a = moveWindow(a, 'fahrplan', 'top', V, undefined, RULES);
+    expect(a.zones.left).toEqual(left);
+    expect(a.zones.right).toEqual(right);
+    // a side's room asks only the other side and the middle's width; a row's only the other row and the middle's height
+    const wide = resizeZone(a, 'left', 5000, V);
+    expect(wide.zones.left.size).toBe(V.vw - right.size - DOCK_MIN.middleW);
+    const high = resizeZone(a, 'top', 5000, V);
+    expect(high.zones.top.size).toBe(V.vh - V.top - DOCK_MIN.middleH);
   });
 
   it('the middle in full: no zone is drawn, floating windows stay, nothing is changed in the arrangement', () => {

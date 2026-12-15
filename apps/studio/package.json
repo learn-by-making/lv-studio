@@ -1,6 +1,6 @@
 {
   "name": "@lv-studio/studio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -11,7 +11,7 @@
     "build:single": "npm run beispiele:beta && node scripts/build-single.mjs",
     "build:demo": "npm run beispiele:beta && node scripts/build-single.mjs --demo",
     "beispiele": "node ../../packages/app-state/scripts/beispiele-bundle.mjs src/beispiele-daten.gen.ts",
-    "beispiele:beta": "node ../../packages/app-state/scripts/beispiele-bundle.mjs src/beispiele-daten.gen.ts --nur kita-lerchenbuehl"
+    "beispiele:beta": "node ../../packages/app-state/scripts/beispiele-bundle.mjs src/beispiele-daten.gen.ts --nur kita-lerchenbuehl,realschule-kiebitzhang,preisdatenbank"
   },
   "dependencies": {
     "@lv-studio/app-state": "*",

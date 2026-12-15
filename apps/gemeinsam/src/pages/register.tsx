@@ -36,7 +36,8 @@ export function FoundationsRegisterPage() {
   };
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-register': String(register?.eintraege.length ?? 0) }}>
+    // No title of its own (NF8b): „Grundlagenregister“ stands in the window's head already.
+    <div data-register={String(register?.eintraege.length ?? 0)}>
       <ui.Row kind="aktionen">
         <ui.Button
           kind="haupt"
@@ -135,6 +136,6 @@ export function FoundationsRegisterPage() {
           </ul>
         </ui.Expand>
       ) : null}
-    </ui.Section>
+    </div>
   );
 }

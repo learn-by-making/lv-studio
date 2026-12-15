@@ -16,8 +16,6 @@ export * from './module.js';
 export * from './phases.js';
 export * from './phases-edit.js';
 export * from './project-graph.js';
-export * from './transit-map.js';
-export * from './net-layout.js';
 export * from './items.js';
 export * from './steps.js';
 export * from './stack.js';

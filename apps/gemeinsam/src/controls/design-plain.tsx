@@ -1,12 +1,26 @@
 /**
- * Plain controls for a small tool without a project — the standalone PDF tool and the
- * standalone Wandler. Each tool passes its own class prefix (`pw`, `ww`) and draws them in its own
- * stylesheet; the words are the shared parts' (`TEXTS`). Loads no engine.
+ * Plain controls without the engine: the frame's Design (`apps/frame/src/design.tsx`) and the standalone
+ * tools' (`ToolFrame`) are built on them with the class prefix `fr`, drawn by the frame's stylesheet; the
+ * words are the shared parts' (`TEXTS`). Loads no engine.
  */
-import type { Controls, Design } from './design.js';
+import type { Controls, Design, Option } from './design.js';
+import { optionGroups } from './option-groups.js';
 import { TEXTS } from '../texts.js';
 
-/** The browser's file dialog. */
+/** The browser's file dialog for several files at once; nothing happens when none is chosen. */
+export function filesDialog(accept: string, onFiles: (files: File[]) => void): void {
+  const el = document.createElement('input');
+  el.type = 'file';
+  el.multiple = true;
+  el.accept = accept;
+  el.onchange = () => {
+    const list = [...(el.files ?? [])];
+    if (list.length > 0) onFiles(list);
+  };
+  el.click();
+}
+
+/** The browser's file dialog for one file. */
 export function fileDialog(accept: string, onFile: (f: File) => void): void {
   const el = document.createElement('input');
   el.type = 'file';
@@ -18,13 +32,24 @@ export function fileDialog(accept: string, onFile: (f: File) => void): void {
   el.click();
 }
 
+/** One option of a select; a strong one in the layout's bold (`<p>-stark`). */
+function plainOption<T extends string>(o: Option<T>, p: string) {
+  return (
+    <option key={o.value} value={o.value} disabled={o.disabled} className={o.strong ? `${p}-stark` : undefined}>
+      {o.label}
+    </option>
+  );
+}
+
 export function plainDesign(layout: string, p: string): Design {
   const ui: Controls = {
-    Button: ({ onClick, children, label, disabled: from, pressed, data, kind }) => (
+    // A tip is the tooltip and, beside the name (the word or `label`), the accessible description (NF8). On a
+    // field the tooltip stands on the whole label, word and field, and the field carries it as aria-description.
+    Button: ({ onClick, children, label, tip, disabled: from, pressed, data, kind }) => (
       <button
         type="button"
         className={kind === 'haupt' || kind === 'ziel' ? `${p}-k ${p}-k-haupt` : kind === 'link' ? `${p}-k ${p}-k-link` : `${p}-k`}
-        title={label}
+        title={tip ?? label}
         aria-label={label}
         disabled={from}
         aria-pressed={pressed}
@@ -34,38 +59,43 @@ export function plainDesign(layout: string, p: string): Design {
         {children}
       </button>
     ),
-    Switch: ({ label, on, onSwitch }) => (
-      <button type="button" className={`${p}-k`} role="switch" aria-checked={on} onClick={onSwitch}>
+    Switch: ({ label, on, onSwitch, tip, disabled }) => (
+      <button type="button" className={`${p}-k`} role="switch" aria-checked={on} title={tip} disabled={disabled} onClick={onSwitch}>
         {on ? '✓ ' : ''}
         {label}
       </button>
     ),
-    Choice: ({ label, value, options, onChoice }) => (
-      <label className={`${p}-feld`}>
+    Choice: ({ label, value, options, onChoice, tip }) => (
+      <label className={`${p}-feld`} title={tip}>
         <span>{label}</span>
-        <select value={value} onChange={(e) => onChoice(e.target.value as typeof value)}>
-          {options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ))}
+        <select value={value} aria-description={tip} onChange={(e) => onChoice(e.target.value as typeof value)}>
+          {optionGroups(options).map((run, i) =>
+            run.group === null ? (
+              run.options.map((o) => plainOption(o, p))
+            ) : (
+              <optgroup key={`${i}:${run.group}`} label={run.group}>
+                {run.options.map((o) => plainOption(o, p))}
+              </optgroup>
+            ),
+          )}
         </select>
       </label>
     ),
-    Tick: ({ label, on, onSwitch, onlyBox }) =>
+    Tick: ({ label, on, onSwitch, onlyBox, tip }) =>
       onlyBox ? (
-        <input type="checkbox" aria-label={label} checked={on} onChange={onSwitch} />
+        <input type="checkbox" aria-label={label} title={tip} checked={on} onChange={onSwitch} />
       ) : (
-        <label className={`${p}-feld`}>
-          <input type="checkbox" checked={on} onChange={onSwitch} />
+        <label className={`${p}-feld`} title={tip}>
+          <input type="checkbox" aria-description={tip} checked={on} onChange={onSwitch} />
           {label}
         </label>
       ),
-    Input: ({ label, value, onChange, onDone, onEnter, placeholder, wide }) => (
-      <label className={`${p}-feld`}>
+    Input: ({ label, value, onChange, onDone, onEnter, placeholder, wide, tip }) => (
+      <label className={`${p}-feld`} title={tip}>
         <span>{label}</span>
         <input
           className={wide ? `${p}-breit` : undefined}
+          aria-description={tip}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
@@ -76,10 +106,10 @@ export function plainDesign(layout: string, p: string): Design {
         />
       </label>
     ),
-    TextField: ({ label, value, onChange, onDone, rows }) => (
-      <label className={`${p}-feld`}>
+    TextField: ({ label, value, onChange, onDone, rows, tip }) => (
+      <label className={`${p}-feld`} title={tip}>
         <span>{label}</span>
-        <textarea rows={rows ?? 3} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onDone} />
+        <textarea rows={rows ?? 3} value={value} aria-description={tip} onChange={(e) => onChange(e.target.value)} onBlur={onDone} />
       </label>
     ),
     Expand: ({ title, children }) => (

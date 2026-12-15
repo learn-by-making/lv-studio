@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * „Oberfläche öffnen“ on an LVZ whose LV is already in the middle would change nothing
- * to see, so the status line names it and the middle flashes once.
+ * to see, so the status line names it and the middle flashes once. Only while the middle is in sight: from the
+ * Baukasten filling it the page comes into sight, and nothing is said (NF2).
  */
 import { useStack } from '@lv-studio/app-state';
 import { closeProject } from '@lv-studio/gemeinsam/app';
@@ -33,6 +34,8 @@ it('„Oberfläche öffnen“ on the LVZ whose LV is shown says it is open and f
   render(<FrameLayout search="?beispiel=lindenhof" />);
   await waitFor(() => expect(useStack.getState().activeTrack).toContain('lv-erstellung'), T_OUT);
   act(() => void fireEvent.click(document.querySelector(`[data-dock-toggle="${KIT_WINDOW_ID}"]`) as HTMLElement));
+  // Docked at the top (Escape leaves Vollbild): the LV stays in sight under it.
+  act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
   const open = () => document.querySelector('[data-work-open="lv"]') as HTMLElement | null;
   await waitFor(() => expect(open()).toBeTruthy(), T_OUT);
   await act(async () => void fireEvent.click(open() as HTMLElement));

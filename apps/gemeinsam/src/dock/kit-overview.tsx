@@ -8,8 +8,9 @@
  *   Baustein bauen" stands first;
  * - below only the names, in a dense grid, reading in and writing out first, then by name;
  * - what cannot run here (planned) is greyed **and** marked with a sign,
- *   italic and `aria-disabled` with its reason — visible, never hidden;
- * - one line at the bottom: the first sentence about the block under the mouse or the focus.
+ *   italic and `aria-disabled` with its reason — visible, never hidden; a click on it says the reason in a
+ *   hint at the tile (`showHint`, `baukasten-uebersicht.gesperrt`);
+ * - the first sentence about a block (and its reason) is the tile's tooltip; no line at the bottom (NF8b).
  *
  * Click or Enter places the block through the one path every catalogue uses (`addBlockNow`); the
  * arrow keys walk the grid. The long description is not lost: it stays where the block is opened.
@@ -30,14 +31,15 @@ import {
   workflowAtPath,
   extraBlocks,
 } from '@lv-studio/workflow';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 import { type Data, useDesign } from '../controls/design.js';
+import { showHint } from '../controls/hint.js';
 import { SearchField } from '../controls/kit.js';
 import { addBlockNow } from '../motor.js';
 
 /** How a layout reaches its own-block editor. */
 export interface OwnWays {
-  /** Opens the layout's editor with a new draft. Without it, the line says where the editor is. */
+  /** Opens the layout's editor with a new draft. Without it, a message says that there is none yet. */
   build?: () => void;
   /** The layout's way to read a block file (with its review). Without it, the file is taken in here. */
   load?: () => void;
@@ -82,11 +84,8 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
   useStore((s) => s.ownBlocksProject);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<Tab>('LIS');
-  const [show, setShow] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const rowId = useId();
   const q = search.trim();
   const families: OverviewFamily[] = kitOverview({
     inWorkflow: level.blocks.map((b) => b.definition),
@@ -99,27 +98,25 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
   const visible: OverviewBlock[] =
     q !== '' ? families.flatMap((f) => sortOverview(f.blocks)) : sortOverview(tab === 'eigene' ? ownBs : theFamily(tab));
   const fokusId = visible.some((b) => b.id === active) ? active : (visible[0]?.id ?? null);
-  const shown = show ? (all.find((b) => b.id === show) ?? null) : null;
 
-  // „In Vorbereitung“ has no reason of its own: the line above the tiles says it once.
+  // „In Vorbereitung“ has no reason of its own: its word says it.
   const reasonOf = (b: OverviewBlock): string | null =>
     b.preparing ? null : locked(b) || b.status === 'imWorkflow' ? (t.reason[b.status] ?? null) : null;
-  const insert = async (b: OverviewBlock) => {
-    setShow(b.id);
-    if (locked(b) || b.status === 'imWorkflow') return; // the line says why
+  const insert = async (b: OverviewBlock, at?: Element | null) => {
+    if (locked(b) || b.status === 'imWorkflow') {
+      // An action that could not do what was asked: why, in a hint at the tile (NF8b).
+      showHint('baukasten-uebersicht.gesperrt', at ?? grid.current?.querySelector(`[data-bk-kachel="${b.id}"]`), t.row(b.name, (b.preparing ? t.preparingWord : reasonOf(b)) ?? ''));
+      return;
+    }
     const problem = await addBlockNow(b.id, { level: true });
     services.reportMessage(problem ?? t.inserted(b.name));
   };
   const tabChoice = (k: Tab) => {
     setTab(k);
     setSearch('');
-    setShow(null);
-    setMessage(null);
   };
   const build = () => {
-    setShow(null);
     if (own?.build) return own.build();
-    setMessage(t.buildHere);
     services.reportMessage(t.buildHere);
   };
   const load =
@@ -144,7 +141,7 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
     else if (e.key === 'Enter') {
       e.preventDefault(); // no second click from the button itself
       const b = visible[i];
-      if (b) void insert(b);
+      if (b) void insert(b, list[i]);
       return;
     }
     if (j === null) return;
@@ -161,9 +158,9 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
     (e.currentTarget.querySelector(`[data-bk-tab="${k}"]`) as HTMLElement | null)?.focus();
   };
 
-  const row = shown
-    ? t.row(shown.name, [firstSentence(shown.description), reasonOf(shown)].filter(Boolean).join(' · '))
-    : (message ?? (tab === 'eigene' && q === '' ? t.buildSentence : t.legend));
+  /** A tile's tooltip: the first sentence about the block, then why it cannot be placed. */
+  const tipOf = (b: OverviewBlock) =>
+    t.row(b.name, [firstSentence(b.description), b.preparing ? t.preparingWord : reasonOf(b)].filter(Boolean).join(' · '));
 
   return (
     <div data-bk-uebersicht="">
@@ -226,11 +223,6 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
             {visible.length > 0 ? t.hit(visible.length) : t.noHit}
           </p>
         ) : null}
-        {visible.some((b) => b.preparing) ? (
-          <p data-vorbereitung-zeile="" className={`${classes.small} ${classes.quiet}`}>
-            {t.preparingLine}
-          </p>
-        ) : null}
         <div data-bk-raster="" role="group" aria-label={t.grid} ref={grid} onKeyDown={keys}>
           {q === '' && visible.length === 0 ? <span className={classes.quiet}>{tab === 'eigene' ? t.noOwn : t.empty}</span> : null}
           {visible.map((b) => {
@@ -242,7 +234,7 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
                 type="button"
                 aria-label={t.tile(b.name, addition)}
                 aria-disabled={locked(b) || undefined}
-                aria-describedby={rowId}
+                title={tipOf(b)}
                 tabIndex={b.id === fokusId ? 0 : -1}
                 data-bk-kachel={b.id}
                 data-bk-farbe={b.colour ?? undefined}
@@ -251,12 +243,8 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
                 data-status={b.preparing && b.status === 'verfuegbar' ? 'vorbereitung' : b.status}
                 data-vorbereitung={b.preparing ? '' : undefined}
                 data-art={b.role}
-                onClick={() => void insert(b)}
-                onMouseEnter={() => setShow(b.id)}
-                onFocus={() => {
-                  setShow(b.id);
-                  setActive(b.id);
-                }}
+                onClick={(e) => void insert(b, e.currentTarget)}
+                onFocus={() => setActive(b.id)}
               >
                 {b.readsIn ? (
                   <span data-bk-pfeil="" aria-hidden="true">
@@ -278,9 +266,6 @@ export function KitOverview({ own }: { own?: OwnWays } = {}) {
             );
           })}
         </div>
-        <p id={rowId} data-bk-zeile="" className={classes.small}>
-          {row}
-        </p>
       </ui.Section>
     </div>
   );

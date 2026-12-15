@@ -130,6 +130,67 @@ describe('a manifest with the paths before Gewerk first', () => {
   });
 });
 
+/**
+ * The sub-folder `Vorlagen/Buero-LV` before it was named `Eigene-LV` (14.12.2026): a project folder
+ * made before keeps it. Its files are read, checked and listed by their own paths; nothing is moved.
+ */
+describe('a manifest with the old sub-folder Buero-LV', () => {
+  const OLD_PATH = '12_Bodenbelaege/1_Ausschreibung/Vorlagen/Buero-LV/2026-10-14_Muster.x83';
+  const withOldFolder: Manifest = {
+    ...oldManifest,
+    dateien: [
+      {
+        ...oldManifest.dateien[0]!,
+        pfad: OLD_PATH,
+        sha256: SHA('e'),
+        art: 'vorlage',
+        unterart: 'Buero-LV',
+        name: 'Muster',
+        gewerk: 'Bodenbeläge',
+      },
+    ],
+  };
+
+  it('is read unchanged, the old path and sub-kind kept', () => {
+    const r = readManifest(writeManifest(withOldFolder));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.manifest).toEqual(withOldFolder);
+    expect(r.manifest.dateien[0]).toMatchObject({ pfad: OLD_PATH, unterart: 'Buero-LV' });
+  });
+
+  it('is checked by its own path: the file in Buero-LV is found', () => {
+    const r = checkFiling(withOldFolder, [{ pfad: OLD_PATH, sha256: SHA('e') }]);
+    expect(r.unveraendert).toBe(1);
+    expect(r.fehlend).toEqual([]);
+    expect(r.unbekannt).toEqual([]);
+  });
+
+  it('keeps the old file where it is; a new own LV goes to Eigene-LV beside it', async () => {
+    const p = await planFiling(
+      withOldFolder,
+      [
+        {
+          art: 'vorlage',
+          unterart: 'Eigene-LV',
+          gewerk: 'Bodenbeläge',
+          name: 'Muster',
+          endung: 'x83',
+          eingang: '2026-12-14T09:00:00',
+          quelle: 'Import',
+          text: '<GAEB/>',
+        },
+      ],
+      { projekt: 'Bürohaus Lindenhof', jetzt: '2026-12-14T10:00:00', vorhandenePfade: [OLD_PATH] },
+    );
+    expect(p.manifest.dateien[0]).toEqual(withOldFolder.dateien[0]);
+    expect(p.manifest.dateien[1]?.pfad).toBe('12_Bodenbelaege/1_Ausschreibung/Vorlagen/Eigene-LV/2026-12-14_Muster.x83');
+    expect(p.vorgaenge.some((v) => v.art === 'verschieben' || v.art === 'ordner-entfernen')).toBe(false);
+    expect(p.vorgaenge.some((v) => 'pfad' in v && v.pfad === OLD_PATH)).toBe(false);
+    expect(indexHtml(p.manifest)).toContain(`href="../${OLD_PATH.split('/').map(encodeURIComponent).join('/')}"`);
+  });
+});
+
 describe('LIESMICH for Gewerk first', () => {
   it('explains the top folders in their order and the four phases of a Gewerk folder', () => {
     const text = readmeText('Bürohaus Lindenhof', '2026-11-19');

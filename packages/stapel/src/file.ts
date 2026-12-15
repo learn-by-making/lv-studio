@@ -8,8 +8,7 @@ import { withLog, slug } from './stack.js';
 import { NODE_STATES, type ProjectStack, type Track, STACK_FORMAT } from './types.js';
 
 /**
- * The project file `.lvstudio`: one JSON document, format `lvstudio/5`
- * (`STACK_FORMAT`). Until `lvprojekt/4` it was called `.lvprojekt`; such files still open and are
+ * The project file `.lvstudio`: one JSON document, format `STACK_FORMAT`. Until `lvprojekt/4` it was called `.lvprojekt`; such files still open and are
  * saved as `.lvstudio`.
  *
  * Reading follows the rule of the `.gbn` format: parse, migrate, validate, and
@@ -139,9 +138,23 @@ function versionNumber(format: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Why a project file of a format before `lvstudio/7` is not opened: one German sentence. */
+/** Why a project file of a format before `lvstudio/7` is not opened: one German sentence (KA2). */
 export const OLDER_FORMAT_REFUSAL =
   'Diese Projektdatei stammt aus einer LV-Studio-Version vor Beta 0.2.0 und lässt sich nicht mehr öffnen, weil die Listen seit Beta 0.2.0 ein eigener Baustein „Liste“ sind.';
+
+/**
+ * Why a project file of `lvstudio/7` (Beta 0.2.0; 0.2.1 writes `lvstudio/9`) is not opened (GL.1, decision 0070):
+ * one German sentence that says what the file is, never which version will open the new format.
+ */
+export const BETA_02_FORMAT_REFUSAL =
+  'Diese Projektdatei stammt aus LV-Studio Beta 0.2 und lässt sich mit dieser Version nicht öffnen, weil die Gliederung des LV seitdem neu aufgebaut ist (bis zu vier Ebenen, kein eigenes Los).';
+
+/**
+ * Why a project file of `lvstudio/8` (a version under development, never released) is not opened
+ * (NE9, decision 0071): one German sentence, no version named.
+ */
+export const STANDS_FORMAT_REFUSAL =
+  'Diese Projektdatei stammt aus einer Vorabfassung von LV-Studio und lässt sich mit dieser Version nicht öffnen, weil ein LV seitdem seine Stände in der Projektdatei führt.';
 
 export function migrate(raw: Raw): Raw {
   let data = raw;
@@ -157,9 +170,9 @@ export function migrate(raw: Raw): Raw {
     if (!step) {
       const n = versionNumber(format);
       const current = versionNumber(STACK_FORMAT) ?? 1;
-      // Older than this version's format: refused, not migrated (KA2, june 08.12.2026).
+      // Older than this version's format: refused, not migrated (KA2, 08.12.2026).
       if (n !== null && n < current) {
-        throw new StackFormatError(OLDER_FORMAT_REFUSAL);
+        throw new StackFormatError(n >= 8 ? STANDS_FORMAT_REFUSAL : n === 7 ? BETA_02_FORMAT_REFUSAL : OLDER_FORMAT_REFUSAL);
       }
       if (n !== null && n > current) {
         throw new StackFormatError(

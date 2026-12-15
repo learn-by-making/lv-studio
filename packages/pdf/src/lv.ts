@@ -6,6 +6,8 @@ import {
   isLumpSumOverRooms,
   isContingencyWithoutTotalPrice,
   longTextOf,
+  type OutlineText,
+  outlineEntries,
   type Position,
   positionKindWord,
   quantityOf,
@@ -16,10 +18,14 @@ import {
   sumBreakdown,
   totalOf,
   referenceLines,
+  withResolvedTextRefs,
   countsInSum,
+  isFormattedText,
+  listLead,
+  resolveText,
 } from '@lv-studio/lv-model';
 import { type DocumentInfo, PAGE_WIDTH, Page, render } from './document.js';
-import { textWidth, wrap } from './metrics.js';
+import { type Segment, textWidth, wrap, wrapRuns } from './metrics.js';
 
 /**
  * A bill of quantities as a printable PDF.
@@ -78,6 +84,12 @@ export interface PdfOptions {
    * and Wahl alternativ never, the rest in.
    */
   sumRule?: SumRule;
+  /**
+   * The texts beside Gliederungspunkte and at the start of the LV (`Project.outlineTexts`, GL.5). Each is
+   * printed where it stands in the reading order (`outlineEntries`): above the next Gliederungspunkt
+   * that is printed, the ones after the last behind the last sum on the same sheet. Absent: none.
+   */
+  outlineTexts?: readonly OutlineText[];
 }
 
 /**
@@ -116,10 +128,62 @@ function germanDate(date: Date): string {
 }
 
 interface Group {
+  /** The texts beside Gliederungspunkte that stand before it in the reading order. */
+  texts: string[];
   title: PdfTitle;
   positions: Position[];
   sum: number;
   page: number;
+}
+
+/** How far a list item moves in per level, its lead („•“, „2.“) hanging in front (NE12). */
+const LIST_STEP = 12;
+
+/** A line of a formatted text: its pieces in their weight, where it starts, a list item's lead in front. */
+interface RichLine {
+  segments: Segment[];
+  x: number;
+  lead: string | null;
+  leadX: number;
+  /** A little space before it: an empty paragraph stood there. */
+  gap: boolean;
+}
+
+/**
+ * A formatted text (NE12) as lines: paragraphs, bold inside a line, list items indented per level with their
+ * lead; a reference with its OZ now. What the editor shows is what is printed.
+ */
+function richLines(text: string, width: number, size: number, all: readonly Position[], x0: number): RichLine[] {
+  const out: RichLine[] = [];
+  let gap = false;
+  for (const block of resolveText(text, { positions: all })) {
+    if (block.runs.every((r) => r.text.trim() === '')) {
+      gap = out.length > 0;
+      continue;
+    }
+    const indent = block.list ? block.level * LIST_STEP : 0;
+    wrapRuns(block.runs, width - indent, size).forEach((segments, i) => {
+      out.push({
+        segments,
+        x: x0 + indent,
+        lead: i === 0 && block.list ? listLead({ ...block, level: 1 }).trim() : null,
+        leadX: x0 + indent - LIST_STEP,
+        gap: gap && i === 0,
+      });
+    });
+    gap = false;
+  }
+  return out;
+}
+
+/** Draw one line of a formatted text at `y`. */
+function drawRich(page: Page, line: RichLine, y: number, size: number): void {
+  if (line.lead) page.text(line.leadX, y, line.lead, { size });
+  let x = line.x;
+  for (const seg of line.segments) {
+    page.text(x, y, seg.text, { bold: seg.bold, size });
+    x += textWidth(seg.text, seg.bold, size);
+  }
 }
 
 /**
@@ -137,12 +201,12 @@ function positionLines(
   text: string;
   bold: boolean;
   size: number;
+  rich?: RichLine;
 }[] {
-  const lines: { text: string; bold: boolean; size: number }[] = [];
+  const lines: { text: string; bold: boolean; size: number; rich?: RichLine }[] = [];
   // The Positionsart as a word above the text („Bedarfsposition ohne GP",
-  // „Alternativposition, Gruppe A"). A Grundposition and a Dokument (a text
-  // block) say nothing.
-  const kindWord = kindOf(position) === 'dokument' ? '' : positionKindWord(position);
+  // „Alternativposition, Gruppe A", „Text"). A Grundposition says nothing.
+  const kindWord = positionKindWord(position);
   if (kindWord !== '') lines.push({ text: kindWord, bold: false, size: 8.5 });
   // „Zulage zu 01.0010", „Ausführung wie AB 01.0010" — current OZ, read by key.
   for (const reference of referenceLines(position, all)) {
@@ -151,7 +215,13 @@ function positionLines(
   const head = `${removed ? '(entfallen) ' : ''}${shortTextOf(position)}`;
   for (const line of wrap(head, width, true, 9.5))
     lines.push({ text: line, bold: true, size: 9.5 });
-  for (const raw of String(longTextOf(position)).split(/\r?\n/)) {
+  const long = String(longTextOf(position));
+  // A formatted long text (NE12, a text between positions) prints with its bold and its lists.
+  if (isFormattedText(long)) {
+    for (const rich of richLines(long, width, 9, all, TEXT_X)) lines.push({ text: '', bold: false, size: 9, rich });
+    return lines;
+  }
+  for (const raw of long.split(/\r?\n/)) {
     if (raw.trim() === '') continue;
     for (const line of wrap(raw, width, false, 9)) lines.push({ text: line, bold: false, size: 9 });
   }
@@ -160,9 +230,11 @@ function positionLines(
 
 export function buildLvPdf(
   titles: readonly PdfTitle[],
-  positions: readonly Position[],
+  stored: readonly Position[],
   options: PdfOptions,
 ): PdfResult {
+  // A reference in a text („Ausführung wie Pos. …“) is written with the OZ its target has now (NE11.1).
+  const positions = withResolvedTextRefs(stored);
   const prices = options.withPrices;
   const sumRule = options.sumRule ?? DEFAULT_SUM_RULE;
   const date = germanDate(options.date);
@@ -175,6 +247,7 @@ export function buildLvPdf(
 
   const groups: Group[] = titles
     .map((title) => ({
+      texts: [] as string[],
       title,
       positions: positions.filter(
         (position) =>
@@ -185,6 +258,21 @@ export function buildLvPdf(
       page: 0,
     }))
     .filter((group) => group.positions.length > 0);
+  // Each text goes above the next printed Gliederungspunkt in the reading order; the rest after the last.
+  const trailing: string[] = [];
+  if (options.outlineTexts && options.outlineTexts.length > 0) {
+    const printed = new Map(groups.map((g) => [g.title.oz, g]));
+    let pending: string[] = [];
+    const entries = outlineEntries({ titles: titles.map((t) => ({ key: t.oz, name: t.name })), outlineTexts: options.outlineTexts });
+    for (const e of entries) {
+      if (e.kind === 'text') pending.push(e.text.text);
+      else if (printed.has(e.title.key)) {
+        printed.get(e.title.key)?.texts.push(...pending);
+        pending = [];
+      }
+    }
+    trailing.push(...pending);
+  }
 
   const pages: Page[] = [];
   // Seeded with a page so the type is never „maybe": the first `newPage`
@@ -228,7 +316,7 @@ export function buildLvPdf(
 
     block('Bauvorhaben', [cover.bauvorhaben, cover.bauort, cover.los]);
     block('Auftraggeber', cover.auftraggeber);
-    block('Aufstellendes Büro', cover.planer);
+    block('Ersteller', cover.planer);
     block('Vergabe', [
       cover.vergabenummer === '' ? '' : `Vergabenummer ${cover.vergabenummer}`,
       cover.vergabeart,
@@ -311,9 +399,85 @@ export function buildLvPdf(
     newPage('positions', title, true);
   };
 
-  for (const group of groups) {
+  /**
+   * A text beside Gliederungspunkte: no OZ, its paragraphs in the text column, an empty line between
+   * paragraphs kept as a little space. A sheet that runs full goes on on the next one.
+   */
+  const printText = (text: string, title?: PdfTitle) => {
+    // A formatted text, or one with a field or a reference (NE12): bold, lists and the words it resolves to.
+    if (text.includes('{{')) {
+      const rich = richLines(text, RIGHT - TEXT_X, 9, positions, TEXT_X);
+      if (rich.length === 0) return;
+      for (const line of rich) {
+        if (line.gap) y += 5;
+        if (y + LINE_HEIGHT > limit) newPage('positions', title, false);
+        drawRich(page, line, y, 9);
+        y += LINE_HEIGHT;
+      }
+      y += 12;
+      return;
+    }
+    const paragraphs = text.split(/\r?\n/);
+    const lines: { text: string; gap: boolean }[] = [];
+    let gap = false;
+    for (const raw of paragraphs) {
+      if (raw.trim() === '') {
+        gap = lines.length > 0;
+        continue;
+      }
+      wrap(raw, RIGHT - TEXT_X, false, 9).forEach((line, i) => {
+        lines.push({ text: line, gap: gap && i === 0 });
+      });
+      gap = false;
+    }
+    // An empty text is the planner's draft: the printed LV has nothing to say for it.
+    if (lines.length === 0) return;
+    for (const line of lines) {
+      if (line.gap) y += 5;
+      if (y + LINE_HEIGHT > limit) newPage('positions', title, false);
+      page.text(TEXT_X, y, line.text, { size: 9 });
+      y += LINE_HEIGHT;
+    }
+    y += 12;
+  };
+
+  /**
+   * „Summe <OZ> <Name>, netto“ with its amount (or the line to write on) under a rule. `title` is the
+   * Gliederungspunkt a page break repeats in the head.
+   */
+  const printSum = (oz: string, name: string, value: number, title?: PdfTitle) => {
+    if (y + 30 > limit) {
+      if (title) breakPage(title);
+      else newPage('positions', undefined, false);
+    }
+    page.line(LEFT, y - 8, RIGHT, y - 8, { width: 0.5 });
+    const sumLabel = `Summe ${oz} ${name}, netto`;
+    if (prices) {
+      page.text(TEXT_X, y + 8, sumLabel, { bold: true, size: 9.5 });
+      page.text(RIGHT, y + 8, eur(value), { bold: true, size: 9.5, align: 'right' });
+    } else {
+      // The label is wrapped so the line to write on keeps its length.
+      wrap(sumLabel, 400 - TEXT_X, true, 9.5).forEach((line, index) => {
+        if (index > 0) y += LINE_HEIGHT;
+        page.text(TEXT_X, y + 8, line, { bold: true, size: 9.5 });
+      });
+      page.line(410, y + 9.5, RIGHT, y + 9.5, { dashed: true, width: 0.7 });
+    }
+    y += 24;
+  };
+
+  // The Gliederungspunkte above the printed ones (NE1.5): each gets its sum after the last printed one in it.
+  const names = new Map(titles.map((t) => [t.oz, t.name]));
+  const ancestors = (oz: string): string[] => {
+    const parts = oz.split('.');
+    return parts.slice(1).map((_, i) => parts.slice(0, parts.length - 1 - i).join('.'));
+  };
+  const under = (parent: string, oz: string) => oz === parent || oz.startsWith(`${parent}.`);
+
+  for (const [index, group] of groups.entries()) {
     newPage('positions', group.title, false);
     carried = 0;
+    for (const text of group.texts) printText(text, group.title);
     group.page = page.number;
     page.text(LEFT, y - 6, `${group.title.oz}   ${group.title.name}`, { bold: true, size: 11 });
     y += 22;
@@ -323,19 +487,17 @@ export function buildLvPdf(
       const lines = positionLines(position, textWidthAvailable, removed, positions);
       if (y + LINE_HEIGHT * Math.min(lines.length, 4) + 26 > limit) breakPage(group.title);
 
-      // A Dokument (Vortext) is a text block in the LV order: no OZ printed.
-      if (kindOf(position) !== 'dokument') {
-        page.text(LEFT, y, position.oz, { bold: true, size: 9.5 });
-      }
+      page.text(LEFT, y, position.oz, { bold: true, size: 9.5 });
       lines.forEach((line, index) => {
         const last = index === lines.length - 1;
         if (index > 0 && y + LINE_HEIGHT + (last ? 28 : 0) > limit) breakPage(group.title);
-        page.text(TEXT_X, y, line.text, { bold: line.bold, size: line.size });
+        if (line.rich) drawRich(page, line.rich, y, line.size);
+        else page.text(TEXT_X, y, line.text, { bold: line.bold, size: line.size });
         y += LINE_HEIGHT;
       });
       y += 13;
 
-      // A Hinweistext and a Dokument are words only: no quantity, no price,
+      // A text is words only: no quantity, no price,
       // nothing in a sum. An Ausführungsbeschreibung has an OZ but no quantity
       // and no price either — „—", never 0.
       if (!hasQuantityAndPrice(position)) {
@@ -403,21 +565,7 @@ export function buildLvPdf(
       y += 22;
     }
 
-    if (y + 30 > limit) breakPage(group.title);
-    page.line(LEFT, y - 8, RIGHT, y - 8, { width: 0.5 });
-    const sumLabel = `Summe ${group.title.oz} ${group.title.name}, netto`;
-    if (prices) {
-      page.text(TEXT_X, y + 8, sumLabel, { bold: true, size: 9.5 });
-      page.text(RIGHT, y + 8, eur(group.sum), { bold: true, size: 9.5, align: 'right' });
-    } else {
-      // The label is wrapped so the line to write on keeps its length.
-      wrap(sumLabel, 400 - TEXT_X, true, 9.5).forEach((line, index) => {
-        if (index > 0) y += LINE_HEIGHT;
-        page.text(TEXT_X, y + 8, line, { bold: true, size: 9.5 });
-      });
-      page.line(410, y + 9.5, RIGHT, y + 9.5, { dashed: true, width: 0.7 });
-    }
-    y += 24;
+    printSum(group.title.oz, group.title.name, group.sum, group.title);
     if (prices) {
       // Each kind's share of the title, inside the sum and kept out of it.
       const breakdown = sumBreakdown(group.positions, sumRule);
@@ -430,6 +578,24 @@ export function buildLvPdf(
         }
       }
     }
+    // Every Gliederungspunkt above that ends here: its sum, the deepest first (NE1.5).
+    const next = groups[index + 1]?.title.oz;
+    for (const parent of ancestors(group.title.oz)) {
+      if (next !== undefined && under(parent, next)) break;
+      const name = names.get(parent);
+      if (name === undefined) continue;
+      const sum = round2(groups.filter((g) => under(parent, g.title.oz)).reduce((s, g) => s + g.sum, 0));
+      y += 6;
+      printSum(parent, name, sum);
+    }
+  }
+
+  // A text at the end of the LV stands behind the last sum, on the same sheet (10.12.2026); a
+  // sheet that runs full goes on on the next one.
+  if (trailing.length > 0) {
+    if (groups.length === 0) newPage('positions', undefined, false);
+    else y += 12;
+    for (const text of trailing) printText(text);
   }
 
   // The summary sheet: one line per title, then the totals.

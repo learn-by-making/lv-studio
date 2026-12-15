@@ -13,6 +13,7 @@
     "@lv-studio/flaechen": "*",
     "@lv-studio/gaeb": "*",
     "@lv-studio/import": "*",
+    "@lv-studio/leselv": "*",
     "@lv-studio/list-lv": "*",
     "@lv-studio/lv-model": "*",
     "@lv-studio/mengenfaecher": "*",

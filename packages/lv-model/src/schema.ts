@@ -5,7 +5,7 @@ import { z } from 'zod';
  * migration in @lv-studio/core, because a saved project outlives the app build
  * that wrote it.
  */
-export const SCHEMA_VERSION = 'gbn/22' as const;
+export const SCHEMA_VERSION = 'gbn/24' as const;
 
 /** Fields of a position a planner may override by hand. */
 export const overridableFields = ['shortText', 'longText', 'quantity'] as const;
@@ -206,6 +206,10 @@ export type Conflict = z.infer<typeof Conflict>;
 /** The generated (source) values of a position, before any manual change. */
 export const PositionSource = z.object({
   shortText: z.string(),
+  /**
+   * May hold references to other positions by key (`{{Pos:<key>}}`, NE11.1, unreleased `gbn/24`): read
+   * through `resolveTextRefs` / `withResolvedTextRefs` (`text-ref.ts`), never shown as stored.
+   */
   longText: z.string(),
   quantity: z.number(),
 });
@@ -219,8 +223,9 @@ export type PositionSource = z.infer<typeof PositionSource>;
  * is no kind of its own (gbn/12): the planner makes it a Grund- or a
  * Bedarfsposition. Without quantity and price, but with an OZ:
  * `ausfuehrungsbeschreibung` (other positions point to it with
- * `ausfuehrungWie`). Text elements, placed in the LV order without position
- * semantics: `text` (Hinweistext) and `dokument` (Vortext).
+ * `ausfuehrungWie`). A text between positions, placed in the LV order without position
+ * semantics: `text` (one kind of text, NE1b.1, 10.12.2026: what was the Vortext, kind
+ * `dokument`, is a `text` too; in GAEB a `Remark`, the Hinweistext).
  *
  * Stored on the position because it is the planner's decision about the
  * tender, not a fact of the source: a regeneration keeps it like a manual value.
@@ -235,7 +240,6 @@ export const positionKinds = [
   'zulage',
   'ausfuehrungsbeschreibung',
   'text',
-  'dokument',
 ] as const;
 export const PositionKind = z.enum(positionKinds);
 export type PositionKind = z.infer<typeof PositionKind>;
@@ -340,7 +344,7 @@ export const Position = z.object({
   /** Stable key, unique per project. Generated positions use `<module>:<definition>`. */
   key: z.string(),
   oz: z.string(),
-  /** Title part of the OZ, duplicated for cheap grouping. */
+  /** The key of the Gliederungspunkt the position stands in (its OZ without the position part). */
   title: z.string(),
   unit: z.string(),
   source: PositionSource,
@@ -411,8 +415,6 @@ export const Position = z.object({
    * position refers to (gbn/11). A key for the same reason as `zulageZu`.
    */
   executionAs: z.string().optional(),
-  /** The OZ is fixed: renumbering leaves it where it is. */
-  ozFixed: z.boolean().optional(),
   /**
    * The OZ and title were set by the planner (moved, renumbered). A
    * regeneration keeps them instead of the generator's numbering, so a
@@ -441,8 +443,15 @@ export const Position = z.object({
 });
 export type Position = z.infer<typeof Position>;
 
+/**
+ * A Gliederungspunkt (gbn/23: one to four levels, no level names). Its key is its whole path as
+ * the OZ writes it (`1`, `1.02`, `1.02.03`): the depth is the number of parts, the parent the key
+ * without its last part. It holds either Gliederungspunkte (and texts beside them, `OutlineText`)
+ * or positions (and the text kinds among them), never both: `headingContent()` answers which.
+ * What was the Los is the top level.
+ */
 export const Title = z.object({
-  /** Title part of the OZ, e.g. "02". */
+  /** The whole key, e.g. "1.02". */
   key: z.string(),
   name: z.string(),
   /**
@@ -454,6 +463,24 @@ export const Title = z.object({
   manual: z.boolean().optional(),
 });
 export type Title = z.infer<typeof Title>;
+
+/**
+ * A text beside Gliederungspunkte (gbn/23): it has no OZ and is no position. It stands among the
+ * Gliederungspunkte of `parent` (absent: the top level, so `slot` 0 there is the start of the LV),
+ * after `slot` of them; texts with the same parent and slot keep their order in the list. A text
+ * among positions stays a position of kind `text`.
+ */
+export const OutlineText = z.object({
+  /** Unique in the LV (`t1`, `t2` …); stays when keys are renumbered. */
+  id: z.string(),
+  /** The key of the Gliederungspunkt it stands in; absent: the top level. */
+  parent: z.string().optional(),
+  /** How many of the parent's Gliederungspunkte stand before it. */
+  slot: z.number().int().nonnegative(),
+  /** The text: paragraphs separated by an empty line. */
+  text: z.string(),
+});
+export type OutlineText = z.infer<typeof OutlineText>;
 
 export const logKinds = [
   'import',
@@ -732,6 +759,8 @@ export const LvState = z.object({
   titles: z.array(Title),
   order: z.array(z.string()),
   positions: z.array(Position),
+  /** The texts beside Gliederungspunkte (gbn/23); absent: none. */
+  outlineTexts: z.array(OutlineText).optional(),
 });
 export type LvState = z.infer<typeof LvState>;
 
@@ -750,6 +779,108 @@ export const History = z.object({
   redo: z.array(HistoryEntry),
 });
 export type History = z.infer<typeof History>;
+
+/* ---------- Stände of an LV (gbn/24) ---------- */
+
+/**
+ * A position as it stood in a Stand of the LV (gbn/24): the values that leave the house, already
+ * read through the planner's layer (a manual text or quantity is the value here), with the key that
+ * pairs it with the position of today. Not the breakdown, the overrides or the log: a Stand is what
+ * the LV said, not how it came about.
+ */
+export const StandPosition = z.object({
+  key: z.string(),
+  oz: z.string(),
+  /** The key of the Gliederungspunkt it stood in. */
+  title: z.string(),
+  /** Positionsart; absent reads as `normal`. */
+  kind: PositionKind.optional(),
+  shortText: z.string(),
+  longText: z.string(),
+  unit: z.string(),
+  /** `null`: no quantity (missing, or a kind without one). Never 0 for missing. */
+  quantity: z.number().nullable(),
+  /** `null`: no price. */
+  unitPrice: z.number().nullable(),
+  addOnTo: z.string().optional(),
+  executionAs: z.string().optional(),
+  withTotal: z.boolean().optional(),
+  alternativeGroup: z.string().optional(),
+  alternativeRole: AlternativeRole.optional(),
+});
+export type StandPosition = z.infer<typeof StandPosition>;
+
+/** How a Stand of the LV arose: saved by hand („Stand sichern“) or at „LV ausgeben“. Stored German. */
+export const lvStandOrigins = ['von-hand', 'lv-ausgeben'] as const;
+export const LvStandOrigin = z.enum(lvStandOrigins);
+export type LvStandOrigin = z.infer<typeof LvStandOrigin>;
+
+/**
+ * A Stand of an LV (gbn/24, decision 0071): the LV of one LV block as it was at a moment, kept in the
+ * project and never changed afterwards. Keyed by the LV block's report id (`wf-x/id`), never by kind:
+ * every LV block may keep Stände of its own.
+ */
+export const LvStand = z.object({
+  /** Unique in the project (`s1`, `s2` …). */
+  id: z.string(),
+  /** The report id of the LV block whose LV this is. */
+  block: z.string(),
+  name: z.string(),
+  /** ISO timestamp. */
+  at: z.string(),
+  origin: LvStandOrigin,
+  /** At „LV ausgeben“: the file written, where one was. */
+  file: z.string().optional(),
+  titles: z.array(Title),
+  /** Texts beside Gliederungspunkte; absent: none. */
+  outlineTexts: z.array(OutlineText).optional(),
+  positions: z.array(StandPosition),
+});
+export type LvStand = z.infer<typeof LvStand>;
+
+/**
+ * The manual layer of an LV block that is not the main LV (gbn/24, NE10): its LV as the planner has
+ * it (Gliederungspunkte, texts beside them, positions with their values by hand, conflicts and
+ * marks), with its own undo stack and record of manual changes. Keyed by the LV block's report id
+ * (`wf-x/id`), never by kind: every LV block, a Teil-LV too, is a Hauptbaustein. The main LV
+ * (`mainLvBlock`) keeps its layer where it always was, in `titles`, `positions`, `outlineTexts`,
+ * `history` and `manualHistory` of the project.
+ */
+export const LvLayer = z.object({
+  /** The report id of the LV block. */
+  block: z.string(),
+  titles: z.array(Title),
+  /** Texts beside Gliederungspunkte; absent: none. */
+  outlineTexts: z.array(OutlineText).optional(),
+  positions: z.array(Position),
+  /** Undo and redo of this LV's manual layer; absent: none yet. */
+  history: History.optional(),
+  /** The record of its manual changes; absent: none yet. */
+  manualHistory: z.array(ManualChange).optional(),
+});
+export type LvLayer = z.infer<typeof LvLayer>;
+
+/**
+ * Which LV block's layer stands in the project's own LV fields while the planner works in a Teil-LV
+ * (NE10): `block` is held there, the main LV's layer (`main`) waits among the `lvLayers`. Only in the
+ * open session; a written project never carries it (`releaseLvLayer`).
+ */
+export const LvHeld = z.object({ block: z.string(), main: z.string() });
+export type LvHeld = z.infer<typeof LvHeld>;
+
+/**
+ * The text of a Hauptbaustein of texts (NE12.5: Vorbemerkungen, Projektbeschreibung), by the block's report id
+ * (`wf-x/id`), once the planner wrote there: a run never overwrites it. `source` is the text of its source (the
+ * Vorbemerkungen's own blocks, the Projektangaben) when the planner last took or confirmed it; a source that
+ * moved since is said on the block's page, never taken over by itself. The text may carry formatting and
+ * fields (`rich-text.ts`).
+ */
+export const BlockText = z.object({
+  block: z.string(),
+  text: z.string(),
+  source: z.string().optional(),
+});
+export type BlockText = z.infer<typeof BlockText>;
 
 export const Project = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -783,6 +914,8 @@ export const Project = z.object({
   /** Module settings as stored in the project: rules, prices, templates. */
   settings: z.record(z.string(), z.unknown()).default({}),
   titles: z.array(Title).default([]),
+  /** Texts beside Gliederungspunkte and at the start of the LV, without OZ (gbn/23); absent: none. */
+  outlineTexts: z.array(OutlineText).optional(),
   positions: z.array(Position).default([]),
   log: z.array(LogEntry).default([]),
   manualHistory: z.array(ManualChange).default([]),
@@ -801,6 +934,14 @@ export const Project = z.object({
   history: History.default({ undo: [], redo: [] }),
   /** The Stände of the imported inputs, per source (gbn/19). The active one's data is above. */
   stands: z.array(SourceStand).default([]),
+  /** The Stände of the LVs (gbn/24), per LV block, oldest first; absent: none. Never changed once taken. */
+  lvStands: z.array(LvStand).optional(),
+  /** The manual layers of the LV blocks besides the main LV (gbn/24, NE10), by report id; absent: none. */
+  lvLayers: z.array(LvLayer).optional(),
+  /** The texts the planner wrote in a Hauptbaustein of texts (gbn/24, NE12.5), by report id; absent: none. */
+  blockTexts: z.array(BlockText).optional(),
+  /** In the open session only: the Teil-LV whose layer stands above (NE10). Never written. */
+  lvHeld: LvHeld.optional(),
 });
 export type Project = z.infer<typeof Project>;
 

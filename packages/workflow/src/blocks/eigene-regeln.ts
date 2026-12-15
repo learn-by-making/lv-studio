@@ -11,11 +11,6 @@ export const eigeneRegelnBlock = defineBlock({
     short: 'Wird nicht mehr angeboten: die eigenen Regeln liegen in den Eigenen Einstellungen',
     long: 'Wird nicht mehr angeboten: der eigene Regelsatz wird in den Eigenen Einstellungen ein- und ausgegeben. Ein Regelsatz trägt Zahlen mit Abschnitt und Normausgabe, nie den Wortlaut einer Norm; beim Einlesen ist jeder Wert im neuen Projekt erneut zu bestätigen.',
   },
-  // Reads a file, but `isSource` does not count it.
-  stationGroup: {
-    group: 'eingang',
-    reason: 'Brings the rule values of the own settings, or a rule file, into the project.',
-  },
   // KA2.7: the rule set is an own setting, not a block. It never ran: the rule values are the project's settings.
   status: 'retired', // ausgemustert: nicht angeboten, bleibt in alten Projekten
   retiredReason:

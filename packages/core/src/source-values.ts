@@ -205,7 +205,7 @@ export function confirmSourceValues(
     'alle' in selection
       ? 'alle'
       : 'title' in selection
-        ? `Titel ${selection.title}`
+        ? `Gliederungspunkt ${selection.title}`
         : `Position ${confirmed[0]?.oz ?? selection.key}`;
   const value = (v: string | number | null) =>
     v === null ? '—' : typeof v === 'number' ? fmt(v) : v.length > 60 ? `${v.slice(0, 57)}…` : v;

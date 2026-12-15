@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { workStateFields, projectWithWorkState } from './work-state.js';
 import { factsForTrack } from './fahrplan.js';
 import { listEnsure } from './examples-sources.js';
+import { confirmEstimatedPrices } from './estimates.js';
 import { blockInsert } from './kette.js';
 import { STANDARD_LV_OPTIONS } from './lv-actions.js';
 import { lvStale, refreshAll } from './refresh.js';
@@ -39,8 +40,8 @@ describe('importGaebFile', () => {
   it('als LV: hand positions, a missing quantity marked missing, an input record', async () => {
     const r = await s().importGaebFile(
       {
-        name: '02_Buero-Standard-LV_Maler.X81',
-        text: text('atelierhaus-glashuette/02_Buero-Standard-LV_Maler.X81'),
+        name: '02_Eigenes-Standard-LV_Maler.X81',
+        text: text('atelierhaus-glashuette/02_Eigenes-Standard-LV_Maler.X81'),
       },
       'lv',
     );
@@ -51,7 +52,7 @@ describe('importGaebFile', () => {
     expect(s().project?.inputs.at(-1)?.kind).toBe('gaeb');
     // An OZ already there is not taken twice.
     const again = await s().importGaebFile(
-      { name: 'x.X83', text: text('atelierhaus-glashuette/02_Buero-Standard-LV_Maler.X81') },
+      { name: 'x.X83', text: text('atelierhaus-glashuette/02_Eigenes-Standard-LV_Maler.X81') },
       'lv',
     );
     expect(again.ok && again.keys.length).toBe(0);
@@ -59,7 +60,7 @@ describe('importGaebFile', () => {
 
   it('als Vorlage/Fremd-LV: held by LV-Vergleich and Übernehmen, not the LV', async () => {
     await s().importGaebFile(
-      { name: 'Buero.X83', text: text('atelierhaus-glashuette/02_Buero-Standard-LV_Maler.X81') },
+      { name: 'Buero.X83', text: text('atelierhaus-glashuette/02_Eigenes-Standard-LV_Maler.X81') },
       'vorlage',
     );
     await s().importGaebFile(
@@ -212,17 +213,47 @@ describe('Schätzpreise through the store', () => {
     const before = s().project?.positions.find((p) => p.key === key)?.unitPrice;
     // The run itself wrote nothing.
     expect(s().project?.positions.find((p) => p.key === key)?.manualPrice).toBeUndefined();
+    // Not confirmed: nothing goes in, and it is said.
+    const refused = s().estimatedPricesAdopt([key]);
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? '' : refused.grund).toBe('Kein Schätzpreis übernommen; 1 Vorschlag ist noch nicht bestätigt.');
+    expect(s().project?.positions.find((p) => p.key === key)?.manualPrice).toBeUndefined();
+    expect(confirmEstimatedPrices(undefined, [key])).toBe(1);
     const r = s().estimatedPricesAdopt([key]);
     expect(r.ok).toBe(true);
+    expect(r.ok ? r.text : '').toMatch(/^1 Schätzpreis als EP in 1 Position übernommen[.;]/);
     const p = s().project?.positions.find((x) => x.key === key) as Position;
     expect(p.unitPrice).toBe(merged[0]?.vorschlag);
     expect(p.manualPrice?.original).toBe(before);
-    expect(p.manualPrice?.reason).toMatch(/Schätzpreis/);
-    // A second time: already manual, not overwritten.
-    expect(s().estimatedPricesAdopt([key]).ok).toBe(false);
+    expect(p.manualPrice?.reason).toBe(merged[0]?.grund);
+    expect(p.manualPrice?.reason).toMatch(/^Schätzpreis/);
+    // A second time: already in, nothing doubled.
+    const again = s().estimatedPricesAdopt([key]);
+    expect(again.ok ? '' : again.grund).toBe('Kein Schätzpreis übernommen; 1 war schon übernommen.');
     // The manual EP survives the next run of the chain.
     await s().generateLv();
     expect(s().project?.positions.find((x) => x.key === key)?.unitPrice).toBe(merged[0]?.vorschlag);
+  });
+
+  it('an EP the planner typed is never overwritten, and the sentence names it', async () => {
+    await s().startDemo();
+    const id = await s().blockFileLoad('schaetzpreise', {
+      name: '06_Preisansaetze_Lindenhof.xlsx',
+      inhalt: bytes('lindenhof/06_Preisansaetze_Lindenhof.xlsx'),
+    });
+    s().setBlockConfig(id, { auchMitPreis: true });
+    await s().generateLv();
+    const own = s().moduleResults.schaetzpreise[0]?.vorschlaege.find((v) => v.vorschlag !== null);
+    if (!own) throw new Error('kein Vorschlag');
+    expect(s().setManualPrice(own.positionKey, 12.34, 'eigener Preis').ok).toBe(true);
+    expect(confirmEstimatedPrices(undefined, [own.positionKey])).toBe(1);
+    const r = s().estimatedPricesAdopt();
+    expect(r.ok ? '' : r.grund).toBe(
+      `Kein Schätzpreis übernommen; 1 Position hat schon einen EP von Hand und bleibt, wie sie ist (${own.oz}).`,
+    );
+    const p = s().project?.positions.find((x) => x.key === own.positionKey) as Position;
+    expect(p.unitPrice).toBe(12.34);
+    expect(p.manualPrice?.reason).toBe('eigener Preis');
   });
 
   it('keeps how the EP came about — candidates, spread, hand changes, notes — and exports none of it (0063)', async () => {
@@ -235,6 +266,7 @@ describe('Schätzpreise through the store', () => {
     await s().generateLv();
     const v = s().moduleResults.schaetzpreise[0]?.vorschlaege.find((x) => x.vorschlag !== null && x.kandidaten.length > 0);
     const key = v?.positionKey as string;
+    expect(confirmEstimatedPrices(undefined, [key])).toBe(1);
     expect(s().estimatedPricesAdopt([key]).ok).toBe(true);
     s().priceDeterminationNote(key, 'Geheimnotiz: Angebot Muster war ausgelastet');
     expect(s().setManualPrice(key, 99.5, 'gerundet nach Rücksprache').ok).toBe(true);

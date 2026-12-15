@@ -24,7 +24,10 @@
  *   `button[data-lv-grid-long-column]` and `button[data-lv-grid-all-long]` (aria-pressed);
  *   `[data-lv-grid-folds]` with `button[data-lv-grid-fold-button]`,
  *   `button[data-lv-grid-typing-button]` (aria-pressed), `button[data-lv-grid-gone]` with its question
- *   `[data-lv-grid-gone-question]`, `button[data-lv-grid-marks-button]` „Prüfmarken“ (aria-pressed)
+ *   `[data-lv-grid-gone-question]`, `button[data-lv-grid-marks-button]` „Prüfmarken“ (aria-pressed); the four
+ *   toggles (Langtext, Langtexte auf, Eingabemodus, Prüfmarken) hold their sign `[data-lv-grid-sign]` and their
+ *   word (`span`), named by the word; in the head of a narrow middle the bar carries `data-lv-grid-signs` and they
+ *   stand as signs, all four together (NF5i, `head-signs.ts`)
  * - the Eingabemodus: `[data-lv-grid-typing]` (start: `data-lv-grid-typing="start"`, running: `="running"`),
  *   in the cell of the mode `input[data-lv-grid-typing-input]`
  * - the position window: `[data-lv-grid-window]` (role dialog) with `[data-lv-grid-window-field]` per field
@@ -32,7 +35,7 @@
  * - `th[data-lv-grid-col]` (key) with `data-n` (figures), `[data-lv-grid-resize]` the edge to drag,
  *   `button[data-lv-grid-more]` „+ n Spalten“ (aria-expanded), `[data-lv-grid-hidden]` its list with
  *   `button[data-lv-grid-show]`, `button[data-lv-grid-unshow]` on a column shown on purpose
- * - `tr[data-lv-grid-row]` = `titel` | `position` | `dokument` | `langtext` | `summe`; a title row carries `data-closed`
+ * - `tr[data-lv-grid-row]` = `titel` | `text` | `position` | `langtext` | `summe` | `titelsumme`; a title row carries `data-closed`
  *   and `button[data-lv-grid-toggle]`; a position row `data-key`, `data-r`, `data-cur` (cursor row),
  *   `aria-selected` (marked), `data-conflict`, `data-drop` (before | after), `data-kind`
  * - `td[data-lv-grid-cell]` (column key) with `data-n`, `data-cur` (the current cell), `data-missing` (the
@@ -41,17 +44,28 @@
  *   (in the same line: a Titel row is one row high); `[data-lv-grid-grip]` the grip; `[data-lv-grid-edited]` ✎;
  *   `[data-lv-grid-long]` the long text with `data-open`; `[data-lv-grid-editor]` the input;
  *   `[data-lv-grid-reason]` the reason under the editor (`input[data-reason]`), `[data-lv-grid-problem]`
- * - the Gliederung: every title and position row carries `data-lv-grid-depth` (1 Titel,
- *   2 Untertitel or a position under a Titel, 3 a position under an Untertitel), a Titel with Untertitel
- *   `data-nested`; the indentation of an OZ comes from it, never from spaces. In the bar
- *   `[data-lv-grid-outline]` with `button[data-lv-grid-outline-button]` „Gliederung“ (aria-expanded) and its
- *   panel `[data-lv-grid-outline-panel]` (role dialog, the shared page „Gliederung und Nummerierung“),
+ * - the Gliederung: every Gliederungspunkt and position row carries `data-lv-grid-depth` (1 to 4 a
+ *   Gliederungspunkt's level, a position one more than its Gliederungspunkt, so up to 5), one that holds
+ *   Gliederungspunkte `data-nested`; the indentation of an OZ comes from it, never from spaces; the OZ cell
+ *   carries the whole OZ as its tooltip. A drop target while dragging (GL.4): `data-drop` (before | after |
+ *   into) on the row, `data-drop-refused` when the plan refuses it, and the note at the pointer
+ *   `[data-lv-grid-drop-note]` (role status) with the plan's sentence or the reason. A Gliederungspunkt
+ *   renamed in place: `input[data-lv-grid-rename]` in its row. In the bar
  *   `[data-lv-grid-insert]` with `button[data-lv-grid-insert-button="before|after|sub"]`; the context
- *   menu `[data-lv-grid-menu]` (role menu) with `[data-lv-grid-menu-item]`; the preview
+ *   menu, the shared `ContextMenu` (`controls/menu.tsx`, drawn as `[data-menu]`, one look with the Baukasten's),
+ *   `[data-lv-grid-menu]` (role menu) with its head `[data-lv-grid-menu-head]`, `[data-lv-grid-menu-item]`
+ *   (`data-refused` with the reason as tooltip where a move has no place) and the line
+ *   `[data-lv-grid-menu-line]` between its groups; the preview
  *   `[data-lv-grid-preview]` (its table with `td[data-lv-grid-cell="oz-new"]`, rows `data-changed` /
  *   `data-new`, the line `[data-lv-grid-preview-line]` with `[data-lv-grid-preview-drop]` and
- *   `[data-lv-grid-preview-take]`); in Baum the LV row `tr[data-lv-grid-row="lv"]` (`[data-lv-grid-sum-labels]`,
+ *   `[data-lv-grid-preview-take]`); the hint `[data-lv-grid-uneven]` (role note) above the rows when positions
+ *   stand on different levels (NE1b.3); in Baum the LV row `tr[data-lv-grid-row="lv"]` (`[data-lv-grid-sum-labels]`,
  *   `[data-lv-grid-sums]`) and the kind sign `[data-lv-grid-kind-sign]` in the OZ cell
+ * - texts beside Gliederungspunkte (GL.5): `tr[data-lv-grid-row="text"]` with `data-text` (its id) and
+ *   `data-lv-grid-depth`, the word in the OZ cell `[data-lv-grid-text-word]`, the first line in
+ *   `td[data-lv-grid-cell="text"]` (focusable: Enter opens, Alt with the arrows moves, Entf deletes), an
+ *   empty text `[data-lv-grid-text-empty]`; an opened text (beside Gliederungspunkte or between positions) replaces the rows by its
+ *   page (`TextDocument`, `[data-lv-text-document]`); in „+“ `[data-lv-grid-plus-text]`
  * - the row parts: `[data-lv-row-details]` with `[data-lv-part]` = werte | rechenweg | handwerte |
  *   konflikte | preis | quelle | text | pruefmarken; a missing value is `[data-missing]` with the layout's sign, named by `missingName`.
  * - Prüfmarken set by hand (only where the layout gives `words.marks`): an open mark is the
@@ -62,7 +76,6 @@
  *   `data-done`), `[data-check-mark-new]`.
  */
 import {
-  columnsMinWidth,
   cursorRows,
   type EditField,
   editorValue,
@@ -70,16 +83,18 @@ import {
   type LvColumn,
   type LvPositionsRow,
   type LvRow,
+  type LvTextRow,
   type LvTitleRow,
+  type LvTitleSumRow,
   lvTotal,
   NO_FILTER,
   positionsRow,
-  shortTextWidth,
   sumsRuleTheTable,
   showsJustification,
   type StatusKind,
   statusRequiredAttention,
   tablesRows,
+  teilLvForPosition,
   titleOz,
   type TypingColumn,
   type TypingScope,
@@ -97,6 +112,8 @@ import {
   isLumpSumOverRooms,
   kindOf,
   longTextOf,
+  outlineDepth,
+  plainText,
   type OverridableField,
   type Position,
   POSITION_KIND_LABEL,
@@ -104,8 +121,22 @@ import {
   type PositionKind,
   shortTextOf,
   subjectOf,
+  unevenOutline,
+  unevenOutlineSentence,
 } from '@lv-studio/lv-model';
-import { type OutlineInsert, type OutlinePlan, planChangesOz } from '@lv-studio/core';
+import {
+  isTextPosition,
+  OUTLINE_STEPS,
+  type OutlineDrag,
+  type OutlineDrop,
+  type OutlineInsert,
+  type OutlinePlan,
+  type OutlineStep,
+  type OutlineTextPlace,
+  outlineTextWhere,
+  planChangesOz,
+} from '@lv-studio/core';
+import { differenceWords } from '@lv-studio/lv-vergleich';
 import { addItem } from '@lv-studio/stapel';
 import { createPortal } from 'react-dom';
 import {
@@ -120,7 +151,12 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useDesign } from '../controls/design.js';
+import { columnDrag, startColumnDrag } from '../controls/column-drag.js';
+import { useGridBarItems } from '../controls/grid-bar.js';
+import { ContextMenu, MenuHead, MenuItem, MenuLine } from '../controls/menu.js';
+import { useHeadSigns } from './head-signs.js';
 import { Button, Field, Fields, SearchField, Segments, Tabs, TypeRow } from '../controls/kit.js';
+import { LV_KEYS } from './lv-keys.js';
 import { LvFilter } from './lv-table-parts.js';
 import {
   closedFor,
@@ -129,13 +165,16 @@ import {
   foldStepOf,
   type GridSurface,
   type GridView,
+  GRID_LIMITS,
   GRID_VIEWS,
   gridColumns,
+  gridLayout,
   markFieldOf,
   markItemSource,
   markTaken,
   nextFoldStep,
   openMarksAt,
+  ozColumnWidth,
   readSurface,
   repairSurface,
   ROW_STEPS,
@@ -154,6 +193,8 @@ import {
 import {
   columnData,
   comparisonFor,
+  standChangeFor,
+  standChangesNow,
   isExecutionDescription,
   longTextOpen,
   type LvTable,
@@ -165,10 +206,28 @@ import {
   type ViewSource,
   useLvTable,
 } from './lv-table.js';
+import {
+  dropAt,
+  dropNow,
+  type DropZone,
+  dropZone,
+  endOutlineDrag,
+  type OutlineMoveWords,
+  outlineDragNow,
+  overTarget,
+  planDropNow,
+  planStep,
+  showDropNote,
+  startOutlineDrag,
+  stepInOutline,
+  stepOfKey,
+  useDropNote,
+} from './outline-move.js';
 import { LongTextEditor } from './position-view.js';
 import { Properties, useCursorSelects } from '../dock/properties.js';
 import { select, useSelection } from '../dock/selection.js';
 import { StructureEditor } from './structure.js';
+import { TextDocument, type TextDocumentTarget, type TextDocumentWords } from './text-document.js';
 
 /* ---------- words and setup ---------- */
 
@@ -184,7 +243,9 @@ export interface LvRowDetailsWords {
   totalPrice: string;
   breakdown: string;
   noFormula: string;
+  /** A lump sum over rooms: the word, and what it means in its tooltip. */
   lumpSum: string;
+  lumpSumTip: string;
   /** Column heads of the breakdown (the first is the subject's word, `subject`). */
   componentId: string;
   section: string;
@@ -205,7 +266,6 @@ export interface LvRowDetailsWords {
   historyHead: string;
   noHistory: string;
   conflictHead: (field: string) => string;
-  conflictLead: string;
   fromSource: string;
   fromManual: string;
   takeSource: string;
@@ -306,13 +366,13 @@ export interface LvGridWindowWords {
   close: string;
 }
 
-/** The three ways to insert a title. */
+/** The three ways to insert a Gliederungspunkt. */
 export type OutlineInsertKind = OutlineInsert['kind'];
 export const OUTLINE_INSERTS: readonly OutlineInsertKind[] = ['before', 'after', 'sub'];
 
 /**
- * „Titel davor“, „Titel danach“, „Untertitel“ (bar and context menu), the preview with „OZ neu“ and the
- * icon „Gliederung“ that opens the shared page „Gliederung und Nummerierung“ at the bar.
+ * „Gliederungspunkt davor / danach / darunter“ (bar and context menu), renaming and deleting a
+ * Gliederungspunkt, its moves by menu, keys and drag, a text after a position, the preview with „OZ neu“.
  */
 export interface LvGridOutlineWords {
   /** The icon „Gliederung“: its accessible name; `tip` its tooltip. */
@@ -321,6 +381,11 @@ export interface LvGridOutlineWords {
   /** The panel at the icon: its accessible name and its close button. */
   panel: string;
   close: string;
+  /**
+   * The lead of the hint above the rows when positions stand on different levels (NE1b.3); the sentence
+   * after it is the engine's (`unevenOutlineSentence`).
+   */
+  uneven: string;
   /** The group of the insert buttons in the bar, and the context menu's name. */
   group: string;
   menu: string;
@@ -328,6 +393,49 @@ export interface LvGridOutlineWords {
   tips: Record<OutlineInsertKind, string>;
   /** No row under the cursor to insert at. */
   noTitle: string;
+  /** The head of the row menu: the Gliederungspunkt it acts on („Gliederungspunkt 1.02 Boden“). */
+  menuHead: (oz: string, name: string) => string;
+  /** Rename in place: the menu entry, its tooltip, the field's accessible name. */
+  rename: string;
+  renameTip: string;
+  renameField: (oz: string) => string;
+  /** Delete: the menu entry and its tooltip (the engine says why when it refuses). */
+  remove: string;
+  removeTip: string;
+  /** The moves of a Gliederungspunkt (menu and keys) and of positions (keys and drag). */
+  moves: OutlineMoveWords;
+  /**
+   * The tooltips of „Text davor“ / „Text danach“ on a position row (NE1.5): a text before or after the
+   * position, between positions (`textBetween`); the entries' words are `textBeside`'s.
+   */
+  textBetweenTips: Record<'before' | 'after', string>;
+  /**
+   * Texts beside Gliederungspunkte (GL.5): on a Gliederungspunkt's row a text right before or after it,
+   * in „+“ a text at the start of the LV; each opens on its page at once. The same two words stand on a
+   * position row for a text between positions (NE1.5).
+   */
+  textBeside: Record<'before' | 'after', string>;
+  textBesideTips: Record<'before' | 'after', string>;
+  textStart: string;
+  textStartTip: string;
+  /** The row of a text beside Gliederungspunkte and its menu. */
+  textRow: {
+    /** The word in the OZ cell that says the row is a text without OZ (a word, not colour alone). */
+    word: string;
+    /** An empty text: said, never a blank row. */
+    empty: string;
+    /** The row's tooltip: open, drag, keys. */
+    tip: string;
+    /** The head of its menu, with where it stands. */
+    menuHead: (where: string) => string;
+    /** „Öffnen“ on a text's row and on a text position's row, with its tooltip. */
+    open: string;
+    openTip: string;
+    remove: string;
+    removeTip: string;
+  };
+  /** The page of an opened text (beside Gliederungspunkte or between positions). */
+  document: TextDocumentWords;
   preview: {
     /** The line's lead („Vorschau“). */
     head: string;
@@ -337,10 +445,10 @@ export interface LvGridOutlineWords {
     changed: (oz: string) => string;
     /** The column „OZ“ of a title that is new. */
     fresh: string;
-    /** „2 Titel bekommen eine neue OZ, 9 Positionen mit ihnen“. */
+    /** „2 Gliederungspunkte bekommen eine neue OZ, 9 Positionen bekommen eine neue OZ“. */
     summary: (titles: number, positions: number) => string;
-    /** Said when the mask grows an Untertitel level. */
-    mask: string;
+    /** Said when the mask grows a level (`level`: the level it gets). */
+    mask: (level: number) => string;
     take: string;
     drop: string;
     /** Said after „verwerfen“. */
@@ -403,7 +511,6 @@ export interface LvGridWords {
   conflict: string;
   manual: string;
   newShort: string;
-  preamble: string;
   fromRooms: (n: number, one: string, many: string) => string;
   subject: Record<string, string>;
   subjects: Record<string, string>;
@@ -420,6 +527,7 @@ export interface LvGridWords {
   moreColumns: (n: number) => string;
   hiddenColumns: (names: string) => string;
   hiddenHead: string;
+  /** Why a shown column makes the table roll: the tooltip of the list of hidden columns. */
   hiddenNote: string;
   showColumn: string;
   hideColumn: (name: string) => string;
@@ -442,6 +550,8 @@ export interface LvGridWords {
     plus: string;
     column: string;
   };
+  /** The sum row after a Gliederungspunkt (NE1.5): „Summe 1.01 Estricharbeiten“. */
+  titleSum: (oz: string, name: string) => string;
   /** The sum row's word with the LV's name („Summe LV Bodenbelag“); without it `sum`. */
   sumOf?: (lv: string) => string;
   /**
@@ -455,7 +565,7 @@ export interface LvGridWords {
     price: string;
     text: string;
     /** `type`: the kind in the type line („Tabelle“); `head`: what the table's properties hold, on pointing at it. */
-    table: { kind: string; type: string; head: string; outline: string; columns: string; columnsLead: string; display: string };
+    table: { kind: string; type: string; head: string; outline: string; columns: string; columnsTip: string; display: string };
   };
   /** Row height and text size of the table, in named steps (its properties, tab „Darstellung“). */
   size: {
@@ -507,6 +617,8 @@ export const LV_GRID_COLUMNS: readonly LvColumn[] = [
   { k: 'sync', w: 130 },
   // „Herkunft“ is not a column of the frame grid: the breakdown is in „Eigenschaften“.
   { k: 'status', w: 120 },
+  // „Seit Stand“ (NE9): only while the LV has a Stand; what changed against the last one, in words.
+  { k: 'stand', w: 140 },
 ];
 
 /** Columns that never go, neither by width nor by choice. */
@@ -554,8 +666,15 @@ export interface LvGridModel {
 /** What the grid shows around an insert: the preview of a plan that changes OZ, the menu, the panel. */
 export interface OutlineUi {
   pending: { request: OutlineInsert; plan: Extract<OutlinePlan, { ok: true }> } | null;
-  /** The context menu at the pointer, for the title `title` (and from the position `from`). */
-  menu: { x: number; y: number; title: string; from?: string } | null;
+  /**
+   * The context menu at the pointer, for the Gliederungspunkt `title` (opened on the position row
+   * `position`), or for the text beside Gliederungspunkte `text` (then `title` is empty).
+   */
+  menu: { x: number; y: number; title: string; position?: string; text?: string } | null;
+  /** The text (beside Gliederungspunkte or between positions) open as a page in place of the rows (GL.5). */
+  document?: TextDocumentTarget | null;
+  /** The Gliederungspunkt being renamed in its row. */
+  renaming?: string | null;
   /** The panel „Gliederung und Nummerierung“ at the icon is open. */
   panel: boolean;
   /** The filter line over the grid is open (the head's filter button). */
@@ -594,20 +713,29 @@ export function lvGrid(setup: LvGridSetup): LvGridModel {
   const tell = () => {
     for (const l of listeners) l();
   };
+  // The OZ column as wide as the deepest OZ of the open LV needs (four levels are read whole).
+  const widened = (): readonly LvColumn[] => {
+    const s = useStore.getState();
+    if (!s.project) return columns;
+    const oz = ozColumnWidth(s.lvOptions.mask, outlineDepth(s.project), surface.textSize);
+    return columns.map((c) => (c.k === 'oz' && oz > c.w ? { ...c, w: oz } : c));
+  };
   const visible = () => {
     const a = view.getState();
-    const all = visibleColumns(columns, a.colOn, a.narrow, columnData(), fixed);
+    const all = visibleColumns(widened(), a.colOn, a.narrow, columnData(), fixed);
     if (surface.view === 'baum') return all.filter((c) => LV_TREE_COLUMNS.includes(c.k));
     return surface.longColumn ? all : all.filter((c) => c.k !== 'long');
   };
-  const fitted = () => gridColumns(visible(), fit.width, surface.widths, fit.shown);
+  // Which columns give way asks the box and the columns' own widths, not the widths dragged by hand: a drag
+  // never makes another column go (NF5e); a wide column by hand makes the table scroll instead.
+  const fitted = () => gridColumns(visible(), fit.width, {}, fit.shown);
   const table = lvTable({
     view,
     set: view.set,
     // The table's commands walk the columns that are drawn: the ones that gave way are not in it.
     get columns() {
       const keep = new Set(fitted().cols.map((c) => c.k));
-      return columns.filter((c) => keep.has(c.k));
+      return widened().filter((c) => keep.has(c.k));
     },
     fixed,
     // The Gliederung: titles with their depth, a Titel holding only Untertitel, a title without positions.
@@ -698,6 +826,37 @@ const VIEW_SIGN: Record<GridView, string> = {
   tabelle: 'M3 4h14v12H3z M3 8h14 M8 8v8',
   baum: 'M4 3v12 M4 6h5 M4 12h5 M11 4h6v4h-6z M11 10h6v4h-6z',
 };
+
+/**
+ * The signs of the four toggles, drawn like the views' signs, for a narrow middle (NF5i, `useHeadSigns`):
+ * Langtext the sheet of Tabelle with lines of text in its wide column; Langtexte auf rows opening up and
+ * down from a line; Eingabemodus a field with its cursor and the arrow to the next row; Prüfmarken a flag.
+ */
+const TOGGLE_SIGN = {
+  longColumn: 'M3 4h14v12H3z M3 8h14 M7 8v8 M9.5 11h5 M9.5 13.5h3.5',
+  allLong: 'M4 10h12 M7 6.5l3-3 3 3 M7 13.5l3 3 3-3',
+  typing: 'M3 3.5h14v6H3z M6.5 5v3 M13 12v5 M10.5 14.5 13 17l2.5-2.5',
+  marks: 'M5 17V3.5 M5 4h10l-2.5 3.5L15 11H5',
+} as const;
+
+/**
+ * A toggle of the head: its sign and its word. The layout shows one of them (in a narrow middle the sign, the
+ * bar's `data-lv-grid-signs`); the word is its name either way. Its tooltip is what it does; as a sign the
+ * word stands on the tooltip's first line (`toggleTip`).
+ */
+function ToggleFace({ sign, word }: { sign: keyof typeof TOGGLE_SIGN; word: string }) {
+  return (
+    <>
+      <Sign d={TOGGLE_SIGN[sign]} />
+      <span>{word}</span>
+    </>
+  );
+}
+
+/** The tooltip of a toggle: what it does; as a sign its word first, on a line of its own. */
+function toggleTip(signs: boolean, word: string, tip: string): string {
+  return signs ? `${word}\n${tip}` : tip;
+}
 
 /**
  * ONE button for the titles, in steps: only the titles → level 1 → level 2 → … → everything open,
@@ -818,6 +977,18 @@ function PlusMenu({ grid }: { grid: LvGridModel }) {
       {open ? (
         <div data-lv-grid-plus-menu="" role="menu" aria-label={w.head.plus} style={place} onClickCapture={() => setTimeout(() => setOpen(null), 0)}>
           <InsertButtons grid={grid} />
+          {w.outline ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-lv-grid-plus-text=""
+              title={w.outline.textStartTip}
+              disabled={grid.outline().pending !== null || useStore.getState().project === null}
+              onClick={() => insertTextAt(grid, { kind: 'start' })}
+            >
+              {w.outline.textStart}
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
@@ -834,7 +1005,7 @@ function PlusMenu({ grid }: { grid: LvGridModel }) {
 }
 
 /** „Prüfmarken“: missing quantities and prices highlighted; remembered with the surface. */
-function MarksButton({ grid }: { grid: LvGridModel }) {
+function MarksButton({ grid, signs }: { grid: LvGridModel; signs: boolean }) {
   const w = grid.setup.words.checkMarks;
   const { surface } = useGrid(grid);
   return (
@@ -842,10 +1013,11 @@ function MarksButton({ grid }: { grid: LvGridModel }) {
       type="button"
       data-lv-grid-marks-button=""
       aria-pressed={surface.marks}
-      title={w.tip}
+      aria-label={w.label}
+      title={toggleTip(signs, w.label, w.tip)}
       onClick={() => grid.setSurface((s) => ({ marks: !s.marks }))}
     >
-      {w.label}
+      <ToggleFace sign="marks" word={w.label} />
     </button>
   );
 }
@@ -936,14 +1108,12 @@ function useCursorIsSelected(table: LvTable): void {
 
 /* ---------- the grid ---------- */
 
-/** What is being dragged: rows (by key) or a title. Not view state: it lives for one gesture. */
-const drag: { keys: string[]; title: string | null } = { keys: [], title: null };
-
 /**
  * The views as two buttons side by side (one on, the other off), then „Langtext“
- * (the column, only in Tabelle) and „Langtexte auf/zu“. Words, not signs: a choice is read at once.
+ * (the column, only in Tabelle) and „Langtexte auf/zu“. Words, so that a choice is read at once; signs only
+ * where the middle is too narrow for the words (NF5i).
  */
-function ViewButtons({ grid }: { grid: LvGridModel }) {
+function ViewButtons({ grid, signs }: { grid: LvGridModel; signs: boolean }) {
   const w = grid.setup.words.views;
   const { surface } = useGrid(grid);
   const allLong = useSyncExternalStore(grid.view.subscribe, () => grid.view.getState().allLong);
@@ -970,21 +1140,23 @@ function ViewButtons({ grid }: { grid: LvGridModel }) {
           <button
             type="button"
             aria-pressed={surface.longColumn}
-            title={w.longColumn.tip}
+            aria-label={w.longColumn.label}
+            title={toggleTip(signs, w.longColumn.label, w.longColumn.tip)}
             data-lv-grid-long-column=""
             onClick={() => grid.setLongColumn(!surface.longColumn)}
           >
-            {w.longColumn.label}
+            <ToggleFace sign="longColumn" word={w.longColumn.label} />
           </button>
         ) : null}
         <button
           type="button"
           aria-pressed={allLong}
-          title={w.allLong.tip}
+          aria-label={allLong ? w.allLong.close : w.allLong.open}
+          title={toggleTip(signs, allLong ? w.allLong.close : w.allLong.open, w.allLong.tip)}
           data-lv-grid-all-long={allLong ? 'auf' : 'zu'}
           onClick={() => grid.view.set((a) => ({ allLong: !a.allLong, open: a.allLong ? {} : a.open }))}
         >
-          {allLong ? w.allLong.close : w.allLong.open}
+          <ToggleFace sign="allLong" word={allLong ? w.allLong.close : w.allLong.open} />
         </button>
       </div>
     </>
@@ -1018,7 +1190,7 @@ function typingStop(grid: LvGridModel): void {
 }
 
 /** The button of the Eingabemodus: opens its start line; pressed while the mode runs. */
-function TypingButton({ grid, open, setOpen }: { grid: LvGridModel; open: boolean; setOpen: (b: boolean) => void }) {
+function TypingButton({ grid, open, setOpen, signs }: { grid: LvGridModel; open: boolean; setOpen: (b: boolean) => void; signs: boolean }) {
   const w = grid.setup.words.typing;
   const running = useStore((s) => s.typing !== null);
   return (
@@ -1027,11 +1199,12 @@ function TypingButton({ grid, open, setOpen }: { grid: LvGridModel; open: boolea
       data-lv-grid-typing-button=""
       aria-pressed={open || running}
       aria-expanded={open}
-      title={w.tip}
+      aria-label={w.button}
+      title={toggleTip(signs, w.button, w.tip)}
       disabled={running}
       onClick={() => setOpen(!open)}
     >
-      {w.button}
+      <ToggleFace sign="typing" word={w.button} />
     </button>
   );
 }
@@ -1274,18 +1447,166 @@ export function dropOutline(grid: LvGridModel): void {
   if (w) grid.setup.hint(w.preview.dropped);
 }
 
-/** The bar's insert: at the cursor row's title; „Untertitel“ from the cursor row on. */
-function insertAtCursor(grid: LvGridModel, kind: OutlineInsertKind): void {
+/**
+ * The bar's insert: at the cursor row's Gliederungspunkt; below it, every position of it moves in. An LV
+ * without any Gliederungspunkt gets its first one on the top level.
+ */
+export function insertAtCursor(grid: LvGridModel, kind: OutlineInsertKind): void {
   const w = grid.setup.words.outline;
   const p = grid.table.rows()[grid.view.getState().cur.r];
   if (!p) {
+    const project = useStore.getState().project;
+    if (project && project.titles.length === 0) {
+      refocus.add(grid);
+      report(grid, useStore.getState().insertTitle(0, '', null));
+      return;
+    }
     if (w) grid.setup.hint(w.noTitle);
     return;
   }
-  requestOutline(grid, kind === 'sub' ? { kind, title: p.title, from: p.key } : { kind, title: p.title });
+  requestOutline(grid, { kind, title: p.title });
 }
 
-/** „Titel davor“, „Titel danach“, „Untertitel“ in the bar: at the cursor row. */
+/**
+ * Where „Text davor“ / „Text danach“ of a position row insert: a text between positions right before or after
+ * the position, between positions (NE1.5). A Gliederungspunkt's row puts a text beside it instead
+ * (`insertTextAt`, GL.5); null there.
+ */
+export function textBetween(
+  menu: { title: string; position?: string },
+  side: 'before' | 'after',
+): { title: string; before: string } | { title: string; after: string } | null {
+  if (!menu.position) return null;
+  return side === 'before' ? { title: menu.title, before: menu.position } : { title: menu.title, after: menu.position };
+}
+
+/**
+ * „Text davor“ / „Text danach“ on a position row: a text between positions before or after it, opened on its
+ * page at once (the row's menu and a layout's command, NE17).
+ */
+export function insertTextBetween(grid: LvGridModel, menu: { title: string; position?: string }, side: 'before' | 'after'): void {
+  const text = textBetween(menu, side);
+  if (!text) return;
+  const r = useStore.getState().insertHinweistext(text, '');
+  report(grid, r);
+  if (r.ok && r.keys[0]) openTextDocument(grid, { kind: 'position', key: r.keys[0] });
+}
+
+/* ---------- the cursor row's functions, for a layout's commands (NE17): each does what its button, menu item or key does ---------- */
+
+/** The position row under the grid's cursor, if any. */
+export function cursorRow(grid: LvGridModel): Position | undefined {
+  return grid.table.rows()[grid.view.getState().cur.r];
+}
+
+/** Whether the cursor row is a text between positions. */
+export function cursorIsText(grid: LvGridModel): boolean {
+  const p = cursorRow(grid);
+  return p !== undefined && isTextPosition(p);
+}
+
+/** „Text davor“ / „Text danach“ at the cursor row (its menu's items). */
+export function insertTextAtCursor(grid: LvGridModel, side: 'before' | 'after'): void {
+  const p = cursorRow(grid);
+  if (p) insertTextBetween(grid, { title: p.title, position: p.key }, side);
+}
+
+/** A text beside the cursor row's Gliederungspunkt, after it (its row's menu, „Text danach“). */
+export function insertTextBesideCursorTitle(grid: LvGridModel): void {
+  const p = cursorRow(grid);
+  if (p) insertTextAt(grid, { kind: 'after', title: p.title });
+}
+
+/** Rename the cursor row's Gliederungspunkt in its row (its menu's „Umbenennen“). */
+export function renameCursorTitle(grid: LvGridModel): void {
+  const p = cursorRow(grid);
+  if (p) grid.setOutline({ menu: null, renaming: p.title });
+}
+
+/** Delete the cursor row's Gliederungspunkt (its menu's „Löschen“: refused with its reason while it holds positions). */
+export function deleteCursorTitle(grid: LvGridModel): void {
+  const p = cursorRow(grid);
+  if (p) report(grid, useStore.getState().deleteTitle(p.title));
+}
+
+/** Open the text between positions under the cursor as its page (Enter on its row). */
+export function openCursorText(grid: LvGridModel): void {
+  const p = cursorRow(grid);
+  if (p && isTextPosition(p)) openTextDocument(grid, { kind: 'position', key: p.key });
+}
+
+/** The cursor row's position in its window (Enter in Baum, a double-click). */
+export function showCursorInWindow(grid: LvGridModel): void {
+  const p = cursorRow(grid);
+  if (p) grid.view.set({ focus: p.key, editing: null, unlockAsk: null });
+}
+
+/** Open a text (beside Gliederungspunkte or between positions) as its page in place of the rows (GL.5). */
+export function openTextDocument(grid: LvGridModel, target: TextDocumentTarget): void {
+  if (grid.table.view().editing) grid.table.cancelEdit();
+  grid.view.set({ editing: null, unlockAsk: null });
+  grid.setOutline({ document: target, menu: null });
+}
+
+/** Leave the page of a text: the table again, the keys with it. */
+export function closeTextDocument(grid: LvGridModel): void {
+  refocus.add(grid);
+  grid.setOutline({ document: null });
+}
+
+/** A new text beside Gliederungspunkte or at the start of the LV, opened on its page at once (or why not). */
+export function insertTextAt(grid: LvGridModel, place: OutlineTextPlace): void {
+  grid.setOutline({ menu: null });
+  const r = useStore.getState().insertOutlineText(place, '');
+  report(grid, r);
+  const id = r.ok ? r.keys[0] : undefined;
+  if (id) openTextDocument(grid, { kind: 'text', id });
+  else refocus.add(grid);
+}
+
+/** Keep the keys on a text's row after a move by keys (its row is drawn anew). */
+function focusTextRow(id: string): void {
+  const at = () => document.querySelector<HTMLElement>(`tr[data-lv-grid-row="text"][data-text="${id.replace(/["\\]/g, '\\$&')}"] td[data-lv-grid-cell="text"]`)?.focus();
+  if (typeof requestAnimationFrame === 'undefined') at();
+  else requestAnimationFrame(at);
+}
+
+/**
+ * Show a Gliederungspunkt's row in the table (the window „Gliederung“'s click): it and the ones above it
+ * open, the filter and the search that would hide it go, the cursor goes to its first position (if it
+ * holds any), and the row is scrolled into sight.
+ */
+export function showTitleRow(grid: LvGridModel, key: string): void {
+  grid.view.set((a) => {
+    const closed = { ...a.closed };
+    for (const k of Object.keys(closed)) if (k === key || key.startsWith(`${k}.`)) delete closed[k];
+    return { closed, filter: 'alle', gewerk: null, search: null };
+  });
+  const r = grid.table.rows().findIndex((p) => p.title === key || p.title.startsWith(`${key}.`));
+  if (r >= 0) grid.view.set((a) => ({ cur: { r, c: a.cur.c } }));
+  const at = () => document.querySelector(`tr[data-lv-grid-row="titel"][data-title="${key}"]`)?.scrollIntoView?.({ block: 'start' });
+  if (typeof requestAnimationFrame === 'undefined') at();
+  else requestAnimationFrame(at);
+}
+
+/** Report a move and keep the cursor on the row it stood on (by its key): the moved rows go with it. */
+function reportMove(grid: LvGridModel, r: LvResult, keep: string | undefined): void {
+  report(grid, r);
+  if (!r.ok || !keep) return;
+  const at = grid.table.rows().findIndex((x) => x.key === keep);
+  if (at >= 0) grid.view.set((x) => ({ cur: { r: at, c: x.cur.c } }));
+}
+
+/** Rename a Gliederungspunkt in its row: written when it changed, said in the status line, the table takes the keys again. */
+function renameDone(grid: LvGridModel, key: string, name: string | null): void {
+  refocus.add(grid);
+  grid.setOutline({ renaming: null });
+  const title = useStore.getState().project?.titles.find((t) => t.key === key);
+  if (name === null || !title || name.trim() === '' || name.trim() === title.name) return;
+  report(grid, useStore.getState().renameTitle(key, name.trim()));
+}
+
+/** „Gliederungspunkt davor / danach / darunter“ in the bar: at the cursor row. */
 function InsertButtons({ grid }: { grid: LvGridModel }) {
   const w = grid.setup.words.outline;
   const { pending } = useOutline(grid);
@@ -1309,59 +1630,193 @@ function InsertButtons({ grid }: { grid: LvGridModel }) {
   );
 }
 
-/** The context menu of a row (right click): the three inserts at that row. */
+/**
+ * The context menu of a row (right click, or the menu key and Umschalt+F10 on the table's cursor row):
+ * at its head the Gliederungspunkt it acts on; the three inserts; rename and delete; the four moves, each
+ * planned when the menu opens, a move without a place marked with its reason; „Text davor“ and „Text danach“
+ * after the inserts on every row; and „n entfallene entfernen“.
+ */
 function OutlineMenu({ grid }: { grid: LvGridModel }) {
   const w = grid.setup.words.outline;
   const { menu } = useOutline(grid);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const away = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) grid.setOutline({ menu: null });
-    };
-    window.addEventListener('pointerdown', away);
-    return () => window.removeEventListener('pointerdown', away);
-  }, [menu, grid]);
+  const { classes } = useDesign();
+  const project = useStore((s) => s.project);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the plans are asked again whenever the LV changes
+  const steps = useMemo(() => {
+    if (!menu) return null;
+    const drag: OutlineDrag = menu.text ? { kind: 'text', id: menu.text } : { kind: 'gliederungspunkt', title: menu.title };
+    return Object.fromEntries(OUTLINE_STEPS.map((s) => [s, planStep(drag, s)])) as Record<OutlineStep, OutlinePlan>;
+  }, [menu, project]);
   if (!w || !menu) return null;
-  const go = (k: OutlineInsertKind) =>
-    requestOutline(grid, k === 'sub' && menu.from ? { kind: k, title: menu.title, from: menu.from } : { kind: k, title: menu.title });
+  // „darunter“ takes every position of the Gliederungspunkt (GL.2): the cursor row no longer splits it.
+  const go = (k: OutlineInsertKind) => requestOutline(grid, { kind: k, title: menu.title });
+  const title = project?.titles.find((t) => t.key === menu.title);
+  const close = () => {
+    refocus.add(grid);
+    grid.setOutline({ menu: null });
+  };
+  const keep = menu.position ?? grid.table.rows()[grid.view.getState().cur.r]?.key;
+  const drag: OutlineDrag = menu.text ? { kind: 'text', id: menu.text } : { kind: 'gliederungspunkt', title: menu.title };
+  const move = (s: OutlineStep) => {
+    const plan = steps?.[s];
+    close();
+    if (plan && !plan.ok) {
+      grid.setup.hint(plan.grund);
+      return;
+    }
+    const r = stepInOutline(drag, s);
+    reportMove(grid, r, keep);
+    if (r.ok && menu.text && r.keys[0] === menu.text) focusTextRow(menu.text);
+  };
+  const remove = () => {
+    close();
+    report(grid, menu.text ? useStore.getState().deleteOutlineText(menu.text) : useStore.getState().deleteTitle(menu.title));
+  };
+  const addText = (side: 'before' | 'after') => {
+    close();
+    insertTextBetween(grid, menu, side);
+  };
+  // A text between positions under the menu opens as its page too.
+  const textPosition = menu.position ? project?.positions.find((p) => p.key === menu.position && isTextPosition(p)) : undefined;
+  // The shared menu (`ContextMenu`, one look with the Baukasten's); the grid's own attributes stay beside its own.
+  const item = (key: string, label: string, tip: string, onClick: () => void) => (
+    <MenuItem key={key} id={key} label={label} tip={tip} onClick={onClick} data={{ 'data-lv-grid-menu-item': key }} />
+  );
+  const moves = OUTLINE_STEPS.map((s) => {
+    const plan = steps?.[s];
+    const refused = plan && !plan.ok ? plan.grund : null;
+    return (
+      <MenuItem
+        key={s}
+        id={`step-${s}`}
+        label={w.moves.steps[s]}
+        tip={`${w.moves.steps[s]} (${w.moves.keys[s]})`}
+        refused={refused}
+        keys={w.moves.keys[s]}
+        onClick={() => move(s)}
+        data={{ 'data-lv-grid-menu-item': `step-${s}` }}
+      />
+    );
+  });
+  const where = menu.text && project ? (outlineTextWhere(project, menu.text) ?? '') : '';
+  const head = { 'data-lv-grid-menu-head': '' } as const;
+  const line = { 'data-lv-grid-menu-line': '' } as const;
+  return (
+    <ContextMenu
+      key={`${menu.x},${menu.y},${menu.title},${menu.text ?? ''},${menu.position ?? ''}`}
+      at={{ x: menu.x, y: menu.y }}
+      label={menu.text ? w.textRow.menuHead(where) : w.menu}
+      data={{ 'data-lv-grid-menu': '' }}
+      onClose={(how) => (how === 'escape' ? close() : grid.setOutline({ menu: null }))}
+    >
+      {menu.text ? (
+        <>
+          <MenuHead data={head} className={classes.strong}>
+            {w.textRow.menuHead(where)}
+          </MenuHead>
+          {item('open', w.textRow.open, w.textRow.openTip, () => openTextDocument(grid, { kind: 'text', id: menu.text as string }))}
+          {item('text-before', w.textBeside.before, w.textBesideTips.before, () => insertTextAt(grid, { kind: 'before', text: menu.text as string }))}
+          {item('text-after', w.textBeside.after, w.textBesideTips.after, () => insertTextAt(grid, { kind: 'after', text: menu.text as string }))}
+          {item('remove', w.textRow.remove, w.textRow.removeTip, remove)}
+          <MenuLine data={line} />
+          {moves}
+        </>
+      ) : (
+        <>
+          {title ? (
+            <MenuHead data={head} className={classes.strong}>
+              {w.menuHead(titleOz(title.key), title.name)}
+            </MenuHead>
+          ) : null}
+          {textPosition ? (
+            <>
+              {item('open', w.textRow.open, w.textRow.openTip, () => openTextDocument(grid, { kind: 'position', key: textPosition.key }))}
+              <MenuLine data={line} />
+            </>
+          ) : null}
+          {OUTLINE_INSERTS.map((k) => item(k, w.insert[k], w.tips[k], () => go(k)))}
+          {/* „Text davor“ / „Text danach“ in the same place and words on both rows (NE1.5): on a position row
+              a text between positions, on a Gliederungspunkt's row a text beside it. */}
+          {(['before', 'after'] as const).map((side) =>
+            menu.position
+              ? item(`text-${side}`, w.textBeside[side], w.textBetweenTips[side], () => addText(side))
+              : item(`text-${side}`, w.textBeside[side], w.textBesideTips[side], () => insertTextAt(grid, { kind: side, title: menu.title })),
+          )}
+          <MenuLine data={line} />
+          {item('rename', w.rename, w.renameTip, () => grid.setOutline({ menu: null, renaming: menu.title }))}
+          {item('remove', w.remove, w.removeTip, remove)}
+          <MenuLine data={line} />
+          {moves}
+          <GoneButton grid={grid} />
+        </>
+      )}
+    </ContextMenu>
+  );
+}
+
+/** Open the context menu of a text's row at the pointer. */
+function openTextMenu(grid: LvGridModel, e: { clientX: number; clientY: number; preventDefault(): void }, id: string): void {
+  if (!grid.setup.words.outline || grid.outline().pending) return;
+  e.preventDefault();
+  grid.setOutline({ menu: { x: e.clientX, y: e.clientY, title: '', text: id } });
+}
+
+/** Open the context menu of a row at the pointer (only where the layout gives the words). */
+function openMenu(grid: LvGridModel, e: React.MouseEvent, title: string, position?: string): void {
+  if (!grid.setup.words.outline || grid.outline().pending) return;
+  e.preventDefault();
+  grid.setOutline({ menu: { x: e.clientX, y: e.clientY, title, ...(position ? { position } : {}) } });
+}
+
+/** The menu key or Umschalt+F10 on the table: the menu of the cursor row, at the row. */
+function openMenuAtCursor(grid: LvGridModel, root: HTMLElement | null): void {
+  const p = grid.table.rows()[grid.view.getState().cur.r];
+  if (!p || !grid.setup.words.outline || grid.outline().pending) return;
+  const at = root?.querySelector(`tr[data-lv-grid-row][data-key="${p.key}"]`)?.getBoundingClientRect();
+  grid.setOutline({ menu: { x: Math.round(at?.left ?? 0) + 24, y: Math.round(at?.bottom ?? 0), title: p.title, position: p.key } });
+}
+
+/**
+ * While dragging: the note at the pointer — the plan's sentence where the target takes the drop, the
+ * reason with its sign where it refuses it (a word and a sign, never colour alone).
+ */
+function DropNote({ grid }: { grid: LvGridModel }) {
+  const w = grid.setup.words.outline;
+  const dropNote = useDropNote('tabelle');
+  if (!w || !dropNote) return null;
   return (
     <div
-      ref={ref}
-      data-lv-grid-menu=""
-      role="menu"
-      aria-label={w.menu}
-      style={{ left: `${menu.x}px`, top: `${menu.y}px` }}
-      onKeyDown={(e) => {
-        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-        const at = items.indexOf(document.activeElement as HTMLElement);
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          grid.setOutline({ menu: null });
-          document.querySelector<HTMLElement>('[data-lv-grid-table]')?.focus();
-        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-          e.preventDefault();
-          items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-        }
-      }}
+      data-lv-grid-drop-note={dropNote.ok ? 'ok' : 'refused'}
+      role="status"
+      style={{ left: `${dropNote.x + 14}px`, top: `${dropNote.y + 14}px` }}
     >
-      {OUTLINE_INSERTS.map((k) => (
-        <button key={k} type="button" role="menuitem" data-lv-grid-menu-item={k} title={w.tips[k]} onClick={() => go(k)}>
-          {w.insert[k]}
-        </button>
-      ))}
-      <GoneButton grid={grid} />
+      {dropNote.ok ? w.moves.drop : w.moves.refused} {dropNote.text}
     </div>
   );
 }
 
-/** Open the context menu of a row at the pointer (only where the layout gives the words). */
-function openMenu(grid: LvGridModel, e: React.MouseEvent, title: string, from?: string): void {
-  if (!grid.setup.words.outline || grid.outline().pending) return;
+/** The drop: written when the plan takes it (Alt with positions copies them first), said with „Rückgängig“. */
+function dropOnTarget(grid: LvGridModel, e: React.DragEvent, drop: OutlineDrop): void {
   e.preventDefault();
-  grid.setOutline({ menu: { x: e.clientX, y: e.clientY, title, ...(from ? { from } : {}) } });
+  showDropNote(null);
+  const drag = outlineDragNow();
+  const plan = planDropNow(drop);
+  if (!drag || !plan) return;
+  if (!plan.ok) {
+    endOutlineDrag();
+    grid.setup.hint(plan.grund);
+    return;
+  }
+  const keep = drag.kind === 'positionen' ? drag.keys[0] : grid.table.rows()[grid.view.getState().cur.r]?.key;
+  if (drag.kind === 'positionen' && e.altKey) {
+    endOutlineDrag();
+    grid.table.move([...drag.keys], drop, true);
+    return;
+  }
+  const r = dropNow(drop);
+  if (r) reportMove(grid, r, keep);
 }
+
 
 /**
  * The preview of an insert that changes OZ: the LV as it would be, „OZ“ and „OZ neu“
@@ -1384,7 +1839,7 @@ function OutlinePreview({ grid }: { grid: LvGridModel }) {
   const { plan, request } = pending;
   const rows = tablesRows(
     {
-      project: { ...project, titles: plan.lv.titles, positions: plan.lv.positions },
+      project: { ...project, titles: plan.lv.titles, positions: plan.lv.positions, ...(plan.lv.outlineTexts ? { outlineTexts: plan.lv.outlineTexts } : {}) },
       lvOptions: { ...lvOptions, mask: plan.mask ?? lvOptions.mask },
       sourceValues,
     },
@@ -1433,7 +1888,19 @@ function OutlinePreview({ grid }: { grid: LvGridModel }) {
           </thead>
           <tbody>
             {rows.map((row) => {
-              if (row.type === 'summe') return null;
+              if (row.type === 'summe' || row.type === 'titelsumme') return null;
+              if (row.type === 'text') {
+                return (
+                  <tr key={row.key} data-lv-grid-row="text" data-lv-grid-depth={row.depth}>
+                    <td data-lv-grid-cell="oz" />
+                    <td data-lv-grid-cell="oz-new">
+                      <span className={classes.quiet}>{o.textRow.word}</span>
+                    </td>
+                    <td data-lv-grid-cell="text">{row.first || <span className={classes.quiet}>{o.textRow.empty}</span>}</td>
+                    <td data-lv-grid-cell="gp" />
+                  </tr>
+                );
+              }
               if (row.type === 'titel') {
                 const key = row.key.slice(2);
                 const fresh = plan.added.includes(key);
@@ -1453,7 +1920,7 @@ function OutlinePreview({ grid }: { grid: LvGridModel }) {
                       <span className={classes.strong}>{row.text}</span>
                     </td>
                     <td data-lv-grid-cell="gp" data-n="">
-                      {row.sum === null ? '' : fmt(row.sum)}
+                      {row.sum === null || row.count === 0 ? '' : fmt(row.sum)}
                     </td>
                   </tr>
                 );
@@ -1476,7 +1943,7 @@ function OutlinePreview({ grid }: { grid: LvGridModel }) {
       <div data-lv-grid-preview-line="" role="status">
         <span>
           <span className={classes.strong}>{o.preview.head}</span> {o.preview.summary(plan.titles.length, plan.positions.length)}
-          {plan.mask ? <> · {o.preview.mask}</> : null}
+          {plan.mask ? <> · {o.preview.mask(plan.mask.headings.length)}</> : null}
         </span>
         <button type="button" data-lv-grid-preview-drop="" onClick={() => dropOutline(grid)}>
           {o.preview.drop}
@@ -1555,10 +2022,9 @@ export function LvGrid({ grid, width, barTarget }: { grid: LvGridModel; width?: 
   const outlineUi = useOutline(grid);
   const { pending } = outlineUi;
   const root = useRef<HTMLElement>(null);
-  // After an insert the table takes the keys again (its children are drawn by now).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs whenever the outline state changed
+  // After an insert, or when a text's page is left, the table takes the keys again (its children are drawn by now).
   useEffect(() => {
-    if (!refocus.has(grid) || pending) return;
+    if (!refocus.has(grid) || pending || outlineUi.document) return;
     refocus.delete(grid);
     root.current?.querySelector<HTMLElement>('[data-lv-grid-table]')?.focus({ preventScroll: true });
   }, [outlineUi, grid, pending]);
@@ -1568,18 +2034,24 @@ export function LvGrid({ grid, width, barTarget }: { grid: LvGridModel; width?: 
     grid.view.set({ closed: closedFor(grid.surface().fold, titleKeysNow(), null) });
   }, [project, grid]);
   const style = { '--lv-grid-row': `${surface.rowHeight}px`, '--lv-grid-text': `${surface.textSize}px` } as CSSProperties;
-  // The table's head: views, Langtext, the fold in steps, filter, „+“, search; Eingabemodus and Prüfmarken.
-  // In the frame it stands in the head of the middle (`barTarget`), else above the grid.
+  // What the page around the grid puts into its bar (the Stände of the LV, NF5f), at its end.
+  const pageItems = useGridBarItems();
+  // In a narrow middle the four toggles stand as signs, all together (NF5i).
+  const barRef = useRef<HTMLDivElement>(null);
+  const signs = useHeadSigns(barRef, barTarget);
+  // The table's head: views, Langtext, the fold in steps, filter, „+“, search; Eingabemodus and Prüfmarken;
+  // then the page's own (`GridBarItems`). In the frame it stands in the head of the middle (`barTarget`), else above the grid.
   const bar = (
-    <div data-lv-grid-bar="" data-lv-grid-head={barTarget ? '' : undefined}>
-      <ViewButtons grid={grid} />
+    <div ref={barRef} data-lv-grid-bar="" data-lv-grid-head={barTarget ? '' : undefined} data-lv-grid-signs={signs ? '' : undefined}>
+      <ViewButtons grid={grid} signs={signs} />
       <FoldStepButton grid={grid} />
       <FilterButton grid={grid} />
       <PlusMenu grid={grid} />
       <GridSearch grid={grid} />
       <span data-lv-grid-bar-space="" />
-      <TypingButton grid={grid} open={typingOpen} setOpen={setTypingOpen} />
-      <MarksButton grid={grid} />
+      <TypingButton grid={grid} open={typingOpen} setOpen={setTypingOpen} signs={signs} />
+      <MarksButton grid={grid} signs={signs} />
+      {pageItems}
     </div>
   );
   return (
@@ -1597,15 +2069,43 @@ export function LvGrid({ grid, width, barTarget }: { grid: LvGridModel; width?: 
       {barTarget ? createPortal(bar, barTarget) : bar}
       {pending ? (
         <OutlinePreview grid={grid} />
+      ) : outlineUi.document && grid.setup.words.outline ? (
+        <TextDocument
+          target={outlineUi.document}
+          words={grid.setup.words.outline.document}
+          onClose={() => closeTextDocument(grid)}
+          say={(r) => report(grid, r)}
+        />
       ) : (
         <>
+          <UnevenOutlineHint grid={grid} />
           <TypingLine grid={grid} open={typingOpen} setOpen={setTypingOpen} />
           <GridBody grid={grid} width={width} />
         </>
       )}
       <OutlineMenu grid={grid} />
+      <DropNote grid={grid} />
       <PositionWindowDialog grid={grid} />
     </section>
+  );
+}
+
+/**
+ * The hint above the rows when the positions of the LV stand on different levels (NE1b.3, 
+ * 10.12.2026): the layout's lead and the engine's sentence naming the Gliederungspunkte that stand
+ * higher. A word and a line (the stylesheet's), not colour alone. It reports; nothing is inserted or moved.
+ */
+function UnevenOutlineHint({ grid }: { grid: LvGridModel }) {
+  const { classes } = useDesign();
+  const titles = useStore((s) => s.project?.titles);
+  const positions = useStore((s) => s.project?.positions);
+  const uneven = useMemo(() => (titles && positions ? unevenOutline({ titles, positions }) : null), [titles, positions]);
+  const lead = grid.setup.words.outline?.uneven;
+  if (!uneven || !lead) return null;
+  return (
+    <p data-lv-grid-uneven="" role="note">
+      <span className={classes.strong}>{lead}</span> {unevenOutlineSentence(uneven)}
+    </p>
   );
 }
 
@@ -1668,7 +2168,9 @@ function GridBody({ grid, width }: { grid: LvGridModel; width: number | undefine
     a.search !== null || filtered || filterOpen ? (
       <LvFilter table={grid.table} />
     ) : null;
-  const positions = rows.filter((r) => r.type !== 'summe');
+  const positions = rows.filter((r) => r.type !== 'summe' && r.type !== 'titelsumme');
+  // The Gliederungspunkte with a sum row of their own (NE1.5): their head row leaves the sum to it.
+  const summed = new Set(rows.flatMap((r) => (r.type === 'titelsumme' ? [r.title] : [])));
   if (positions.length === 0) {
     return (
       <div data-lv-grid-empty="">
@@ -1680,6 +2182,7 @@ function GridBody({ grid, width }: { grid: LvGridModel; width: number | undefine
   const blocking = runReport?.skipped.filter((x) => !x.upstream) ?? [];
   const hidden = grid.hidden();
   const gpIdx = cols.findIndex((c) => c.k === 'gp');
+  const layout = gridLayout(cols, fit.width, surface.widths);
   return (
     <>
       {blocking.length > 0 ? (
@@ -1706,24 +2209,19 @@ function GridBody({ grid, width }: { grid: LvGridModel; width: number | undefine
           data-lv-grid-table=""
           aria-label={w.table}
           title={w.keys}
-          style={{ minWidth: `${columnsMinWidth(cols, surface.widths)}px` }}
+          style={{ minWidth: `${layout.minWidth}px`, ...(layout.width === null ? {} : { width: `${layout.width}px` }) }}
           onKeyDown={(e) => onGridKey(grid, e)}
           onPaste={(e) => {
             grid.table.insertFrom(e.nativeEvent);
           }}
         >
           <colgroup>
-            {cols.map((c) => (
-              // The long text takes what is left, unless its edge was dragged; the short text gives way down to its least width.
-              <col
-                key={c.k}
-                style={
-                  c.k === 'long' && surface.widths.long == null
-                    ? undefined
-                    : { width: `${c.k === 'short' ? shortTextWidth(cols, fit.width, surface.widths) : (surface.widths[c.k] ?? c.w)}px` }
-                }
-              />
-            ))}
+            {cols.map((c, i) => {
+              // The long text takes what is left, unless its edge was dragged; the short text gives way down to its
+              // least width, and takes what is left without the long text (`gridLayout`).
+              const width = layout.widths[i];
+              return <col key={c.k} style={width == null ? undefined : { width: `${width}px` }} />;
+            })}
           </colgroup>
           <thead>
             <tr
@@ -1743,7 +2241,11 @@ function GridBody({ grid, width }: { grid: LvGridModel; width: number | undefine
             {tree ? <TreeLvRow grid={grid} cols={cols} /> : null}
             {rows.map((row) =>
               row.type === 'titel' ? (
-                <TitleRow key={row.key} grid={grid} row={row} cols={cols} gpIdx={gpIdx} filtered={filtered || a.search !== null} />
+                <TitleRow key={row.key} grid={grid} row={row} cols={cols} gpIdx={gpIdx} filtered={filtered || a.search !== null} summed={summed.has(row.key.slice(2))} />
+              ) : row.type === 'titelsumme' ? (
+                <TitleSumRow key={row.key} grid={grid} row={row} cols={cols} gpIdx={gpIdx} />
+              ) : row.type === 'text' ? (
+                <TextRow key={row.key} grid={grid} row={row} cols={cols} />
               ) : row.type === 'position' ? (
                 <PositionRow
                   key={row.key}
@@ -1765,24 +2267,46 @@ function GridBody({ grid, width }: { grid: LvGridModel; width: number | undefine
   );
 }
 
-/** Arrows, Enter, Tab, Entf, +, Strg+C/X/D/A/F on the grid; Alt + arrow moves the cursor row in its title. */
+/**
+ * Arrows, Enter, Tab, Entf, +, Strg+C/X/D/A/F on the grid. The outline by keys (GL.4): Alt+↑/↓ moves
+ * the marked positions (or the cursor row) one place, at the edge of their Gliederungspunkt into the
+ * one before or after; Alt+Umschalt+↑/↓ moves the cursor row's Gliederungspunkt among its siblings,
+ * Alt+Umschalt+←/→ one level higher or deeper; the menu key or Umschalt+F10 opens the row's menu. Each
+ * move is one undo step and is said in the status line, a move without a place with its reason.
+ */
 function onGridKey(grid: LvGridModel, e: ReactKeyboardEvent<HTMLDivElement>): void {
   const native = e.nativeEvent;
   const t = grid.table;
-  if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+  const step = stepOfKey(e);
+  if (step) {
     const target = e.target as HTMLElement;
     if (target.closest('input,textarea,select')) return;
-    const rows = t.rows();
     const a = t.view();
-    const p = rows[a.cur.r];
-    const up = e.key === 'ArrowUp';
-    const next = rows[a.cur.r + (up ? -1 : 1)];
+    const p = t.rows()[a.cur.r];
     e.preventDefault();
-    if (!p || !next || next.title !== p.title || !rowMovable(p, a.filter !== 'alle' || a.gewerk !== null || !!a.search)) return;
-    t.move([p.key], up ? { title: p.title, before: next.key } : { title: p.title, after: next.key }, false);
-    const r = t.rows().findIndex((x) => x.key === p.key);
-    if (r >= 0) grid.view.set((x) => ({ cur: { r, c: x.cur.c } }));
+    if (!p) return;
+    if (e.shiftKey) {
+      reportMove(grid, stepInOutline({ kind: 'gliederungspunkt', title: p.title }, step), p.key);
+      return;
+    }
+    if (!rowMovable(p, a.filter !== 'alle' || a.gewerk !== null || !!a.search)) return;
+    const keys = a.sel.includes(p.key) ? t.marked() : [p.key];
+    reportMove(grid, stepInOutline({ kind: 'positionen', keys }, step), p.key);
     return;
+  }
+  if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && !(e.target as HTMLElement).closest('input,textarea,select')) {
+    e.preventDefault();
+    openMenuAtCursor(grid, (e.currentTarget as HTMLElement).closest('[data-lv-grid]'));
+    return;
+  }
+  // Enter on a text between positions opens its page (GL.5), in Tabelle and in Baum.
+  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && grid.setup.words.outline && !t.view().editing) {
+    const p = t.rows()[t.view().cur.r];
+    if (p && isTextPosition(p) && !(e.target as HTMLElement).closest('input,textarea,select')) {
+      e.preventDefault();
+      openTextDocument(grid, { kind: 'position', key: p.key });
+      return;
+    }
   }
   // In Baum, Enter opens the position window of the cursor row (as the double-click does).
   if (grid.surface().view === 'baum' && e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1794,7 +2318,7 @@ function onGridKey(grid: LvGridModel, e: ReactKeyboardEvent<HTMLDivElement>): vo
   }
   if (t.keyCtrl(native) || t.keyCell(native)) return;
   // „!“ sets a Prüfmarke on the current cell: free in the grid and in the browser, and it is the sign itself.
-  if (e.key === '!' && !e.ctrlKey && !e.metaKey && !e.altKey && grid.setup.words.marks) {
+  if (LV_KEYS.mark.matches(native) && grid.setup.words.marks) {
     if ((e.target as HTMLElement).closest('input,textarea,select')) return;
     e.preventDefault();
     markCurrentCell(grid);
@@ -1835,7 +2359,7 @@ function HeadCell({ grid, c, hidden }: { grid: LvGridModel; c: LvColumn; hidden:
             {w.moreColumns(hidden.length)}
           </button>
           {fit.listOpen ? (
-            <div data-lv-grid-hidden="" role="group" aria-label={w.hiddenHead}>
+            <div data-lv-grid-hidden="" role="group" aria-label={w.hiddenHead} title={w.hiddenNote}>
               <p>{w.hiddenHead}</p>
               {hidden.map((h) => (
                 <button
@@ -1847,7 +2371,6 @@ function HeadCell({ grid, c, hidden }: { grid: LvGridModel; c: LvColumn; hidden:
                   {w.cols[h.k] ?? h.k} · {w.showColumn}
                 </button>
               ))}
-              <p>{w.hiddenNote}</p>
             </div>
           ) : null}
         </>
@@ -1870,35 +2393,77 @@ function HeadCell({ grid, c, hidden }: { grid: LvGridModel; c: LvColumn; hidden:
   );
 }
 
+/**
+ * Dragging a column's edge (NF5e): the edge stays under the pointer. While the pointer moves, the widths are
+ * written straight onto the table's columns, once per frame and without drawing the rows again; letting go
+ * keeps them in the surface (`lvs.grid.<id>`), with the same layout (`gridLayout`), so nothing moves then.
+ * What a drag sets is `columnDrag`: the dragged column, and Kurztext and Langtext keep their drawn width when
+ * they stand left of the edge. Escape gives the widths back.
+ */
 function startResize(grid: LvGridModel, e: React.PointerEvent, c: LvColumn): void {
-  e.preventDefault();
-  e.stopPropagation();
-  const start = e.clientX;
-  const current = (e.currentTarget.parentElement as HTMLElement | null)?.getBoundingClientRect().width || (grid.surface().widths[c.k] ?? c.w);
-  let width = current;
-  const move = (ev: PointerEvent) => {
-    width = Math.max(48, Math.round(current + ev.clientX - start));
-    grid.setSurface((s) => ({ widths: { ...s.widths, [c.k]: width } }));
+  const head = (e.currentTarget as HTMLElement).closest('tr');
+  const table = head?.closest('table') as HTMLTableElement | null;
+  if (!head || !table) return;
+  const cols = grid.table.cols();
+  const ths = [...head.querySelectorAll<HTMLElement>(':scope > th[data-lv-grid-col]')];
+  const colEls = [...table.querySelectorAll<HTMLElement>(':scope > colgroup > col')];
+  if (ths.length !== cols.length || colEls.length !== cols.length) return;
+  const start: Record<string, number> = {};
+  cols.forEach((x, i) => {
+    start[x.k] = ths[i]?.getBoundingClientRect().width || (grid.surface().widths[x.k] ?? x.w);
+  });
+  const before = grid.surface().widths;
+  const box = grid.fit().width;
+  const flexible = gridLayout(cols, box, before).flexible;
+  const [least, most] = GRID_LIMITS.width;
+  const widthsAt = (dx: number) => ({ ...before, ...columnDrag({ order: cols.map((x) => x.k), start, flexible, key: c.k, dx, least, most }) });
+  const draw = (widths: Readonly<Record<string, number | undefined>>) => {
+    const l = gridLayout(cols, box, widths);
+    colEls.forEach((el, i) => {
+      const w = l.widths[i];
+      el.style.width = w == null ? '' : `${w}px`;
+    });
+    table.style.minWidth = `${l.minWidth}px`;
+    table.style.width = l.width === null ? '' : `${l.width}px`;
   };
-  const up = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
+  startColumnDrag(e, {
+    move: (dx) => draw(widthsAt(dx)),
+    end: (dx) => {
+      const widths = widthsAt(dx);
+      draw(widths);
+      grid.setSurface({ widths });
+    },
+    cancel: () => draw(before),
+  });
 }
 
-function TitleRow({ grid, row, cols, gpIdx, filtered }: { grid: LvGridModel; row: LvTitleRow; cols: LvColumn[]; gpIdx: number; filtered: boolean }) {
+function TitleRow({
+  grid,
+  row,
+  cols,
+  gpIdx,
+  filtered,
+  summed = false,
+}: {
+  grid: LvGridModel;
+  row: LvTitleRow;
+  cols: LvColumn[];
+  gpIdx: number;
+  filtered: boolean;
+  /** A sum row follows (NE1.5): the sum and its shares stand there, not here. */
+  summed?: boolean;
+}) {
   const w = grid.setup.words;
   const { classes } = useDesign();
   const key = row.key.slice(2);
-  const [dropHere, setDropHere] = useState(false);
+  const [dropHere, setDropHere] = useState<{ zone: DropZone; ok: boolean } | null>(null);
+  const renaming = useOutline(grid).renaming === key;
   const nameSpan = (gpIdx > 0 ? gpIdx : cols.length) - 1;
   const after = gpIdx > 0 ? cols.length - gpIdx - 1 : 0;
   // „n ohne Menge · n ohne Preis“ only while „Prüfmarken“ is on: off, the dash in the cells is enough.
   // Everything in one line: a Titel row is one row high.
   const marksOn = useSyncExternalStore(grid.subscribe, grid.surface, grid.surface).marks;
-  const gaps = marksOn ? gapsText(row.luecken) : '';
+  const gaps = marksOn && !summed ? gapsText(row.luecken) : '';
   return (
     <tr
       data-lv-grid-row="titel"
@@ -1907,36 +2472,34 @@ function TitleRow({ grid, row, cols, gpIdx, filtered }: { grid: LvGridModel; row
       data-nested={row.nested ? '' : undefined}
       data-closed={row.to ? '' : undefined}
       onContextMenu={(e) => openMenu(grid, e, key)}
-      data-drop={dropHere ? 'before' : undefined}
-      draggable={!filtered}
-      onDragStart={() => {
-        drag.title = key;
+      data-drop={dropHere?.zone}
+      data-drop-refused={dropHere && !dropHere.ok ? '' : undefined}
+      draggable={!filtered && !renaming && !!w.outline}
+      onDragStart={(e) => {
+        startOutlineDrag({ kind: 'gliederungspunkt', title: key });
+        e.dataTransfer?.setData('text/plain', row.oz);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
       }}
       onDragOver={(e) => {
-        if (drag.title || drag.keys.length > 0) {
-          e.preventDefault();
-          if (drag.title && !dropHere) setDropHere(true);
-        }
+        const zone = dropZone(e, 'gliederungspunkt');
+        const ok = overTarget(e, dropAt(zone, { title: key }), 'tabelle');
+        if (ok === null) return;
+        if (dropHere?.zone !== zone || dropHere.ok !== ok) setDropHere({ zone, ok });
       }}
-      onDragLeave={() => setDropHere(false)}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHere(null);
+      }}
       onDrop={(e) => {
-        e.preventDefault();
-        setDropHere(false);
-        if (drag.title && drag.title !== key) {
-          const index = (useStore.getState().project?.titles ?? []).findIndex((t) => t.key === key);
-          grid.table.report(useStore.getState().moveTitle(drag.title, Math.max(0, index)), true);
-        } else if (drag.keys.length > 0) {
-          grid.table.move(drag.keys, { title: key, index: 0 }, e.altKey);
-        }
-        drag.title = null;
-        drag.keys = [];
+        const zone = dropZone(e, 'gliederungspunkt');
+        setDropHere(null);
+        dropOnTarget(grid, e, dropAt(zone, { title: key }));
       }}
       onDragEnd={() => {
-        drag.title = null;
-        setDropHere(false);
+        setDropHere(null);
+        endOutlineDrag();
       }}
     >
-      <td data-lv-grid-cell="oz">
+      <td data-lv-grid-cell="oz" title={row.oz}>
         <button
           type="button"
           data-lv-grid-toggle=""
@@ -1948,10 +2511,21 @@ function TitleRow({ grid, row, cols, gpIdx, filtered }: { grid: LvGridModel; row
         </button>{' '}
         {row.oz}
       </td>
-      <td colSpan={Math.max(1, nameSpan)} data-lv-grid-cell="titel" title={w.titleCount(row.count)}>
-        <span className={classes.strong}>{row.text}</span>
-        {row.sums.ofWhich ? <span className={classes.quiet}> · {row.sums.ofWhich}</span> : null}
-        {row.sums.notInSum ? <span> · {row.sums.notInSum}</span> : null}
+      <td
+        colSpan={Math.max(1, nameSpan)}
+        data-lv-grid-cell="titel"
+        title={w.titleCount(row.count)}
+        onDoubleClick={() => {
+          if (w.outline && !filtered) grid.setOutline({ renaming: key, menu: null });
+        }}
+      >
+        {renaming && w.outline ? (
+          <RenameField grid={grid} titleKey={key} oz={row.oz} name={row.text} label={w.outline.renameField(row.oz)} />
+        ) : (
+          <span className={classes.strong}>{row.text}</span>
+        )}
+        {!summed && row.sums.ofWhich ? <span className={classes.quiet}> · {row.sums.ofWhich}</span> : null}
+        {!summed && row.sums.notInSum ? <span> · {row.sums.notInSum}</span> : null}
         {gaps ? (
           <span className={classes.quiet}>
             {' · '}
@@ -1960,8 +2534,173 @@ function TitleRow({ grid, row, cols, gpIdx, filtered }: { grid: LvGridModel; row
         ) : null}
       </td>
       {gpIdx > 0 ? (
-        <td data-lv-grid-cell="gp" data-n="" data-missing={row.sum === null ? '' : undefined}>
-          {row.sum === null ? <span className={classes.quiet}>{w.noPrices}</span> : fmt(row.sum)}
+        // A Gliederungspunkt that holds no position yet has no sum: an empty cell, never 0. Open with its
+        // sum row after it, the sum stands there.
+        <td data-lv-grid-cell="gp" data-n="" data-missing={!summed && row.sum === null && row.count > 0 ? '' : undefined}>
+          {summed || row.count === 0 ? null : row.sum === null ? <span className={classes.quiet}>{w.noPrices}</span> : fmt(row.sum)}
+        </td>
+      ) : null}
+      {after > 0 ? <td colSpan={after} /> : null}
+    </tr>
+  );
+}
+
+/**
+ * A Gliederungspunkt's name edited in its row: Enter or leaving the field writes it (one log line, one
+ * undo step, said in the status line), Escape keeps the old name. An empty name is not written.
+ */
+function RenameField({ grid, titleKey, name, label }: { grid: LvGridModel; titleKey: string; oz: string; name: string; label: string }) {
+  const [value, setValue] = useState(name);
+  const done = useRef(false);
+  const finish = (next: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    renameDone(grid, titleKey, next);
+  };
+  return (
+    <input
+      data-lv-grid-rename=""
+      aria-label={label}
+      value={value}
+      // biome-ignore lint/a11y/noAutofocus: the field opens on purpose (menu „Umbenennen“ or a double-click) and takes the keys at once
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setValue(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(value);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(null);
+        }
+      }}
+      onBlur={() => finish(value)}
+    />
+  );
+}
+
+/**
+ * A text beside Gliederungspunkte (GL.5): the word that says it is a text (no OZ), its first line, or that
+ * it is empty. A double-click, Enter or „Öffnen“ in its menu opens its page; it is dragged like a
+ * Gliederungspunkt (the plan asked before the drop) and moved by Alt with the arrows; Entf deletes it.
+ */
+function TextRow({ grid, row, cols }: { grid: LvGridModel; row: LvTextRow; cols: LvColumn[] }) {
+  const w = grid.setup.words.outline;
+  const { classes } = useDesign();
+  const [dropHere, setDropHere] = useState<{ zone: DropZone; ok: boolean } | null>(null);
+  if (!w) return null;
+  const open = () => openTextDocument(grid, { kind: 'text', id: row.id });
+  return (
+    <tr
+      data-lv-grid-row="text"
+      data-text={row.id}
+      data-lv-grid-depth={row.depth}
+      data-drop={dropHere?.zone}
+      data-drop-refused={dropHere && !dropHere.ok ? '' : undefined}
+      title={w.textRow.tip}
+      draggable
+      onContextMenu={(e) => openTextMenu(grid, e, row.id)}
+      onDoubleClick={open}
+      onDragStart={(e) => {
+        startOutlineDrag({ kind: 'text', id: row.id });
+        e.dataTransfer?.setData('text/plain', row.first);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(e) => {
+        const zone = dropZone(e, 'text');
+        const ok = overTarget(e, dropAt(zone, { text: row.id }), 'tabelle');
+        if (ok === null) return;
+        if (dropHere?.zone !== zone || dropHere.ok !== ok) setDropHere({ zone, ok });
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHere(null);
+      }}
+      onDrop={(e) => {
+        const zone = dropZone(e, 'text');
+        setDropHere(null);
+        dropOnTarget(grid, e, dropAt(zone, { text: row.id }));
+      }}
+      onDragEnd={() => {
+        setDropHere(null);
+        endOutlineDrag();
+      }}
+    >
+      <td data-lv-grid-cell="oz">
+        <span data-lv-grid-text-word="" className={`${classes.quiet} ${classes.small}`}>
+          {w.textRow.word}
+        </span>
+      </td>
+      <td
+        colSpan={Math.max(1, cols.length - 1)}
+        data-lv-grid-cell="text"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the row takes its keys (Enter opens, Alt with the arrows moves, Entf deletes, the menu key)
+        tabIndex={0}
+        onKeyDown={(e) => {
+          // The row's keys are its own: the table's (Entf deletes positions) must not see them.
+          if (e.key === 'Tab') return;
+          e.stopPropagation();
+          const step = stepOfKey(e);
+          if (step) {
+            e.preventDefault();
+            const r = stepInOutline({ kind: 'text', id: row.id }, step);
+            report(grid, r);
+            if (r.ok && r.keys[0] === row.id) focusTextRow(row.id);
+            return;
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            open();
+          } else if (e.key === 'Delete') {
+            e.preventDefault();
+            report(grid, useStore.getState().deleteOutlineText(row.id));
+          } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+            const at = e.currentTarget.getBoundingClientRect();
+            openTextMenu(grid, { clientX: Math.round(at.left) + 24, clientY: Math.round(at.bottom), preventDefault: () => e.preventDefault() }, row.id);
+          }
+        }}
+      >
+        {row.first ? (
+          row.first
+        ) : (
+          <span data-lv-grid-text-empty="" className={classes.quiet}>
+            {w.textRow.empty}
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * The sum row after a Gliederungspunkt (NE1.5): „Summe 1.01 Estricharbeiten“, its shares and gaps, its net
+ * in the GP column; drawn at the depth of its Gliederungspunkt. No position under it: an empty cell.
+ */
+function TitleSumRow({ grid, row, cols, gpIdx }: { grid: LvGridModel; row: LvTitleSumRow; cols: LvColumn[]; gpIdx: number }) {
+  const w = grid.setup.words;
+  const { classes } = useDesign();
+  const nameSpan = (gpIdx > 0 ? gpIdx : cols.length) - 1;
+  const after = gpIdx > 0 ? cols.length - gpIdx - 1 : 0;
+  const marksOn = useSyncExternalStore(grid.subscribe, grid.surface, grid.surface).marks;
+  const gaps = marksOn ? gapsText(row.luecken) : '';
+  return (
+    <tr data-lv-grid-row="titelsumme" data-title={row.title} data-lv-grid-depth={row.depth}>
+      <td data-lv-grid-cell="oz" />
+      <td colSpan={Math.max(1, nameSpan)} data-lv-grid-cell="summe">
+        <span className={classes.strong}>{w.titleSum(row.oz, row.text)}</span>
+        {gaps ? (
+          <span className={classes.quiet}>
+            {' · '}
+            <span data-lv-grid-gaps="">{gaps}</span>
+          </span>
+        ) : null}
+        {row.sums.ofWhich ? <span className={classes.quiet}> · {row.sums.ofWhich}</span> : null}
+        {row.sums.notInSum ? <span> · {row.sums.notInSum}</span> : null}
+      </td>
+      {gpIdx > 0 ? (
+        <td data-lv-grid-cell="gp" data-n="" data-missing={row.sum === null && row.count > 0 ? '' : undefined}>
+          {row.count === 0 ? null : row.sum === null ? <span className={classes.quiet}>{w.noPrices}</span> : <span className={classes.strong}>{fmt(row.sum)}</span>}
         </td>
       ) : null}
       {after > 0 ? <td colSpan={after} /> : null}
@@ -2020,27 +2759,25 @@ function PositionRow({
   typing: TypingColumn | null;
 }) {
   const w = grid.setup.words;
-  const { classes } = useDesign();
   const a = useSyncExternalStore(grid.view.subscribe, grid.view.getState);
-  const [drop, setDrop] = useState<'before' | 'after' | null>(null);
+  const [drop, setDrop] = useState<{ zone: DropZone; ok: boolean } | null>(null);
   const p = row.p;
   const hasConflict = Object.keys(p.conflicts).length > 0 || p.priceConflict !== undefined || p.kindConflict !== undefined;
+  // A drop beside this position: asked of the plan before, refused with its reason (a Gliederungspunkt never stands beside positions).
   const dragProps = {
     onDragOver: (e: React.DragEvent) => {
-      if (drag.keys.length === 0) return;
-      e.preventDefault();
-      const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      const to = e.clientY > box.top + box.height / 2 ? 'after' : 'before';
-      if (drop !== to) setDrop(to);
+      const zone = dropZone(e, 'position');
+      const ok = overTarget(e, dropAt(zone, { position: p.key }), 'tabelle');
+      if (ok === null) return;
+      if (drop?.zone !== zone || drop.ok !== ok) setDrop({ zone, ok });
     },
-    onDragLeave: () => setDrop(null),
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null);
+    },
     onDrop: (e: React.DragEvent) => {
-      e.preventDefault();
-      const keys = drag.keys.filter((k) => k !== p.key);
-      drag.keys = [];
-      const to = drop;
+      const zone = dropZone(e, 'position');
       setDrop(null);
-      if (keys.length > 0) grid.table.move(keys, to === 'after' ? { title: p.title, after: p.key } : { title: p.title, before: p.key }, e.altKey);
+      dropOnTarget(grid, e, dropAt(zone, { position: p.key }));
     },
   };
   const common = {
@@ -2051,22 +2788,12 @@ function PositionRow({
     'data-kind': row.kind,
     'data-cur': a.cur.r === row.r ? '' : undefined,
     'data-conflict': hasConflict ? '' : undefined,
-    'data-drop': drop ?? undefined,
+    // Against the last Stand (NE9): `neu` or `geaendert`, the words in the column „Seit Stand“.
+    'data-lv-grid-stand': standChangeFor(p.key)?.status,
+    'data-drop': drop?.zone,
+    'data-drop-refused': drop && !drop.ok ? '' : undefined,
     'aria-selected': a.sel.includes(p.key),
   };
-  if (kindOf(p) === 'dokument') {
-    return (
-      <tr data-lv-grid-row="dokument" {...common} {...dragProps} onContextMenu={(e) => openMenu(grid, e, p.title, p.key)}>
-        <td data-lv-grid-cell="oz">
-          <span className={`${classes.quiet} ${classes.small}`}>{w.preamble}</span>
-        </td>
-        <td colSpan={Math.max(1, cols.length - 1)} data-lv-grid-cell="dokument" onDoubleClick={() => grid.table.startEdit(p, 'longText')}>
-          <div className={classes.strong}>{shortTextOf(p)}</div>
-          {longTextOf(p) ? <div>{longTextOf(p)}</div> : null}
-        </td>
-      </tr>
-    );
-  }
   // Without the column Langtext, an open long text is a row of its own under the position.
   const longRow = !cols.some((c) => c.k === 'long') && longTextOpen(p, a);
   return (
@@ -2086,6 +2813,11 @@ function PositionRow({
       ) : null}
     </>
   );
+}
+
+/** The name of the Stand the column „Seit Stand“ compares against. */
+function standChangeName(): string | undefined {
+  return standChangesNow()?.stand.name;
 }
 
 /** A 0 is no value in an LV: it is drawn like a missing one, the dash. */
@@ -2111,7 +2843,8 @@ function Cell({
   typing: TypingColumn | null;
 }) {
   const w = grid.setup.words;
-  const { classes } = useDesign();
+  const { classes, texts } = useDesign();
+  const ts = texts.lvStands;
   const t = grid.table;
   const p = row.p;
   const kgResult = useStore((s) => s.moduleResults.kostengruppen);
@@ -2145,13 +2878,12 @@ function Cell({
                 aria-label={w.grip}
                 title={w.grip}
                 onDragStart={(e) => {
-                  drag.keys = a.sel.includes(p.key) ? t.marked() : [p.key];
+                  e.stopPropagation();
+                  startOutlineDrag({ kind: 'positionen', keys: a.sel.includes(p.key) ? t.marked() : [p.key] });
                   e.dataTransfer?.setData('text/plain', p.oz);
                   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove';
                 }}
-                onDragEnd={() => {
-                  drag.keys = [];
-                }}
+                onDragEnd={() => endOutlineDrag()}
               />
             ) : null}
             {w.tree && row.kind !== 'normal' ? (
@@ -2159,13 +2891,15 @@ function Cell({
                 {w.tree.kindSigns[row.kind]}
               </span>
             ) : null}
-            <span className={classes.count}>{row.oz}</span>
+            <span className={classes.count} title={row.oz}>
+              {row.oz}
+            </span>
             {mark}
           </>
         );
         break;
       case 'art': {
-        const word = positionKindWord(p);
+        const word = kindWordShown(w, p);
         inner = row.kind === 'normal' || !word ? null : <span data-lv-grid-kind={row.kind}>{word}</span>;
         break;
       }
@@ -2307,6 +3041,21 @@ function Cell({
           </>
         );
         break;
+      case 'stand': {
+        const change = standChangeFor(p.key);
+        const against = change ? (standChangeName() ?? '') : '';
+        const what = change?.status === 'geaendert' ? differenceWords(change.differences) : '';
+        inner = change ? (
+          <span
+            className={change.status === 'neu' ? classes.strong : undefined}
+            data-lv-grid-stand-mark={change.status}
+            title={change.status === 'neu' ? ts.markNewTitle(against) : ts.markChangedTitle(against, what)}
+          >
+            {change.status === 'neu' ? ts.markNew : ts.markChanged(what)}
+          </span>
+        ) : null;
+        break;
+      }
       case 'status':
         inner = row.status ? (
           <span className={statusRequiredAttention(row.status) ? classes.strong : classes.quiet} data-lv-grid-status={row.status}>
@@ -2333,6 +3082,11 @@ function Cell({
         t.binding.set({ cur: { r: row.r, c: ci }, unlockAsk: null });
       }}
       onDoubleClick={() => {
+        // A text between positions opens as its page, its whole text (GL.5): the short and the long text are one text.
+        if (w.outline && isTextPosition(p) && (col.k === 'short' || col.k === 'long' || tree)) {
+          openTextDocument(grid, { kind: 'position', key: p.key });
+          return;
+        }
         // Baum, the classic LV: the position window, where the position is edited.
         if (tree) {
           if (t.view().editing) t.cancelEdit();
@@ -2348,6 +3102,21 @@ function Cell({
       {inner}
     </td>
   );
+}
+
+/**
+ * The word of a position's kind on screen. A text takes the layout's word for it (`tree.kindNames`):
+ * one kind of text, one word (NE1b.1, 10.12.2026).
+ */
+function kindWordShown(w: LvGridWords, p: Position): string {
+  const k = kindOf(p);
+  return k === 'text' && w.tree ? w.tree.kindNames[k] : positionKindWord(p);
+}
+
+/** The same for the kind's short name (the field „Art“). */
+function kindLabelShown(w: LvGridWords, p: Position): string {
+  const k = kindOf(p);
+  return k === 'text' && w.tree ? w.tree.kindNames[k] : POSITION_KIND_LABEL[k];
 }
 
 function Edited({ w }: { w: LvGridWords }) {
@@ -2499,7 +3268,7 @@ export function LvRowValues({ grid, p }: { grid: LvGridModel; p: Position }) {
       <Fields data={{ 'data-lv-part-group': 'position' }}>
         {value(w.parts.oz, 'oz', <span className={classes.count}>{p.oz}</span>)}
         {value(w.parts.fields.shortText ?? w.cols.short ?? 'short', 'short', short || <span className={classes.quiet}>{w.newShort}</span>, short || undefined)}
-        {value(w.parts.kind, 'kind', POSITION_KIND_LABEL[kindOf(p)])}
+        {value(w.parts.kind, 'kind', kindLabelShown(w, p))}
       </Fields>
       <Fields data={{ 'data-lv-part-group': 'menge' }}>
         {value(
@@ -2553,7 +3322,7 @@ export function LvRowBreakdown({ grid, p }: { grid: LvGridModel; p: Position }) 
     <section data-lv-part="rechenweg" aria-label={w.parts.breakdown}>
       <ui.Subheading>{w.parts.breakdown}</ui.Subheading>
       <p className={classes.quiet}>{p.formula || w.parts.noFormula}</p>
-      {isLumpSumOverRooms(p) ? <p>{w.parts.lumpSum}</p> : null}
+      {isLumpSumOverRooms(p) ? <p title={w.parts.lumpSumTip}>{w.parts.lumpSum}</p> : null}
       {p.contributions.length > 0 ? (
         <ui.Table
           data={{ 'data-lv-part-rows': '' }}
@@ -2679,7 +3448,6 @@ export function LvRowConflicts({ grid, p }: { grid: LvGridModel; p: Position }) 
         return (
           <div key={f} data-lv-part-conflict={f}>
             <ui.Subheading>{w.parts.conflictHead(name)}</ui.Subheading>
-            <p className={classes.quiet}>{w.parts.conflictLead}</p>
             <dl>
               <dt>{w.parts.fromSource}</dt>
               <dd data-conflict-source="">{show(conflictSource(p, f))}</dd>
@@ -2762,7 +3530,9 @@ export function LvRowPrice({ grid, p }: { grid: LvGridModel; p: Position }) {
 /** Where the row's values came from, and what a new version of the source changed. */
 export function LvRowSource({ grid, p }: { grid: LvGridModel; p: Position }) {
   const w = grid.setup.words;
-  const { ui, classes } = useDesign();
+  const { ui, classes, texts } = useDesign();
+  // In a joined LV the Teil-LV it came from (NE10), read from the last run.
+  const teil = useStore((s) => teilLvForPosition(s, p.key));
   const sourceFile = useStore((s) => s.project?.sourceFile ?? null);
   const doorFile = useStore((s) => s.doorFile);
   const open = useStore((s) => s.sourceValues.open);
@@ -2771,7 +3541,11 @@ export function LvRowSource({ grid, p }: { grid: LvGridModel; p: Position }) {
   return (
     <section data-lv-part="quelle" aria-label={w.parts.sourceHead}>
       <ui.Subheading>{w.parts.sourceHead}</ui.Subheading>
-      {p.manual ? (
+      {teil ? (
+        <p data-lv-part-teil-lv={teil.block} title={texts.lvTable.parts.fromTeilLvTip}>
+          {texts.lvTable.parts.fromTeilLv(teil.name, teil.key)}
+        </p>
+      ) : p.manual ? (
         <p>{w.manual}</p>
       ) : (
         <>
@@ -2803,7 +3577,9 @@ export function LvRowText({ grid, p }: { grid: LvGridModel; p: Position }) {
   const w = grid.setup.words;
   const { ui, classes } = useDesign();
   const editing = useSyncExternalStore(grid.view.subscribe, () => grid.view.getState().editing);
-  const long = longTextOf(p);
+  const all = useStore((s) => s.project?.positions ?? NO_POSITIONS);
+  // A reference in the text with the OZ its target has now (NE11.1).
+  const long = plainText(longTextOf(p), { positions: all });
   const inEditor = editing?.key === p.key && editing.field === 'longText';
   return (
     <section data-lv-part="text" aria-label={w.parts.textHead}>
@@ -2971,7 +3747,9 @@ function PositionWindowDialog({ grid }: { grid: LvGridModel }) {
 function PositionWindowForm({ grid, p }: { grid: LvGridModel; p: Position }) {
   const w = grid.setup.words;
   const { classes } = useDesign();
-  const start = useMemo(() => Object.fromEntries(WINDOW_FIELDS.map((f) => [f, editorValue(p, f, fmt)])) as Record<EditField, string>, [p]);
+  const all = useStore((s) => s.project?.positions ?? NO_POSITIONS);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the form starts from the position as it was opened
+  const start = useMemo(() => Object.fromEntries(WINDOW_FIELDS.map((f) => [f, editorValue(p, f, fmt, all)])) as Record<EditField, string>, [p]);
   const [values, setValues] = useState<Record<EditField, string>>(start);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -2979,7 +3757,6 @@ function PositionWindowForm({ grid, p }: { grid: LvGridModel; p: Position }) {
   useEffect(() => {
     first.current?.focus();
   }, []);
-  const all = useStore((s) => s.project?.positions ?? NO_POSITIONS);
   const lvOptions = useStore((s) => s.lvOptions);
   const row = positionsRow(p, 0, all, sumsRuleTheTable({ lvOptions }));
   const withValues = row.withQuantityAndPrice;
@@ -3195,8 +3972,7 @@ export function LvTableProperties({ grid, start = 'gliederung' }: { grid: LvGrid
         ) : tab === 'darstellung' ? (
           <TableDisplay grid={grid} />
         ) : (
-          <div data-properties-columns="">
-            <p>{t.columnsLead}</p>
+          <div data-properties-columns="" role="group" aria-label={t.columns} title={t.columnsTip}>
             {optional.map((c) => (
               <Button
                 key={c.k}

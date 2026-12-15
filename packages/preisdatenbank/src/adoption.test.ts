@@ -5,7 +5,7 @@ import { add } from './stock.js';
 import { asSeries } from './index-chain.js';
 import { asPriceApproaches, search } from './search.js';
 import { emptyPriceDatabase } from './types.js';
-import { fromBidComparison, adoptBidComparison, bidComparisonPreview, type MirrorPrices } from './adoption.js';
+import { fromBidComparison, fromLv, OWN_PRICES, adoptBidComparison, bidComparisonPreview, type MirrorPrices } from './adoption.js';
 
 const NOW = '2026-11-05T10:00:00.000Z';
 
@@ -78,5 +78,40 @@ describe('In Preisdatenbank übernehmen', () => {
     const withPart = { ...db, indizes: { reihen: [asSeries({ name: 'Test', quelle: 'Test', werte: { '2026-Q1': 100, '2027-Q2': 110 } })], standard: 'hand:Test', gewerke: {} } };
     expect(asPriceApproaches(withPart, { zielJahr: 2027 }).find((x) => x.epQuelle === 48.5)?.ep).toBe(53.35);
     expect(search(withPart, { text: 'ständerwand' }, { jetzt: NOW }).anzahl).toBe(2);
+  });
+});
+
+describe('the prices of an LV into the Preisdatenbank (NE8.5)', () => {
+  const lvPrices = (name: string) => ({
+    name,
+    bieter: null,
+    zeilen: [
+      { oz: '1.01.0010', kurztext: 'Untergrund grundieren', langtext: null, einheit: 'm²', menge: 120, ep: 3.4, herkunft: 'von Hand: Schätzpreis aus der Preisdatenbank' },
+      { oz: '1.01.0020', kurztext: 'Linoleum verlegen', langtext: 'Bahnenware', einheit: 'm²', menge: 110, ep: null, herkunft: '' },
+      { oz: '1.01.0030', kurztext: 'Sockelleiste', langtext: null, einheit: '', menge: 80, ep: 9, herkunft: 'vorbelegt' },
+    ],
+  });
+  const input = { vergabe: { projekt: 'Kita Erfunden', los: '3', gewerk: 'Bodenbelag' }, preisstand: '2026-11-30', jetzt: '2026-12-10T09:00:00.000Z' };
+
+  it('takes every priced position with its unit, keeps where its EP came from, counts the rest', () => {
+    const a = fromLv(lvPrices('LV Bodenbelag'), input);
+    expect(a.quelle).toMatchObject({ art: 'lv', projekt: 'Kita Erfunden', los: '3', gewerk: 'Bodenbelag', preisstand: '2026-11-30', bieter: [OWN_PRICES] });
+    expect(a.eintraege).toHaveLength(1);
+    expect(a.eintraege[0]).toMatchObject({ oz: '1.01.0010', ep: 3.4, herkunft: 'von Hand: Schätzpreis aus der Preisdatenbank' });
+    expect(a.ausgelassen).toEqual(['1.01.0020: kein Einheitspreis', '1.01.0030: keine Einheit — ein Preis ohne Einheit vergleicht mit nichts']);
+  });
+
+  it('a missing price level is said, never guessed; the same LV twice goes in once', () => {
+    const a = fromLv(lvPrices('LV Bodenbelag'), { ...input, preisstand: null });
+    expect(a.quelle.preisstand).toBeNull();
+    expect(a.quelle.bericht.join(' ')).toContain('Preisstand fehlt');
+    const first = adoptBidComparison(emptyPriceDatabase(), [a]);
+    expect(first.neu).toBe(1);
+    expect(first.zeilen[0]).toContain('Preisstand fehlt');
+    const again = adoptBidComparison(first.db, [fromLv(lvPrices('LV Bodenbelag'), input)]);
+    expect(again.neu).toBe(0);
+    expect(again.zeilen[0]).toContain('schon in der Preisdatenbank');
+    // Another LV of the same Vergabe is another source.
+    expect(adoptBidComparison(first.db, [fromLv(lvPrices('LV Teppich'), input)]).neu).toBe(1);
   });
 });

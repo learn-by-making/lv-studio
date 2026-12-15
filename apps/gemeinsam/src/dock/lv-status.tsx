@@ -75,7 +75,7 @@ export function LvCreateButton() {
         {t.createLv}
       </ui.Button>
       {hasInput ? null : (
-        <p className={classes.quiet} data-lv-create-reason="">
+        <p className={classes.quiet} data-lv-create-reason="" title={t.createLvNoInputTip}>
           {t.createLvNoInput}
         </p>
       )}
@@ -97,7 +97,7 @@ export function LvStatusLine() {
   if (!stale.stale)
     return anyStale ? (
       <div data-lv-status="behind" role="status">
-        <span data-lv-status-text="">{`${t.refreshSign} ${t.behindLvStale} `}</span>
+        <span data-lv-status-text="" title={t.behindLvStaleTip}>{`${t.refreshSign} ${t.behindLvStale} `}</span>
         <RefreshAllButton />
       </div>
     ) : null;
@@ -107,20 +107,20 @@ export function LvStatusLine() {
       <span className={classes.strong} data-lv-status-mark="">
         {`${t.refreshSign} ${t.stale}`}
       </span>
-      <span data-lv-status-text="">{` ${t.lvStale}${changed ? ` ${t.lvChanged(changed)}` : ''} `}</span>
-      <span title={t.lvRefreshTitle}>
-        <ui.Button
-          label={t.refreshNow}
-          disabled={running}
-          data={{ 'data-lv-status-refresh': '' }}
-          onClick={() => {
-            if (useRunProgress.getState().progress) return;
-            void refreshMainLv().catch(failed(services.reportMessage));
-          }}
-        >
-          {t.refreshSign}
-        </ui.Button>
-      </span>
+      {/* „↻ nicht aktuell“ says the state; beside it only what changed (NF8b: no sentence repeating it). */}
+      <span data-lv-status-text="" title={changed ? t.lvChangedTip : undefined}>{changed ? ` · ${t.lvChanged(changed)} ` : ' '}</span>
+      <ui.Button
+        tip={t.lvRefreshTitle}
+        label={t.refreshNow}
+        disabled={running}
+        data={{ 'data-lv-status-refresh': '' }}
+        onClick={() => {
+          if (useRunProgress.getState().progress) return;
+          void refreshMainLv().catch(failed(services.reportMessage));
+        }}
+      >
+        {t.refreshSign}
+      </ui.Button>
       {/* „alle aktualisieren“ where she stands, with the progress bar of every run. */}
       <RefreshAllButton />
     </div>
@@ -161,13 +161,12 @@ export function GonePositions() {
   return (
     <div data-gone-positions={gone.length}>
       <ui.Expand title={`${t.sign} ${t.count(gone.length)}`}>
-      <p className={classes.quiet}>{t.lead}</p>
       <ul data-gone-list="">
         {gone.map((p) => {
           const q = p.overrides.quantity;
           return (
             <li key={p.key} data-gone-position={p.key}>
-              <span data-gone-mark="">{`${t.sign} ${t.word}`}</span>
+              <span data-gone-mark="" title={t.wordTip}>{`${t.sign} ${t.word}`}</span>
               {` ${p.oz} ${p.overrides.shortText?.value ?? p.source.shortText} · `}
               <span className={classes.quiet}>{q ? t.quantity(`${fmt(Number(q.value))} ${p.unit}`, q.reason) : t.noQuantity}</span>
             </li>

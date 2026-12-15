@@ -29,6 +29,8 @@ import {
   alternativeRoleOf,
   addOnBase,
   addOnUnitProblem,
+  missingTextRefs,
+  withResolvedTextRefs,
 } from '@lv-studio/lv-model';
 import type { QualityFinding, PartResult, TextCheckId } from './finding.js';
 import { type QualityRules, rulesWithDefault } from './rules.js';
@@ -786,14 +788,33 @@ export function checkContingencyWithoutTotal(positions: readonly Position[]): Qu
   return out;
 }
 
+/**
+ * A reference in a position's text („Ausführung wie Pos. …“, NE11.1) whose target is no longer in the LV.
+ * The text then says „Bezugsposition nicht mehr im LV“ where the OZ stood; the check lists it.
+ */
+export function checkTextReferences(positions: readonly Position[]): QualityFinding[] {
+  return missingTextRefs(positions).map(({ position: p, key, ozBefore }, i) => ({
+    id: `bezugOhneZiel:${p.key}:${i}`,
+    check: 'bezugOhneZiel',
+    quelle: 'text',
+    severity: 'auffaellig',
+    text: `${p.oz}: der Text verweist auf eine Bezugsposition, die nicht mehr im LV steht`,
+    hint: 'Der Bieter liest „wie Pos. …“ ohne die Position, auf die es sich bezieht. Text neu fassen oder die Position wieder aufnehmen.',
+    at: at(p),
+    evidence: [{ label: 'Verweis auf', value: ozBefore ? `${ozBefore} (gelöscht)` : `Schlüssel ${key} — nicht im LV` }],
+  }));
+}
+
 /* ------------------------------------------------------------------ *
  * All text checks.
  * ------------------------------------------------------------------ */
 
 export function textCheck(
-  positions: readonly Position[],
+  stored: readonly Position[],
   options: TextCheckOptions = {},
 ): PartResult<TextCheckId> {
+  // The checks read a text as the bidder reads it: a reference with its target's OZ (NE11.1).
+  const positions = withResolvedTextRefs(stored);
   const rules = rulesWithDefault(options.regeln);
   const findings: QualityFinding[] = [];
   const ran: TextCheckId[] = [];
@@ -865,6 +886,12 @@ export function textCheck(
       'ausfuehrungWieOhneAb',
       () => checkExecutionAs(positions),
       'Prüfung der Verweise auf Ausführungsbeschreibungen ist ausgeschaltet.',
+    ],
+    [
+      'bezugOhneZiel',
+      'bezugOhneZiel',
+      () => checkTextReferences(stored),
+      'Prüfung der Verweise auf Bezugspositionen ist ausgeschaltet.',
     ],
     [
       'bedarfOhneGp',

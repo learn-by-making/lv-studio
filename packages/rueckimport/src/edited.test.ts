@@ -16,8 +16,9 @@ describe('Bearbeitetes LV aus der AVA (0048)', () => {
     if (!r.ok) throw new Error(r.fehler);
     expect(r.datei.phase).toBe('83');
     expect(r.datei.positionen).toHaveLength(15);
-    expect(r.titel.map((t) => t.key)).toEqual(['01', '02', '03', '04']);
-    expect(r.titel[0]?.name).toBe('Metallständerwände');
+    // What was the lot is the level-1 Gliederungspunkt (gbn/23).
+    expect(r.titel.map((t) => t.key)).toEqual(['1', '1.01', '1.02', '1.03', '1.04']);
+    expect(r.titel[1]?.name).toBe('Metallständerwände');
     expect(r.datei.positionen.every((p) => p.ep === null)).toBe(true);
     // No „ohne <UP>“ line for an X83: it has no prices by definition.
     expect(r.bericht.some((m) => m.text.includes('ohne <UP>'))).toBe(false);
@@ -40,14 +41,14 @@ describe('Bearbeitetes LV aus der AVA (0048)', () => {
     expect(r.datei.phase).toBe('84');
     expect(r.datei.positionen.filter((p) => p.ep !== null)).toHaveLength(15);
     expect(r.bericht.some((m) => m.text.includes('Annahme: gleicher Aufbau wie X82'))).toBe(true);
-    expect(r.titel).toHaveLength(4);
+    expect(r.titel).toHaveLength(5);
   });
 
-  it('the demo file 08: 16 items, 5 titles, the Ausführungsbeschreibung without quantity and unit', () => {
+  it('the demo file 08: 16 items, 5 titles under the level-1 Gliederungspunkt, the Ausführungsbeschreibung without quantity and unit', () => {
     const r = readEditedLv(text(X83_EDITED), X83_EDITED);
     if (!r.ok) throw new Error(r.fehler);
     expect(r.datei.positionen).toHaveLength(16);
-    expect(r.titel.find((t) => t.key === '05')?.name).toBe('Aufenthaltsbereich');
+    expect(r.titel.find((t) => t.key === '1.05')?.name).toBe('Aufenthaltsbereich');
     const from = r.datei.positionen.find((p) => p.oz === '1.01.0005');
     expect(from).toMatchObject({ menge: null, einheit: '' });
     expect(r.datei.positionen.some((p) => p.oz === '1.02.0030')).toBe(false);

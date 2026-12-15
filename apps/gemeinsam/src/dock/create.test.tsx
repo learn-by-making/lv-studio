@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Port, CreateDialog } from './create.js';
 import { DesignFrame } from '../controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from '../controls/hint.js';
 import { setMotor } from '../motor.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
@@ -27,6 +28,7 @@ beforeEach(() => {
   void instance;
 });
 afterEach(() => {
+  act(() => closeHint());
   cleanup();
 });
 
@@ -36,25 +38,39 @@ const renderWith = (from?: string, port: Port = from ? { from } : {}) => {
   render(
     <DesignFrame value={{ ...BARE, services: { ...BARE.services, reportMessage: (x) => said.push(x) } }}>
       <CreateDialog port={port} onClose={() => (to = true)} />
+      <FloatingHint words={{ label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' }} />
     </DesignFrame>,
   );
   return () => to;
 };
 
 describe('the create dialog of the Baukasten (0058)', () => {
-  it('„in Vorbereitung“: italic grey and never choosable, one line above, the description in the foot; „passt nicht“ stays apart', async () => {
+  it('„in Vorbereitung“: italic grey and never choosable, the state and the description in its tooltip, no line and no foot (NF8b); a click says why at the block', async () => {
+    act(() => setHintsOn(true));
     renderWith();
     const morph = document.querySelector('[data-kandidat="lv-morph"]') as HTMLElement;
     expect(morph.hasAttribute('data-vorbereitung')).toBe(true);
     expect(morph.getAttribute('data-passt')).toBe('nein');
     expect(morph.getAttribute('aria-label')).toBe(t.inPreparationOf('LV-Morph'));
-    expect(document.querySelector('[data-vorbereitung-zeile]')?.textContent).toBe(t.preparingLine);
-    fireEvent.mouseOver(morph);
-    expect(document.querySelector('[data-create-sentence]')?.textContent).toContain('umbauen');
+    expect(morph.getAttribute('title')).toContain('umbauen');
+    expect(morph.getAttribute('title')).toContain(t.preparing);
+    expect(document.querySelector('[data-vorbereitung-zeile], [data-create-sentence]')).toBeNull();
+    morph.getBoundingClientRect = () => ({ x: 10, y: 10, left: 10, top: 10, right: 190, bottom: 34, width: 180, height: 24, toJSON: () => ({}) });
     await act(async () => {
       fireEvent.click(morph);
     });
     expect(useStore.getState().workflow.blocks.some((x) => x.definition === 'lv-morph')).toBe(false);
+    expect(document.querySelector('[data-hint="baustein-einfuegen.passt-nicht"] [data-hint-text]')?.textContent).toBe(t.inPreparationOf('LV-Morph'));
+    // Hints off: the click stays silent.
+    act(() => {
+      closeHint();
+      setHintsOn(false);
+    });
+    await act(async () => {
+      fireEvent.click(morph);
+    });
+    expect(document.querySelector('[data-hint]')).toBeNull();
+    act(() => setHintsOn(true));
     // A block that can be used carries no mark „in Vorbereitung“.
     expect(document.querySelector('[data-kandidat="liste"]')?.hasAttribute('data-vorbereitung')).toBe(false);
   });
@@ -67,9 +83,8 @@ describe('the create dialog of the Baukasten (0058)', () => {
     expect(preliminaryNotes.getAttribute('data-passt')).toBe('nein');
     expect(preliminaryNotes.getAttribute('aria-disabled')).toBe('true');
     expect(preliminaryNotes.getAttribute('aria-label')).toContain('nimmt nichts entgegen');
-    // The reason also stands in the foot once the block is pointed at.
-    fireEvent.mouseOver(preliminaryNotes);
-    expect(document.querySelector('[data-create-sentence]')?.textContent).toContain('nimmt nichts entgegen');
+    // The reason is its tooltip too (no foot, NF8b).
+    expect(preliminaryNotes.getAttribute('title')).toContain('nimmt nichts entgegen');
     expect(document.querySelector('[data-create-filter]')?.textContent).toBe(t.onlyWithInput('Liste'));
   });
 
@@ -81,8 +96,7 @@ describe('the create dialog of the Baukasten (0058)', () => {
     const flg = document.querySelector('[data-kandidat="flaechengewerke"]') as HTMLElement;
     expect(flg.closest('[data-create-column]')?.getAttribute('data-create-column')).toBe('POS');
     expect(flg.querySelector('[data-code]')?.textContent).toBe('FLG');
-    fireEvent.mouseOver(flg);
-    expect(document.querySelector('[data-create-sentence]')?.textContent).toMatch(/^FLG · Flächengewerke – .* · ein: Liste/);
+    expect(flg.getAttribute('title')).toMatch(/^FLG · Flächengewerke – .* · ein: Liste/);
     fireEvent.change(screen.getByLabelText(t.search), { target: { value: 'fläche' } });
     const ids = [...document.querySelectorAll('[data-kandidat]')].map((x) => x.getAttribute('data-kandidat'));
     expect(ids).toContain('flaechengewerke');
@@ -130,6 +144,18 @@ describe('the create dialog of the Baukasten (0058)', () => {
     expect(fresh).toBeTruthy();
     expect(wf.connections).toContainEqual({ from: fresh, to: target, fromPort: 'list', toPort: 'list' });
     expect(to()).toBe(true);
+  });
+
+  it('„Baustein einfügen“ (NB3.2): a family shows its blocks in the one order of the catalogue, with no sentence at the foot (NF8b)', () => {
+    render(
+      <DesignFrame value={BARE}>
+        <CreateDialog port={{}} flow onClose={() => undefined} />
+      </DesignFrame>,
+    );
+    const lv = [...document.querySelectorAll('[data-create-family-block="LV"] [data-kandidat]')].map((x) => x.getAttribute('data-kandidat'));
+    // Übersetzer (the ones one can insert, then „in Vorbereitung“, then „geplant“), Hauptbaustein, Ausgabe; „LV umformatieren“ retired (NE16.9).
+    expect(lv).toEqual(['lv-aus-pdf', 'assign-quantities', 'lv-morph', 'lv', 'lv-ausgeben', 'ava-austausch']);
+    expect(document.querySelector('[data-vorbereitung-zeile], [data-create-sentence]')).toBeNull();
   });
 
   it('one build (0065): a former Plus block is offered without a Plus reason', () => {

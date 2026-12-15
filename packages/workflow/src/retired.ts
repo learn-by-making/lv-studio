@@ -23,7 +23,12 @@ export interface Retirement {
 /** The words the screens write beside a retired block or kind (a sign and a word, never colour alone). */
 export const RETIRED_WORD = 'wird nicht mehr angeboten';
 
-type RetirableBlock = { name: string; status: BlockStatus; retiredReason?: string | undefined };
+type RetirableBlock = {
+  name: string;
+  status: BlockStatus;
+  retiredReason?: string | undefined;
+  replacedBy?: string | undefined;
+};
 
 /** The definition behind a catalogue id, or the definition itself. */
 function resolve(definition: string | RetirableBlock): RetirableBlock | undefined {
@@ -43,9 +48,18 @@ export function blockRetirement(definition: string | RetirableBlock): Retirement
  */
 export function retiredRefusal(definition: string | RetirableBlock): string | null {
   const def = resolve(definition);
+  // An old entry another block or a Werkzeug took over (NE16.9): not added anew, its successor named.
+  if (def?.replacedBy !== undefined) return `„${def.name}“ ${RETIRED_WORD}: ${replacedSentence(def.replacedBy)}`;
   const retirement = def ? blockRetirement(def) : null;
   if (!def || !retirement) return null;
   return `„${def.name}“ ${RETIRED_WORD}: ${retirement.reason}`;
+}
+
+/** „Ersetzt durch …“: the successor by its name; a Werkzeug of the right rail is said as such. */
+function replacedSentence(successor: string): string {
+  const def = blockById(successor);
+  const name = def?.name ?? successor;
+  return def?.status === 'retired' ? `Das macht jetzt das Werkzeug „${name}“ in der rechten Leiste.` : `Das macht jetzt der Baustein „${name}“.`;
 }
 
 /** Is this workflow kind offered (the dialog „+ Workflow“, a new project)? */

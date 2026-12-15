@@ -23,6 +23,7 @@ import { type ConvertedTable, tableToCsv, tableToXlsx } from '@lv-studio/wandler
 import { type ReactNode, useState } from 'react';
 import { type ComparisonRule, readComparisonRules, writeComparisonRules } from '@lv-studio/kosten';
 import { useDesign } from '../controls/design.js';
+import { showHint } from '../controls/hint.js';
 
 const st = () => useStore.getState();
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -67,13 +68,12 @@ function useOwnRules(): [ComparisonRule[], (r: ComparisonRule[]) => void] {
 }
 
 function OwnSetting() {
-  const { ui, texts, services, classes } = useDesign();
+  const { ui, texts, services } = useDesign();
   const t = texts.costs.keyFigures.own;
   const [rules, set] = useOwnRules();
   const [message, setMessage] = useState<string | null>(null);
   return (
     <ui.Expand title={`${t.title} · ${t.count(rules.length)}`}>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.lead}</p>
       {rules.length > 0 ? (
         <ui.List
           data={{ 'data-eigene-vergleichsregeln': '' }}
@@ -144,6 +144,7 @@ function AsOwnSetting({ z }: { z: KeyFigureRow }) {
 function Breakdown({ z }: { z: KeyFigureRow }) {
   const { ui, texts, services, classes } = useDesign();
   const t = texts.costs.keyFigures;
+  const own = t.own;
   const block = useStore((s) => blockOf(s.workflow, 'kostenabgleich'));
   const b = t.parts;
   const inUnit = z.bestandteile.filter(
@@ -160,7 +161,7 @@ function Breakdown({ z }: { z: KeyFigureRow }) {
   };
   return (
     <ui.Expand title={t.breakdown(z.kg)}>
-      <p className={`${classes.quiet} ${classes.small}`} data-leitweg={z.kg}>
+      <p className={`${classes.quiet} ${classes.small}`} data-leitweg={z.kg} title={own.orderTip}>
         {t.guideQuantity}: {z.lv.leitWeg}
       </p>
       <AsOwnSetting z={z} />
@@ -219,18 +220,28 @@ export function KeyFigureTable() {
   const t = texts.costs.keyFigures;
   const sp = t.columns;
   if (!k) {
+    // Not run: the state in a word and the main action; what to switch comes as a hint when „Neu rechnen“ still
+    // brings no comparison (NF8b).
+    const recalculate = async () => {
+      await services.recalculate();
+      if (!st().moduleResults.kostenabgleiche.at(-1)?.kennwerte) {
+        showHint('kennwerte.kein-abgleich', document.querySelector('[data-kennwerte-rechnen]'), t.notRunTip);
+      }
+    };
     return (
       <div data-kennwerte="">
-        <ui.Hint kind="meldung">{t.notRun}</ui.Hint>
-        <ui.Button onClick={() => void services.recalculate()}>{t.recalculate}</ui.Button>
+        <p className={classes.quiet} title={t.notRunTip} data-kennwerte-zustand="">
+          {t.notRun}
+        </p>
+        <ui.Button onClick={() => void recalculate()} data={{ 'data-kennwerte-rechnen': '' }}>
+          {t.recalculate}
+        </ui.Button>
       </div>
     );
   }
   const arrow = (kb: string, lv: string, p: number | null) => `${kb} → ${lv}${percent(p)}`;
   return (
     <ui.Section title={t.title} data={{ 'data-kennwerte': '' }}>
-      <p className={classes.small}>{t.lead}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.formula}</p>
       <OwnSetting />
       <ui.Row kind="aktionen">
         <ui.Button
@@ -246,7 +257,11 @@ export function KeyFigureTable() {
           {t.exportCsv}
         </ui.Button>
       </ui.Row>
-      {k.zeilen.length === 0 ? <ui.Hint kind="meldung">{t.noRows}</ui.Hint> : null}
+      {k.zeilen.length === 0 ? (
+        <p className={classes.quiet} title={t.noRowsTip} data-kennwerte-zustand="">
+          {t.noRows}
+        </p>
+      ) : null}
       {k.zeilen.length > 0 ? (
         <ui.Table
           data={{ 'data-kennwert-tabelle': '' }}
@@ -275,8 +290,8 @@ export function KeyFigureTable() {
               ),
               betrag: `${money(z.kb.betrag, t.missing)} → ${fmt(z.lv.betrag)} €`,
               differenz: sign(z.differenz, t.missing) + percent(z.differenzProzent),
-              mengenEffekt: sign(z.mengenEffekt, t.missing),
-              preisEffekt: sign(z.preisEffekt, t.missing),
+              mengenEffekt: <span title={t.quantityEffectTip}>{sign(z.mengenEffekt, t.missing)}</span>,
+              preisEffekt: <span title={t.priceEffectTip}>{sign(z.preisEffekt, t.missing)}</span>,
               ursache: z.ursache ? t.cause[z.ursache] : '',
               status: (
                 <span
@@ -343,10 +358,22 @@ export function PriceFanTable({ block }: { block?: string } = {}) {
   const [onlyNotable, setOnlyNotable] = useState(false);
   const t = texts.costs.fanOut;
   if (!a) {
+    // Not run: the state in a word and the main action; what to switch comes as a hint when „Neu rechnen“ still
+    // brings no fan-out (NF8b).
+    const recalculate = async () => {
+      await services.recalculate();
+      if (!estimatedPricesOf(st(), block)?.auffaecherung) {
+        showHint('auffaecherung.keine', document.querySelector('[data-auffaecherung-rechnen]'), t.notRunTip);
+      }
+    };
     return (
       <div data-auffaecherung="">
-        <ui.Hint kind="meldung">{t.notRun}</ui.Hint>
-        <ui.Button onClick={() => void services.recalculate()}>{t.recalculate}</ui.Button>
+        <p className={classes.quiet} title={t.notRunTip} data-auffaecherung-zustand="">
+          {t.notRun}
+        </p>
+        <ui.Button onClick={() => void recalculate()} data={{ 'data-auffaecherung-rechnen': '' }}>
+          {t.recalculate}
+        </ui.Button>
       </div>
     );
   }
@@ -358,7 +385,6 @@ export function PriceFanTable({ block }: { block?: string } = {}) {
     : a.zeilen;
   return (
     <ui.Section title={t.title} data={{ 'data-auffaecherung': '' }}>
-      <p className={classes.small}>{t.lead}</p>
       <p className={classes.strong} data-auffaecherung-zahlen="">
         {t.numbers(
           a.zahlen.positionen,
@@ -367,7 +393,7 @@ export function PriceFanTable({ block }: { block?: string } = {}) {
           a.zahlen.ausreisser,
         )}
       </p>
-      <p className={`${classes.quiet} ${classes.small}`}>
+      <p className={`${classes.quiet} ${classes.small}`} title={t.matchTip}>
         {t.band(ruleText(a.band))} · {t.minimum(ruleText(a.mindestAehnlichkeit))}
       </p>
       <ui.Row kind="aktionen">

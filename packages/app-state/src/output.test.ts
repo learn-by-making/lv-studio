@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 import { emptyPriceDatabase, priceDatabaseText } from '@lv-studio/preisdatenbank';
 import { connect, connectionProblem, runWorkflow, type Workflow } from '@lv-studio/workflow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OUTPUT_BLOCKS, type OutputPrepared, outputFromRun, outputsFromRun } from './output.js';
+import { lvOutputs, OUTPUT_BLOCKS, type OutputPrepared, outputFromRun, outputsFromRun } from './output.js';
+import { lvFormatFile } from './procedures/write-output.js';
 import {
   type FiledFile,
   type BlockFile,
@@ -16,7 +17,7 @@ import {
   type RunnerContext,
 } from './runners.js';
 import { useStack } from './stack-store.js';
-import { useStore } from './store.js';
+import { stationsFile, useStore } from './store.js';
 
 /** Every file the app hands to the browser, instead of a download. */
 const loaded: { name: string; inhalt: string | Uint8Array; mime: string }[] = [];
@@ -429,5 +430,58 @@ describe('„Schreiben“: only on a click, with the Export-Station’s exporter
     const r = await s().outputWrite('p');
     expect(r).toEqual({ ok: false, reason: expect.stringContaining('noch nicht gelaufen') });
     expect(loaded).toEqual([]);
+  });
+});
+
+describe('„LV ausgeben“ with positions on different levels (NE1b.3)', () => {
+  const position = (oz: string, title: string) => ({
+    key: oz,
+    oz,
+    title,
+    unit: 'm²',
+    source: { shortText: `Belag ${oz}`, longText: '', quantity: 4 },
+    unitPrice: null,
+    contributions: [],
+    skipped: [],
+    formula: '',
+    overrides: {},
+    unlocked: {},
+    conflicts: {},
+    changes: {},
+    flags: {},
+  });
+  const lv = {
+    name: 'LV (fiktiv)',
+    titles: [
+      { key: '1', name: 'Haus' },
+      { key: '1.01', name: 'Boden' },
+      { key: '1.01.01', name: 'EG' },
+      { key: '1.02', name: 'Wand' },
+    ],
+    positions: [position('1.01.01.0010', '1.01.01'), position('1.02.0010', '1.02')],
+  };
+  const sentence =
+    'Die Gliederung ist nicht überall gleich tief: Positionen stehen in Gliederungspunkten der Ebene 3, in Gliederungspunkt 1.02 Wand aber schon auf Ebene 2. Die Gliederungstiefe sollte überall gleich sein.';
+
+  it('the report of every ticked format says it in one sentence; an even LV says nothing', () => {
+    const prepared = lvOutputs({ id: 'out', config: { formats: ['x83', 'bieter'] } }, lv);
+    expect(prepared).toHaveLength(2);
+    for (const p of prepared) expect(p.report).toContain(sentence);
+    const even = { ...lv, titles: lv.titles.filter((t) => t.key !== '1.01.01'), positions: [position('1.01.0010', '1.01'), position('1.02.0010', '1.02')] };
+    for (const p of lvOutputs({ id: 'out', config: { formats: ['x83'] } }, even)) {
+      expect(p.report.some((r) => r.includes('nicht überall gleich tief'))).toBe(false);
+    }
+  });
+
+  it('every file is still written: X83 and the PDF, the X83 with the sentence as its note', () => {
+    const env = { project: { info: {}, name: 'Projekt (fiktiv)' }, exchange: null, stamp: new Date('2026-12-10T10:00:00Z'), sumRule: { bedarfMitGp: false, zulage: true }, mask: { headings: [1, 2, 2], position: 4, step: 10 }, allowMissingQuantity: false };
+    const writers = { stationsFile, exportWordLv: () => null, exportExcelLv: () => null } as never;
+    const x83 = lvFormatFile('x83', lv, env, writers, 'LV ausgeben');
+    expect(x83.ok).toBe(true);
+    if (x83.ok) {
+      expect(x83.file.note).toContain(sentence);
+      expect(String(x83.file.content).match(/<Item /g)).toHaveLength(2);
+    }
+    expect(lvFormatFile('bieter', lv, env, writers, 'LV ausgeben').ok).toBe(true);
   });
 });

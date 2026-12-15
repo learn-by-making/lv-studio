@@ -25,7 +25,7 @@ vi.mock('./download.js', () => ({
 const position = (oz: string, quantity: number | null): Position => ({
   key: `k:${oz}`,
   oz,
-  title: '01',
+  title: '1.01',
   unit: 'm²',
   source: { shortText: `Belag ${oz}`, longText: '', quantity: quantity ?? 0 },
   unitPrice: null,
@@ -40,7 +40,7 @@ const position = (oz: string, quantity: number | null): Position => ({
   ...(quantity === null ? { quantityMissing: true } : {}),
 });
 
-const TITLES: Title[] = [{ key: '01', name: 'Böden' }];
+const TITLES: Title[] = [{ key: '1', name: 'Ausbau' }, { key: '1.01', name: 'Böden' }];
 const lv = (q: number | null) => ({ name: 'Böden', titles: TITLES, positions: [position('1.01.0010', 5), position('1.01.0020', q)] });
 const text = (b: string | Uint8Array | undefined) => (typeof b === 'string' ? b : new TextDecoder().decode(b ?? new Uint8Array()));
 const STATION = { version: '3.3', sourceRefs: false, pdfPrices: false, pdfVat: 19, stamp: new Date(2026, 10, 8), summenRegel: resultContextNow().summenRegel } as const;

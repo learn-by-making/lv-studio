@@ -127,7 +127,12 @@ export function PostTool() {
   const [filing, setFiling] = useState<Record<string, string[]>>({});
   const s = useStore.getState();
   const fach = s.mailboxNow();
-  if (!stack || !fach) return <ui.Section title={t.title} lead={t.withoutProject} data={{ 'data-post': '' }}>{null}</ui.Section>;
+  if (!stack || !fach)
+    return (
+      <ui.Section title={t.title} data={{ 'data-post': '' }}>
+        <p className={classes.quiet}>{t.withoutProject}</p>
+      </ui.Section>
+    );
 
   const report = async (r: Result | Promise<Result>) => {
     const e = await r;
@@ -158,9 +163,9 @@ export function PostTool() {
   }));
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-post': '' }}>
+    <ui.Section title={t.title} data={{ 'data-post': '' }}>
       <ui.Row kind="aktionen">
-        <ui.Button kind="haupt" onClick={() => severalFiles('.eml,.msg', read)}>
+        <ui.Button tip={t.readTip} kind="haupt" onClick={() => severalFiles('.eml,.msg', read)}>
           {t.read}
         </ui.Button>
         <ui.Button onClick={() => void report(s.postEvaluate())}>{t.evaluate}</ui.Button>
@@ -168,7 +173,7 @@ export function PostTool() {
         <ui.Button onClick={() => downloadReport(false)}>{t.reportOpen}</ui.Button>
       </ui.Row>
       {fach.mails.length === 0 ? (
-        <ui.Hint kind="meldung">{t.empty}</ui.Hint>
+        <p className={classes.quiet}>{t.empty}</p>
       ) : (
         <>
           <ui.Row kind="auswahl">

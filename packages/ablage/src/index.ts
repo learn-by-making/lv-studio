@@ -3,6 +3,7 @@ export * from './layout.js';
 export * from './manifest.js';
 export * from './names.js';
 export * from './plan.js';
+export * from './trade-rename.js';
 export * from './check.js';
 export * from './backup.js';
 export * from './zip.js';

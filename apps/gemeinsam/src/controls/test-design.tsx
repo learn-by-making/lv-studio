@@ -1,13 +1,15 @@
 /** Test helper: a bare Gestaltung for the shared parts' own tests (not exported by the package). */
 import type { Controls, Design } from './design.js';
+import { optionGroups } from './option-groups.js';
 import { TEXTS } from '../texts.js';
 
 /** A bare layout: plain elements, marked so the test sees which control a part asked for. */
 const ui: Omit<Controls, 'List'> = {
-  Button: ({ onClick, children, label, disabled: from, pressed, data }) => (
+  Button: ({ onClick, children, label, tip, disabled: from, pressed, data }) => (
     <button
       type="button"
       aria-label={label}
+      title={tip}
       disabled={from}
       aria-pressed={pressed}
       onClick={onClick}
@@ -16,32 +18,40 @@ const ui: Omit<Controls, 'List'> = {
       {children}
     </button>
   ),
-  Switch: ({ label, on, onSwitch }) => (
-    <button type="button" role="switch" aria-checked={on} onClick={onSwitch}>
+  Switch: ({ label, on, onSwitch, tip, disabled }) => (
+    <button type="button" role="switch" aria-checked={on} title={tip} disabled={disabled} onClick={onSwitch}>
       {label}
     </button>
   ),
-  Choice: ({ label, value, options, onChoice }) => (
-    <select aria-label={label} value={value} onChange={(e) => onChoice(e.target.value as typeof value)}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled}>
-          {o.label}
-        </option>
-      ))}
+  Choice: ({ label, value, options, onChoice, tip }) => (
+    <select aria-label={label} title={tip} value={value} onChange={(e) => onChoice(e.target.value as typeof value)}>
+      {optionGroups(options).map((run, i) => {
+        const items = run.options.map((o) => (
+          <option key={o.value} value={o.value} disabled={o.disabled} data-strong={o.strong ? '' : undefined}>
+            {o.label}
+          </option>
+        ));
+        return run.group === null ? items : (
+          <optgroup key={`${i}:${run.group}`} label={run.group}>
+            {items}
+          </optgroup>
+        );
+      })}
     </select>
   ),
-  Tick: ({ label, on, onSwitch, onlyBox }) =>
+  Tick: ({ label, on, onSwitch, onlyBox, tip }) =>
     onlyBox ? (
-      <input type="checkbox" aria-label={label} checked={on} onChange={onSwitch} />
+      <input type="checkbox" aria-label={label} title={tip} checked={on} onChange={onSwitch} />
     ) : (
       <label>
-        <input type="checkbox" checked={on} onChange={onSwitch} />
+        <input type="checkbox" title={tip} checked={on} onChange={onSwitch} />
         {label}
       </label>
     ),
-  Input: ({ label, value, onChange, onDone, onEnter, kind }) => (
+  Input: ({ label, value, onChange, onDone, onEnter, kind, tip }) => (
     <input
       aria-label={label}
+      title={tip}
       type={kind === 'passwort' ? 'password' : 'text'}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -57,9 +67,10 @@ const ui: Omit<Controls, 'List'> = {
       {children}
     </details>
   ),
-  TextField: ({ label, value, onChange, onDone }) => (
+  TextField: ({ label, value, onChange, onDone, tip }) => (
     <textarea
       aria-label={label}
+      title={tip}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onDone}
@@ -86,7 +97,7 @@ const ui: Omit<Controls, 'List'> = {
       ))}
     </span>
   ),
-  Row: ({ children }) => <div>{children}</div>,
+  Row: ({ children, data }) => <div {...data}>{children}</div>,
   Table: ({ columns, rows }) => (
     <table>
       <tbody>

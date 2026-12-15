@@ -2,8 +2,13 @@ import {
   kindOf,
   kindSetByPlanner,
   compareOz,
+  compareDotted,
   composeOz,
   DEFAULT_OZ_MASK,
+  headingKeyOf,
+  parentTitleKey,
+  titleKeyDepth,
+  TOP_LEVEL_DEFAULT_NAME,
   hasQuantityAndPrice,
   type ManualChange,
   nextOzInTitle,
@@ -26,12 +31,18 @@ import type { PositionProposal, ProposalResult } from '@lv-studio/module-api';
  * lives here, once, for every module.
  */
 
+/** The lot of a generator's positions when neither the proposal nor the run names one. */
 export const DEFAULT_LOT = '1';
 
 export interface MergeOptions {
   moduleKey: string;
   lot?: string;
   mask?: OzMask;
+  /**
+   * The name of the level-1 Gliederungspunkt a generator's titles go into (`headingKeyOf`): the LV's
+   * Gewerk, its Vergabeeinheit (NE1.4). Without one, `TOP_LEVEL_DEFAULT_NAME`.
+   */
+  topName?: string | null;
 }
 
 /** A fresh generated position: locked, no overrides, nothing decided yet. */
@@ -48,7 +59,7 @@ export function positionFromProposal(proposal: PositionProposal, options: MergeO
       },
       mask,
     ),
-    title: proposal.titleKey,
+    title: headingKeyOf(proposal.lot ?? options.lot ?? DEFAULT_LOT, proposal.titleKey, mask),
     unit: proposal.unit,
     source: {
       shortText: proposal.shortText,
@@ -85,9 +96,12 @@ export function positionFromProposal(proposal: PositionProposal, options: MergeO
  */
 export function kindFromProposal(
   proposal: PositionProposal,
-): Pick<Position, 'kind' | 'alternativeGroup' | 'alternativeRole' | 'withTotal' | 'kindSource'> {
+): Pick<Position, 'kind' | 'alternativeGroup' | 'alternativeRole' | 'withTotal' | 'kindSource' | 'addOnTo'> {
   const kind = proposal.positionsart;
   if (!kind) return {};
+  // A Zulage names its base by the base proposal's key (KA6.2); the reference is by key, as the
+  // planner's is, so renumbering never breaks it.
+  const base = kind === 'zulage' && proposal.addOnTo?.trim() ? { addOnTo: proposal.addOnTo } : {};
   const group = kind === 'wahl' ? proposal.wahlGruppe?.trim() || undefined : undefined;
   const role = kind === 'wahl' ? proposal.wahlRolle : undefined;
   // A Bedarfsposition states „mit GP" or „ohne GP" (gbn/11); unsaid is mit GP.
@@ -100,6 +114,7 @@ export function kindFromProposal(
   return {
     ...(kind !== 'normal' ? { kind } : {}),
     ...details,
+    ...base,
     kindSource: { kind, ...details },
   };
 }
@@ -190,7 +205,6 @@ export function hasManualLayer(position: Position): boolean {
     Object.values(position.unlocked).some((on) => on === true) ||
     position.manualPrice !== undefined ||
     position.ozSet === true ||
-    position.ozFixed === true ||
     // A Prüfmarke (gbn/21), open or done: dropping the position would drop the planner's note.
     (position.marks?.length ?? 0) > 0
   );
@@ -216,14 +230,57 @@ function markedGone(position: Position): Position {
   };
 }
 
-/** First generation into an empty LV. Every proposal becomes a position. */
+/**
+ * First generation into an empty LV. Every proposal becomes a position.
+ *
+ * A generator names a lot and a title (`lot`, `titleKey`); where the mask has a level more than the
+ * title key (the default mask), its titles go into the level-1 Gliederungspunkt of their lot
+ * (`headingKeyOf`), named after the LV's Gewerk (`topName`), else `TOP_LEVEL_DEFAULT_NAME`, until the
+ * planner renames it.
+ */
 export function generateInto(result: ProposalResult, options: MergeOptions): GenerationResult {
-  return {
-    titles: result.titles.map((t) => ({ key: t.key, name: t.name })),
-    positions: result.proposals
-      .map((p) => positionFromProposal(p, options))
-      .sort((a, b) => compareOz(a.oz, b.oz)),
+  const mask = options.mask ?? DEFAULT_OZ_MASK;
+  const top = options.topName?.trim() || TOP_LEVEL_DEFAULT_NAME;
+  const positions = result.proposals.map((p) => positionFromProposal(p, options)).sort((a, b) => compareOz(a.oz, b.oz));
+  // The lot of a title: the one of its first proposal, else the run's.
+  const lotOf = new Map<string, string>();
+  for (const p of result.proposals) if (!lotOf.has(p.titleKey)) lotOf.set(p.titleKey, p.lot ?? options.lot ?? DEFAULT_LOT);
+  const titles: Title[] = [];
+  const seen = new Set<string>();
+  const add = (title: Title) => {
+    if (seen.has(title.key)) return;
+    seen.add(title.key);
+    titles.push(title);
   };
+  for (const t of result.titles) {
+    const key = headingKeyOf(lotOf.get(t.key) ?? options.lot ?? DEFAULT_LOT, t.key, mask);
+    const parent = key === t.key ? null : parentTitleKey(key);
+    if (parent !== null) add({ key: parent, name: top });
+    add({ key, name: t.name });
+  }
+  // A position of a title the result did not list keeps its Gliederungspunkt all the same.
+  for (const p of positions) {
+    const parent = parentTitleKey(p.title);
+    if (parent !== null && !seen.has(parent) && titleKeyDepth(parent) === 1) add({ key: parent, name: top });
+  }
+  return { titles: orderedTitles(titles), positions };
+}
+
+/** Gliederungspunkte in tree order: each followed by its children, siblings in the order given. */
+function orderedTitles(titles: readonly Title[]): Title[] {
+  const keys = new Set(titles.map((t) => t.key));
+  const out: Title[] = [];
+  const walk = (parent: string | null) => {
+    for (const t of titles) {
+      const p = parentTitleKey(t.key);
+      const own = p === null || !keys.has(p) ? null : p;
+      if (own !== parent) continue;
+      out.push(t);
+      walk(t.key);
+    }
+  };
+  walk(null);
+  return out;
 }
 
 /**
@@ -297,8 +354,7 @@ export function carryManual(
       let oz = title === position.title ? position.oz : withTitle(position.oz, title, mask);
       if (used.has(oz)) {
         // Somebody else holds this number now: the next free one in the title.
-        const parts = splitOz(oz, mask);
-        oz = nextOzInTitle([...used], { lot: parts?.lot ?? DEFAULT_LOT, title }, mask);
+        oz = nextOzInTitle([...used], { title }, mask);
       }
       used.add(oz);
       next = { ...next, oz, title };
@@ -311,7 +367,6 @@ export function carryManual(
       overrides: old.overrides,
       unlocked: old.unlocked,
       conflicts: old.conflicts,
-      ...(old.ozFixed ? { ozFixed: true } : {}),
       ...(old.deleted
         ? { deleted: old.deleted, flags: { ...next.flags, isRemoved: true } }
         : {}),
@@ -342,12 +397,19 @@ export function carryManual(
 
   const all = [...positions, ...kept].sort((a, b) => compareOz(a.oz, b.oz));
   const occupied = new Set(all.map((position) => position.title));
+  // A generated title nobody fills any more goes, as it always did; one the
+  // planner inserted stays, because an empty title is still their structure.
+  // A Gliederungspunkt above one that stays stays too (gbn/23: it holds Gliederungspunkte).
+  const staying = new Set(
+    titles.list
+      .filter((title) => title.manual === true || occupied.has(title.key) || titles.fresh.has(title.key))
+      .map((title) => title.key),
+  );
+  for (const key of [...staying]) {
+    for (let up = parentTitleKey(key); up !== null; up = parentTitleKey(up)) staying.add(up);
+  }
   return {
-    // A generated title nobody fills any more goes, as it always did; one the
-    // planner inserted stays, because an empty title is still their structure.
-    titles: titles.list.filter(
-      (title) => title.manual === true || occupied.has(title.key) || titles.fresh.has(title.key),
-    ),
+    titles: titles.list.filter((title) => staying.has(title.key)),
     positions: all,
     ...(gone.length > 0 ? { gone } : {}),
   };
@@ -389,7 +451,7 @@ export function withPriceLayer(fresh: Position, old: Position): Position {
 function withTitle(oz: string, title: string, mask: OzMask): string {
   const parts = splitOz(oz, mask);
   if (!parts) return oz;
-  return joinOz({ ...parts, title }, mask);
+  return joinOz({ title, position: parts.position }, mask);
 }
 
 /**
@@ -425,14 +487,17 @@ function carryTitles(
       map.set(title.key, target.key);
       continue;
     }
-    // The generator's number is taken by somebody else's title: next free one.
+    // The generator's number is taken by somebody else's title: the next free one beside it.
     const taken = new Set(list.map((t) => t.key));
     let key = title.key;
     if (taken.has(key)) {
-      const width = title.key.length;
-      let n = Math.max(0, ...[...taken].map((k) => Number(k)).filter(Number.isFinite)) + 1;
-      while (taken.has(String(n).padStart(width, '0'))) n += 1;
-      key = String(n).padStart(width, '0');
+      const parent = parentTitleKey(title.key);
+      const width = (title.key.split('.').at(-1) ?? '').length;
+      const prefix = parent === null ? '' : `${parent}.`;
+      const siblings = [...taken].filter((k) => parentTitleKey(k) === parent);
+      let n = Math.max(0, ...siblings.map((k) => Number(k.split('.').at(-1))).filter(Number.isFinite)) + 1;
+      while (taken.has(`${prefix}${String(n).padStart(width, '0')}`)) n += 1;
+      key = `${prefix}${String(n).padStart(width, '0')}`;
       list.push({ key, name: title.name, origin: title.key });
     } else {
       list.push({ key, name: title.name });
@@ -446,7 +511,7 @@ function carryTitles(
       list.push({ key: position.title, name: position.title, manual: true });
     }
   }
-  list.sort((a, b) => Number(a.key) - Number(b.key) || a.key.localeCompare(b.key));
+  list.sort((a, b) => compareDotted(a.key, b.key));
   return { list, map, fresh: new Set(map.values()) };
 }
 
@@ -457,16 +522,16 @@ export function manualPosition(
   options: { lot?: string; mask?: OzMask } = {},
 ): Position {
   const mask = options.mask ?? DEFAULT_OZ_MASK;
-  const lot = options.lot ?? DEFAULT_LOT;
+  const title = headingKeyOf(options.lot ?? DEFAULT_LOT, args.title, mask);
   const oz = nextOzInTitle(
     existing.map((p) => p.oz),
-    { lot, title: args.title },
+    { title },
     mask,
   );
   return {
     key: `manual:${oz}`,
     oz,
-    title: args.title,
+    title,
     unit: args.unit,
     source: {
       shortText: args.shortText,

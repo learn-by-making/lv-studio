@@ -10,6 +10,8 @@
  * alles andere sagt das Layout.
  */
 import {
+  closeOpenProject,
+  discardBackup,
   type ExampleReport,
   type ExampleId,
   exampleFilesFromBase64,
@@ -20,12 +22,14 @@ import {
   saveProjectFile,
   useProjectFolder,
   openProjectText,
+  restoreBackup,
   runOnOpen,
   startStation,
   useStack,
   useStore,
   trackLastRun,
   followSteps,
+  writeBackup,
 } from '@lv-studio/app-state';
 import { addTrade, addTrack, exampleStack, isOldLvKind, type PhaseKey, serialize, isLvTrack, lvTrackFor } from '@lv-studio/stapel';
 import { hasBlock } from '@lv-studio/workflow';
@@ -33,6 +37,11 @@ import { useEffect } from 'react';
 import { importFile, quiet, useLists } from './motor.js';
 import type { SharedTexts } from './texts.js';
 import { showLvGrid } from './dock/workflow-tabs.js';
+import { endDemo, startGuidedDemo } from './dock/demo.js';
+import { closeAllFilePreviews } from './dock/file-preview.js';
+import { closeAllPageWindows } from './dock/page-window.js';
+import { select } from './dock/selection.js';
+import { planWorkUnsaved } from './pages/plan-page.js';
 
 const st = () => useStore.getState();
 const sp = () => useStack.getState();
@@ -90,13 +99,31 @@ export async function loadDemo(occasion: string): Promise<void> {
   await passOnLv(occasion);
 }
 
-/** Ein Beispielprojekt aus den gebündelten Dateien (`beispiele-daten.gen.ts` des Layouts). */
+/**
+ * „Fertiges Beispiel ansehen“: ein Beispielprojekt aus den gebündelten Dateien
+ * (`beispiele-daten.gen.ts` des Layouts), gerechnet bis zum LV. Eine laufende Demo endet.
+ */
 export async function loadExampleFiles(id: ExampleId, files: Record<string, string>): Promise<ExampleReport> {
+  endDemo();
   useLists.reset();
   const report = await loadExample(id, exampleFilesFromBase64(files));
   // Modulergebnisse werden nicht gespeichert: die offene Spur einmal rechnen.
   if (st().project && st().workflow.blocks.length > 0) await st().generateLv();
   useStore.setState({ toasts: [], dirty: false });
+  return report;
+}
+
+/**
+ * „Demo starten“ (NE5.1, NE5.4): das Projekt des Beispiels mit seiner Vergabeeinheit und seinen Workflows,
+ * die Dateien schon in der Ablage, nichts gerechnet (`loadExample(…, { run: false })`); dann läuft die
+ * geführte Demo des Beispiels.
+ */
+export async function startDemoFiles(id: ExampleId, files: Record<string, string>): Promise<ExampleReport> {
+  endDemo();
+  useLists.reset();
+  const report = await loadExample(id, exampleFilesFromBase64(files), { run: false });
+  useStore.setState({ toasts: [], dirty: false });
+  if (report.ok) startGuidedDemo(id);
   return report;
 }
 
@@ -116,6 +143,23 @@ export function closeProject(): void {
   useLists.reset();
   useStack.setState({ stack: null, activeTrack: null, loaded: null });
   st().closeProject();
+}
+
+/**
+ * „Zur Startseite“ (14 Dec 2026): the open project is closed and nothing of it stays — a running demo ends, the
+ * session's lists, the selection, the page windows and file previews go, and the engine closes the project
+ * (`closeOpenProject`: stack, store, file handle, linked folder). Asks nothing: whether there is unsaved work to ask
+ * about first is `projectUnsavedNow()`, the layout's question. `discard`: the work was given up on purpose
+ * („Nicht speichern“), so its backup is forgotten too and no „Wiederherstellen“ offers it after a reload.
+ */
+export async function backToStart(options: { discard?: boolean } = {}): Promise<void> {
+  endDemo();
+  useLists.reset();
+  select(null);
+  closeAllPageWindows();
+  closeAllFilePreviews();
+  closeOpenProject();
+  if (options.discard) await discardBackup();
 }
 
 /** Einen angelegten Workflow im Motor öffnen. Gibt die Ablehnung zurück, sonst `null`. */
@@ -210,6 +254,17 @@ export async function readProjectFile(file: File): Promise<{ ok: true } | { ok: 
   return r;
 }
 
+/**
+ * „Wiederherstellen“ (NB2): das ganze Projekt aus der Sicherung, geöffnet wie eine gespeicherte Datei,
+ * als nicht gespeichert markiert. `false`: nichts geladen.
+ */
+export async function restoreFromBackup(): Promise<boolean> {
+  useLists.reset();
+  const ok = await restoreBackup();
+  if (ok) quiet();
+  return ok;
+}
+
 /** Rückgängig im LV (der Verlauf des Projekts); `null`, wenn es nichts gibt. */
 export function undo(): LvResult | null {
   return st().canUndoLv() ? st().undoLv() : null;
@@ -229,21 +284,28 @@ export function useSession(): void {
   useEffect(() => followSteps(), []);
   useEffect(() => trackLastRun(), []);
   useEffect(() => {
+    // The backup of the whole project (NB2): two seconds after the last change of the LV or of the
+    // project, while there is unsaved work; a save in between forgets it, so nothing is written then.
     let t: ReturnType<typeof setTimeout> | null = null;
-    const stop = useStore.subscribe((s) => {
-      if (!s.dirty) return;
+    const later = () => {
+      if (!useStore.getState().dirty) return;
       if (t) clearTimeout(t);
-      t = setTimeout(() => void useStore.getState().autosaveNow(), 2000);
-    });
+      t = setTimeout(() => {
+        t = null;
+        if (useStore.getState().dirty) void writeBackup();
+      }, 2000);
+    };
+    const stops = [useStore.subscribe(later), useStack.subscribe(later)];
     return () => {
-      stop();
+      for (const stop of stops) stop();
       if (t) clearTimeout(t);
     };
   }, []);
   useEffect(() => {
-    // Unsaved work: the browser asks before the tab reloads or closes (it words the question itself).
+    // Unsaved work: the browser asks before the tab reloads or closes (it words the question itself). The PDF
+    // tool's markings are not in the project: unsaved ones are asked for as well.
     const ask = (e: BeforeUnloadEvent) => {
-      if (!useStore.getState().dirty) return;
+      if (!useStore.getState().dirty && !planWorkUnsaved()) return;
       e.preventDefault();
       e.returnValue = '';
     };

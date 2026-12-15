@@ -46,11 +46,11 @@ describe('GAEB X83 export', () => {
     expect(x83.xml).toContain('<ProgSystem>LV-Studio</ProgSystem>');
   });
 
-  it('writes one BoQCtgy per title and one Item per position', () => {
+  it('writes one BoQCtgy per Gliederungspunkt (its own part of the key) and one Item per position', () => {
     for (const title of lv.titles) {
       expect(x83.xml).toMatch(
         new RegExp(
-          `<BoQCtgy RNoPart="${title.key}" ID="C\\d+"><LblTx><p><span>${title.name}</span></p></LblTx>`,
+          `<BoQCtgy RNoPart="${title.key.split('.').at(-1)}" ID="C\\d+"><LblTx><p><span>${title.name}</span></p></LblTx>`,
         ),
       );
     }
@@ -292,8 +292,9 @@ describe('GAEB round trip', () => {
 </GAEB>`;
     const imported = importGaeb(nested, 'Sporthalle_Nord_LV.X83');
     expect(imported.projectName).toBe('Sporthalle Nord');
-    // No category around the title: the lot is 1.
-    expect(imported.positions[0]?.oz).toBe('1.02.0010');
+    // No category around the title: the OZ has no lot, and none is made up (gbn/23, KA4.2).
+    expect(imported.positions[0]?.oz).toBe('02.0010');
+    expect(imported.positions[0]?.title).toBe('02');
   });
 
   it('takes the lot from the outer category, so a lot-6 LV keeps its OZ', () => {
@@ -311,12 +312,18 @@ describe('GAEB round trip', () => {
 </GAEB>`;
     const imported = importGaeb(los6, 'Buerohaus_Los6_Lueftung_LV.X83');
     expect(imported.positions.map((p) => p.oz)).toEqual(['6.01.0010']);
-    expect(imported.titles).toEqual([{ key: '01', name: 'Luftverteilung' }]);
+    // What was the lot is the level-1 Gliederungspunkt, with the name the file gives it.
+    expect(imported.titles).toEqual([
+      { key: '6', name: 'Lüftungsarbeiten' },
+      { key: '6.01', name: 'Luftverteilung' },
+    ]);
   });
 
   it('round-trips an LV of lot 2 with its OZ unchanged', () => {
-    const los2 = lv.positions.map((p) => ({ ...p, oz: p.oz.replace(/^1\./, '2.') }));
-    const xml = exportGaeb(los2, lv.titles, { ...baseOptions, phase: '83' }).xml;
+    const to2 = (key: string) => key.replace(/^1(\.|$)/, '2$1');
+    const los2 = lv.positions.map((p) => ({ ...p, oz: to2(p.oz), title: to2(p.title) }));
+    const titles2 = lv.titles.map((t) => ({ ...t, key: to2(t.key) }));
+    const xml = exportGaeb(los2, titles2, { ...baseOptions, phase: '83' }).xml;
     const zurueck = importGaeb(xml, 'Lindenhof_Los2_LV.X83');
     expect(zurueck.positions.map((p) => p.oz)).toEqual(los2.map((p) => p.oz));
   });
@@ -336,7 +343,7 @@ describe('GAEB round trip', () => {
 </GAEB>`;
     const imported = importGaeb(nested, 'Sporthalle_Nord_LV.X83');
     expect(imported.positions[0]).toMatchObject({
-      oz: '1.02.0010',
+      oz: '02.0010',
       unit: 'm²',
       source: { shortText: 'Kalkzementputz Wand, Q2', quantity: 412.5 },
     });

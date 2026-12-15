@@ -59,13 +59,13 @@ describe('AVA-Profile', () => {
     expect(setProfile(p, { ...orca, gaebVersion: '3.1' as never }).ok).toBe(false);
     expect(setProfile(p, { ...orca, phasen: ['X99' as never] }).ok).toBe(false);
     expect(
-      setProfile(p, { ...orca, ozMaske: { lot: 0, title: 2, position: 4, step: 10 } }).ok,
+      setProfile(p, { ...orca, ozMaske: { headings: [0, 2], position: 4, step: 10 } }).ok,
     ).toBe(false);
     const r = setProfile(p, {
       ...orca,
       gaebVersion: '3.3',
       phasen: ['X83', 'X84'],
-      ozMaske: { lot: 1, title: 2, position: 4, step: 10 },
+      ozMaske: { headings: [1, 2], position: 4, step: 10 },
     });
     expect(r.ok && r.wert.profile[0]?.gaebVersion).toBe('3.3');
   });

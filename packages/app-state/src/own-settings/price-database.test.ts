@@ -239,8 +239,8 @@ describe('In Preisdatenbank übernehmen and the project part of the index chain'
     expect(s().priceDatabase.eintraege.length).toBe(r.created);
   });
 
-  it('without a Preisspiegel on the wire the block says what is missing', async () => {
-    await expect(Promise.resolve().then(() => run({}))).rejects.toThrow(/Kein Preisspiegel angekommen/);
+  it('without prices on the wire (an LV or a Preisspiegel) the block says what is missing', async () => {
+    await expect(Promise.resolve().then(() => run({}))).rejects.toThrow(/Keine Preise angekommen/);
     expect(s().pricesInDatabaseAdopt('nie-gelaufen').ok).toBe(false);
   });
 

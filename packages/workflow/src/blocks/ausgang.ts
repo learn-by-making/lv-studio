@@ -29,7 +29,7 @@ export const ausgangBlock = defineBlock({
   code: 'OUT',
   help: {
     short: 'Was dieser Workflow nach außen weitergibt: je Stecker ein Ausgang des Knotens',
-    long: 'OUT bestimmt, was ein Workflow nach außen gibt. Ein freier Stecker übernimmt die Datenart vom ersten Kabel und heißt wie sie; der Name lässt sich ändern. Außen am Workflow-Knoten stehen dieselben Stecker als Ausgänge. Er selbst ändert nichts.',
+    long: 'OUT bestimmt, was ein Workflow nach außen gibt. Ein freier Stecker übernimmt die Datenart vom ersten Kabel und heißt wie sie; der Name lässt sich ändern. Außen am Workflow stehen dieselben Stecker als Ausgänge. Er selbst ändert nichts.',
   },
   status: 'ready',
   inputs: [...ALL_KINDS],

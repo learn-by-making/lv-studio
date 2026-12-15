@@ -43,6 +43,8 @@ export interface FolderHooks {
   fileOutput?: (place: OutputPlace, fileName: string, bytes: Uint8Array) => Promise<PlacedOutput | null>;
   /** Write `herkunft.json` beside the output at `outputPath`; its path, or null. */
   fileLineage?: (outputPath: string, text: string) => Promise<string | null>;
+  /** A Vergabeeinheit was renamed: its folder in the project folder follows (when one is connected). */
+  followRenames?: () => Promise<void>;
 }
 
 export const folderHooks: FolderHooks = {};

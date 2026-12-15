@@ -136,17 +136,15 @@ describe('fileInput: a loaded file is copied into the folder and linked to its v
     expect(same(disk.files.get(stand.file?.path ?? '')?.bytes)).toEqual(same(bytes));
   });
 
-  it('door list and free list are filed too (the entries take the bytes with the step)', async () => {
+  it('a door list is filed too (the entry takes the bytes with the step)', async () => {
     await connect();
     const doors = readBytes('Tuerliste_Sonnenhof_EG.csv');
     const { tableOfBytes, standLoadOf } = await import('./stands.js');
     const table = tableOfBytes('Tuerliste.csv', doors);
     if (!table) throw new Error('keine Tabelle');
     await s().adoptDoorList(table, 'Tuerliste.csv', undefined, await standLoadOf(doors));
-    await s().loadList(file('Elementliste.csv', readBytes('Elementliste_door.csv')));
     await folderIdle();
     expect(standOf('tuerliste').file?.path).toMatch(/^01_Grundlagen\/Raumlisten\/.*_Tuerliste\.csv$/);
-    expect(standOf('liste').file?.path).toMatch(/^01_Grundlagen\/Raumlisten\/.*_Elementliste\.csv$/);
   });
 
   it('never writes over a file that is there: an unknown file at the same name pushes the copy to _F2', async () => {

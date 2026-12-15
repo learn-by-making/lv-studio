@@ -1,3 +1,4 @@
+import { compareOz, type Position } from '@lv-studio/lv-model';
 import { importGaeb } from '@lv-studio/gaeb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -45,7 +46,7 @@ const foreign: ConvertedTable = {
       bemerkung: 'intern',
     },
     {
-      pos: '02.0020',
+      pos: '1.02.0020',
       titel: 'Bodenbeläge',
       bezeichnung: 'Sockelleiste Holz',
       beschreibung: null,
@@ -75,7 +76,8 @@ describe('tabelleZuGaeb', () => {
     expect(inputFile.phase).toBe('82');
     expect(inputFile.dateiname).toBe('Bürohaus_Lindenhof_LV.X82');
     expect(inputFile.xml).toContain('GAEB_DA_XML/DA82/3.3');
-    expect(inputFile.positionen.map((p) => p.oz)).toEqual(['1.02.0010', '1.02.0020', '1.03.0010']);
+    // Another level-1 Gliederungspunkt („Anderes Los“) is taken since GL.6: no Lot of its own, no „only one lot“.
+    expect(inputFile.positionen.map((p) => p.oz)).toEqual(['1.02.0010', '1.02.0020', '2.01.0010', '1.03.0010']);
     expect(texts).toContain(
       'verworfen: Spalte „Bemerkung“ gehört zu keinem LV-Feld und wird nicht übernommen.',
     );
@@ -88,24 +90,54 @@ describe('tabelleZuGaeb', () => {
     expect(first?.unitPrice).toBe(38.5);
     expect(second?.unitPrice).toBeNull();
     expect(second?.source.quantity).toBe(29.8);
-    expect(texts).toContain('info: 1 OZ ohne Los, mit Los 1 ergänzt.');
+  });
+
+  it('an OZ without a lot stays without one (KA4.2); only a lot the planner names is put before it; one LV has one form', () => {
+    const rows = (pos: string[]) => ({ ...foreign, zeilen: pos.map((p) => ({ pos: p, titel: 'Boden', bezeichnung: `B ${p}`, anzahl: 1, me: 'St' })) });
+    const plain = tableToGaeb(rows(['02.0010', '02.0020']));
+    expect(ok(plain).positionen.map((p) => [p.oz, p.title])).toEqual([['02.0010', '02'], ['02.0020', '02']]);
+    expect(ok(plain).xml).not.toContain('<Type>Lot</Type>');
+    const named = tableToGaeb(rows(['02.0010']), { los: '3' });
+    expect(ok(named).positionen.map((p) => [p.oz, p.title])).toEqual([['3.02.0010', '3.02']]);
+    expect(named.bericht.map((m) => m.text)).toContain('1 OZ ohne Los, mit Los 3 ergänzt.');
+    const mixed = tableToGaeb(rows(['1.02.0010', '02.0020']));
+    expect(mixed.bericht.map((m) => m.text)).toContainEqual(expect.stringMatching(/OZ 02\.0020 hat 1 Gliederungsebene\(n\), die erste OZ 2/));
+  });
+
+  it('reads one to four levels (GL.6): the Gliederungspunkte above those that hold positions come too', () => {
+    const rows = (pos: string[]) => ({ ...foreign, zeilen: pos.map((p) => ({ pos: p, titel: 'Wand', bezeichnung: `B ${p}`, anzahl: 1, me: 'St' })) });
+    const four = ok(tableToGaeb(rows(['1.01.02.03.0010', '1.01.02.03.0020', '1.01.02.04.0010']), { losBezeichnung: 'Haus A' }));
+    expect(four.titel).toEqual([
+      { key: '1', name: 'Haus A' },
+      { key: '1.01', name: '' },
+      { key: '1.01.02', name: '' },
+      { key: '1.01.02.03', name: 'Wand' },
+      { key: '1.01.02.04', name: 'Wand' },
+    ]);
+    expect([...four.xml.matchAll(/<Type>(\w+)<\/Type>/g)].map((m) => m[1])).toEqual(['BoQLevel', 'BoQLevel', 'BoQLevel', 'BoQLevel', 'Item']);
+    expect(importGaeb(four.xml, four.dateiname).positions.map((p) => p.oz)).toEqual(['1.01.02.03.0010', '1.01.02.03.0020', '1.01.02.04.0010']);
+    expect(tableToGaeb(rows(['1.01.02.03.04.0010'])).ok).toBe(false);
   });
 
   it('reports every row it could not use, by its file row', () => {
     const dropped = result.bericht.filter((m) => m.art === 'verworfen').map((m) => m.zeile);
-    expect(dropped).toEqual(expect.arrayContaining([3, 6, 7, 8, 9, 10, 11, 12]));
+    expect(dropped).toEqual(expect.arrayContaining([3, 6, 7, 8, 9, 10, 11]));
+    expect(dropped).not.toContain(12);
     expect(texts).toContainEqual(expect.stringMatching(/Zeile 8: OZ 1\.02\.0040 ohne Menge/));
     expect(texts).toContainEqual(expect.stringMatching(/Zeile 11: OZ 1\.02\.0010 doppelt/));
-    expect(texts).toContainEqual(expect.stringMatching(/Zeile 12: .*nur ein Los/));
     expect(texts).toContainEqual(expect.stringMatching(/in einem AVA-Programm ohne Fehler eingelesen/));
   });
 
   it('writes a file the GAEB reader reads back', () => {
     const lv = importGaeb(inputFile.xml, inputFile.dateiname);
-    expect(lv.positions).toHaveLength(3);
+    expect(lv.positions).toHaveLength(4);
+    // Level 1 is written with its own name (the table's); a Gliederungspunkt without a name reads back as its key.
     expect(lv.titles).toEqual([
-      { key: '02', name: 'Bodenbeläge' },
-      { key: '03', name: 'Fliesen' },
+      { key: '1', name: 'Bodenbeläge Lindenhof' },
+      { key: '1.02', name: 'Bodenbeläge' },
+      { key: '1.03', name: 'Fliesen' },
+      { key: '2', name: 'Bodenbeläge Lindenhof' },
+      { key: '2.01', name: '2.01' },
     ]);
     expect(lv.positions[0]?.unitPrice).toBe(38.5);
   });
@@ -229,8 +261,10 @@ describe('the LV template and its marker', () => {
     expect(back.vorlage?.art).toBe('lv');
     expect(back.zeilen).toEqual(table.zeilen);
     const second = ok(tableToGaeb(back, { projektName: table.name }));
-    expect(second.positionen.map((p) => [p.oz, p.source.quantity, p.unit, p.unitPrice])).toEqual(
-      first.positionen.map((p) => [p.oz, p.source.quantity, p.unit, p.unitPrice]),
+    // The file is in outline order (level 1 „2“ after „1“), the first table in its rows' order.
+    const byOz = (a: Position, b: Position) => compareOz(a.oz, b.oz);
+    expect([...second.positionen].sort(byOz).map((p) => [p.oz, p.source.quantity, p.unit, p.unitPrice])).toEqual(
+      [...first.positionen].sort(byOz).map((p) => [p.oz, p.source.quantity, p.unit, p.unitPrice]),
     );
   });
 });

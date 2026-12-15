@@ -1,23 +1,22 @@
 // @vitest-environment jsdom
 import { type NavTarget, useStack, useStore } from '@lv-studio/app-state';
-import { defaultWorkflow, workflowAtPath } from '@lv-studio/workflow';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { defaultWorkflow } from '@lv-studio/workflow';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { searchBlock, stationForBlock, WorkflowLevel } from './level.js';
+import { BlockPageWays, stationForBlock, WorkflowLevel } from './level.js';
+import { NodeGeneral } from './node.js';
 import { DesignFrame } from '../controls/design.js';
 import { setNavigator } from './frame.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
 
-/** The level line: connections added from inside, a block's page, search on every level. */
+/** The level line: connections added from inside, a block's page; no search over the levels (NF2). */
 
 const t = TEXTS.level;
 let said: string[] = [];
-let chosen: string[] = [];
 
 beforeEach(() => {
   said = [];
-  chosen = [];
   useStore.getState().newProject();
   useStore.setState({ workflow: { ...defaultWorkflow(), id: 'ebene-test' }, kitPath: [] });
   useStack.setState({ stack: { tracks: [{ id: 's1', phase: 'mengen', trade: null }] } as never, activeTrack: 's1' });
@@ -27,54 +26,95 @@ afterEach(() => {
   useStack.setState({ stack: null, activeTrack: null });
 });
 
-const show = (selection: string[] = []) =>
+const show = () =>
   render(
     <DesignFrame value={{ ...BARE, services: { ...BARE.services, reportMessage: (x) => said.push(x) } }}>
-      <WorkflowLevel selection={selection} onSelectionClear={() => undefined} onChoose={(id) => chosen.push(id)} />
+      <WorkflowLevel />
     </DesignFrame>,
   );
 
 describe('WorkflowEbene (shared part)', () => {
   it('on the top level there is nothing to add a connection to', () => {
-    expect(useStore.getState().kitPortAdd('eingang', 'list')).toMatch(/erst hineinsteigen/);
+    expect(useStore.getState().kitPortAdd('eingang', 'list')).toMatch(/den Workflow über seinen Tab öffnen/);
   });
 
-  it('opens the page of a block inside a node like one on top, and says when a block has none', () => {
+  it('draws no row of the choice: what can be done with chosen Bausteine is in their menu and in „Eigenschaften“ (14 Dec 2026)', () => {
+    const { container } = show();
+    expect(container.querySelector('[data-auswahl], input')).toBeNull();
+    expect(container.textContent).not.toContain(t.openPage);
+  });
+
+  it('„Eigenschaften“ opens the page of a block inside a node like one on top; a block without a page shows no way', () => {
     const targets: NavTarget[] = [];
     const from = setNavigator((z) => {
       targets.push(z);
     });
     useStore.getState().kitCollapse(['flaechengewerke', 'lv'], 'Gruppe');
     useStore.getState().kitIn('workflow');
-    show(['lv']);
-    fireEvent.click(screen.getByText(t.openPage));
+    const ways = (id: string) =>
+      render(
+        <DesignFrame value={BARE}>
+          <BlockPageWays id={id} />
+        </DesignFrame>,
+      );
+    const { container } = ways('lv');
+    fireEvent.click(container.querySelector('[data-seite-oeffnen="lv"]') as HTMLElement);
     expect(targets).toEqual([{ kind: 'workflow', phase: 'mengen', track: 's1', trade: null, station: 'mengen' }]);
+    // Outside the LV track the page is the layout's own: it cannot stand in a window of its own.
+    expect(container.querySelector('[data-page-window-open]')).toBeNull();
     from();
     cleanup();
-    show(['eingang']);
-    expect(screen.getByText(t.noPage)).toBeTruthy();
+    expect(ways('eingang').container.textContent).toBe('');
   });
 
-  it('a search finds a block inside a node and steps there', () => {
+  it('a Workflow chosen in the Baukasten: „Eigenschaften“ says how many Bausteine it holds and opens it up („aufklappen“)', () => {
+    useStore.getState().kitCollapse(['flaechengewerke'], 'Flächen');
+    const { container } = render(
+      <DesignFrame value={{ ...BARE, services: { ...BARE.services, reportMessage: (x) => said.push(x) } }}>
+        <NodeGeneral id="workflow" />
+      </DesignFrame>,
+    );
+    expect(container.querySelector('[data-kp-innen]')?.textContent).toBe('1');
+    expect(container.textContent).toContain(t.insideName);
+    fireEvent.click(container.querySelector('[data-kp-aufklappen="workflow"]') as HTMLElement);
+    expect(said).toEqual([t.expanded('Flächen')]);
+    expect(useStore.getState().workflow.blocks.some((b) => b.id === 'flaechengewerke')).toBe(true);
+  });
+
+  it('has no search over the levels any more (NF2, 13 Dec 2026), with Workflow nodes too', () => {
     useStore.getState().kitCollapse(['flaechengewerke', 'lv'], 'Gruppe');
-    show();
-    fireEvent.change(screen.getByLabelText(t.search), { target: { value: 'leistungsverz' } });
-    const hit = document.querySelector('[data-treffer="workflow/lv"]') as HTMLElement;
-    expect(hit.textContent).toBe('Leistungsverzeichnis (Workflow › Gruppe)');
-    fireEvent.click(hit);
-    expect(useStore.getState().kitPath).toEqual(['workflow']);
-    expect(chosen).toEqual(['lv']);
-    expect(said.at(-1)).toBe(t.jumped('Leistungsverzeichnis', 'Gruppe'));
+    const { container } = show();
+    expect(container.querySelector('[data-baustein-suche], [data-search-hits], [data-treffer], input')).toBeNull();
+    expect(container.textContent).not.toContain('suchen');
   });
 
-  it('inside a node the crumbs read „Projekt › Workflow › …“ and share one line with the search', () => {
+  it('inside a node the crumbs read „Projekt › Workflow › …“ on one line', () => {
     useStore.getState().kitCollapse(['flaechengewerke'], 'Flächen');
     useStore.getState().kitIn('workflow');
     const { container } = show();
     const head = container.querySelector('[data-level-head]') as HTMLElement;
     expect(head.querySelector('[data-level-crumbs]')?.textContent).toBe(`${TEXTS.projectGraph.crumb} › ${t.top} › Flächen`);
-    expect(head.querySelector('[data-baustein-suche]')).toBeTruthy();
     expect(container.textContent).not.toContain(`${t.path}:`);
+  });
+
+  it('the Baukasten’s action stands last in the row, with only the crumb and with the crumbs of a node', () => {
+    const action = <button type="button" data-bk-hinzufuegen="">Baustein</button>;
+    const last = () => document.querySelector('[data-level-head]')?.lastElementChild;
+    render(
+      <DesignFrame value={BARE}>
+        <WorkflowLevel action={action} />
+      </DesignFrame>,
+    );
+    expect(last()?.matches('[data-bk-hinzufuegen]')).toBe(true);
+    cleanup();
+    useStore.getState().kitCollapse(['flaechengewerke'], 'Flächen');
+    render(
+      <DesignFrame value={BARE}>
+        <WorkflowLevel action={action} />
+      </DesignFrame>,
+    );
+    expect(last()?.matches('[data-bk-hinzufuegen]')).toBe(true);
+    expect(last()?.previousElementSibling?.matches('[data-level-crumbs]')).toBe(true);
   });
 
   it('without nodes and without a selection on top it draws only the crumb up to the project', () => {
@@ -91,14 +131,5 @@ describe('helpers', () => {
     expect(stationForBlock('preisspiegel', 'mengen')).toBeNull();
     expect(stationForBlock('herstellertexte-neutralisieren', 'produkte')).toBe('neutralisieren');
     expect(stationForBlock('gibtsnicht', 'mengen')).toBeNull();
-  });
-
-  it('the search leaves out a node’s Eingang and Ausgang and finds by name on every level', () => {
-    useStore.getState().kitCollapse(['flaechengewerke'], 'Flächen');
-    const w = useStore.getState().workflow;
-    expect(searchBlock(w, 'gang')).toEqual([]);
-    expect(searchBlock(w, '  ').length).toBe(0);
-    expect(searchBlock(w, 'fläche').map((f) => f.block.id)).toEqual(['workflow', 'flaechengewerke']);
-    expect(workflowAtPath(w, ['workflow']).blocks.some((b) => b.id === 'flaechengewerke')).toBe(true);
   });
 });

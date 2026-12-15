@@ -23,7 +23,8 @@ export const text = (name: string) => readFileSync(join(NORDTOR, name), 'utf8');
 export const nordtorLv = () => importGaeb(text(X83), X83);
 
 export function pos(oz: string, extra: Partial<Position> = {}): Position {
-  const [, title = '01'] = oz.split('.');
+  // The key of the Gliederungspunkt is the OZ without its position part (gbn/23).
+  const title = oz.split('.').length > 1 ? oz.split('.').slice(0, -1).join('.') : '1.01';
   return {
     key: `t:${oz}`,
     oz,
@@ -129,7 +130,7 @@ export function nordtorAvaEditedXml(): string {
   positions.push(
     fresh(
       '1.01.0005',
-      '01',
+      '1.01',
       {
         shortText: 'Ausführungsbeschreibung AB 1: Metallständerwände',
         longText:
@@ -139,7 +140,7 @@ export function nordtorAvaEditedXml(): string {
     ),
     fresh(
       '1.05.0010',
-      '05',
+      '1.05',
       {
         shortText: 'Deckensegel Aufenthaltsraum, akustisch wirksam',
         longText: 'Frei abgehängte Deckensegel 1200 × 2400 mm, Absorberklasse A, Kante gefast.',
@@ -152,12 +153,11 @@ export function nordtorAvaEditedXml(): string {
   const from = positions.find((p) => p.oz === '1.01.0005');
   if (from) from.kind = 'ausfuehrungsbeschreibung';
   positions.sort((a, b) => a.oz.localeCompare(b.oz));
-  const titles = [...lv.titles, { key: '05', name: 'Aufenthaltsbereich' }];
+  const titles = [...lv.titles, { key: '1.05', name: 'Aufenthaltsbereich' }];
   const x = exportGaeb(positions, titles, {
     projectName: 'Feuerwache Nordtor (fiktiv)',
     phase: '83',
     version: '3.3',
-    lotLabel: 'Trockenbauarbeiten',
     programSystem: 'AVA (fiktiv) — Testdatei, mit dem LV-Studio-Exporter erzeugt',
     date: '2026-10-22',
   }).xml;

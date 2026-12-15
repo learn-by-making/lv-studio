@@ -21,11 +21,10 @@
  */
 import { type NavModel, sourcesOfBlock, useStore } from '@lv-studio/app-state';
 import { activeStand, type Project, type SumWithGaps } from '@lv-studio/lv-model';
-import type { Workflow } from '@lv-studio/workflow';
+import { ROLE_NAME, type Workflow } from '@lv-studio/workflow';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useDesign } from '../controls/design.js';
 import { useNavigation } from './frame.js';
-import { stationGroupWord } from '../texts.js';
 import { useStationModel } from './workflow-tabs.js';
 
 /** The words of the status line, from the layout. */
@@ -47,9 +46,9 @@ export interface StatusLineWords {
 
 /* ---------- pure ---------- */
 
-/** The path project / Gewerk / group / station; a part the model does not have is left out. */
-export function statusPath(parts: { project?: string | null; trade?: string | null; group?: string | null; station?: string | null }): string[] {
-  return [parts.project, parts.trade, parts.group, parts.station].filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+/** The path project / Gewerk / Art / station; a part the model does not have is left out. */
+export function statusPath(parts: { project?: string | null; trade?: string | null; art?: string | null; station?: string | null }): string[] {
+  return [parts.project, parts.trade, parts.art, parts.station].filter((x): x is string => typeof x === 'string' && x.trim() !== '');
 }
 
 /** What is open in the LV: the counts of the sum row and the open Prüfmarken, or null when nothing is. */
@@ -130,10 +129,9 @@ export function StatusLine({
     ) : null;
 
   const entry = here?.entry ?? null;
-  // The group by the layout's word (the frame says input, data, work, output).
-  const bucket = entry ? (here?.model.groups.find((b) => b.stations.includes(entry)) ?? null) : null;
-  const group = bucket ? stationGroupWord(texts, bucket.group) : null;
-  const path = statusPath({ project: nav.project, trade: nav.trade?.name ?? null, group, station: entry?.label ?? nav.active?.label ?? null });
+  // The block's Art in words (`roleOf`, through the station model).
+  const art = entry ? ROLE_NAME[entry.role] : null;
+  const path = statusPath({ project: nav.project, trade: nav.trade?.name ?? null, art, station: entry?.label ?? nav.active?.label ?? null });
   const state = entry ? (texts.node.tier[entry.state.stage] ?? entry.state.stage) : null;
   const stand = entry ? standOfStation(project, workflow, entry.reportId, blockFiles) : null;
 

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { useProjectFolder, useStack, useStore } from '@lv-studio/app-state';
 import { closeProject, emptyProject } from '@lv-studio/gemeinsam/app';
-import { ABOUT, SOURCE_CODE_PLACE } from '@lv-studio/gemeinsam/controls';
+import { ABOUT, setHintsOn, SOURCE_CODE_PLACE } from '@lv-studio/gemeinsam/controls';
 import { select } from '@lv-studio/gemeinsam/dock';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -27,8 +27,9 @@ beforeEach(() => {
   localStorage.clear();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
-  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'stationen', leftOverlay: false, density: 'kompakt', browserOrder: 'ava' });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'ablauf', density: 'kompakt', browserOrder: 'ava' });
   useMenuWindows.setState({ open: [] });
+  setHintsOn(true);
 });
 
 afterEach(() => {
@@ -62,7 +63,7 @@ it('the order, the lines between the groups, and the keyboard', () => {
   // Entries and lines in their order: no headings, no sentences.
   const shape = [...list.children].map((c) => (c.tagName === 'HR' ? '|' : c.hasAttribute('data-frame-menu-recent') ? 'zuletzt' : c.textContent));
   // The slim menu of the design: the LV moved to the Projekt-Browser, the folder to „Dateien“, the Gliederung to the table.
-  expect(shape).toEqual(['Neues Projekt', 'Projekt öffnen …', 'zuletzt', '|', 'Speichern unter …', 'Ablage verknüpfen …', '|', 'Einstellungen', '|', 'Über LV-Studio']);
+  expect(shape).toEqual(['Neues Projekt', 'Projekt öffnen …', 'zuletzt', '|', T.kit.toStart, '|', 'Speichern unter …', 'Ablage verknüpfen …', '|', 'Einstellungen', '✓Hinweise zeigen', '|', 'Über LV-Studio']);
   // Without a project: what needs one waits, and says why where there is a reason.
   expect(action('speichern').disabled).toBe(true);
   expect(action('speichern').title).toBe(T.menu.noProject);
@@ -71,6 +72,9 @@ it('the order, the lines between the groups, and the keyboard', () => {
   expect(item('speichern-unter')?.disabled).toBe(true);
   expect(item('speichern-unter')?.title).toBe(T.menu.noProject);
   expect(item('ablage')?.disabled).toBe(true);
+  // „Zur Startseite“ (14 Dec 2026): without a project the start page is there already.
+  expect(item('startseite')?.disabled).toBe(true);
+  expect(item('startseite')?.title).toBe(T.menu.noProject);
   expect(item('einstellungen')?.disabled).toBe(false);
   expect(item('ueber')?.disabled).toBe(false);
   // The keyboard: the first entry has the focus; the arrows skip what waits and go round; Home, End.
@@ -79,6 +83,9 @@ it('the order, the lines between the groups, and the keyboard', () => {
   expect(document.activeElement).toBe(item('oeffnen'));
   act(() => void fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' }));
   expect(document.activeElement).toBe(item('einstellungen'));
+  act(() => void fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' }));
+  // The switch „Hinweise zeigen“ is an entry too (NF8a).
+  expect(document.activeElement).toBe(item('hinweise'));
   act(() => void fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' }));
   expect(document.activeElement).toBe(item('ueber'));
   act(() => void fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' }));
@@ -117,7 +124,7 @@ it('„Über LV-Studio“ shows the fixed notice in a window; Escape closes it',
   expect(win.querySelector(`[data-window="${MENU_WINDOW_IDS.ueber}"] [data-window-title]`)?.textContent).toBe('Über LV-Studio');
   // Every sentence of the notice, word for word (docs/invariants.md: „The info view keeps its notice“).
   const text = win.querySelector('[data-ueber]')?.textContent ?? '';
-  for (const sentence of [ABOUT.copyright, ABOUT.beruhtAuf, ABOUT.lizenz, ABOUT.gewaehr, ABOUT.quelle(SOURCE_CODE_PLACE), ABOUT.freizeit]) expect(text).toContain(sentence);
+  for (const sentence of [ABOUT.copyright, ABOUT.beruhtAuf, ABOUT.lizenz, ABOUT.gewaehr('LV-Studio'), ABOUT.quelle(SOURCE_CODE_PLACE)]) expect(text).toContain(sentence);
   expect(text).toContain('LV-Studio · Version');
   // The Übertext first, under the name and version, the website as text right under it; no GAEB sentence (KB8).
   const lines = [...(win.querySelector('[data-ueber]')?.children ?? [])];
@@ -159,17 +166,16 @@ it('„Einstellungen“ opens the window at the right, as the gear in the rail d
   expect(localStorage.getItem('lvs.frame.density')).toBe('komfort');
   expect(frameGrid.surface().rowHeight).toBe(26);
   expect(document.querySelector('[data-frame-density]')?.textContent).toBe('Dichte: Komfort');
-  // The left windows over the middle.
-  act(() => void fireEvent.click([...win().querySelectorAll('[data-settings-choice] button')].find((b) => b.textContent === 'über der Mitte') as HTMLElement));
-  expect(useFrame.getState().leftOverlay).toBe(true);
-  expect(document.querySelector('[data-dock-work]')?.hasAttribute('data-dock-left-overlay')).toBe(true);
+  // „Fenster links: neben | über der Mitte“ went (14 Dec 2026): the windows at the left always stand beside the middle.
+  expect([...win().querySelectorAll('[data-settings-choice] button')].some((b) => b.textContent === 'über der Mitte')).toBe(false);
+  expect(document.querySelector('[data-dock-work]')?.hasAttribute('data-dock-left-overlay')).toBe(false);
   // Layout zurücksetzen: the windows at their start places (Einstellungen closes too), said.
   act(() => void fireEvent.click(win().querySelector('[data-settings-reset]') as HTMLElement));
   expect(useFrame.getState().said).toBe(T.settings.resetDone);
   expect(document.querySelector('[data-window="stationen"]')?.closest('[data-dock-zone]')?.getAttribute('data-dock-zone')).toBe('left');
 }, 60000);
 
-it('„Einstellungen“ opens the page „Eigene Einstellungen“ in the middle: Vorlagenbibliothek, Bauteilvorgaben, the own rule set (KA2.7; the Preisdatenbank not under the Beta cut, KB6.7)', async () => {
+it('„Einstellungen“ opens the page „Eigene Einstellungen“ in the middle: Vorlagenbibliothek, Bauteilvorgaben, the Preisdatenbank (in the Beta since NB4.4), the own rule set (KA2.7)', async () => {
   await demo();
   choose('einstellungen');
   const win = () => document.querySelector('[data-window="einstellungen"]') as HTMLElement;
@@ -177,19 +183,38 @@ it('„Einstellungen“ opens the page „Eigene Einstellungen“ in the middle:
   expect(useFrame.getState().page).toBe('eigene-einstellungen');
   await waitFor(() => expect(document.querySelector('[data-frame-page="eigene-einstellungen"] [data-eigene-einstellungen]')).not.toBeNull(), T_OUT);
   const entries = [...document.querySelectorAll('[data-eigene-einstellung]')].map((e) => e.getAttribute('data-eigene-einstellung'));
-  expect(entries).toEqual(['bibliothek', 'bauteile']);
+  // NE11.4: the wording of a Bezugsposition stands in place.
+  expect(entries).toEqual(['bibliothek', 'bauteile', 'preisdatenbank', 'bezugswortlaut']);
   expect(document.querySelector('[data-eigene-einstellungen] [data-regelsatz]')).not.toBeNull();
   // An entry opens its page through the one navigation.
+  // Opened from the window „Einstellungen“: its way back is to the table, not to a Baustein.
+  expect(document.querySelector('[data-frame-page="eigene-einstellungen"] [data-frame-page-back]')?.textContent).toBe(T.backToTable);
   act(() => void fireEvent.click(document.querySelector('[data-eigene-einstellung-oeffnen="bibliothek"]') as HTMLElement));
   expect(useFrame.getState().page).toBe('bibliothek');
+  // NB4.2: a page opened here goes back to „Eigene Einstellungen“, where the planner came from.
+  const back = () => document.querySelector('[data-frame-page="bibliothek"] [data-frame-page-back]') as HTMLElement | null;
+  await waitFor(() => expect(back()?.textContent).toBe(T.backToOwnSettings), T_OUT);
+  act(() => void fireEvent.click(back() as HTMLElement));
+  await waitFor(() => expect(useFrame.getState().page).toBe('eigene-einstellungen'), T_OUT);
+  // The same page reached another way keeps its old way back.
+  await act(async () => void (await frameNavigator({ kind: 'werkzeug', id: 'ablage' })));
+  await act(async () => void (await frameNavigator({ kind: 'werkzeug', id: 'bibliothek' })));
+  await waitFor(() => expect(back()?.textContent).toBe(T.back), T_OUT);
+  // NB4.4: the Preisdatenbank opens from here in the Beta, and goes back here.
+  await act(async () => void (await frameNavigator({ kind: 'werkzeug', id: 'eigene-einstellungen' })));
+  await waitFor(() => expect(document.querySelector('[data-eigene-einstellung-oeffnen="preisdatenbank"]')).not.toBeNull(), T_OUT);
+  act(() => void fireEvent.click(document.querySelector('[data-eigene-einstellung-oeffnen="preisdatenbank"]') as HTMLElement));
+  await waitFor(() => expect(document.querySelector('[data-frame-page="preisdatenbank"] [data-preisdatenbank]')).not.toBeNull(), T_OUT);
+  expect(document.querySelector('[data-frame-page="preisdatenbank"] [data-frame-page-back]')?.textContent).toBe(T.backToOwnSettings);
 }, 60000);
 
 it('„Eigenschaften“ shows the settings of what is selected: the Workflow (with the way to the table’s Gliederung), the project, a VE', async () => {
   await demo();
   const props = () => document.querySelector('[data-window="eigenschaften"]') as HTMLElement;
-  // Nothing selected: the open Workflow, its name, and the way to the table's Gliederung.
+  // Nothing selected: the open Workflow (in the LV-Erstellung its open tab, 15 Dec 2026), its name, and the way to the table's Gliederung.
   await waitFor(() => expect(props().querySelector('[data-properties-kind="workflow"] [data-settings-table-link]')).not.toBeNull(), T_OUT);
-  expect(props().querySelector('[data-properties-name]')?.textContent).toBe(useStack.getState().stack?.tracks.find((t) => t.id === useStack.getState().activeTrack)?.name);
+  const openNode = useStore.getState().workflow.blocks.find((b) => b.id === useStack.getState().activeNode);
+  expect(props().querySelector('[data-properties-name]')?.textContent).toBe(openNode?.label ?? openNode?.id);
   // The project: its name above the tree of the Projekt-Browser; its phases.
   act(() => void fireEvent.click(document.querySelector('[data-rail-item="projekt"]') as HTMLElement));
   const browser = () => document.querySelector('[data-window="projekt"]') as HTMLElement;
@@ -198,12 +223,32 @@ it('„Eigenschaften“ shows the settings of what is selected: the Workflow (wi
   act(() => void fireEvent.click(projectLine));
   expect(props().querySelector('[data-properties-kind="project"] [data-properties-page]')?.textContent).toContain('Ausschreibung');
   expect(projectLine.getAttribute('aria-current')).toBe('true');
-  // A VE: it opens as before, and its name and Kostengruppe stand in „Eigenschaften“, set.
+  // Its facts stand only here (14 Dec 2026, from the window „Projekte“ that went): its VEs and its linked folder, set;
+  // the name is the type row's, the phases are the page's, neither repeated.
+  const facts = () => props().querySelector('[data-properties-kind="project"] [data-project-facts]') as HTMLElement;
+  expect(facts().querySelector('[data-project-fact="ves"]')?.textContent).toBe(useStack.getState().stack?.trades.map((g) => g.name).join(', '));
+  expect(facts().querySelector('[data-project-fact="folder"]')?.textContent).toBe(T.properties.noFolder);
+  expect(facts().querySelector('[data-project-fact="name"]')).toBeNull();
+  expect(facts().querySelector('[data-project-fact="phases"]')).toBeNull();
+  // A VE: it opens as before, its name stands in „Eigenschaften“ to edit (white), its Kostengruppe set.
   const stack = useStack.getState().stack;
   const ve = stack?.trades[0];
   act(() => void fireEvent.click(browser().querySelector(`[data-browser-ve="${ve?.id}"]`) as HTMLElement));
-  await waitFor(() => expect(props().querySelector('[data-properties-kind="ve"] [data-properties-ve="name"]')?.textContent).toBe(ve?.name), T_OUT);
-  expect(props().querySelector('[data-properties-ve="name"]')?.getAttribute('data-kit-field-value')).toBe('set');
+  const veName = () => props().querySelector('[data-properties-kind="ve"] [data-properties-ve="name"] input') as HTMLInputElement | null;
+  await waitFor(() => expect(veName()?.value).toBe(ve?.name), T_OUT);
+  expect(props().querySelector('[data-properties-ve="name"]')?.getAttribute('data-kit-field-value')).toBe('edit');
+  expect(props().querySelector('[data-properties-ve="cost-group"]')?.getAttribute('data-kit-field-value')).toBe('set');
+  // Renamed there (NF6): everywhere the name is read from the project, here and in the Projekt-Browser.
+  act(() => void fireEvent.change(veName() as HTMLInputElement, { target: { value: 'Bodenbeläge Nord' } }));
+  act(() => void fireEvent.keyDown(veName() as HTMLInputElement, { key: 'Enter' }));
+  expect(useStack.getState().stack?.trades.find((g) => g.id === ve?.id)?.name).toBe('Bodenbeläge Nord');
+  expect(props().querySelector('[data-properties-kind="ve"] [data-properties-name]')?.textContent).toBe('Bodenbeläge Nord');
+  expect(browser().querySelector(`[data-browser-ve="${ve?.id}"]`)?.textContent).toContain('Bodenbeläge Nord');
+  // An empty name is refused in place, in words; the name stays as it was.
+  act(() => void fireEvent.change(veName() as HTMLInputElement, { target: { value: '  ' } }));
+  act(() => void fireEvent.blur(veName() as HTMLInputElement));
+  expect(props().querySelector('[data-properties-ve-refusal]')?.textContent).toBe('Eine Vergabeeinheit braucht einen Namen.');
+  expect(useStack.getState().stack?.trades.find((g) => g.id === ve?.id)?.name).toBe('Bodenbeläge Nord');
   // A Workflow's line: the Workflow again.
   const track = stack?.tracks.find((t) => t.trade === ve?.id);
   act(() => void fireEvent.click(browser().querySelector(`[data-browser-workflow="${track?.id}"]`) as HTMLElement));

@@ -1,6 +1,6 @@
 # Was geprüft ist
 
-Stand 0.2.0.
+Stand 0.2.1, Gliederung in GAEB und Identität: 10.12.2026 (GL.6, GL.7); Texte als `Remark`: 10.12.2026 (NE1b).
 
 ## Mengen
 
@@ -38,6 +38,22 @@ Grenzen:
 - Der Rückweg: aus der AVA exportierte LVs mit Preisen (X82, X84) liest LV-Studio wieder ein und
   ordnet die Positionen über die OZ zu.
 - Eine fehlende Menge geht ohne `<Qty>` hinaus, nie als 0; die App warnt vorher.
+- Die Gliederung (GL.6, 10.12.2026): jede Ebene ein `BoQLevel`, kein `Lot`; `BoQCtgy` bis zur
+  vierten Ebene; Texte neben Gliederungspunkten, am Anfang des LV und zwischen Positionen als
+  `Remark`. Gegen das XSD 3.3 geprüft und gültig (drei Golden-Dateien für zwei Ebenen, vier Ebenen und
+  Texte an allen drei Stellen, dazu X84 und X86 und alle Dateien der Beispiele), Golden-Test in
+  `packages/tests/src/gaeb-gliederung.test.ts`. Der Leser liest dieselbe Form zurück (gleiche
+  Gliederung, gleiche Texte in gleicher Folge, gleiche OZ; eine `Lot`-Ebene fremder Dateien wird
+  Ebene 1). In einem AVA-Programm ist diese Form **noch nicht** eingelesen.
+- Es gibt nur eine Art von Text (NE1b, 10.12.2026): jeder Text zwischen Positionen geht als `Remark`
+  hinaus, auch der frühere Vortext, und kommt als Text zurück. X81, X82 und X83 mit sechs Texten sind
+  gegen das XSD 3.3 geprüft und gültig (`packages/tests/src/gaeb-gliederung.test.ts`).
+- Innerhalb von LV-Studio behält eine Position ihren Schlüssel, ihre Handwerte und ihre Quelle durch
+  jede Verschiebung in der Gliederung (Gliederungspunkt darüber, Position über Ebenen,
+  Gliederungspunkt unter einen anderen), eine neue Maske (Stellen, Schritte), einen Text, der
+  zwischen Positionen wandert und zurück, und einen neuen Lauf (GL.7, `packages/app-state/src/identity.test.ts`,
+  am Beispiel Lindenhof). In die GAEB-Datei geht der Schlüssel nicht; eine geschriebene und wieder
+  gelesene X83 findet jede Position über ihre OZ (Rückimport).
 - Ein LV aus „LV aus PDF lesen“ mit einer Position ohne Menge und Einheit geht mit leerer Einheit
   hinaus. Geprüft ist es gegen die Strukturprüfung der App, nicht gegen das XSD.
 

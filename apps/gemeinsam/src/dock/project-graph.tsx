@@ -28,6 +28,11 @@ export function showProjectLevel(on: boolean): void {
   for (const l of listeners) l();
 }
 
+/** Whether the project level is shown, outside React. */
+export function projectLevelNow(): boolean {
+  return shown;
+}
+
 export function useProjectLevel(): boolean {
   return useSyncExternalStore(
     (l) => {
@@ -174,7 +179,7 @@ export function ProjectGraphView() {
         <ui.Button pressed={quietShown} data={{ 'data-project-quiet': '' }} onClick={() => setQuietShown(!quietShown)}>
           {t.showHints}
         </ui.Button>
-        <span className={`${classes.small} ${classes.quiet}`}>{armed ? t.armed(armed.label, title(armed.track)) : t.intro}</span>
+        {armed ? <span className={`${classes.small} ${classes.quiet}`}>{t.armed(armed.label, title(armed.track))}</span> : null}
       </div>
       <div
         data-project-area=""

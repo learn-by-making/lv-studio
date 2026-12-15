@@ -9,7 +9,7 @@ export const T = {
   },
   frame: {
     name: 'Rahmen (neu, im Bau)',
-    row: 'Der neue Rahmen: Fahrplan, Baukasten und Eigenschaften als Fenster, die an jeder Seite andocken oder frei schweben; oben Workflows und Stationen als Reiter.',
+    row: 'Der neue Rahmen: Fahrplan, Baukasten und Eigenschaften als Fenster, die an jeder Seite andocken oder frei schweben; oben Workflows und Bausteine als Tabs.',
   },
   old: {
     title: 'Hinweis zum Layout',

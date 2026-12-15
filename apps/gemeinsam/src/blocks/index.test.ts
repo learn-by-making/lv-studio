@@ -26,6 +26,7 @@ describe('the surface records', () => {
     expect(withField('page')).toEqual(
       [
         'liste',
+        'ifc-ansicht',
         'modell-liste',
         'modell-lesen',
         'lv-ausgeben',
@@ -59,6 +60,9 @@ describe('the surface records', () => {
         'assign-quantities',
         'list2lv',
         'lv-aus-pdf',
+        'uebernehmen-bewerten',
+        'lv-vergleich',
+        'bezugspositionen',
       ].sort(),
     );
   });
@@ -91,6 +95,7 @@ describe('the surface records', () => {
     expect(withField('fileLoad')).toEqual(
       [
         'liste',
+        'ifc-ansicht',
         'modell-liste',
         'herstellertexte-neutralisieren',
         'schaetzpreise',
@@ -98,9 +103,13 @@ describe('the surface records', () => {
         'pdf-kommentare',
         'gaeb-tabelle',
         'lv-aus-pdf',
+        'uebernehmen-bewerten',
+        'lv-vergleich',
+        'vergabeterminplan',
       ].sort(),
     );
     const sources = Object.values(SURFACES).flatMap((s) => (s.fileLoad?.source ? [[s.id, s.fileLoad.source]] : []));
-    expect(Object.fromEntries(sources)).toEqual({ 'modell-liste': 'bim' });
+    // NE8.2: „Modell → Liste“ loads its model at IN, as every block does.
+    expect(Object.fromEntries(sources)).toEqual({});
   });
 });

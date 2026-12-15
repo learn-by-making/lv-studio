@@ -1,6 +1,7 @@
 /**
  * Offene Punkte as shared parts: the list of a project's open points with a table view
- * like Excel (sort, filter, an office template's columns, export) and a plain list, points by
+ * like the LV (NF10: a head row that sorts, filters, widths to drag, rows as high as their text, an office
+ * template's columns, export) and a plain list, points by
  * hand, Zwischenstände, answers read back from a table, Einarbeiten and the pinned list.
  *
  * Collecting, answering, ticking, freezing and reading answers are `@lv-studio/stapel`'s; these
@@ -21,12 +22,14 @@ import {
   createSnapshot,
 } from '@lv-studio/stapel';
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { columnDrag, fixedTableWidth, startColumnDrag } from '../controls/column-drag.js';
 import { useDesign } from '../controls/design.js';
 import { Bar, Button, Note } from '../controls/kit.js';
 import { navigate } from '../dock/frame.js';
 import { log } from '../motor.js';
 import {
   applyView,
+  ariaSortOf,
   cellValue,
   COL_WIDTH,
   type ColKey,
@@ -34,10 +37,13 @@ import {
   distinct,
   type FilterState,
   headerAndRows,
+  ITEM_FLEX_LEAST,
+  ITEM_WIDTH_LEAST,
   itemView,
   pointsXlsx,
   readTemplate,
   rowsOf,
+  sortByHead,
   type SortState,
   trackLabel,
 } from './items-table.js';
@@ -85,15 +91,20 @@ function AnswerField({ p, raw = false }: { p: OpenItem; raw?: boolean }) {
     if (v !== (p.answer ?? '')) sp().aendere((s, w) => answerItem(s, p.id, v, w));
   };
   if (raw) {
+    // In the table: a field that wraps and grows with its text, as the row does (NF10); Enter keeps it, Umschalt+Enter a new line.
     return (
-      <input
+      <textarea
         data-xl-eingabe=""
+        rows={1}
         aria-label={texts.items.answerTo(p.nr ?? '')}
         value={v}
         onChange={(e) => setV(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            (e.target as HTMLTextAreaElement).blur();
+          }
         }}
       />
     );
@@ -157,8 +168,74 @@ function List({ points, toItem }: { points: OpenItem[]; toItem: (p: OpenItem) =>
   );
 }
 
-/* ---------------------------------------------------------------- the table like Excel */
+/* ---------------------------------------------------------------- the table like the LV */
 
+/** The widths dragged in this session, per column key (as the LV's and the Positionsfächer's: kept while the app is open). */
+const dragged: Partial<Record<string, number>> = {};
+
+/** A column's key for its width: its field, or `frei<n>` for a column of an office template that has none. */
+const widthKey = (c: { key: string }, i: number): string => c.key || `frei${i}`;
+
+/**
+ * The edge of a head to drag its column's width (NF5e): the edge stays under the pointer (`columnDrag`,
+ * `startColumnDrag`: the columns that share what is left keep their width left of the edge; Escape gives the
+ * widths back); the arrows move it by 10 px the same way.
+ */
+function WidthGrip({
+  col,
+  label,
+  now,
+  widthsAt,
+  onDrag,
+  onKeep,
+}: {
+  col: string;
+  label: string;
+  now: number;
+  /** The widths the edge sets after `dx` px, from the columns as drawn (the head row of `th`). */
+  widthsAt: (th: HTMLElement | null) => (dx: number) => Record<string, number>;
+  /** While dragging: the widths to show (null: the ones before). */
+  onDrag: (widths: Record<string, number> | null) => void;
+  onKeep: (widths: Record<string, number>) => void;
+}) {
+  return (
+    <span
+      data-xl-grip={col}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={now}
+      aria-valuemin={ITEM_WIDTH_LEAST}
+      title={label}
+      onPointerDown={(e) => {
+        const at = widthsAt(e.currentTarget.parentElement);
+        startColumnDrag(e, {
+          move: (dx) => onDrag(at(dx)),
+          end: (dx) => {
+            onDrag(null);
+            onKeep(at(dx));
+          },
+          cancel: () => onDrag(null),
+        });
+      }}
+      tabIndex={0}
+      onKeyDown={(e) => {
+        // The arrows move the edge by 10 px, as dragging does.
+        const step = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
+        if (step === 0) return;
+        onKeep(widthsAt(e.currentTarget.parentElement)(step));
+        e.preventDefault();
+      }}
+    />
+  );
+}
+
+/**
+ * The open points as a table like the LV (NF10, Befund 36): one head row with the columns' names; a
+ * click on a head sorts by it, ascending, a second click descending — its sign ▲ or ▼ and `aria-sort` say
+ * which, never a colour alone; ⏷ beside a name filters. A row is as high as its text. The edge of a head
+ * drags the column's width.
+ */
 function Table({ points }: { points: OpenItem[] }) {
   const { texts } = useDesign();
   const t = texts.items;
@@ -168,24 +245,36 @@ function Table({ points }: { points: OpenItem[] }) {
   const [sort, setSort] = useState<SortState>({ key: 'nr', dir: 1 });
   const [filter, setFilter] = useState<FilterState>({});
   const [fOpen, setFOpen] = useState<ColKey | null>(null);
-  const [sel, setSel] = useState<{ id: string; j: number } | null>(null);
+  const [widths, setWidths] = useState<Partial<Record<string, number>>>(() => ({ ...dragged }));
   const list = applyView(points, sort, filter, stack);
-  const selP = sel ? points.find((p) => p.id === sel.id) : undefined;
-  const selCol = sel ? cols[sel.j] : undefined;
-  const filtered = Object.values(filter).some(Boolean) || sort.key !== 'nr';
+  const filtered = Object.values(filter).some(Boolean) || sort.key !== 'nr' || sort.dir !== 1;
+  // While an edge is dragged, the widths it sets; let go, they are kept (`dragged`, this session).
+  const [drag, setDrag] = useState<Record<string, number> | null>(null);
+  const shown = drag ? { ...widths, ...drag } : widths;
+  const widthOf = (key: string): number | undefined => shown[key] ?? COL_WIDTH[key];
+  const order = cols.map(widthKey);
+  const keep = (patch: Record<string, number>) => {
+    Object.assign(dragged, patch);
+    setWidths((x) => ({ ...x, ...patch }));
+  };
+  // The widths an edge sets, from the columns as they are drawn when it is pressed.
+  const widthsAt = (key: string) => (th: HTMLElement | null) => {
+    const heads = th?.parentElement ? ([...th.parentElement.children] as HTMLElement[]) : [];
+    const start: Record<string, number> = {};
+    order.forEach((k, i) => {
+      start[k] = heads[i]?.getBoundingClientRect().width || widthOf(k) || ITEM_FLEX_LEAST;
+    });
+    const flexible = order.filter((k) => widthOf(k) === undefined);
+    return (dx: number) => columnDrag({ order, start, flexible, key, dx, least: ITEM_WIDTH_LEAST });
+  };
+  // The columns without a width share what is left, each at least ITEM_FLEX_LEAST: below that the table scrolls.
+  const least = order.reduce((sum, k) => sum + (widthOf(k) ?? ITEM_FLEX_LEAST), 0);
+  // With none left to share, the table is as wide as its columns (no room spread over them).
+  const tableWidth = fixedTableWidth(order.map(widthOf));
   return (
     <div data-xl="">
-      <div data-xl-leiste="">
-        <span data-xl-leise="">{t.sort}</span>
-        {(['spur', 'art', 'erledigt', 'nr'] as ColKey[])
-          .filter((k) => cols.some((c) => c.key === k))
-          .map((k) => (
-            <button key={k} type="button" data-xl-schnell={sort.key === k ? 'an' : ''} aria-pressed={sort.key === k} onClick={() => setSort({ key: k, dir: 1 })}>
-              {t.quick[k] ?? k}
-            </button>
-          ))}
-        <span data-xl-luecke="" />
-        {filtered ? (
+      {filtered ? (
+        <div data-xl-leiste="">
           <button
             type="button"
             data-xl-link=""
@@ -197,37 +286,54 @@ function Table({ points }: { points: OpenItem[] }) {
           >
             {t.reset}
           </button>
-        ) : null}
-      </div>
-      <div data-xl-fx="">
-        <span data-xl-ref="">{sel && selCol ? `${String.fromCharCode(65 + sel.j)}${list.findIndex((p) => p.id === sel.id) + 2}` : ''}</span>
-        <span data-xl-fxl="">fx</span>
-        <span data-xl-fxv="">{selP && selCol ? String(cellValue(selP, selCol.key, stack)) : ''}</span>
-      </div>
+        </div>
+      ) : null}
       <div data-xl-scroll="">
-        <table data-xl-tabelle="">
+        <table
+          data-xl-tabelle=""
+          // As wide as its dragged columns (NF5e): it ends where they end, so the layout does not run it on to the edge.
+          data-xl-fest={tableWidth === null ? undefined : ''}
+          style={{ minWidth: least, ...(tableWidth === null ? {} : { width: tableWidth }) }}
+        >
+          <colgroup>
+            {cols.map((c, i) => {
+              const w = widthOf(widthKey(c, i));
+              return <col key={`w${i}${c.label}`} data-xl-col={c.key || 'frei'} style={w === undefined ? undefined : { width: w }} />;
+            })}
+          </colgroup>
           <thead>
             <tr>
-              <th data-xl-rh="" />
-              {cols.map((c, i) => (
-                <th key={`l${c.label}`} data-xl-buchstabe="" style={{ width: COL_WIDTH[c.key] ?? 140 }}>
-                  {String.fromCharCode(65 + i)}
-                </th>
-              ))}
-            </tr>
-            <tr>
-              <th data-xl-rh="">1</th>
-              {cols.map((c) => {
+              {cols.map((c, i) => {
                 const vals = distinct(points, c.key, stack);
                 const active = filter[c.key];
+                const aria = ariaSortOf(sort, c.key);
                 return (
-                  <th key={`h${c.label}`} data-xl-kopf="">
+                  <th key={`h${i}${c.label}`} scope="col" data-xl-kopf={c.key || 'frei'} aria-sort={aria}>
                     <div data-xl-kopfzeile="">
-                      <button type="button" data-xl-sort="" aria-label={t.sortTo(c.label)} onClick={() => setSort({ key: c.key, dir: sort.key === c.key ? (-sort.dir as 1 | -1) : 1 })}>
-                        {c.label} <span data-xl-sym="">{sort.key === c.key ? (sort.dir > 0 ? '▲' : '▼') : ''}</span>
+                      <button
+                        type="button"
+                        data-xl-sort={aria}
+                        aria-label={t.sortTo(c.label)}
+                        title={aria === 'none' ? t.sortTo(c.label) : t.sortWord[aria]}
+                        onClick={() => setSort(sortByHead(sort, c.key))}
+                      >
+                        <span data-xl-name="">{c.label}</span>
+                        {aria === 'none' ? null : (
+                          <span data-xl-sym="" aria-hidden="true">
+                            {t.sortSign[aria]}
+                          </span>
+                        )}
                       </button>
-                      <button type="button" data-xl-filter={active ? 'an' : ''} aria-label={t.filter(c.label)} aria-expanded={fOpen === c.key} onClick={() => setFOpen(fOpen === c.key ? null : c.key)}>
-                        ▼
+                      <button
+                        type="button"
+                        data-xl-filter={active ? 'an' : ''}
+                        aria-label={t.filter(c.label)}
+                        title={t.filter(c.label)}
+                        aria-pressed={!!active}
+                        aria-expanded={fOpen === c.key}
+                        onClick={() => setFOpen(fOpen === c.key ? null : c.key)}
+                      >
+                        {t.filterSign}
                       </button>
                     </div>
                     {fOpen === c.key ? (
@@ -263,31 +369,36 @@ function Table({ points }: { points: OpenItem[] }) {
                         })}
                       </div>
                     ) : null}
+                    {i < cols.length - 1 ? (
+                      <WidthGrip
+                        col={widthKey(c, i)}
+                        label={t.widthOf(c.label)}
+                        now={widthOf(widthKey(c, i)) ?? ITEM_FLEX_LEAST}
+                        widthsAt={widthsAt(widthKey(c, i))}
+                        onDrag={setDrag}
+                        onKeep={keep}
+                      />
+                    ) : null}
                   </th>
                 );
               })}
             </tr>
           </thead>
           <tbody>
-            {list.map((p, i) => (
+            {list.map((p) => (
               <tr key={p.id} data-punkt={p.done ? 'erledigt' : 'offen'}>
-                <td data-xl-rh="">{i + 2}</td>
                 {cols.map((c, j) => (
-                  <td
-                    key={`${p.id}-${c.label}`}
-                    data-xl-zelle={sel?.id === p.id && sel.j === j ? 'gewaehlt' : ''}
-                    data-xl-mitte={c.key === 'nr' || c.key === 'erledigt' ? '' : undefined}
-                    onMouseDown={() => setSel({ id: p.id, j })}
-                  >
+                  <td key={`${p.id}-${j}-${c.label}`} data-xl-zelle={c.key || 'frei'} data-xl-mitte={c.key === 'nr' || c.key === 'erledigt' ? '' : undefined}>
                     {c.key === 'antwort' ? (
                       <AnswerField key={`${p.id}-${p.answer ?? ''}`} p={p} raw />
                     ) : c.key === 'erledigt' ? (
                       <button type="button" data-xl-haken="" aria-label={t.toggleResolved} aria-pressed={p.done} onClick={() => toggle(p.id)}>
-                        {p.done ? 'x' : ''}
-                        <span data-nur-vorlesen="">{p.done ? t.resolved : t.open}</span>
+                        {p.done ? `✓ ${t.resolved}` : t.open}
                       </button>
+                    ) : c.key === 'art' ? (
+                      (t.kinds[p.kind] ?? p.kind)
                     ) : (
-                      <div data-xl-wert-zelle="">{String(cellValue(p, c.key, stack))}</div>
+                      String(cellValue(p, c.key, stack))
                     )}
                   </td>
                 ))}
@@ -296,11 +407,7 @@ function Table({ points }: { points: OpenItem[] }) {
           </tbody>
         </table>
       </div>
-      <div data-xl-fuss="">
-        <span data-xl-blatt="">{t.sheet}</span>
-        <span data-xl-luecke="" />
-        <span data-xl-leise="">{t.status(list.length, points.length)}</span>
-      </div>
+      <div data-xl-fuss="">{t.status(list.length, points.length)}</div>
     </div>
   );
 }
@@ -327,7 +434,7 @@ export function ItemList({ toItem }: { toItem: (p: OpenItem) => void }) {
     setTopic('');
   };
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-offenepunkte': '' }}>
+    <ui.Section title={t.title} data={{ 'data-offenepunkte': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button kind="haupt" onClick={() => services.reportMessage(t.collected(collectItem()))}>
           {t.collect}
@@ -348,19 +455,6 @@ export function ItemList({ toItem }: { toItem: (p: OpenItem) => void }) {
         </ui.Button>
         <ui.Button disabled={points.length === 0} pressed={view.pinned} onClick={() => itemView.set({ pinned: !view.pinned, pinOpen: true })}>
           {view.pinned ? t.fixed : t.fix}
-        </ui.Button>
-      </ui.Row>
-      <ui.Row kind="auswahl">
-        <ui.Choice
-          label={t.kind}
-          name="punkt-art"
-          value={kind}
-          options={(['frage', 'notiz'] as const).map((a) => ({ value: a, label: t.kinds[a] ?? a }))}
-          onChoice={(a) => setKind(a)}
-        />
-        <ui.Input label={t.fresh} wide value={topic} onChange={setTopic} onEnter={create} />
-        <ui.Button disabled={!topic.trim()} onClick={create}>
-          {t.create}
         </ui.Button>
       </ui.Row>
       <ui.Row kind="auswahl">
@@ -393,13 +487,24 @@ export function ItemList({ toItem }: { toItem: (p: OpenItem) => void }) {
         </ui.Button>
         {view.cols ? <ui.Button onClick={() => itemView.set({ cols: null, colsName: '' })}>{t.templateBack}</ui.Button> : null}
       </ui.Row>
+      {/* A new point right above the head row, its field as wide as the row (NF10, Befund 36). */}
+      <ui.Row kind="auswahl" data={{ 'data-items-new': '' }}>
+        <ui.Choice
+          label={t.kind}
+          name="punkt-art"
+          value={kind}
+          options={(['frage', 'notiz'] as const).map((a) => ({ value: a, label: t.kinds[a] ?? a }))}
+          onChoice={(a) => setKind(a)}
+        />
+        <ui.Input label={t.fresh} wide value={topic} onChange={setTopic} onEnter={create} />
+        <ui.Button disabled={!topic.trim()} onClick={create}>
+          {t.create}
+        </ui.Button>
+      </ui.Row>
       {points.length === 0 ? (
         <p className={classes.quiet}>{t.empty}</p>
       ) : mode === 'tabelle' ? (
-        <>
-          <Table points={points} />
-          <p className={`${classes.quiet} ${classes.small}`}>{t.hint(view.colsName || t.templateStd)}</p>
-        </>
+        <Table points={points} />
       ) : (
         <List points={points} toItem={toItem} />
       )}
@@ -488,7 +593,7 @@ export function ItemSnapshots() {
     setName('');
   };
   return (
-    <ui.Section title={t.subheadingTitle} lead={t.subheadingLead} data={{ 'data-zwischenstaende': '' }}>
+    <ui.Section title={t.subheadingTitle} data={{ 'data-zwischenstaende': '' }}>
       <ui.Row kind="aktionen">
         <ui.Input label={t.subheadingName} value={name} onChange={setName} onEnter={create} />
         <ui.Button kind="haupt" onClick={create}>
@@ -537,7 +642,7 @@ export function ItemAnswers({ examples }: { examples?: (read: (f: File) => void)
       services.reportMessage(rows[0]?.text ?? '');
     })();
   return (
-    <ui.Section title={t.answersTitle} lead={t.answersLead} data={{ 'data-punkteantworten': '' }}>
+    <ui.Section title={t.answersTitle} data={{ 'data-punkteantworten': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button kind="haupt" onClick={() => services.chooseFile('.csv,.txt,.xlsx', read)}>
           {t.chooseAnswers}
@@ -561,7 +666,7 @@ export function IncorporateItem({ toPosition }: { toPosition: (p: OpenItem) => v
   if (!stack) return null;
   const withOz = stack.openItems.filter((p) => p.oz && !p.done);
   return (
-    <ui.Section title={t.incorporateTitle} lead={t.incorporateLead} data={{ 'data-einarbeiten': '' }}>
+    <ui.Section title={t.incorporateTitle} data={{ 'data-einarbeiten': '' }}>
       {withOz.length === 0 ? (
         <p className={classes.quiet}>{t.incorporateEmpty}</p>
       ) : (

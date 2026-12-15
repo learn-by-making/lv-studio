@@ -95,23 +95,13 @@ describe('data stamp per slot', () => {
     openings: [],
     fixtures: [],
     bim: s().bim,
-    listTable: { header: ['Nr', 'Typ'], rows: [['1', 'A']] },
-    listKind: null,
-    listMapping: [{ column: 'Typ', field: 'bezeichnung', confidence: 'manual' }],
-    listSettings: {},
-    fansTable: null,
-    fansMapping: null,
-    fansDerived: [],
   });
 
-  it('the same data gives the same stamp; mapping, kind, settings and the IFC selection change it', () => {
+  it('the same data gives the same stamp; the IFC selection changes it; no project holds a list since KA6', () => {
     const a = base();
-    expect(slotStampsOf(a)).toEqual(slotStampsOf({ ...a, listTable: { header: ['Nr', 'Typ'], rows: [['1', 'A']] } }));
+    expect(slotStampsOf(a)).toEqual(slotStampsOf({ ...a }));
     expect(slotStampsOf({ ...a, rooms: [] }).raumliste).toBeUndefined();
-    const liste = slotStampsOf(a).liste;
-    expect(slotStampsOf({ ...a, listMapping: [{ column: 'Typ', field: '', confidence: 'none' }] }).liste).not.toBe(liste);
-    expect(slotStampsOf({ ...a, listKind: { id: 'frei' } as SlotData['listKind'] }).liste).not.toBe(liste);
-    expect(slotStampsOf({ ...a, listSettings: { groupBy: ['Typ'] } }).liste).not.toBe(liste);
+    expect(slotStampsOf(a).liste).toBeUndefined();
     const model = {} as NonNullable<SlotData['bim']['model']>;
     const withModel = { ...a, bim: { ...a.bim, model, pickedType: 'IfcDoor', pickedFields: ['Name'] } };
     const ifc = slotStampsOf(withModel).ifc;
@@ -132,10 +122,12 @@ describe('data stamp per slot', () => {
     expect(lvStale().stale).toBe(true);
   });
 
-  it('Lindenhof opens with its data stamps and nothing „veraltet“, nothing pending', async () => {
+  it('Lindenhof opens with its files stamped and nothing „veraltet“, nothing pending', async () => {
+    // Every file of Lindenhof is loaded at IN since KA6 (no list in a slot of the project): the
+    // blocks' fingerprints carry the files' checksums.
     await loadExample('lindenhof', FILES);
-    const stamps = Object.values(fingerprintFilesNow(s())).flat().filter((f) => f.name.startsWith('stand:'));
-    expect(stamps.some((f) => /^data:|\+/.test(f.stamp ?? ''))).toBe(true);
+    const stamps = Object.values(fingerprintFilesNow(s())).flat();
+    expect(stamps.some((f) => f.name.startsWith('11_Tuerliste') && /^[0-9a-f]{64}$/.test(f.stamp ?? ''))).toBe(true);
     expect(runMarksNow().changed.size).toBe(0);
     expect(lvStale()).toEqual({ stale: false, pending: [] });
     expect(s().pendingSources).toEqual([]);
@@ -204,19 +196,15 @@ describe('sourceLoaded', () => {
     expect(generations()).toBe(logged + 1);
   });
 
-  it('free list, Mengenfächer, IFC model and a block file: each reader runs, the LV stays', async () => {
+  it('IFC model and a block file: each reader runs, the LV stays', async () => {
+    // „Listen → Positionen“ (KA6) and the Mengenfächer (B5.24) read the Liste on their wire: no slot of their own.
     await s().startDemo();
-    s().addBlockToWorkflow('list2lv');
-    s().loadDemoWallList();
-    await s().generateFansNow();
     const id = await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung A' });
     await s().generateLv();
     const lv = structuredClone(positions());
     const logged = generations();
 
-    const cases: SourceRef[] = [{ kind: 'liste' }, { kind: 'mengenfaecher' }, { kind: 'bausteindatei', block: id, file: 'Text.txt' }];
-    await s().loadList(file('Liste.csv', DOORS));
-    s().adoptComponentList(tableFrom(source('Waende.csv', 'Bauteil;Fläche m²\nSTB-Wand 25;12,5\n')), 'Waende.csv');
+    const cases: SourceRef[] = [{ kind: 'bausteindatei', block: id, file: 'Text.txt' }];
     await s().blockFileLoad('herstellertexte-neutralisieren', { name: 'Text.txt', inhalt: 'Fassung B' }, { instanceId: id });
     for (const ref of cases) {
       const r = await sourceLoaded(ref);
@@ -231,7 +219,7 @@ describe('sourceLoaded', () => {
     expect(bimRooms?.length).toBeGreaterThan(0);
     expect(positions()).toEqual(lv);
     expect(generations()).toBe(logged);
-    expect(s().pendingSources.map((x) => x.kind)).toEqual(expect.arrayContaining(['liste', 'mengenfaecher', 'ifc']));
+    expect(s().pendingSources.map((x) => x.kind)).toEqual(expect.arrayContaining(['ifc']));
   });
 
   it('inside Workflow nodes and across their wires (Lindenhof): the room list block runs, the main LV is „veraltet“', async () => {
@@ -264,13 +252,11 @@ describe('sourceLoaded', () => {
     expect(s().pendingSources).toEqual([]);
   });
 
-  it('setListColumn and the demo door and fixture lists change no LV', async () => {
+  it('the demo door and fixture lists change no LV', async () => {
     await s().startDemo();
     const lv = structuredClone(positions());
     await s().loadDemoDoors();
     await s().loadDemoFixtures();
-    s().loadDemoList('tueren');
-    s().setListColumn(s().listTable?.header[0] as string, 'bezeichnung');
     expect(positions()).toEqual(lv);
     expect(lvStale().stale).toBe(true);
   });

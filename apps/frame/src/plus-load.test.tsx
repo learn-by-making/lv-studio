@@ -26,7 +26,7 @@ beforeEach(() => {
   localStorage.clear();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
-  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'stationen' });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'ablauf' });
   usePalette.setState({ palette: { format: 'lvstudio-palette/1', eintraege: [] }, message: null });
 });
 
@@ -110,9 +110,10 @@ it('the plus lists the palette entries of kind phase under „Aus der Palette“
   expect(group.querySelector('[data-frame-add-workflow-palette]')?.textContent).toBe('Vergabe aus der Palette');
   // Order: the missing Workflows, the line, the palette, the file.
   const order = [...document.querySelectorAll('[data-frame-add-workflow] [role="menuitem"], [data-frame-add-workflow-line]')].map((el) =>
-    el.hasAttribute('data-frame-add-workflow-line') ? 'line' : el.hasAttribute('data-frame-add-workflow-palette') ? 'palette' : el.hasAttribute('data-frame-add-workflow-file') ? 'file' : 'missing',
+    el.hasAttribute('data-frame-add-workflow-line') ? 'line' : el.hasAttribute('data-frame-add-workflow-palette') ? 'palette' : el.hasAttribute('data-frame-add-workflow-file') ? 'file' : el.hasAttribute('data-frame-add-workflow-default') || el.hasAttribute('data-frame-add-workflow-empty') ? 'own' : 'missing',
   );
-  expect(order).toEqual(['missing', 'line', 'palette', 'file']);
+  // NE6: the fertigen Workflows and „Leerer Workflow …“ first, at any time.
+  expect([...new Set(order)]).toEqual(['own', 'missing', 'line', 'palette', 'file']);
 }, 90000);
 
 it('a palette entry goes into the LV shown in the top bar, and its new tab opens', async () => {
@@ -154,7 +155,7 @@ it('a file: its entries go into the palette; a phase is inserted and its tab ope
   expect(lvName()).toBe('Maler');
   // Both entries are in the palette now; the Station only there.
   expect(usePalette.getState().palette.eintraege.map((e) => e.name).sort()).toEqual(['Mengen', 'Vergabe aus der Palette']);
-  expect(notes()).toContain('„Mengen“ ist eine Station: im Baukasten einsetzen.');
+  expect(notes()).toContain('„Mengen“ ist ein Baustein, kein Workflow.');
 }, 90000);
 
 it('a file that cannot be read: its reason in one line, nothing changed', async () => {
@@ -219,8 +220,9 @@ it('a second Workflow of the same kind gets its own tab and opens there; the fir
 it('„Stationen“ shows only the open Workflow’s Stationen: Vergabe’s own steps under „Vergabe“, the LV-Erstellung’s again under its tab', async () => {
   await demo();
   const strip = () => document.querySelector('[data-tab-strip]') as HTMLElement;
+  // NF1: the window names the open Workflow only (the tabs switch).
   const lvStations = strip().querySelectorAll('[data-workflow-tab]').length;
-  expect(lvStations).toBeGreaterThan(1);
+  expect(lvStations).toBe(1);
   const lvNodes = [...strip().querySelectorAll('[data-workflow-tab]')].map((b) => b.getAttribute('data-workflow-tab'));
   await act(async () => void navigate({ kind: 'workflow', phase: 'vergabe', track: null, trade: 'bodenbelag', station: null }));
   await waitFor(() => expect(openTab()).toBe('Vergabe'), T_OUT);
@@ -230,13 +232,13 @@ it('„Stationen“ shows only the open Workflow’s Stationen: Vergabe’s own 
   expect(shown().every((id) => !lvNodes.includes(id))).toBe(true);
   expect(strip().querySelectorAll('[data-workflow-tab]:not([data-workflow-step])')).toHaveLength(0);
   expect(strip().querySelector('[data-tab-empty]')).toBeNull();
-  // The view „Kategorie“ the same: no Baustein of the LV-Erstellung under „Vergabe“.
-  await act(async () => void useFrame.setState({ stationsView: 'kategorie' }));
-  await waitFor(() => expect(strip().getAttribute('data-tab-view')).toBe('kategorie'), T_OUT);
+  // The sorting „Art“ the same: no Baustein of the LV-Erstellung under „Vergabe“.
+  await act(async () => void useFrame.setState({ stationsView: 'art' }));
+  await waitFor(() => expect(strip().getAttribute('data-tab-view')).toBe('art'), T_OUT);
   expect(strip().querySelectorAll('[data-lv-station]')).toHaveLength(0);
   expect(shown().every((id) => !lvNodes.includes(id))).toBe(true);
-  await act(async () => void useFrame.setState({ stationsView: 'stationen' }));
-  // Back on the LV-Erstellung: its Stationen again.
+  await act(async () => void useFrame.setState({ stationsView: 'ablauf' }));
+  // Back on the LV-Erstellung: its Bausteine again.
   const lvTab = [...document.querySelectorAll('[data-top-tabs-list] [data-top-tab="lv-erstellung"]')][0] as HTMLElement;
   await act(async () => void fireEvent.click(lvTab));
   await waitFor(() => expect(strip().querySelectorAll('[data-workflow-tab]')).toHaveLength(lvStations), T_OUT);

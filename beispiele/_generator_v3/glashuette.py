@@ -106,7 +106,7 @@ es bleiben fast keine Kriterien übrig – das soll gemeldet werden.)
 ''',
 }
 
-VORBEMERKUNGEN = '''# Vorbemerkungen Malerarbeiten – Bürovorlage (fiktiver Mustertext)
+VORBEMERKUNGEN = '''# Vorbemerkungen Malerarbeiten – eigene Vorlage (fiktiver Mustertext)
 
 > **Fiktiver Beispieltext** von Büro Muster Architekten für das Demoprojekt
 > Atelierhaus Alte Glashütte. Kein Normtext, kein Auszug aus einer ATV oder
@@ -162,8 +162,8 @@ ROOMS = [  # no, name, storey, w, d, height, floor, wall, ceiling
 def write_lvs(d):
     """The two LVs, as LVs between planners: X81, no prices."""
     titles = [(k, n, [dict(oz=oz, short=s, long=l, qty=None, unit=u) for oz, s, l, u in items]) for k, n, items in MALER]
-    write_text(os.path.join(d, '02_Buero-Standard-LV_Maler.X81'),
-               gaeb_xml(phase='81', version='3.2', project='Büro-Standard Maler (Vorlage)', boq_name='Malerarbeiten – Bürovorlage',
+    write_text(os.path.join(d, '02_Eigenes-Standard-LV_Maler.X81'),
+               gaeb_xml(phase='81', version='3.2', project='Eigenes Standard-LV Maler (Vorlage)', boq_name='Malerarbeiten – eigene Vorlage',
                         prog='Büro Muster Architekten, Vorlagenpflege (fiktiv)', date='2026-09-14', titles=titles, nested=True,
                         lot=('1', 'Malerarbeiten')))
     titles = [(k, n, [dict(oz=oz, short=s, long=l, qty=q, unit=u) for oz, s, l, q, u in items]) for k, n, items in FREMD]
@@ -177,7 +177,7 @@ def main():
     write_lvs(d)
     for name, text in HERSTELLERTEXTE.items():
         write_text(os.path.join(d, name), text)
-    write_text(os.path.join(d, '05_Vorbemerkungen_Maler_Buero.md'), VORBEMERKUNGEN)
+    write_text(os.path.join(d, '05_Eigene-Vorbemerkungen_Maler.md'), VORBEMERKUNGEN)
 
     wb, ws = new_sheet('Leitfabrikate', 'Leitfabrikate', PROJECT, '10.10.2026',
                        'Fiktive Hersteller und Produkte. Produktneutral ausschreiben, außer wo „Name ausschreiben = ja".')

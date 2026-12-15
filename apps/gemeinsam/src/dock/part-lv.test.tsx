@@ -62,25 +62,31 @@ describe('part LVs', () => {
     expect(station('wf-part-floors', 'schaetzpreise')?.count).toBeUndefined();
   });
 
-  it('a part LV’s page shows that LV read only, with the line that says where it is edited', () => {
+  it('a Teil-LV’s page is the LV grid of that block (NE10): its layer is held while the page shows, the line says which LV it is', () => {
     const root = useStore.getState().workflow;
     expect(mainLvId(root)).toBe('wf-lv-assembly/lv');
     expect(isMainLv(root, 'wf-part-floors/lv-3')).toBe(false);
     standAtStation('wf-part-floors', 'lv-3');
-    drawStation();
-    expect(document.querySelector('[data-test-grid]')).toBeNull();
-    expect(screen.getByText(t.partLv('LV Bodenbelag'))).toBeTruthy();
-    const oz = [...document.querySelectorAll('[data-part-lv] tbody tr td:first-child')].map((c) => c.textContent);
-    expect(oz.filter((x) => /^1\.\d\d\.\d{4}$/.test(x ?? ''))).toHaveLength(11);
-    expect(new Set(oz).size).toBe(oz.length);
-    expect(document.querySelector('[data-part-lv] input, [data-part-lv] textarea')).toBeNull();
+    const view = drawStation();
+    expect(document.querySelector('[data-teil-lv="wf-part-floors/lv-3"] [data-test-grid]')).toBeTruthy();
+    expect(useStore.getState().project?.lvHeld?.block).toBe('wf-part-floors/lv-3');
+    expect(useStore.getState().project?.positions.filter((p) => !p.flags.isRemoved)).toHaveLength(11);
+    expect(document.querySelector('[data-lv-role="teil"]')?.textContent).toContain(t.lvRoleTeil('Teil-LV Böden', 'LV Bodenbelag'));
+    expect(document.querySelector('[data-lv-role="teil"]')?.textContent).toContain(t.lvRoleTeilJoined('1'));
+    expect(document.querySelector('[data-lv-role="teil"]')?.getAttribute('title')).toBe(t.lvRoleTeilTip);
+    // Leaving the page gives the main LV back.
+    view.unmount();
+    expect(useStore.getState().project?.lvHeld).toBeUndefined();
+    expect(useStore.getState().project?.positions.filter((p) => !p.flags.isRemoved)).toHaveLength(17);
   });
 
-  it('the main LV’s station keeps the layout’s editable grid', () => {
+  it('the main LV’s station keeps the layout’s editable grid and begins with it: no line „Haupt-LV …“ above (NF5f)', () => {
     standAtStation('wf-lv-assembly', 'lv');
     drawStation();
     expect(document.querySelector('[data-test-grid]')).toBeTruthy();
     expect(document.querySelector('[data-part-lv]')).toBeNull();
+    expect(document.querySelector('[data-lv-role]')).toBeNull();
+    expect(document.body.textContent).not.toContain('Haupt-LV');
   });
 
   it('the Preisauffächerung of a part workflow is that block’s, made from the part LV coming in', () => {
@@ -101,6 +107,7 @@ describe('part LVs', () => {
       </DesignFrame>,
     );
     expect(document.querySelector('[data-part-lv="wf-part-doors/lv-4"]')).toBeTruthy();
+    expect(screen.getByText(t.partLvNoMain).getAttribute('title')).toBe(t.partLvTip('LV Bodenbelag'));
     expect(document.querySelector('[data-test-grid]')).toBeNull();
     act(() => closePageWindow(`${track()}/wf-part-doors/lv-4`));
   });

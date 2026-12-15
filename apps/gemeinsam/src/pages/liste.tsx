@@ -4,7 +4,8 @@
  * the logic of a spreadsheet — „Spalte“, „Art“ (Text, Zahl with unit, ja/nein), „Werte“ — without
  * letters and row numbers. The program proposes, the planner confirms: a change is kept in the
  * block's config (`columns`, `listType`, `headerRows`) and the chain runs again. What a column is
- * read as decides the reader behind the block, never this page.
+ * read as decides the reader behind the block, never this page. NE13: below the columns the Legende
+ * of a column (`ListeLegend`): its values with their counts and the full word of each.
  */
 import {
   LIST_TYPE_NAME,
@@ -25,6 +26,7 @@ import {
 import { blockAt } from '@lv-studio/workflow';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useDesign } from '../controls/design.js';
+import { ListeLegend } from './liste-legend.js';
 
 /** Up to this many different values a column shows them all. */
 const FEW = 5;
@@ -43,7 +45,12 @@ export function ListePage({ block }: { block?: string }) {
     () => ((block ? report?.outputs.get(block)?.list : undefined) ?? []).find((v): v is ListeOnWire => isListe(v)),
     [report, block],
   );
-  if (!block) return <p className={classes.quiet}>{t.noBlock}</p>;
+  if (!block)
+    return (
+      <p className={classes.quiet} title={t.noBlockTip}>
+        {t.noBlock}
+      </p>
+    );
   const plainId = block.split('/').at(-1) as string;
   const skipped = report?.skipped.find((s) => s.id === block);
   const listType: ListType =
@@ -130,10 +137,12 @@ export function ListePage({ block }: { block?: string }) {
   });
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-liste': block }}>
+    // No title of its own (NF5a, Befund 20): „Liste“ stands in the window's head already.
+    <div data-liste={block}>
       <ui.Row kind="auswahl">
         <ui.Choice<ListType>
           label={t.listType}
+          tip={t.listTypeTip}
           name="liste-art"
           value={listType}
           options={LIST_TYPES.map((v) => ({ value: v, label: LIST_TYPE_NAME[v] }))}
@@ -155,14 +164,26 @@ export function ListePage({ block }: { block?: string }) {
           <span className={classes.strong}>{t.refused}</span> {skipped.reason}
         </p>
       ) : null}
-      {!skipped && !read ? <p className={classes.quiet}>{t.notRun}</p> : null}
+      {!skipped && !read ? (
+        <p className={classes.quiet} title={t.notRunTip}>
+          {t.notRun}
+        </p>
+      ) : null}
       {read ? (
         <>
-          <p data-liste-count="">{t.count(read.zeilen.length, read.spalten.length, read.name)}</p>
-          {fromProject ? <p className={classes.quiet}>{t.fromProject}</p> : null}
+          <p data-liste-count="">
+            {t.count(read.zeilen.length, read.spalten.length, read.name)}
+            {fromProject ? (
+              <span className={classes.quiet} title={t.fromProjectTip}>
+                {` · ${t.fromProject}`}
+              </span>
+            ) : null}
+          </p>
           <ui.Subheading>{t.standard}</ui.Subheading>
           {standard.length === 0 ? (
-            <p className={classes.quiet}>{t.noStandard}</p>
+            <p className={classes.quiet} title={t.noStandardTip}>
+              {t.noStandard}
+            </p>
           ) : (
             <p data-liste-standard="">
               {standard
@@ -191,6 +212,7 @@ export function ListePage({ block }: { block?: string }) {
               </ui.Row>
             </div>
           ) : null}
+          {read.spalten.length > 0 ? <ListeLegend block={block} read={read} config={config ?? {}} /> : null}
           {read.hinweise.length > 0 ? (
             <>
               <ui.Subheading>{t.notesHeading(read.hinweise.length)}</ui.Subheading>
@@ -203,6 +225,6 @@ export function ListePage({ block }: { block?: string }) {
           ) : null}
         </>
       ) : null}
-    </ui.Section>
+    </div>
   );
 }

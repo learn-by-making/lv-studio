@@ -96,12 +96,12 @@ describe('↻ right at every mark „nicht aktuell“', () => {
     useStack.getState().openTrack(TRACK, ['wf-lv-assembly']);
     rememberStation(`${TRACK}#wf-lv-assembly`, 'lv-qualitaet');
     const { unmount } = draw(<LvStationPage lvGrid={<p>grid</p>} table={{} as never} toLv={() => undefined} />);
-    expect(document.querySelector('[data-stale-refresh="wf-lv-assembly/lv-qualitaet"]')).not.toBeNull();
+    expect(document.querySelector('[data-block-head-refresh="wf-lv-assembly/lv-qualitaet"]')).not.toBeNull();
     unmount();
     useStack.getState().openTrack(TRACK, ['wf-prices']);
     rememberStation(`${TRACK}#wf-prices`, 'schaetzpreise');
     draw(<LvStationPage lvGrid={<p>grid</p>} table={{} as never} toLv={() => undefined} />);
-    expect(document.querySelector('[data-stale-refresh="wf-prices/schaetzpreise"]')).not.toBeNull();
+    expect(document.querySelector('[data-block-head-refresh="wf-prices/schaetzpreise"]')).not.toBeNull();
     expect(document.body.textContent).toContain(`${t.refreshSign} ${t.stale}`);
   });
 });

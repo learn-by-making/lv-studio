@@ -9,6 +9,7 @@ import { avaRueckimportBehaviour } from './ava-rueckimport.js';
 import { baustelleneinrichtungBehaviour } from './baustelleneinrichtung.js';
 import { bauteilvorgabenBehaviour } from './bauteilvorgaben.js';
 import { berichtSchreibenBehaviour } from './bericht-schreiben.js';
+import { bezugspositionenBehaviour } from './bezugspositionen.js';
 import { bimPruefungBehaviour } from './bim-pruefung.js';
 import { claudeMcpBehaviour } from './claude-mcp.js';
 import { eigeneRegelnBehaviour } from './eigene-regeln.js';
@@ -28,7 +29,6 @@ import { kiLokalBehaviour } from './ki-lokal.js';
 import { kiWinzigBehaviour } from './ki-winzig.js';
 import { kostenabgleichBehaviour } from './kostenabgleich.js';
 import { kostengruppenDin276Behaviour } from './kostengruppen-din276.js';
-import { langdockBehaviour } from './langdock.js';
 import { leistungsfaecherBehaviour } from './leistungsfaecher.js';
 import { list2lvBehaviour } from './list2lv.js';
 import { lvBehaviour } from './lv.js';
@@ -39,7 +39,6 @@ import { lvmorphBehaviour } from './lvmorph.js';
 import { mengenAusPdfBehaviour } from './mengen-aus-pdf.js';
 import { mengencheckBehaviour } from './mengencheck.js';
 import { mengenfaecherBehaviour } from './mengenfaecher.js';
-import { positionsfaecherBehaviour } from './positionsfaecher.js';
 import { modellLesenBehaviour } from './modell-lesen.js';
 import { modellListeBehaviour } from './modell-liste.js';
 import { modellvergleichBehaviour } from './modellvergleich.js';
@@ -78,6 +77,7 @@ export const BEHAVIOURS: { readonly [Id in BlockId]: DefinedBehaviour<Id> } = {
   baustelleneinrichtung: baustelleneinrichtungBehaviour,
   bauteilvorgaben: bauteilvorgabenBehaviour,
   'bericht-schreiben': berichtSchreibenBehaviour,
+  bezugspositionen: bezugspositionenBehaviour,
   'bim-pruefung': bimPruefungBehaviour,
   'claude-mcp': claudeMcpBehaviour,
   'eigene-regeln': eigeneRegelnBehaviour,
@@ -97,7 +97,6 @@ export const BEHAVIOURS: { readonly [Id in BlockId]: DefinedBehaviour<Id> } = {
   'ki-winzig': kiWinzigBehaviour,
   kostenabgleich: kostenabgleichBehaviour,
   'kostengruppen-din276': kostengruppenDin276Behaviour,
-  langdock: langdockBehaviour,
   leistungsfaecher: leistungsfaecherBehaviour,
   list2lv: list2lvBehaviour,
   lv: lvBehaviour,
@@ -108,7 +107,6 @@ export const BEHAVIOURS: { readonly [Id in BlockId]: DefinedBehaviour<Id> } = {
   'mengen-aus-pdf': mengenAusPdfBehaviour,
   mengencheck: mengencheckBehaviour,
   mengenfaecher: mengenfaecherBehaviour,
-  positionsfaecher: positionsfaecherBehaviour,
   'modell-lesen': modellLesenBehaviour,
   'modell-liste': modellListeBehaviour,
   modellvergleich: modellvergleichBehaviour,

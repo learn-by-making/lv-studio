@@ -1,0 +1,35 @@
+{
+  "format": "lvstudio-werkzeuge",
+  "version": 1,
+  "set": {
+    "name": "Ausbau EG",
+    "tools": [
+      {
+        "id": "w1",
+        "name": "Linoleum",
+        "kind": "flaeche",
+        "subject": "Linoleum",
+        "layer": "Boden",
+        "colour": "blau",
+        "line": "gestrichelt",
+        "values": [
+          {
+            "column": "Belag",
+            "value": "Linoleum"
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "name": "Wandanstrich",
+        "kind": "strecke",
+        "subject": "Wandanstrich",
+        "layer": "Wand",
+        "height": 2.75,
+        "quantity": "wandflaeche",
+        "colour": "rot",
+        "line": "gepunktet"
+      }
+    ]
+  }
+}

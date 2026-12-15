@@ -4,7 +4,8 @@
  */
 import { blockWithId } from '@lv-studio/workflow';
 import { confirmPrices, estimatedPricesOf, revokePrices } from './estimate-marks.js';
-import { useStack } from './stack-store.js';
+import type { LvResult } from './lv-actions.js';
+import { markUnsaved, useStack } from './stack-store.js';
 import { useStore } from './store.js';
 
 export * from './estimate-marks.js';
@@ -29,6 +30,17 @@ export function confirmEstimatedPrices(rid: string | undefined, keys?: readonly 
     saved: false,
   });
   return entries.length;
+}
+
+/**
+ * „Schätzpreise übernehmen“ for the SCH block at report id `rid`: its confirmed proposals into the
+ * open LV as EPs by hand (`estimatedPricesAdopt`). What went in is the planner's work, so the project
+ * is unsaved (`markUnsaved`). Returns the store's answer; its text is the one sentence to show.
+ */
+export function adoptEstimatedPrices(rid: string | undefined, keys?: readonly string[]): LvResult {
+  const r = useStore.getState().estimatedPricesAdopt(keys, rid);
+  if (r.ok) markUnsaved();
+  return r;
 }
 
 /** Take back the confirmation of these positions in the SCH block at report id `rid`. */

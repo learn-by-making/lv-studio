@@ -10,12 +10,14 @@
  */
 import {
   blockFileSource,
+  demoWallListFile,
   fileRouteOf,
   gaebImportAs,
   graphLockProblem,
   jsonRouteOf,
   listMappingOf,
   listTableOf,
+  listToPositions,
   lvCreationOf,
   lvStaleOf,
   type SourceKind,
@@ -23,7 +25,9 @@ import {
   sourceLoaded,
   standLoadOf,
   tableKindOf,
+  useStack,
   useStore,
+  wallListToFan,
 } from '@lv-studio/app-state';
 import type { SourceRef } from '@lv-studio/lv-model';
 import { appendLog } from '@lv-studio/core';
@@ -38,7 +42,7 @@ import {
   type RuleKey,
 } from '@lv-studio/flaechen';
 import { type ColumnMapping, ownInsteadOfOffice, fmt, type SourceTable } from '@lv-studio/lv-model';
-import { addBlock, blockById, hasBlock, connect, connectionProblem, innerWorkflow, workflowAtPath, changeWorkflowAtPath, instanceLabel, isAiBlock, AI_PROFILES, type PortKind, readConnections, retiredRefusal, type Workflow, readWorkflow, inPreparation, isBuilt, INPUT_NODE_ID } from '@lv-studio/workflow';
+import { addBlock, blockById, hasBlock, connect, connectionProblem, freeWorkflowName, innerWorkflow, workflowAtPath, changeWorkflowAtPath, instanceLabel, isAiBlock, AI_PROFILES, type PortKind, readConnections, retiredRefusal, type Workflow, readWorkflow, inPreparation, isBuilt, INPUT_NODE_ID, removeBlock, removeWorkflowNodeProblem, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
 import { TEXTS_MOTOR as T } from './texts-motor.js';
 
 export type ExportFormat = 'x83' | 'x81' | 'x82' | 'pdf' | 'pdfp' | 'csv' | 'log';
@@ -225,7 +229,7 @@ export async function addBlockNow(definition: string, options?: { level?: boolea
  * the output `von` or in front of the input `nach`. Refused with the reason when the wire would not
  * fit — the same rule as everywhere (`connectionProblem`).
  */
-export async function attachBlock(definition: string, port: { from?: string; to?: string; port?: PortKind } = {}): Promise<string | null> {
+export async function attachBlock(definition: string, port: { from?: string; to?: string; port?: PortKind } = {}, at?: { x: number; y: number }): Promise<string | null> {
   const def = blockById(definition);
   if (!def) return null;
   const locked = graphLockProblem();
@@ -246,8 +250,25 @@ export async function attachBlock(definition: string, port: { from?: string; to?
     next = connect(next, a as string, b as string, port.port);
   }
   useStore.setState({ workflow: changeWorkflowAtPath(st().workflow, path, () => next), selectedBlock: r.instance.id, dirty: true, saved: false });
+  // Set onto the plane where it was let go („Baustein hinzufügen“, dragged, NF2).
+  if (at) st().nodeMove(r.instance.id, at);
   const neighbour = next.blocks.find((x) => x.id === (port.from ?? port.to));
   log('edit', T.log.block(neighbour ? T.attached(def.name, instanceLabel(neighbour)) : T.added(def.name)));
+  await d().recalculate();
+  return null;
+}
+
+/**
+ * „Workflow“ from „Baustein hinzufügen“ on the level of the Workflows (NF2): an empty Workflow of its own (IN and OUT
+ * inside, nothing wired outside) with a free name, through the one way the plus takes too (`workflowAddEmpty`), so it
+ * gets its tab like any Workflow; set where it was let go (`at`). The reason when refused, else null.
+ */
+export async function addOwnWorkflow(at?: { x: number; y: number }): Promise<string | null> {
+  const name = freeWorkflowName(st().workflow, T.ownWorkflow);
+  const r = useStack.getState().workflowAddEmpty(name);
+  if (!r.ok) return r.reason;
+  if (at) st().nodeMove(r.id, at);
+  log('edit', T.log.block(T.added(name)));
   await d().recalculate();
   return null;
 }
@@ -281,13 +302,54 @@ export async function detachWire(from: string, to: string, port?: PortKind): Pro
 }
 
 export async function removeNode(id: string): Promise<void> {
-  const locked = graphLockProblem();
-  if (locked) return d().reportMessage(locked);
+  // The lock, and for a Workflow on the top level what its tab's cross asks (the only LV stays).
+  const problem = removeNodesProblem([id]);
+  if (problem) return d().reportMessage(problem);
   const block = workflowAtPath(st().workflow, st().kitPath).blocks.find((b) => b.id === id);
   if (!block) return;
   st().removeBlockFromWorkflow(id);
   log('edit', T.log.block(T.removed(instanceLabel(block))));
   await d().recalculate();
+}
+
+/**
+ * Why the blocks `ids` of the Baukasten's level may not be deleted together now, in German, or null: the graph's
+ * lock; then, on the top level, each Workflow among them as its tab's cross asks (`removeWorkflowNodeProblem`, the
+ * one authority), one after the other, so the Workflow with the last LV never goes along with the others.
+ */
+export function removeNodesProblem(ids: readonly string[]): string | null {
+  const locked = graphLockProblem();
+  if (locked) return locked;
+  if (st().kitPath.length > 0) return null;
+  let root = st().workflow;
+  for (const id of ids) {
+    if (root.blocks.find((b) => b.id === id)?.definition !== WORKFLOW_NODE_ID) continue;
+    const problem = removeWorkflowNodeProblem(root, id);
+    if (problem) return problem;
+    root = removeBlock(root, id);
+  }
+  return null;
+}
+
+/**
+ * Delete the blocks `ids` of the Baukasten's level at once, with their wires (the Entf key, „Löschen“ for
+ * several): each as `removeNode` does, one run after. The reason when refused (`removeNodesProblem`), else null.
+ * A Workflow that went was the open tab: no tab is open then, as after its cross (`removeWorkflow`).
+ */
+export async function removeNodes(ids: readonly string[]): Promise<string | null> {
+  const problem = removeNodesProblem(ids);
+  if (problem) return problem;
+  const level = workflowAtPath(st().workflow, st().kitPath);
+  const blocks = ids.flatMap((id) => level.blocks.filter((b) => b.id === id));
+  if (blocks.length === 0) return null;
+  for (const block of blocks) {
+    st().removeBlockFromWorkflow(block.id);
+    log('edit', T.log.block(T.removed(instanceLabel(block))));
+  }
+  const open = useStack.getState().activeNode;
+  if (st().kitPath.length === 0 && blocks.some((b) => b.id === open)) useStack.setState({ activeNode: null });
+  await d().recalculate();
+  return null;
 }
 
 /** A node's own name (`label`); empty gives back the block's name. Nothing runs again. */
@@ -506,14 +568,41 @@ function loadedMessage(name: string, as: string): string {
   return lvStaleOf(s).stale ? T.filledStale(name, as) : T.filled(name, as);
 }
 
-/** „Andere Liste → Listen → LV": the store reads the table and proposes the kind. */
+/**
+ * „Andere Liste“ (KA6): the table at IN, read by a „Liste“, into „Listen → Positionen“ behind it
+ * (`listToPositions`); only the blocks that read it run.
+ */
 export async function importList(file: File): Promise<void> {
   d().projectEnsure();
-  await st().loadList(file);
-  if (!st().listTable) return;
-  ensureBlock('list2lv');
-  await inputLoaded({ kind: 'liste' });
+  const r = await listToPositions({ name: file.name, inhalt: new Uint8Array(await file.arrayBuffer()) });
+  if (r.refused) {
+    d().reportMessage(`${file.name}: ${r.refused}`);
+    return;
+  }
+  if (st().lastStand?.outcome !== 'same') {
+    await sourceLoaded(r.source);
+    quiet();
+  }
   d().reportMessage(loadedMessage(file.name, T.kind.list));
+}
+
+/**
+ * The demo wall list (B5.24): at IN, read by a „Liste“ of the Listenart „Bauteile“, into the
+ * Mengenfächer behind it (`wallListToFan`); only the blocks that read it run.
+ */
+export async function importDemoWallList(): Promise<void> {
+  d().projectEnsure();
+  const file = demoWallListFile();
+  const r = await wallListToFan(file);
+  if (r.refused) {
+    d().reportMessage(`${file.name}: ${r.refused}`);
+    return;
+  }
+  if (st().lastStand?.outcome !== 'same') {
+    await sourceLoaded(r.source);
+    quiet();
+  }
+  d().reportMessage(loadedMessage(file.name, T.kind.wallList));
 }
 
 /**

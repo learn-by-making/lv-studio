@@ -1,19 +1,5 @@
-// Schriften gebündelt (kein Netz).
-import '@fontsource/inter-tight/400.css';
-import '@fontsource/inter-tight/600.css';
-import './styles.css';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { ErrorBoundary } from '@lv-studio/gemeinsam/error-boundary';
-import { App } from './App.js';
+// The normal file `pdf-werkzeug.html`: the tool without text recognition. It never imports the recognition
+// (`@lv-studio/texterkennung`), statically or dynamically: `apps/frame/src/tool-frame.test.ts` walks this file's imports.
+import { start } from './start.js';
 
-const wurzel = document.getElementById('root');
-if (wurzel) {
-  createRoot(wurzel).render(
-    <StrictMode>
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    </StrictMode>,
-  );
-}
+start();

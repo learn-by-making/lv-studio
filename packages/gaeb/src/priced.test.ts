@@ -8,7 +8,7 @@ import { exportGaebPriced, type GaebParty } from './priced.js';
 const pos = (oz: string, quantity: number | null, unit: string, unitPrice: number | null): Position => ({
   key: `k:${oz}`,
   oz,
-  title: oz.split('.')[1] as string,
+  title: oz.split('.').slice(0, -1).join('.'),
   unit,
   source: { shortText: `Kurztext ${oz}`, longText: `Langtext ${oz}`, quantity: quantity ?? 0 },
   unitPrice,
@@ -24,8 +24,9 @@ const pos = (oz: string, quantity: number | null, unit: string, unitPrice: numbe
 });
 
 const TITLES: Title[] = [
-  { key: '01', name: 'Bodenbeläge' },
-  { key: '02', name: 'Sockel' },
+  { key: '1', name: 'Ausbau' },
+  { key: '1.01', name: 'Bodenbeläge' },
+  { key: '1.02', name: 'Sockel' },
 ];
 const LV = [pos('1.01.0010', 120.5, 'm²', 41.2), pos('1.01.0020', null, 'St', 38), pos('1.02.0010', 80, 'm', null)];
 const P: GaebParty = { address: { name: 'Firma (fiktiv)', street: 'Weg 1', postCode: '12345', city: 'Stadt' }, countryType: 'EEA' };

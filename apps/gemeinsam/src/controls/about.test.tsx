@@ -51,10 +51,12 @@ describe('Info-Ansicht', () => {
     expect(document.querySelector('[data-ueber-gaeb]')).toBeNull();
     expect(document.querySelector('[data-ueber]')?.textContent).not.toMatch(/GAEB/);
     // The legal lines stay word for word and in their order after it.
-    const legal = [ABOUT.copyright, ABOUT.beruhtAuf, ABOUT.lizenz, ABOUT.gewaehr, ABOUT.quelle('github.com/learn-by-making/lv-studio'), ABOUT.freizeit];
-    expect(zeilen.slice(3, 9).map((z) => z.textContent)).toEqual(legal);
+    const legal = [ABOUT.copyright, ABOUT.beruhtAuf, ABOUT.lizenz, ABOUT.gewaehr('LV-Studio'), ABOUT.quelle('github.com/learn-by-making/lv-studio')];
+    expect(zeilen.slice(3, 8).map((z) => z.textContent)).toEqual(legal);
+    // No sentence about how the program came to be (14.12.2026): it is on the website, not in the program.
+    expect(document.querySelector('[data-ueber]')?.textContent).not.toMatch(/Freizeitprojekt/);
     a.unmount();
-    for (const name of ['LV-Studio PDF', 'LV-Studio Wandler']) {
+    for (const name of ['PDF-Werkzeug', 'Wandler']) {
       const b = render(
         <PlainFrame value={BARE}>
           <AboutLvStudio name={name} />
@@ -62,6 +64,12 @@ describe('Info-Ansicht', () => {
       );
       expect(document.querySelector('[data-ueber-text]')).toBeNull();
       expect(document.querySelector('[data-ueber-website]')).toBeNull();
+      // A tool speaks of itself; only „Beruht auf LV-Studio …“ names LV-Studio (14.12.2026).
+      const said = document.querySelector('[data-ueber]')?.textContent ?? '';
+      expect(said).toContain(name === 'Wandler' ? 'Der Wandler ist freie Software' : 'Das PDF-Werkzeug ist freie Software');
+      expect(said).toContain(name === 'Wandler' ? 'Freie Software im Wandler: Lizenztexte' : 'Freie Software im PDF-Werkzeug: Lizenztexte');
+      expect(said).not.toMatch(/LV-Studio ist freie Software|Freie Software in LV-Studio|Freizeitprojekt/);
+      expect(said).toContain(ABOUT.beruhtAuf);
       b.unmount();
     }
   });
@@ -82,11 +90,11 @@ describe('Info-Ansicht', () => {
   it('zeigt die vollständigen Lizenztexte aller Pakete aus THIRD-PARTY-LICENSES.md, wörtlich aus THIRD-PARTY-NOTICES.txt', () => {
     render(
       <PlainFrame value={BARE}>
-        <AboutLvStudio name="LV-Studio Wandler" />
+        <AboutLvStudio name="Wandler" />
       </PlainFrame>,
     );
     const pre = document.querySelector('[data-ueber-lizenzen] pre')?.textContent ?? '';
-    expect(screen.getByText(ABOUT.drittanbieter)).toBeTruthy();
+    expect(screen.getByText(ABOUT.drittanbieter('im Wandler'))).toBeTruthy();
     const datei = readFileSync(join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8').replace(/\r\n/g, '\n');
     expect(THIRD_PARTY_NOTICES.replace(/\r\n/g, '\n')).toBe(datei);
     expect(pre.replace(/\r\n/g, '\n')).toBe(datei);

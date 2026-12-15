@@ -45,8 +45,8 @@ export const POSITION_KIND_LABEL: Readonly<Record<PositionKind, string>> = {
   wahl: 'Wahl',
   zulage: 'Zulage',
   ausfuehrungsbeschreibung: 'Ausführungsbeschreibung',
+  // One kind of text, one word (NE1b.1, 10.12.2026).
   text: 'Text',
-  dokument: 'Dokument',
 };
 
 /** The word a printed LV puts on the position. Empty for a Grundposition. */
@@ -56,8 +56,7 @@ export const POSITION_KIND_WORD: Readonly<Record<PositionKind, string>> = {
   wahl: 'Wahlposition',
   zulage: 'Zulageposition',
   ausfuehrungsbeschreibung: 'Ausführungsbeschreibung',
-  text: 'Hinweistext',
-  dokument: 'Dokument (Vortext)',
+  text: 'Text',
 };
 
 /** Every kind in menu order, with its short name — for a layout's menu. */
@@ -89,7 +88,7 @@ export function positionKindWord(position: Position): string {
   return POSITION_KIND_WORD[kind];
 }
 
-/** A Hinweistext carries words only: no quantity, no price. */
+/** A text between positions carries words only: no quantity, no price. */
 export function isHintText(position: Position): boolean {
   return kindOf(position) === 'text';
 }

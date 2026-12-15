@@ -10,7 +10,14 @@ import {
   currentEntries,
   insertFromLibrary,
   LIBRARY_FORMAT,
+  LIBRARY_FORMAT_2,
+  LIBRARY_FORMAT_3,
+  legendsIn,
+  saveLegend,
   type Library,
+  positionTemplates,
+  savePositionTemplate,
+  saveTextTemplate,
   libraryAsXlsx,
   readLibrary,
   writeLibrary,
@@ -25,7 +32,7 @@ import {
 
 const AT = join(import.meta.dirname, '..', '..', '..', 'beispiele');
 const readOne = (...parts: string[]) => readFileSync(join(AT, ...parts), 'utf8');
-const PAINTER = '02_Buero-Standard-LV_Maler.X81';
+const PAINTER = '02_Eigenes-Standard-LV_Maler.X81';
 const FLOOR = '03_Fremd-LV_Bodenbelag_Glashuette.X81';
 const NORDTOR = '01_LV_Trockenbau_Nordtor.X83';
 const painter = () => readOne('atelierhaus-glashuette', PAINTER);
@@ -60,11 +67,13 @@ describe('Vorlagenbibliothek — Import aus GAEB', () => {
     expect(e.art).toBe('lv');
     expect(e.fassung).toBe(1);
     expect(e.id).toBe(`${e.stamm}@1`);
-    expect(e.titel).toBe('Büro-Standard Maler (Vorlage)');
+    expect(e.titel).toBe('Eigenes Standard-LV Maler (Vorlage)');
     expect(e.quelle).toMatchObject({ datei: PAINTER, datum: '2026-10-22' });
     expect(e.quelle.pruefsumme).toMatch(/^[0-9a-f]{8}$/);
     if (e.inhalt.art !== 'lv') throw new Error('lv erwartet');
+    // What was the lot of the file is its level-1 Gliederungspunkt (gbn/23).
     expect(e.inhalt.titel.map((t) => t.name)).toEqual([
+      'Malerarbeiten',
       'Vorarbeiten',
       'Wandflächen',
       'Deckenflächen',
@@ -101,13 +110,14 @@ describe('Vorlagenbibliothek — Import aus GAEB', () => {
     const e = r.neu[0]!;
     expect(e.produktPruefung).toBe('geprueft');
     const spots = e.produktHinweise.map((h) => h.stelle);
-    expect(spots).toContain('1.01.0030');
-    expect(e.produktHinweise.find((h) => h.stelle === '1.01.0030')?.namen).toEqual([
+    // The Fremd-LV has no lot: its OZ are read as written (KA4.2).
+    expect(spots).toContain('01.0030');
+    expect(e.produktHinweise.find((h) => h.stelle === '01.0030')?.namen).toEqual([
       'Belagsmanufaktur Weber & Sohn',
       'Weberflex',
     ]);
     if (e.inhalt.art !== 'lv') throw new Error('lv erwartet');
-    expect(e.inhalt.positionen.find((p) => p.oz === '1.01.0030')?.langtext).toContain(
+    expect(e.inhalt.positionen.find((p) => p.oz === '01.0030')?.langtext).toContain(
       'Weberflex Atelier 3.0',
     );
     expect(r.meldungen.some((m) => m.includes('markiert, nicht entfernt'))).toBe(true);
@@ -170,7 +180,7 @@ describe('Vorlagenbibliothek — Import aus GAEB', () => {
     });
     expect(r.neu).toHaveLength(8);
     expect(r.neu.every((e) => e.fassung === 1)).toBe(true);
-    expect(r.meldungen.some((m) => m.includes('1.01.0070 doppelt'))).toBe(true);
+    expect(r.meldungen.some((m) => m.includes('01.0070 doppelt'))).toBe(true);
   });
 });
 
@@ -303,10 +313,11 @@ describe('Vorlagenbibliothek — Datei', () => {
   });
 
   it('refuses a newer format with a message, and reads nothing', () => {
-    const r = readLibrary(JSON.stringify({ format: 'lvstudio-bibliothek/2', eintraege: [] }));
+    // `/2` is read since KA6.4 (Positionsvorlagen), `/3` since NE13 (Legenden); `/4` is newer.
+    const r = readLibrary(JSON.stringify({ format: 'lvstudio-bibliothek/4', eintraege: [] }));
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.fehler).toMatch(/neuere Format lvstudio-bibliothek\/2.*neueren LV-Studio-Version/);
+    expect(r.fehler).toMatch(/neuere Format lvstudio-bibliothek\/4.*neueren LV-Studio-Version/);
   });
 
   it('refuses a file without marker and a file with a broken entry, naming every reason', () => {
@@ -328,7 +339,7 @@ describe('Vorlagenbibliothek — Datei', () => {
     const bytes = libraryAsXlsx(withPainter());
     const files = readZipStored(bytes);
     const texts = new TextDecoder().decode(files['xl/sharedStrings.xml']!);
-    expect(texts).toContain('Büro-Standard Maler (Vorlage)');
+    expect(texts).toContain('Eigenes Standard-LV Maler (Vorlage)');
     expect(texts).toContain('Silikatanstrich Wand');
     expect(texts).toContain('nicht geprüft');
     expect(Object.keys(files).filter((k) => k.startsWith('xl/worksheets/'))).toHaveLength(2);
@@ -348,7 +359,7 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
       nordtor(),
       library,
       id,
-      { title: '03' },
+      { title: '1.03' },
       { ozs: ['1.02.0030', '1.02.0050'] },
     );
     if (!r.ok) throw new Error(r.grund);
@@ -359,13 +370,13 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
       'Zulage Farbton kräftig',
     ]);
     expect(fresh[0]!.formula).toBe(
-      'aus Bibliothek Büro-Standard Maler (Vorlage) 1.02.0030, Fassung 1',
+      'aus Bibliothek Eigenes Standard-LV Maler (Vorlage) 1.02.0030, Fassung 1',
     );
     expect(fresh[0]!.skipped).toEqual([QUANTITY_FROM_LIBRARY]);
     expect(fresh.every((p) => quantityMissing(p) && p.unitPrice === null && p.manual)).toBe(true);
     expect(fresh.every((p) => p.oz.startsWith('1.03.'))).toBe(true);
     expect(r.text).toMatch(
-      /^2 Positionen aus Bibliothek Büro-Standard Maler \(Vorlage\), Fassung 1 eingefügt: 1\.03\./,
+      /^2 Positionen aus Bibliothek Eigenes Standard-LV Maler \(Vorlage\), Fassung 1 eingefügt: 1\.03\./,
     );
   });
 
@@ -379,12 +390,12 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
       nordtor(),
       library,
       library.eintraege[0]!.id,
-      { title: '01' },
+      { title: '1.01' },
       { ozs: ['01.0030'] },
     );
     if (!r.ok) throw new Error(r.grund);
     expect(r.warnungen[0]).toMatch(
-      /^1\.01\.0030 Kautschukbelag 3,0 mm: Produktname Belagsmanufaktur Weber & Sohn, Weberflex — nicht entfernt/,
+      /^01\.0030 Kautschukbelag 3,0 mm: Produktname Belagsmanufaktur Weber & Sohn, Weberflex — nicht entfernt/,
     );
     expect(r.lv.positions.find((p) => p.key === r.keys[0])?.source.longText).toContain('Weberflex');
   });
@@ -396,7 +407,7 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
         nordtor(),
         library,
         library.eintraege[0]!.id,
-        { title: '01' },
+        { title: '1.01' },
         { ozs: ['9.99.9990'] },
       ),
     ).toMatchObject({ ok: false });
@@ -408,8 +419,8 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
       nordtor(),
       floor2,
       floor2.eintraege[0]!.id,
-      { title: '01' },
-      { ozs: ['1.01.0070'] },
+      { title: '1.01' },
+      { ozs: ['01.0070'] },
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.grund).toMatch(/2-mal/);
@@ -429,11 +440,155 @@ describe('Vorlagenbibliothek — Übernahme ins LV', () => {
       },
       { inhalt: 'textbaustein', datei: 'T.xlsx', gewerk: 'Maler', datum: '2026-10-22' },
     ).bibliothek;
-    const r = insertFromLibrary(nordtor(), library, library.eintraege[0]!.id, { title: '02' });
+    const r = insertFromLibrary(nordtor(), library, library.eintraege[0]!.id, { title: '1.02' });
     if (!r.ok) throw new Error(r.grund);
     const p = r.lv.positions.find((x) => x.key === r.keys[0])!;
     expect(p.kind).toBe('text');
     expect(p.formula).toBe('aus Bibliothek Farbton, Fassung 1');
     expect(r.warnungen).toEqual(['Textbaustein „Farbton": 1 Stoppstelle(n) offen.']);
+  });
+});
+
+describe('Vorlagenbibliothek — Positionsvorlagen (KA6.4)', () => {
+  const teile = ['Innentür ', { field: 'Türtyp' }, ', ', { field: 'Breite' }, ' × ', { field: 'Höhe' }, ' ', { unit: 'Breite' }];
+  const save = (library: Library, extra: Partial<Parameters<typeof savePositionTemplate>[1]> = {}) =>
+    savePositionTemplate(library, { titel: 'Innentür Standard', gewerk: 'Türen', listenart: 'tueren', teile, datum: '2026-12-09', ...extra });
+
+  it('keeps a Positionsvorlage with its Listenart and parts; the same again adds nothing, others are its next Fassung', () => {
+    const first = save(emptyLibrary());
+    expect(first.neu).toHaveLength(1);
+    expect(first.neu[0]).toMatchObject({
+      art: 'positionsvorlage',
+      titel: 'Innentür Standard',
+      fassung: 1,
+      quelle: { datei: 'Positionsvorlage', datum: '2026-12-09' },
+      inhalt: { art: 'positionsvorlage', listenart: 'tueren', teile },
+    });
+    expect(save(first.bibliothek).neu).toEqual([]);
+    const second = save(first.bibliothek, { teile: [...teile, ', liefern und einbauen.'] });
+    expect(second.neu[0]?.fassung).toBe(2);
+    expect(positionTemplates(second.bibliothek, 'tueren').map((e) => e.fassung)).toEqual([2]);
+    expect(positionTemplates(second.bibliothek, 'fenster')).toEqual([]);
+    expect(save(emptyLibrary(), { titel: ' ' }).neu).toEqual([]);
+    expect(save(emptyLibrary(), { teile: ['  '] }).meldungen).toEqual(['„Innentür Standard“: die Positionsvorlage ist leer.']);
+  });
+
+  it('is found by the words of its text and fields', () => {
+    const library = save(emptyLibrary()).bibliothek;
+    expect(searchTerms(library, { text: 'Innentür Breite' }).map((h) => h.eintrag.titel)).toEqual(['Innentür Standard']);
+    expect(searchTerms(library, { art: 'positionsvorlage' })).toHaveLength(1);
+  });
+
+  it('writes /2 only when the library holds one, reads /1 and /2, and refuses a newer format', () => {
+    const plain = emptyLibrary();
+    expect(JSON.parse(writeLibrary(plain, '2026-12-09')).format).toBe(LIBRARY_FORMAT);
+    const library = save(plain).bibliothek;
+    const text = writeLibrary(library, '2026-12-09');
+    expect(JSON.parse(text).format).toBe(LIBRARY_FORMAT_2);
+    const read = readLibrary(text);
+    if (!read.ok) throw new Error(read.fehler);
+    expect(read.bibliothek.eintraege[0]?.inhalt).toEqual({ art: 'positionsvorlage', listenart: 'tueren', teile });
+    // A /1 file has no Positionsvorlage: one there is refused, as an unknown entry is.
+    const asOne = readLibrary(text.replace(LIBRARY_FORMAT_2, LIBRARY_FORMAT));
+    expect(asOne.ok).toBe(false);
+    expect(readLibrary(text.replace(LIBRARY_FORMAT_2, 'lvstudio-bibliothek/4')).ok).toBe(false);
+    // A broken part is refused whole, with its reason.
+    const broken = readLibrary(text.replace('"field": "Türtyp"', '"feld": "Türtyp"'));
+    expect(broken.ok ? [] : broken.gruende).toEqual(['Eintrag 1: Teile der Positionsvorlage ungültig.']);
+  });
+
+  it('is no position of the LV: inserting it is refused with the reason', () => {
+    const library = save(emptyLibrary()).bibliothek;
+    const r = insertFromLibrary({ titles: [], positions: [] }, library, library.eintraege[0]?.id as string, { title: '01' });
+    expect(r.ok ? '' : r.grund).toContain('ist eine Positionsvorlage');
+    expect(libraryAsXlsx(library).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Vorlagenbibliothek — Legenden (NE13)', () => {
+  const zeilen = [
+    { kurz: 'LIN', wort: 'Linoleum' },
+    { kurz: 'KAU', wort: 'Kautschuk' },
+  ];
+  const save = (library: Library, extra: Partial<Parameters<typeof saveLegend>[1]> = {}) =>
+    saveLegend(library, { titel: 'Bodenbeläge', gewerk: 'Bodenbelagsarbeiten', listenart: 'raeume', spalte: 'Belag', zeilen, datum: '2026-12-10', ...extra });
+
+  it('keeps a Legende with its Listenart, column and lines; the same again adds nothing, others are its next Fassung', () => {
+    const first = save(emptyLibrary());
+    expect(first.neu[0]).toMatchObject({
+      art: 'legende',
+      titel: 'Bodenbeläge',
+      fassung: 1,
+      quelle: { datei: 'Legende', datum: '2026-12-10' },
+      inhalt: { art: 'legende', listenart: 'raeume', spalte: 'Belag', zeilen },
+    });
+    expect(save(first.bibliothek).neu).toEqual([]);
+    const second = save(first.bibliothek, { zeilen: [...zeilen, { kurz: 'TEP', wort: 'Teppich' }] });
+    expect(second.neu[0]?.fassung).toBe(2);
+    expect(legendsIn(second.bibliothek).map((e) => e.fassung)).toEqual([2]);
+    expect(save(emptyLibrary(), { titel: ' ' }).meldungen).toEqual(['Die Legende braucht einen Namen.']);
+    expect(save(emptyLibrary(), { zeilen: [{ kurz: 'LIN', wort: ' ' }] }).meldungen).toEqual(['„Bodenbeläge“: die Legende ist leer.']);
+    expect(searchTerms(first.bibliothek, { text: 'Linoleum' }).map((h) => h.eintrag.titel)).toEqual(['Bodenbeläge']);
+  });
+
+  it('writes /3 only with a Legende or a field written out, reads it back, and a /2 reader refuses it', () => {
+    const library = save(emptyLibrary()).bibliothek;
+    const text = writeLibrary(library, '2026-12-10');
+    expect(JSON.parse(text).format).toBe(LIBRARY_FORMAT_3);
+    const read = readLibrary(text);
+    if (!read.ok) throw new Error(read.fehler);
+    expect(read.bibliothek.format).toBe(LIBRARY_FORMAT_3);
+    expect(read.bibliothek.eintraege[0]?.inhalt).toEqual({ art: 'legende', listenart: 'raeume', spalte: 'Belag', zeilen });
+    // Under /2 a Legende is an unknown entry: refused whole.
+    expect(readLibrary(text.replace(LIBRARY_FORMAT_3, LIBRARY_FORMAT_2)).ok).toBe(false);
+    const broken = readLibrary(text.replace('"wort": "Linoleum"', '"wort": ""'));
+    expect(broken.ok ? [] : broken.gruende).toEqual(['Eintrag 1: Zeilen der Legende ungültig.']);
+
+    const written = savePositionTemplate(emptyLibrary(), {
+      titel: 'Treppe',
+      gewerk: '',
+      listenart: 'andere',
+      teile: ['Belag aus ', { field: 'Belag', writtenOut: true }],
+      datum: '2026-12-10',
+    }).bibliothek;
+    const writtenText = writeLibrary(written, '2026-12-10');
+    expect(JSON.parse(writtenText).format).toBe(LIBRARY_FORMAT_3);
+    expect(readLibrary(writtenText).ok).toBe(true);
+    expect(readLibrary(writtenText.replace(LIBRARY_FORMAT_3, LIBRARY_FORMAT_2)).ok).toBe(false);
+    expect(searchTerms(written, { text: 'ausgeschrieben' })).toHaveLength(1);
+  });
+
+  it('is no position of the LV: inserting it is refused with the reason', () => {
+    const library = save(emptyLibrary()).bibliothek;
+    const r = insertFromLibrary({ titles: [], positions: [] }, library, library.eintraege[0]?.id as string, { title: '01' });
+    expect(r.ok ? '' : r.grund).toContain('ist eine Legende');
+    expect(libraryAsXlsx(library).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a text of the text editor as a Vorlage (NF5c, „als Vorlage sichern“)', () => {
+  const text = ['Vorbemerkungen (fiktiv)', '{{ol}}{{b}}Zufahrt{{/b}} über {{Feld:bauvorhaben}}', '{{ul:2}}nur werktags'].join('\n');
+
+  it('is a Textbaustein in the first format, its fields kept as fields; the same name again is its next Fassung', () => {
+    const first = saveTextTemplate(emptyLibrary(), { titel: ' Vorbemerkungen Maler ', gewerk: 'Maler', text, datum: '2026-12-13' });
+    expect(first.neu).toHaveLength(1);
+    const [entry] = first.neu;
+    expect(entry).toMatchObject({ art: 'textbaustein', titel: 'Vorbemerkungen Maler', fassung: 1, gewerk: 'Maler', inhalt: { art: 'textbaustein', text } });
+    expect(entry?.quelle.datei).toBe('Eigener Text');
+    const written = writeLibrary(first.bibliothek, '2026-12-13');
+    expect(JSON.parse(written).format).toBe(LIBRARY_FORMAT);
+    const read = readLibrary(written);
+    if (!read.ok) throw new Error(read.fehler);
+    expect(read.bibliothek).toEqual(first.bibliothek);
+    // The same text again adds nothing; another text under the name is Fassung 2, Fassung 1 stays.
+    expect(saveTextTemplate(first.bibliothek, { titel: 'Vorbemerkungen Maler', gewerk: 'Maler', text, datum: '2026-12-14' }).neu).toEqual([]);
+    const second = saveTextTemplate(first.bibliothek, { titel: 'Vorbemerkungen Maler', gewerk: 'Maler', text: `${text}\nEnde`, datum: '2026-12-14' });
+    expect(second.neu[0]?.fassung).toBe(2);
+    expect(versions(second.bibliothek, entry?.stamm as string)).toHaveLength(2);
+  });
+
+  it('refuses an empty name and an empty text', () => {
+    expect(saveTextTemplate(emptyLibrary(), { titel: ' ', gewerk: '', text, datum: '2026-12-13' }).meldungen).toEqual(['Die Vorlage braucht einen Namen.']);
+    expect(saveTextTemplate(emptyLibrary(), { titel: 'Leer', gewerk: '', text: '\n ', datum: '2026-12-13' }).neu).toEqual([]);
   });
 });

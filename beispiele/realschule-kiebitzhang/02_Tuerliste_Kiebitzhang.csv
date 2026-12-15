@@ -1,0 +1,53 @@
+﻿Tür-Nr.;Geschoss;von Raum;nach Raum;Breite [m];Höhe [m];Zarge;Leibung;Feuerschutz;Bemerkung
+T0.05;EG;0.01;0.05;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.06;EG;0.02;0.06;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.07;EG;0.02;0.07;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.08;EG;0.02;0.08;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.09;EG;0.02;0.09;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.10;EG;0.02;0.10;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.11;EG;0.02;0.11;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.12;EG;0.02;0.12;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.13;EG;0.02;0.13;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.14;EG;0.02;0.14;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T0.15;EG;0.01;0.15;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.16;EG;0.01;0.16;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.04;1. OG;1.01;1.04;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.05;1. OG;1.01;1.05;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.06;1. OG;1.01;1.06;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.07;1. OG;1.01;1.07;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.08;1. OG;1.01;1.08;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.09;1. OG;1.01;1.09;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.10;1. OG;1.01;1.10;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.11;1. OG;1.01;1.11;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.12;1. OG;1.01;1.12;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.13;1. OG;1.01;1.13;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.14;1. OG;1.01;1.14;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.15;1. OG;1.01;1.15;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T1.16;1. OG;1.01;1.16;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T1.17;1. OG;1.01;1.17;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T2.04;2. OG;2.01;2.04;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.05;2. OG;2.01;2.05;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.06;2. OG;2.01;2.06;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.07;2. OG;2.01;2.07;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.08;2. OG;2.01;2.08;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.09;2. OG;2.01;2.09;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.10;2. OG;2.01;2.10;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T2.11;2. OG;2.01;2.11;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T2.12;2. OG;2.01;2.12;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T2.13;2. OG;2.01;2.13;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;T30;
+T2.14;2. OG;2.01;2.14;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.15;2. OG;2.01;2.15;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.16;2. OG;2.01;2.16;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.17;2. OG;2.01;2.17;1,01;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T2.18;2. OG;2.01;2.18;1,26;2,135;Holzumfassungszarge;10 bis 15 cm;;
+T0.03;EG;0.02;0.03;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T0.04;EG;0.02;0.04;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T1.02;1. OG;1.01;1.02;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T1.03;1. OG;1.01;1.03;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T2.02;2. OG;2.01;2.02;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T2.03;2. OG;2.01;2.03;1,26;2,135;Stahlumfassungszarge;16 bis 20 cm;T30 RS;Treppenhaus
+T0.06-0.07;EG;0.06;0.07;0,885;2,135;Holzumfassungszarge;10 bis 15 cm;;Verbindungstür
+T0.07-0.08;EG;0.07;0.08;0,885;2,135;Holzumfassungszarge;10 bis 15 cm;;Verbindungstür
+T2.10-2.11;2. OG;2.10;2.11;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;;Verbindungstür
+T2.12-2.13;2. OG;2.12;2.13;1,01;2,135;Stahlumfassungszarge;16 bis 20 cm;;Verbindungstür
+T0.01-0.02;EG;0.01;0.02;2,01;2,26;Holzumfassungszarge;16 bis 20 cm;;zweiflügelig

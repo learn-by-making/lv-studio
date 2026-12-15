@@ -9,6 +9,7 @@ import { avaRueckimportBlock } from './ava-rueckimport.js';
 import { baustelleneinrichtungBlock } from './baustelleneinrichtung.js';
 import { bauteilvorgabenBlock } from './bauteilvorgaben.js';
 import { berichtSchreibenBlock } from './bericht-schreiben.js';
+import { bezugspositionenBlock } from './bezugspositionen.js';
 import { bimPruefungBlock } from './bim-pruefung.js';
 import { claudeMcpBlock } from './claude-mcp.js';
 import { eigeneRegelnBlock } from './eigene-regeln.js';
@@ -25,7 +26,6 @@ import { kiLokalBlock } from './ki-lokal.js';
 import { kiWinzigBlock } from './ki-winzig.js';
 import { kostenabgleichBlock } from './kostenabgleich.js';
 import { kostengruppenDin276Block } from './kostengruppen-din276.js';
-import { langdockBlock } from './langdock.js';
 import { leistungsfaecherBlock } from './leistungsfaecher.js';
 import { list2lvBlock } from './list2lv.js';
 import { lvBlock } from './lv.js';
@@ -46,7 +46,6 @@ import { normverweiseBlock } from './normverweise.js';
 import { pdfKommentareBlock } from './pdf-kommentare.js';
 import { planAnsichtPdfBlock } from './plan-ansicht-pdf.js';
 import { positionenAusDateiBlock } from './positionen-aus-datei.js';
-import { positionsfaecherBlock } from './positionsfaecher.js';
 import { preisdatenbankUebernehmenBlock } from './preisdatenbank-uebernehmen.js';
 import { preiseLesenBlock } from './preise-lesen.js';
 import { preisspiegelBlock } from './preisspiegel.js';
@@ -66,106 +65,101 @@ import { workflowBlock } from './workflow.js';
 /**
  * The shipped catalogue in its order (`BLOCKS`), one file per definition, named by its id. The
  * tuple keeps each literal id, so `BlockId` is derived from it.
+ *
+ * The order (NB3.2, maintainer 09.12.2026): the families in the order of `FAMILIES`; inside a
+ * family the one rule of `compareInFamily` (`families.ts`): by Art (Übersetzer, Hauptbaustein,
+ * Ausgabe, Ansicht), inside an Art first the blocks one can insert, then „in Vorbereitung“, then
+ * „geplant“, equal ones by name. A test fails when a block stands against it. Then the
+ * Strukturbausteine and the AI blocks; the retired blocks, offered nowhere, stand at the end of
+ * their family.
  */
 export const CATALOGUE_BLOCKS = [
+  /* ------------------------------------------------------------ PLN */
+  grundlagenregisterBlock,
+  planAnsichtPdfBlock,
+  /* ------------------------------------------------------------ BIM */
+  ifcAnsichtBlock,
+  // retired
+  modellLesenBlock,
+  /* ------------------------------------------------------------ LIS */
   // KA2: one Liste for every table (was Raumliste, Türliste, Einbauten, Excel → Tabelle,
   // Leitfabrikat-Liste, Kostenberechnung lesen).
   listeBlock,
+  mengenAusPdfBlock,
   // KA2.3: one Liste from the model (was BIM / IFC-Raumdaten, IFC → Tabelle, Informationsauswertung).
   modellListeBlock,
-  flaechengewerkeBlock,
-  lvBlock,
-  // In the family LV beside the LVZ (08.12.2026): it hands the Positionsliste on with its quantities.
-  assignQuantitiesBlock,
-  mengencheckBlock,
-  qualitaetspruefungBlock,
-  produktcheckBlock,
+  kostengruppenDin276Block,
   aufmassvorlageBlock,
-  vorbemerkungenBlock,
-  projektbeschreibungBlock,
+  // retired
+  wandlerBlock,
+  /* ------------------------------------------------------------ POS */
+  flaechengewerkeBlock,
   list2lvBlock,
   mengenfaecherBlock,
+  uebernehmenBewertenBlock,
+  // Planned since B5.24 (13 Dec 2026): postponed, „in Vorbereitung“, it does not run.
   leistungsfaecherBlock,
   // Planned, greyed in Beta 2 (KA6 postponed): a Liste becomes positions, column by column.
-  positionsfaecherBlock,
+  // retired: not offered, not in a new project; a project that has them keeps them, and they run as before.
   bauteilvorgabenBlock,
-  lvmorphBlock,
   eigeneRegelnBlock,
-  // The BIM checks, the converters and the module blocks. Three groups:
-  //
-  // 1. **Working blocks on code that exists** — the BIM checks
-  //    (`modules/bim-pruefung`) and the converters (`packages/wandler`). A block
-  //    that reads a model or a file **holds** it, like the room list holds its
-  //    spreadsheet; the file is shown at the block's edge through `files`. An
-  //    IFC file port is also connectable (`kind: 'model'`): the model
-  //    the BIM block holds can be wired in, and without a wire the block reads
-  //    its own.
-  // 2. **The module blocks** — each one runs; the Vergabeterminplan's plan is
-  //    the block's result, taken into the project-wide Terminplan by the
-  //    planner. „Textbausteine" is not among
-  //    them: the Vorbemerkungen block already composes the own text blocks.
-  /* ------------------------------------------------------------ working */
-  bimPruefungBlock,
-  modellvergleichBlock,
-  gaebTabelleBlock,
-  // Decision 2 (08.12.2026): a printed LV as PDF → LV, beside „LV lesen“ for GAEB.
-  lvAusPdfBlock,
-  wandlerBlock,
-
-  /* ----------------------------------------------- module blocks */
-  // Grundlagen
-  // Produkte
-  herstellertexteNeutralisierenBlock,
-  // Vorlagen
-  lvVergleichBlock,
-  uebernehmenBewertenBlock,
   positionenAusDateiBlock,
-  // Mengen & Preise
-  schaetzpreiseBlock,
-  kostenabgleichBlock,
-  // Export
-  avaRueckimportBlock,
-  preisspiegelBlock,
-  preisdatenbankUebernehmenBlock,
-  // Lese-LV
-  pdfKommentareBlock,
-  hinweistabelleBlock,
-  einarbeitenBlock,
-
-  /* ------------------------------------------ more module blocks */
-  // Grundlagen
-  grundlagenregisterBlock,
-  planAnsichtPdfBlock,
-  ifcAnsichtBlock,
-  vergabeterminplanBlock,
-  // Vorlagen
   vorlagenbibliothekBlock,
-  lvMorphBlock,
-  // Mengen & Preise
-  mengenAusPdfBlock,
-  kostengruppenDin276Block,
-  // Texte
-  normverweiseBlock,
-  lvQualitaetBlock,
-  // Übergeordnet — the three are retired: not offered, not in a
-  // new project; a project that has them keeps them, and they run as before.
   baustelleneinrichtungBlock,
   geruestBlock,
   stundenlohnBlock,
-  /* --------------------------- Ein- und Ausgabe-Bausteine */
-  // Like TouchDesigner's „Movie File In / Out“: one block per data kind that reads a file into the
-  // net or writes one out of it, the format in its config. The specific readers stay (Liste,
-  // IFC → Tabelle …); these fill the kinds that have none of their own. An Ausgabe writes only on „Schreiben“ and with the exporter
-  // the rest of the app uses — never a second path, never in the background.
+  /* ------------------------------------------------------------ TXT */
+  herstellertexteNeutralisierenBlock,
+  projektbeschreibungBlock,
+  vorbemerkungenBlock,
+  /* ------------------------------------------------------------ LV */
+  // Decision 2 (08.12.2026): a printed LV as PDF → LV.
+  lvAusPdfBlock,
+  // In the family LV (08.12.2026): it hands the Positionsliste on with its quantities.
+  assignQuantitiesBlock,
+  lvMorphBlock,
+  lvmorphBlock,
+  lvBlock,
   // KA2.4: one „LV ausgeben“ in place of GAEB, PDF, Tabelle and Austausch schreiben, formats ticked.
+  // An Ausgabe writes only on „Schreiben“ and with the exporter the rest of the app uses — never a
+  // second path, never in the background.
   lvAusgebenBlock,
-  berichtSchreibenBlock,
-  preiseLesenBlock,
-  modellLesenBlock,
-  termineLesenBlock,
-  // AVA-Datenaustausch. The dispatch and the re-import are store
-  // actions; the block reports the sync status and the Prüfliste of its LV.
+  // AVA-Datenaustausch. The dispatch and the re-import are store actions; the block reports the
+  // sync status and the Prüfliste of its LV.
   avaAustauschBlock,
+  // retired
+  gaebTabelleBlock,
+  /* ------------------------------------------------------------ PRS */
+  preiseLesenBlock,
+  preisspiegelBlock,
+  schaetzpreiseBlock,
+  preisdatenbankUebernehmenBlock,
+  /* ------------------------------------------------------------ TRM */
+  // The Vergabeterminplan's plan is the block's result, taken into the project-wide Terminplan by the planner.
+  vergabeterminplanBlock,
+  // retired
+  termineLesenBlock,
+  /* ------------------------------------------------------------ HIN */
+  hinweistabelleBlock,
+  pdfKommentareBlock,
+  /* ------------------------------------------------------------ BEF */
+  // A block that reads a model or a file **holds** it, like the Liste holds its spreadsheet; the
+  // file is shown at the block's edge through `files` (the BIM checks of `modules/bim-pruefung`).
+  avaRueckimportBlock,
+  // NE11.3: proposes references in a position's text; the planner adopts each one herself.
+  bezugspositionenBlock,
+  einarbeitenBlock,
+  kostenabgleichBlock,
+  lvVergleichBlock,
+  mengencheckBlock,
+  produktcheckBlock,
+  lvQualitaetBlock,
+  bimPruefungBlock,
+  modellvergleichBlock,
+  normverweiseBlock,
+  qualitaetspruefungBlock,
+  berichtSchreibenBlock,
+  /* ------------------------------------------------ Strukturbausteine */
   // The „In“ and „Out“ of a workflow: placeable on every level (Strukturbausteine, KB1). IN loads the
   // files; what reaches OUT goes out.
   eingangBlock,
@@ -175,14 +169,12 @@ export const CATALOGUE_BLOCKS = [
   kiWinzigBlock,
   kiLokalBlock,
   claudeMcpBlock,
-  langdockBlock,
 ] as const;
 
 export const AI_BLOCKS: readonly CatalogueBlockDefinition<AiBlockId>[] = [
   kiWinzigBlock,
   kiLokalBlock,
   claudeMcpBlock,
-  langdockBlock,
 ];
 
 export const OUTPUT_NODE = ausgangBlock;

@@ -9,15 +9,16 @@
  * Nothing here imports the store at run time or writes to it.
  */
 import { elementTable } from '@lv-studio/bim';
-import { appendLog, type GenerationResult, type GonePosition } from '@lv-studio/core';
-import { eur, netTotal, withoutAnyPrice } from '@lv-studio/lv-model';
-import type { ComponentMapping } from '@lv-studio/mengenfaecher';
+import { appendLog, type GenerationResult, type GonePosition, releaseLvLayer, storeLvLayer } from '@lv-studio/core';
+import { eur, netTotal, type Project, withoutAnyPrice } from '@lv-studio/lv-model';
 import type { ProposalResult } from '@lv-studio/module-api';
 import {
+  allBlocks,
   type Bundle,
   changedSince,
   type FingerprintFile,
   hasBlock,
+  LV_BLOCK_ID,
   mainLvBlock,
   neededFor,
   type RunOptions,
@@ -29,7 +30,6 @@ import {
   type Workflow,
 } from '@lv-studio/workflow';
 import { estimateFillsOf, keepEstimateFills, keepEstimateProposals } from '../estimate-marks.js';
-import { ownRunsFrom } from '../own-blocks/own-blocks.js';
 import { blockFingerprints } from '../node-state.js';
 import type { LvWithFills } from '../price-fill.js';
 import {
@@ -104,6 +104,8 @@ function runnerContextOf(
   links: RunLinks,
 ): RunnerContext {
   const { settings, rooms, bim } = s;
+  // Block ids are unique on every level of a Gewerk's graph: the report id by the plain id.
+  const rids = new Map(allBlocks(s.workflow).map((f) => [f.block.id, reportId(f.path, f.block.id)]));
   return {
     rooms,
     bimRooms: bim.mapped?.rooms ?? [],
@@ -121,31 +123,27 @@ function runnerContextOf(
             return { table: built.table, note: built.note, ...(bim.pickedType ? { type: bim.pickedType } : {}) };
           })()
         : null,
-    list: {
-      table: s.listTable,
-      kind: s.listKind,
-      mapping: s.listMapping,
-      settings: s.listSettings,
-    },
-    fans: {
-      table: s.fansTable,
-      settings: s.fansMapping
-        ? {
-            mapping: s.fansMapping as ComponentMapping,
-            derived: s.fansDerived,
-            titleKey: '01',
-            titleName: 'Bauteile',
-          }
-        : null,
-    },
     checkRules: s.checkRules,
     info: project.info,
     notes: s.notes,
     services: s.services,
     existing: project.positions,
     existingTitles: project.titles,
+    ...(project.outlineTexts ? { existingOutlineTexts: project.outlineTexts } : {}),
     // Only the main LV carries the manual layer.
     ...(mainLv ? { mainLv: mainLv.block.id } : {}),
+    // Every other LV block carries its own layer (NE10), by its report id.
+    lvLayerOf: (id) => {
+      const rid = rids.get(id);
+      return rid === undefined ? undefined : project.lvLayers?.find((l) => l.block === rid);
+    },
+    reportIdOf: (id) => rids.get(id),
+    // A Hauptbaustein of texts keeps what the planner wrote, by report id (NE12.5).
+    blockTextOf: (id) => {
+      const rid = rids.get(id);
+      return rid === undefined ? undefined : project.blockTexts?.find((t) => t.block === rid);
+    },
+    projectName: project.name,
     settings,
     moduleKey: links.moduleKey,
     files: links.files,
@@ -171,7 +169,9 @@ export function runPlanOf(
   links: RunLinks,
   filesOf: FilesOf,
 ): RunPlan | null {
-  const { project, workflow } = s;
+  const { workflow } = s;
+  // A run works on the written form: the main LV's layer in the project's LV fields (NE10).
+  const project = s.project ? releaseLvLayer(s.project) : null;
   if (!project) return null;
   // ↻ on a node: what is current since the last run is passed on.
   const target = options?.target;
@@ -270,14 +270,36 @@ export function fingerprintsAfter(
   };
 }
 
-/** What the module blocks produced, reachable from the store like the checks. */
-export function moduleResultsAfter(report: RunReport): StoreState['moduleResults'] {
-  return moduleResultsOf(report.outputs, report.ran);
-}
-
-/** The reports of the own blocks, kept beside the module results. */
-export function ownBlockRunsAfter(report: RunReport): StoreState['ownBlockRuns'] {
-  return ownRunsFrom(report);
+/**
+ * The layers of the LV blocks besides the main LV after a run (NE10): each one that ran itself in it
+ * keeps its LV (with the manual layer `carryManual` put back) as its layer, by report id. A forced run
+ * writes none, as it writes no main LV. `project` unchanged when nothing moved.
+ */
+export function lvLayersAfterRun(
+  project: Project,
+  plan: Pick<RunPlan, 'workflow' | 'force' | 'mainRid'>,
+  report: RunReport,
+  fresh: readonly string[],
+): Project {
+  if (plan.force) return project;
+  let next = project;
+  for (const f of allBlocks(plan.workflow)) {
+    if (f.block.definition !== LV_BLOCK_ID) continue;
+    const rid = reportId(f.path, f.block.id);
+    if (rid === plan.mainRid || !fresh.includes(rid)) continue;
+    const lv = valuesOf<GenerationResult & { kind?: unknown; outlineTexts?: Project['outlineTexts'] }>(report.outputs.get(rid), 'lv').find(
+      (x) => x.kind === undefined,
+    );
+    if (!lv) continue;
+    const before = next.lvLayers?.find((l) => l.block === rid);
+    if (before && JSON.stringify(before.positions) === JSON.stringify(lv.positions) && JSON.stringify(before.titles) === JSON.stringify(lv.titles)) continue;
+    next = storeLvLayer(
+      next,
+      { block: rid, titles: lv.titles, positions: lv.positions, ...(lv.outlineTexts ? { outlineTexts: lv.outlineTexts } : {}) },
+      plan.mainRid,
+    );
+  }
+  return next;
 }
 
 /**
@@ -372,7 +394,7 @@ export type RunEnd =
       toast: RunToast;
     };
 
-/** What the steps before the end found: `fingerprintsAfter`, `moduleResultsAfter`, `checkResultAfter`. */
+/** What the steps before the end found: `fingerprintsAfter`, `moduleResultsOf`, `checkResultAfter`. */
 export interface RunFound {
   fresh: readonly string[];
   moduleResults: StoreState['moduleResults'];

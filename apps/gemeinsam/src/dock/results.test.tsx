@@ -2,9 +2,10 @@
 import { useStore } from '@lv-studio/app-state';
 import { zipDirectory } from '@lv-studio/datei';
 import type { RunReport, Workflow } from '@lv-studio/workflow';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from '../controls/hint.js';
 import { DownloadAllButton, NodeDownload, ResultsBar } from './results.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
@@ -100,10 +101,29 @@ describe('result downloads', () => {
     expect(names.filter((n) => !n.includes('/'))).toHaveLength(1);
   });
 
-  it('the file names open beside it, with the level in force and an example', () => {
-    draw(<ResultsBar />);
+  it('the file names open beside it, with the level in force and an example; the placeholders come as a hint on the field (NF8b)', () => {
+    act(() => setHintsOn(true));
+    draw(
+      <>
+        <ResultsBar />
+        <FloatingHint words={{ label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' }} />
+      </>,
+    );
     fireEvent.click(document.querySelector('[data-result-file-names-open]') as HTMLElement);
     expect(document.querySelector('[data-result-level="default"]')?.textContent).toContain(t.example(''));
+    // No sentence on the surface; the format comes when the field is entered, and is the field's tooltip.
+    expect(document.body.textContent).not.toContain(t.placeholders);
+    const field = document.querySelector('[data-result-pattern]') as HTMLElement;
+    expect(field.querySelector('input')?.getAttribute('title')).toBe(t.placeholders);
+    act(() => void fireEvent.focusIn(field.querySelector('input') as HTMLElement));
+    expect(document.querySelector('[data-hint="dateinamen.platzhalter"] [data-hint-text]')?.textContent).toBe(t.placeholders);
+    act(() => {
+      closeHint();
+      setHintsOn(false);
+    });
+    act(() => void fireEvent.focusIn(field.querySelector('input') as HTMLElement));
+    expect(document.querySelector('[data-hint]')).toBeNull();
+    act(() => setHintsOn(true));
   });
 });
 
@@ -183,7 +203,9 @@ describe('LV format at ⤓ and the warning before GAEB without quantities', () =
     draw(<DownloadAllButton />);
     fireEvent.click(document.querySelector('[data-result-download-all]') as HTMLElement);
     const warning = document.querySelector('[data-result-warning]')?.textContent ?? '';
-    expect(warning).toContain(t.missingZip);
+    // What happens to the file is the heading's tooltip (NF8b).
+    expect(warning).not.toContain(t.missingZip);
+    expect(document.querySelector('[data-result-warning-head]')?.getAttribute('title')).toContain(t.missingZip);
     expect(warning).toContain(t.missingCount(1));
     fireEvent.click(screen.getByRole('button', { name: t.cancel }));
     expect(handed).toHaveLength(0);

@@ -43,7 +43,8 @@ buildingSMART-`Pset_`.
 | `LVS_Raum` | Geschoss, Bauabschnitt, BelagBoden, Wand, Decke, Sockel, Nutzungsart | `IfcSpace` | Raumbuch |
 
 `lvsAssignment(model)` liest je Bauteil seine OZ-Liste und bildet das Verzeichnis
-OZ → GlobalIds. Eine OZ, die nicht `Los.Titel.Position` ist, wird **genannt**, nicht still
+OZ → GlobalIds. Eine OZ, die nicht aus ein bis vier Gliederungsebenen und der Position besteht
+(seit GL.6; vorher nur `Los.Titel.Position`), wird **genannt**, nicht still
 weggelassen. In den Demos: Bürohaus 1.433 Bauteile, 28 OZ in 9 Losen; Eichenhain 1.424 Bauteile, 25 OZ;
 Praxishaus 811, 23 OZ; Werkhof 35, 13 OZ; keine fehlerhafte OZ. Im Elementfeld heißt die
 Zuordnung `pset:LVS_Zuordnung.OZ`.

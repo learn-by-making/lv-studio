@@ -17,7 +17,8 @@ export const mengencheckBlock = defineBlock({
   // manual values are already on them.
   inputs: ['positions', 'lv'],
   outputs: ['findings'],
-  steps: ['Grenzwerte', 'Prüfung', 'Befunde'],
+  // NE7: its page by the rule: the thresholds left, the Befunde they give right, in one step.
+  steps: ['Grenzwerte'],
   contains: [
     'Verhältnis Wand zu Boden je Raum',
     'Ausreißer gegenüber Vergleichsräumen',

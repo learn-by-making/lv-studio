@@ -26,10 +26,13 @@ const lv = importGaeb(xml, SOURCE);
 if (lv.positions.length !== 8) throw new Error(`09 hat ${lv.positions.length} Positionen, erwartet 8.`);
 if (lv.missingQuantity.length > 0) throw new Error('09 hat Positionen ohne Menge; die Tabelle schreibt keine 0.');
 
-/** The lot above the Titel („1 Bodenbelagsarbeiten“): the GAEB reader keeps only the Titel. */
-const lot = /<BoQCtgy RNoPart="(\d+)"[^>]*><LblTx><p><span>([^<]+)<\/span>/.exec(xml);
-const lotNo = lot?.[1] ?? '1';
-const lotName = lot?.[2] ?? 'Bodenbelagsarbeiten';
+/**
+ * The lot above the Titel („1 Bodenbelagsarbeiten“): since gbn/23 the reader keeps it as the level-1
+ * Gliederungspunkt; the Titel are the Gliederungspunkte below it (key `1.01`).
+ */
+const lot = lv.titles.find((t) => !t.key.includes('.'));
+const lotNo = lot?.key ?? '1';
+const lotName = lot?.name ?? 'Bodenbelagsarbeiten';
 
 const GREY = 'D9D9D9';
 const head: XlsxStyle = { fett: true, hintergrund: GREY, rahmen: true };
@@ -64,9 +67,9 @@ const rows: XlsxValue[][] = [
 const groups: { von: number; bis: number }[] = [];
 const titleSums: { row: number; value: number }[] = [];
 
-for (const t of lv.titles) {
+for (const t of lv.titles.filter((x) => x.key.startsWith(`${lotNo}.`))) {
   const positions = lv.positions.filter((p) => p.title === t.key);
-  const oz = `${lotNo}.${t.key}`;
+  const oz = t.key;
   rows.push([cellOf(oz, bold), cellOf(t.name, bold), empty(), empty(), empty(), empty(), empty()]);
   const first = rows.length + 1;
   let sum = 0;

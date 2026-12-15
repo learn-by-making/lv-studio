@@ -5,6 +5,7 @@ import {
   type PdfPiece,
   type PdfTextPage,
   pdfPagesToLv,
+  pdfRows,
   type ConvertedTable,
   tableFromPdfInfo,
   type ConverterResult,
@@ -221,4 +222,21 @@ export async function pdfToTable(
     { name: name.replace(/\.pdf$/i, '') },
   );
   return { ...lv, bericht: [...report, ...lv.bericht] };
+}
+
+/**
+ * The text of a PDF as lines, page after page (an empty line between two pages), in the order the LV
+ * reader sees them (`pdfRows`): what a preview shows of a PDF that could not be read as an LV.
+ */
+export async function pdfTextLines(bytes: Uint8Array): Promise<ConverterResult<{ zeilen: string[]; seiten: number }>> {
+  const r = await readPdf(bytes);
+  if (!r.ok) return r;
+  const lines: string[] = [];
+  let page = 0;
+  for (const row of pdfRows(r.ergebnis.seiten)) {
+    if (page !== 0 && row.seite !== page) lines.push('');
+    page = row.seite;
+    lines.push(row.text);
+  }
+  return { ok: true, ergebnis: { zeilen: lines, seiten: r.ergebnis.seiten.length }, bericht: r.bericht };
 }

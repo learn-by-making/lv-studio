@@ -1,5 +1,5 @@
-import type { GenerationResult } from '@lv-studio/core';
-import { hasQuantityAndPrice, type Position, shortTextOf, type Title } from '@lv-studio/lv-model';
+import type { GenerationResult, JoinedTeilLv, TeilLvStamp } from '@lv-studio/core';
+import { compareDotted, hasQuantityAndPrice, type OutlineText, parentTitleKey, type Position, shortTextOf, type Title } from '@lv-studio/lv-model';
 import { type Bundle, valuesOf } from '@lv-studio/workflow';
 
 /**
@@ -49,8 +49,20 @@ export interface LvWarning {
 
 /** An LV on the wire with what was filled into it and what was said on the way. */
 export interface LvWithFills extends GenerationResult {
+  /** The main LV's texts beside Gliederungspunkte (GL.5), so an Ausgabe prints them where they stand. */
+  outlineTexts?: OutlineText[];
   priceFills?: PriceFill[];
   warnings?: LvWarning[];
+  /** The LV block this LV comes from (NE10): a block between that only fills prices keeps it. */
+  teilLv?: TeilLvStamp;
+  /** In a joined LV: each Teil-LV under its Gliederungspunkt, with the keys of its positions (NE10). */
+  teilLvs?: JoinedTeilLv[];
+}
+
+/** The LV block all of these LVs come from, when they share one (NE10); else none. */
+export function sharedTeilLv(lvs: readonly Pick<LvWithFills, 'teilLv'>[]): TeilLvStamp | undefined {
+  const first = lvs[0]?.teilLv;
+  return first && lvs.every((lv) => lv.teilLv?.block === first.block) ? first : undefined;
 }
 
 const sameUnit = (a: string | null | undefined, b: string) => a == null || a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -95,11 +107,9 @@ export function offersFrom(values: readonly unknown[]): PriceOffer[] {
 }
 
 /** An OZ moved to another title: the segment before the position number, when it is the old title's. */
+/** The OZ under another Gliederungspunkt: its key (`from`, the OZ's leading parts) replaced by `to`. */
 function ozInTitle(oz: string, from: string, to: string): string {
-  const parts = oz.split('.');
-  if (parts.length < 2 || parts[parts.length - 2] !== from) return oz;
-  parts[parts.length - 2] = to;
-  return parts.join('.');
+  return oz.startsWith(`${from}.`) ? `${to}${oz.slice(from.length)}` : oz;
 }
 
 const euro = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
@@ -167,22 +177,37 @@ export function mergeLvParts(parts: readonly { titles: readonly Title[]; positio
   const seen = new Set<string>();
   const twice: string[] = [];
   const fills: PriceFill[] = [];
+  // The next free key beside `like` (among the Gliederungspunkte of its parent, gbn/23), as wide as its own part.
   const freeKey = (like: string): string => {
-    const numbers = [...titles.keys()].map((k) => Number.parseInt(k, 10)).filter((n) => Number.isFinite(n));
+    const parent = parentTitleKey(like);
+    const prefix = parent === null ? '' : `${parent}.`;
+    const width = (like.split('.').at(-1) ?? '').length;
+    const numbers = [...titles.keys()].filter((k) => parentTitleKey(k) === parent).map((k) => Number(k.split('.').at(-1))).filter((n) => Number.isFinite(n));
     let n = Math.max(0, ...numbers) + 1;
-    while (titles.has(String(n).padStart(like.length, '0'))) n += 1;
-    return String(n).padStart(like.length, '0');
+    while (titles.has(`${prefix}${String(n).padStart(width, '0')}`)) n += 1;
+    return `${prefix}${String(n).padStart(width, '0')}`;
   };
   for (const part of parts) {
     const rekey = new Map<string, string>();
+    // A key under a Gliederungspunkt that moved moves with it.
+    const moved = (key: string): string => {
+      let best: [string, string] | null = null;
+      for (const [from, to] of rekey) {
+        if ((key === from || key.startsWith(`${from}.`)) && (!best || from.length > best[0].length)) best = [from, to];
+      }
+      return best ? `${best[1]}${key.slice(best[0].length)}` : key;
+    };
     for (const t of part.titles) {
-      const there = titles.get(t.key);
-      if (!there) titles.set(t.key, t);
-      else if (there.name !== t.name) {
-        const key = freeKey(t.key);
+      const k = moved(t.key);
+      const there = titles.get(k);
+      if (!there) {
+        titles.set(k, { ...t, key: k });
+        if (k !== t.key) rekey.set(t.key, k);
+      } else if (there.name !== t.name) {
+        const key = freeKey(k);
         rekey.set(t.key, key);
         titles.set(key, { ...t, key });
-      }
+      } else if (k !== t.key) rekey.set(t.key, k);
     }
     for (const p of part.positions) {
       if (seen.has(p.key)) {
@@ -190,7 +215,8 @@ export function mergeLvParts(parts: readonly { titles: readonly Title[]; positio
         continue;
       }
       seen.add(p.key);
-      const title = rekey.get(p.title);
+      const target = moved(p.title);
+      const title = target === p.title ? undefined : target;
       const kept = title ? { ...p, title, oz: ozInTitle(p.oz, p.title, title) } : p;
       positions.push(kept);
       const fill = part.priceFills?.find((f) => f.positionKey === p.key);
@@ -201,7 +227,7 @@ export function mergeLvParts(parts: readonly { titles: readonly Title[]; positio
     twice.length > 0
       ? [{ kind: 'lv-teile-doppelt', text: `${twice.length} Position(en) kamen aus mehreren LV-Teilen: ${twice.join(', ')} — die erste gilt.`, hint: 'Die Teile überschneiden sich; im Teil, das nicht gelten soll, die Position entfernen.' }]
       : [];
-  return { lv: { titles: [...titles.values()], positions }, warnings, fills };
+  return { lv: { titles: [...titles.values()].sort((a, b) => compareDotted(a.key, b.key)), positions }, warnings, fills };
 }
 
 /**
@@ -222,13 +248,16 @@ export function fillsStillIn(fills: readonly PriceFill[], lv: { positions: reado
  * becomes the project's LV by itself.
  */
 export function pricedLvOut(inputs: Bundle, prices: unknown): Bundle {
-  const arrived = valuesOf<GenerationResult>(inputs, 'lv');
+  const arrived = valuesOf<LvWithFills>(inputs, 'lv');
   if (arrived.length === 0) return { prices: [prices] };
   const merged = mergeLvParts(arrived);
   const r = fillNullPrices(merged.lv, offersFrom([prices]));
+  // Filling prices does not make another LV: the LV block it comes from stays named (NE10).
+  const from = sharedTeilLv(arrived);
   const lv: PricedLv = {
     kind: 'preise-gefuellt',
     ...r.lv,
+    ...(from ? { teilLv: from } : {}),
     priceFills: [...fillsStillIn(merged.fills, r.lv), ...r.fills],
     ...(r.warnings.length > 0 ? { warnings: r.warnings } : {}),
   };

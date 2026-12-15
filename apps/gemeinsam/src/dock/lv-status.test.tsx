@@ -39,7 +39,7 @@ describe('„LV erzeugen“ and „nicht aktuell“ on the LV page', () => {
     const button = screen.getByRole('button', { name: t.createLvTitle }) as HTMLButtonElement;
     expect(button.textContent).toBe(t.createLv);
     expect(button.disabled).toBe(true);
-    expect(screen.getByText(t.createLvNoInput)).toBeTruthy();
+    expect(screen.getByText(t.createLvNoInput).getAttribute('title')).toBe(t.createLvNoInputTip);
     await act(async () => {
       await importFile(new File([ROOMS], 'Raumliste.csv'), 'raumliste');
     });
@@ -67,9 +67,11 @@ describe('„LV erzeugen“ and „nicht aktuell“ on the LV page', () => {
     const line = document.querySelector('[data-lv-status]') as HTMLElement;
     expect(line.textContent).toContain(`${t.refreshSign} ${t.stale}`);
     expect(line.textContent).toContain(t.lvChanged('Raumliste (Raumliste.csv)'));
+    // No sentence repeating the state beside its mark (NF8b).
+    expect(line.textContent).not.toContain(t.lvStale);
     const refresh = screen.getByRole('button', { name: t.refreshNow });
     expect(refresh.textContent).toBe(t.refreshSign);
-    expect(refresh.parentElement?.getAttribute('title')).toBe(t.lvRefreshTitle);
+    expect(refresh.getAttribute('title')).toBe(t.lvRefreshTitle);
     expect(st().project?.positions).toEqual(lv);
     await act(async () => {
       refresh.click();

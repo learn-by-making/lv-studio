@@ -140,7 +140,7 @@ describe('Speichern in drei Stufen über den Store', () => {
     expect(d.path).toBe('12_Bausteine/buero-muster.tueren-zu-lv-1.0.0.lvbaustein.json');
     // Review page of the received file names level and licence.
     const p = s().ownBlockCheck(d.content);
-    expect(p.ok && p.sichtbarkeitText).toContain('team — für das eigene Team oder Büro');
+    expect(p.ok && p.sichtbarkeitText).toContain('team — für das eigene Team, über einen gemeinsamen Ordner');
   });
 
   it('öffentliches Paket nur nach bestandener Prüfung', async () => {

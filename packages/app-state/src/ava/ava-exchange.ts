@@ -63,10 +63,12 @@ import { unconfirmedCount } from '@lv-studio/flaechen';
 import { exportGaeb, gaebFileName, importGaeb } from '@lv-studio/gaeb';
 import {
   quantityMissing,
+  type OutlineText,
   type Position,
   type Project,
   type Title,
   countSpecialKinds,
+  kindOf,
 } from '@lv-studio/lv-model';
 import { buildLvPdf } from '@lv-studio/pdf';
 import { coverSheet, projectTitle } from '@lv-studio/projekt';
@@ -252,13 +254,17 @@ function qualityShort(
   return { zusammenfassung: b.zusammenfassung, befunde: b.befunde, nichtGeprueft: b.notRun.length };
 }
 
-/** The LV as the export sees it: live positions, the titles that hold them. */
-function lvNow(project: Project): { positions: Position[]; titles: Title[]; name: string } {
+/**
+ * The LV as the export sees it: live positions, the Gliederungspunkte that hold them or hold one that
+ * does (GL.6: every level is written, the top one too), the texts beside them.
+ */
+function lvNow(project: Project): { positions: Position[]; titles: Title[]; name: string; outlineTexts?: OutlineText[] } {
   const positions = project.positions.filter((p) => !p.flags.isRemoved);
   return {
     positions,
-    titles: project.titles.filter((t) => positions.some((p) => p.title === t.key)),
+    titles: project.titles.filter((t) => positions.some((p) => p.title === t.key || p.title.startsWith(`${t.key}.`))),
     name: projectTitle(project.info, project.name),
+    ...(project.outlineTexts && project.outlineTexts.length > 0 ? { outlineTexts: project.outlineTexts } : {}),
   };
 }
 
@@ -497,7 +503,6 @@ export function avaExchangeActions(set: SetState, get: Read): AvaExchangeState {
       return roundTripTest(lv, {
         phase,
         version: version ?? '3.3',
-        losName: trade() ?? lv.name,
       });
     },
 
@@ -535,9 +540,8 @@ export function avaExchangeActions(set: SetState, get: Read): AvaExchangeState {
       const date = new Date(at);
       const g = trade();
       const gaebPhase = phase === 'X82' ? '82' : '83';
-      const lotName = g ?? lv.name;
 
-      const rundreise = roundTripTest(lv, { phase: gaebPhase, version, losName: lotName });
+      const rundreise = roundTripTest(lv, { phase: gaebPhase, version });
       const list = checklistFor(phase, profil, start, rundreise, e.kurztextMax ?? null);
       if (!list) return { ok: false, grund: 'Kein Projekt geöffnet.' };
       if (list.blockiert) {
@@ -558,9 +562,9 @@ export function avaExchangeActions(set: SetState, get: Read): AvaExchangeState {
         projectName: lv.name,
         phase: gaebPhase,
         version,
-        lotLabel: lotName,
         programSystem: `LV-Studio ${APP_VERSION}`,
         mask: s.lvOptions.mask,
+        ...(lv.outlineTexts ? { outlineTexts: lv.outlineTexts } : {}),
       });
       messages.push(...gaeb.warnings);
       const gaebName = gaebFileName(lv.name, gaebPhase);
@@ -604,7 +608,8 @@ export function avaExchangeActions(set: SetState, get: Read): AvaExchangeState {
           gaebDatei: gaebName,
           pruefsumme: checksum,
           positionen: String(gaeb.positionCount),
-          ...coverSentences(countSpecialKinds(lv.positions)),
+          // A text goes out as `Remark` (GL.6, NE1b.2): it is marked in the file and not counted.
+          ...coverSentences(countSpecialKinds(lv.positions.filter((p) => kindOf(p) !== 'text'))),
           ...(e.begleit ?? {}),
         },
         [...files, { name: 'Begleitschreiben.txt', beschreibung: FILE_DESCRIPTION.begleit }],
@@ -980,7 +985,7 @@ export async function exampleKranhafenAva(h: ExampleHelp): Promise<void> {
     profilId: 'andere',
     phase: 'X83',
     gaebVersion: '3.3',
-    anlass: 'Vorabzug an das AVA-Programm des Büros',
+    anlass: 'Vorabzug an das eigene AVA-Programm',
     am: '2026-10-15T09:00:00.000Z',
   });
   if (!r.ok) {

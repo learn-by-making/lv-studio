@@ -16,6 +16,8 @@ export const kostenabgleichBlock = defineBlock({
   phase: 'mengen',
   inputs: ['lv', 'list'],
   outputs: ['findings'],
+  // NE7: the one step of its page by the rule (the comparison and the own rules left, the Befunde right).
+  steps: ['Abgleich'],
   contains: [
     'Toleranz ±10 % vorbelegt',
     'Zuordnung Gewerk/KG als Vorschlag, gezählt',

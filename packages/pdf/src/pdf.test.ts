@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Page, render } from './document.js';
+import { jpegFrame, Page, render } from './document.js';
 import { textWidth, toWinAnsi, widthOf, wrap } from './metrics.js';
 
 /**
@@ -72,18 +72,26 @@ describe('wrapping', () => {
       'Kalkgipsputz als Innenwandputz, einlagig, d = 15 mm, Oberfläche Q2 geglättet, auf Mauerwerk.';
     const lines = wrap(text, 200, false, 9);
     expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(widthOf(line, false, 9)).toBeLessThanOrEqual(200);
+    for (const line of lines) expect(widthOf(toWinAnsi(line), false, 9)).toBeLessThanOrEqual(200);
   });
 
   it('loses no word', () => {
     const text = 'Übergangsprofil im Türdurchgang bei Wechsel des Bodenbelags setzen';
-    expect(wrap(text, 160, false, 9).join(' ')).toBe(toWinAnsi(text));
+    expect(wrap(text, 160, false, 9).join(' ')).toBe(text);
+  });
+
+  it('hands its lines on unencoded, so the page encodes € „ “ – once (NE16.1)', () => {
+    const text = 'Sockel „Eiche“ – je Stück 4,50 € • gerade — laut Plan';
+    const lines = wrap(text, 90, false, 9);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(text);
+    for (const line of lines) expect(widthOf(toWinAnsi(line), false, 9)).toBeLessThanOrEqual(90);
   });
 
   it('breaks a word that is longer than the line rather than letting it run off', () => {
     const lines = wrap('Feuerwiderstandsklassenbezeichnung', 40, false, 9);
     expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(widthOf(line, false, 9)).toBeLessThanOrEqual(40);
+    for (const line of lines) expect(widthOf(toWinAnsi(line), false, 9)).toBeLessThanOrEqual(40);
   });
 
   it('returns one line when it already fits', () => {
@@ -153,10 +161,69 @@ describe('the document', () => {
     expect(text.slice(from + declared, from + declared + 9)).toBe('endstream');
   });
 
+  it('writes no picture resources on a page without one', () => {
+    expect(text).not.toContain('/XObject');
+  });
+
   it('keeps an umlaut as one byte, which is what WinAnsi promises', () => {
     const page = new Page(1);
     page.text(10, 10, 'Öffnung');
     const out = new TextDecoder('latin1').decode(render([page], { title: 'x', producer: 'y' }));
     expect(out).toContain('(Öffnung)');
+  });
+});
+
+/**
+ * A JPEG as small as a test needs: start, a frame header (SOF0: 8 bit, height, width, components), some bytes that
+ * stand for the scan (never decoded here; every byte value, so a lost byte would show), end.
+ */
+function tinyJpeg(width: number, height: number, components = 3): Uint8Array {
+  const sof = [0xff, 0xc0, 0x00, 8 + 3 * components, 8, height >> 8, height & 255, width >> 8, width & 255, components];
+  for (let c = 1; c <= components; c += 1) sof.push(c, 0x11, 0);
+  const scan = Array.from({ length: 256 }, (_, i) => i);
+  return new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, ...sof, ...scan, 0xff, 0xd9]);
+}
+
+describe('a picture on a page (the PDF tool’s comparison of two plan states)', () => {
+  it('reads the size and the colours from the JPEG’s own frame header', () => {
+    expect(jpegFrame(tinyJpeg(300, 200))).toEqual({ width: 300, height: 200, components: 3 });
+    expect(jpegFrame(tinyJpeg(4000, 2800, 1))).toEqual({ width: 4000, height: 2800, components: 1 });
+    expect(jpegFrame(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
+    expect(jpegFrame(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]))).toBeNull();
+  });
+
+  it('refuses what is no grey or RGB JPEG, and a picture without size', () => {
+    const page = new Page(1);
+    expect(() => page.image(0, 0, 10, 10, { jpeg: new Uint8Array([1, 2, 3, 4]) })).toThrow('Das Bild ist kein JPEG mit Bildkopf.');
+    expect(() => page.image(0, 0, 10, 10, { jpeg: tinyJpeg(2, 2, 4) })).toThrow('Ein JPEG mit 4 Farbanteilen wird nicht geschrieben (nur Grau oder RGB).');
+    expect(() => page.image(0, 0, 0, 10, { jpeg: tinyJpeg(2, 2) })).toThrow('Ein Bild braucht eine Breite und eine Höhe über 0.');
+  });
+
+  it('writes the JPEG unchanged as an image XObject with DCTDecode, placed by its corner, beside a legend with a colour box', () => {
+    const jpeg = tinyJpeg(300, 200);
+    const page = new Page(1, 600, 460);
+    page.image(10, 20, 580, 386.67, { jpeg });
+    page.box(10, 420, 8, 8, [0.8, 0.1, 0.1]);
+    page.text(22, 427, 'alt: Grundriss.pdf, Seite 1');
+    const bytes = render([page], { title: 'Vergleich', producer: 'LV-Studio' });
+    const out = new TextDecoder('latin1').decode(bytes);
+    expect(out).toContain('/Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 7 0 R >> >>');
+    expect(out).toContain(`<< /Type /XObject /Subtype /Image /Width 300 /Height 200 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    // the top left corner at (10, 20) from the top: the picture's bottom at 460 − 20 − 386,67
+    expect(out).toContain('q 580.00 0 0 386.67 10.00 53.33 cm /Im1 Do Q');
+    expect(out).toContain('0.8 0.1 0.1 rg 10.00 32.00 8.00 8.00 re f 0 g');
+    // every byte of the JPEG stands in the file as it was
+    const start = out.indexOf('/Filter /DCTDecode');
+    const from = out.indexOf('stream\n', start) + 'stream\n'.length;
+    expect(Array.from(bytes.subarray(from, from + jpeg.length))).toEqual(Array.from(jpeg));
+    expect(out.slice(from + jpeg.length, from + jpeg.length + 10)).toBe('\nendstream');
+    // the cross-reference still points at every object (the info dictionary comes after the picture)
+    const xrefAt = Number(out.slice(out.lastIndexOf('startxref') + 9).trim().split('\n')[0]);
+    for (const row of out.slice(xrefAt).split('\n').slice(3)) {
+      const m = /^(\d{10}) 00000 n $/.exec(row);
+      if (!m) break;
+      expect(out.slice(Number(m[1]))).toMatch(/^\d+ 0 obj/);
+    }
+    expect(out).toMatch(/\/Info 8 0 R/);
   });
 });

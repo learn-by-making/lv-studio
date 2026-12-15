@@ -1058,7 +1058,7 @@ function buildPositions(
   if (productNamed && o.equivalent.trim() === '') {
     messages.push({
       kind: 'unklar',
-      text: 'Ein angehakter Produktname steht im Text, aber der Gleichwertigkeitszusatz des Büros ist leer.',
+      text: 'Ein angehakter Produktname steht im Text, aber der eigene Gleichwertigkeitszusatz ist leer.',
     });
   }
   if (withoutUnit > 0) {

@@ -29,7 +29,7 @@ export const mengencheckBehaviour = defineBehaviour('mengencheck', {
 
     // Prefer the finished LV: its OZ numbers are the ones the planner sees,
     // and a finding that points at an OZ nobody can find is not a finding.
-    const merged = positions === null ? mergeResults(results, context.moduleKey) : null;
+    const merged = positions === null ? mergeResults(results, context.moduleKey, context.trade) : null;
     const checked = positions ?? merged?.positions ?? [];
     // The titles let the „Titel ohne Positionen" check run; without them it
     // is reported as not run, never as passed.

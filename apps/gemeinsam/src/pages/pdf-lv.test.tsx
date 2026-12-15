@@ -140,6 +140,7 @@ describe('„LV aus PDF lesen“ as a shared page (KA4)', () => {
     expect(document.querySelector('[data-pdf-lv-table]')).toBeNull();
     cleanup();
     page();
-    expect(screen.getByText(t.noBlock)).toBeTruthy();
+    // The state in words, where to open it in its tooltip (NF8b).
+    expect(screen.getByText(t.noBlock).getAttribute('title')).toBe(t.noBlockTip);
   });
 });

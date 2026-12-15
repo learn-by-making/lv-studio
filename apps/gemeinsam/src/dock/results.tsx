@@ -41,20 +41,26 @@ import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { useDesign } from '../controls/design.js';
 import { download } from '../controls/download.js';
+import { showHint } from '../controls/hint.js';
 import { GraphLockSwitch } from './graph-lock.js';
 import { RefreshAllButton } from './refresh.js';
 import { ResultTilesSwitch } from './result-tile.js';
 
-/** Hand files to the person: one file as it is, several as a ZIP named after `what`. */
+/**
+ * Hand files to the person: one file as it is, several as a ZIP named after `what`. The LV of an
+ * „LV ausgeben“ among them has left the house: it becomes a Stand of its LV (decision 0071).
+ */
 export function handOut(files: readonly ZipFile[], what: string, doc: Document = document): string | null {
   if (files.length === 0) return null;
   const only = files.length === 1 ? files[0] : undefined;
   if (only) {
     download(only.file.name, only.file.bytes, only.file.mime, doc);
+    useStore.getState().lvStandsAtHandOut(files);
     return only.file.name;
   }
   const name = zipName(what, resultContextNow());
   download(name, resultZip(files), 'application/zip', doc);
+  useStore.getState().lvStandsAtHandOut(files);
   return name;
 }
 
@@ -129,7 +135,10 @@ export function MissingQuantityWarning({ files, zip, onYes, onNo }: { files: rea
   const named = zip || missing.length > 1;
   return (
     <div data-result-warning={missing.length} role="alertdialog" aria-label={t.missingTitle}>
-      <p className={classes.strong}>▲ {t.missingTitle}</p>
+      {/* What happens to the file is the heading's tooltip, no sentence under the list (NF8b). */}
+      <p className={classes.strong} data-result-warning-head="" title={zip ? `${t.missingLead} ${t.missingZip}` : t.missingLead}>
+        ▲ {t.missingTitle}
+      </p>
       {missing.map((z) => {
         const items = z.file.missingQuantity ?? [];
         // In a ZIP each file with its count; the positions are in its `…_Hinweis.txt`.
@@ -142,10 +151,6 @@ export function MissingQuantityWarning({ files, zip, onYes, onNo }: { files: rea
           </p>
         );
       })}
-      <p className={classes.quiet}>
-        {t.missingLead}
-        {zip ? ` ${t.missingZip}` : ''}
-      </p>
       <ui.Row kind="aktionen">
         <ui.Button kind="haupt" data={{ 'data-result-warning-yes': '' }} onClick={onYes}>
           {t.downloadAnyway}
@@ -263,6 +268,7 @@ export function DownloadAllButton() {
     setAsking(null);
     const name = zipName('Ergebnisse', resultContextNow());
     download(name, resultZip(files), 'application/zip', anchor.current?.ownerDocument ?? document);
+    useStore.getState().lvStandsAtHandOut(files);
     services.reportMessage(t.downloaded(name));
   };
   return (
@@ -305,12 +311,14 @@ export function FileNameSetting() {
   };
   return (
     <section data-result-file-names="" aria-label={t.fileNamesTitle}>
-      <ui.Input label={t.pattern} value={value} onChange={setDraft} wide />
+      {/* An input that needs a format: its placeholders in a hint while it has the focus, and in its tooltip (NF8b). */}
+      <div data-result-pattern="" onFocus={(e) => showHint('dateinamen.platzhalter', e.currentTarget, t.placeholders)}>
+        <ui.Input label={t.pattern} value={value} onChange={setDraft} wide tip={t.placeholders} />
+      </div>
       <p className={classes.quiet} data-result-level={now.level}>
         {t.levelNow(t.level[now.level])} · {'name' in sample ? t.example(sample.name) : sample.reason}
       </p>
       {now.problem ? <p className={classes.warning}>{now.problem}</p> : null}
-      <p className={classes.quiet}>{t.placeholders}</p>
       <ui.Row kind="aktionen">
         <ui.Button onClick={() => save('own', value)}>{t.saveOwn}</ui.Button>
         <ui.Button onClick={() => save('project', value)}>{t.saveProject}</ui.Button>
@@ -340,12 +348,13 @@ export function InputNameSetting() {
   return (
     <section data-input-file-names="" aria-label={t.inputNamesTitle}>
       <ui.Subheading>{t.inputNames}</ui.Subheading>
-      <ui.Input label={t.inputNamesTitle} value={value} onChange={setDraft} wide />
+      <div data-input-pattern="" onFocus={(e) => showHint('dateinamen.platzhalter-geladen', e.currentTarget, t.inputPlaceholders)}>
+        <ui.Input label={t.inputNamesTitle} value={value} onChange={setDraft} wide tip={t.inputPlaceholders} />
+      </div>
       <p className={classes.quiet} data-input-level={now.level}>
         {t.levelNow(t.level[now.level])} · {'name' in sample ? t.example(sample.name) : sample.reason}
       </p>
       {now.problem ? <p className={classes.warning}>{now.problem}</p> : null}
-      <p className={classes.quiet}>{t.inputPlaceholders}</p>
       <ui.Row kind="aktionen">
         <ui.Button onClick={() => save('own', value)}>{t.saveOwn}</ui.Button>
         <ui.Button onClick={() => save('project', value)}>{t.saveProject}</ui.Button>

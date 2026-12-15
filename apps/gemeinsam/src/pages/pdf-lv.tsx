@@ -19,8 +19,11 @@ const ARTS = ['verworfen', 'unklar', 'info'] as const;
 
 const figure = (n: number | null): string => (n === null ? '' : fmt(n));
 
-/** The page; `block` is the report id of the „LV aus PDF lesen“ block it was opened for. */
-export function PdfLvPage({ block }: { block?: string }) {
+/**
+ * The page; `block` is the report id of the „LV aus PDF lesen“ block it was opened for. `table: false`
+ * leaves the LV out (NE7: on the block's page by the rule the LV stands right, as what goes out).
+ */
+export function PdfLvPage({ block, table = true }: { block?: string; table?: boolean }) {
   const { ui, texts, classes } = useDesign();
   const t = texts.trackPages.pdfLv;
   const report = useStore((s) => s.runReport);
@@ -35,7 +38,12 @@ export function PdfLvPage({ block }: { block?: string }) {
     () => (read ? lvPreview(read.datei, read.titles, read.positions) : null),
     [read],
   );
-  if (!block) return <p className={classes.quiet}>{t.noBlock}</p>;
+  if (!block)
+    return (
+      <p className={classes.quiet} title={t.noBlockTip}>
+        {t.noBlock}
+      </p>
+    );
   const skipped = report?.skipped.find((s) => s.id === block);
 
   const rows: { key: string; cells: Record<string, ReactNode> }[] = [];
@@ -80,32 +88,39 @@ export function PdfLvPage({ block }: { block?: string }) {
   const messages: readonly Message[] = read?.meldungen ?? [];
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-pdf-lv': block }}>
+    // No title of its own (NF8b): „LV aus PDF lesen“ stands in the window's head already.
+    <div data-pdf-lv={block}>
       {skipped ? (
         <p data-pdf-lv-refused="">
           <span className={classes.strong}>{t.noLv}</span> {skipped.reason}
         </p>
       ) : null}
-      {!skipped && !read ? <p className={classes.quiet}>{t.notRun}</p> : null}
+      {!skipped && !read ? (
+        <p className={classes.quiet} title={t.notRunTip}>
+          {t.notRun}
+        </p>
+      ) : null}
       {read ? (
         <>
           <p data-pdf-lv-count="">
             {t.count(read.positions.length, read.titles.length, read.datei)}
           </p>
-          <ui.Subheading>{t.lvHeading}</ui.Subheading>
-          <div data-pdf-lv-table="">
-            <ui.Table
-              columns={[
-                { key: 'oz', label: c.oz },
-                { key: 'text', label: c.text },
-                { key: 'quantity', label: c.quantity, count: true },
-                { key: 'unit', label: c.unit },
-                { key: 'ep', label: c.ep, count: true },
-                { key: 'gp', label: c.gp, count: true },
-              ]}
-              rows={rows}
-            />
-          </div>
+          {table ? <ui.Subheading>{t.lvHeading}</ui.Subheading> : null}
+          {table ? (
+            <div data-pdf-lv-table="">
+              <ui.Table
+                columns={[
+                  { key: 'oz', label: c.oz },
+                  { key: 'text', label: c.text },
+                  { key: 'quantity', label: c.quantity, count: true },
+                  { key: 'unit', label: c.unit },
+                  { key: 'ep', label: c.ep, count: true },
+                  { key: 'gp', label: c.gp, count: true },
+                ]}
+                rows={rows}
+              />
+            </div>
+          ) : null}
           <ui.Subheading>{t.reportHeading(messages.length)}</ui.Subheading>
           {messages.length === 0 ? <p className={classes.quiet}>{t.noMessages}</p> : null}
           {ARTS.map((art) => {
@@ -130,6 +145,6 @@ export function PdfLvPage({ block }: { block?: string }) {
           })}
         </>
       ) : null}
-    </ui.Section>
+    </div>
   );
 }

@@ -99,8 +99,8 @@ export function ConstructionAgreement() {
     <div data-bau-vertrag>
       <ui.Subheading>{t.agreementTitle}</ui.Subheading>
       {v && back ? (
-        <p className={`${classes.small} ${classes.strong} ${classes.warning}`} data-auftrag-zurueckgenommen="" role="status">
-          {t.undone(back, v.auftragnehmer)}
+        <p className={`${classes.small} ${classes.strong} ${classes.warning}`} data-auftrag-zurueckgenommen="" role="status" title={t.undoneTip(v.auftragnehmer)}>
+          {t.undone(back)}
         </p>
       ) : null}
       {v && sum ? (
@@ -112,7 +112,9 @@ export function ConstructionAgreement() {
           </span>
         </p>
       ) : (
-        <p className={`${classes.quiet} ${classes.small}`}>{t.noAgreement}</p>
+        <p className={`${classes.quiet} ${classes.small}`} title={t.noAgreementTip}>
+          {t.noAgreement}
+        </p>
       )}
       <ui.Row kind="aktionen">
         {mirror && mirror.bieter.length > 0 ? (
@@ -163,11 +165,13 @@ export function AwardContract() {
           <span className={classes.strong}>{t.agreementRow(contract.auftragnehmer, contract.positionen.length, eur(sum.summe), sum.ohne)}</span>
           <span className={classes.quiet}>
             {' '}
-            · {dateText(t, contract.datum)} · {t.contractNext}
+            · {dateText(t, contract.datum)} · <span title={t.contractNextTip}>{t.contractNext}</span>
           </span>
         </p>
       ) : (
-        <p className={`${classes.quiet} ${classes.small}`}>{mirror ? t.noContract : t.contractWithoutMirror}</p>
+        <p className={`${classes.quiet} ${classes.small}`} title={mirror ? t.noContractTip : t.contractWithoutMirrorTip}>
+          {mirror ? t.noContract : t.contractWithoutMirror}
+        </p>
       )}
       <ui.Row kind="aktionen">
         {mirror && mirror.bieter.length > 0 ? (
@@ -235,7 +239,7 @@ export function BidComparisonMoveHint() {
   const phase = useStack((s) => s.stack?.tracks.find((x) => x.id === s.activeTrack)?.phase ?? null);
   const { texts, classes } = useDesign();
   return phase === 'export' ? (
-    <p className={`${classes.quiet} ${classes.small}`} data-preisspiegel-umzug="">
+    <p className={`${classes.quiet} ${classes.small}`} title={texts.construction.mirrorInExportTip} data-preisspiegel-umzug="">
       {texts.construction.mirrorInExport}
     </p>
   ) : null;
@@ -398,7 +402,6 @@ export function ConstructionColumnCheck() {
   return (
     <div data-bau-spalten>
       <ui.Subheading>{t.assignmentTitle(open.name)}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.assignmentLead}</p>
       <ui.Row kind="auswahl">
         {(Object.keys(t.fields) as MeasurementField[]).map((f) => (
           <span key={f}>
@@ -412,7 +415,7 @@ export function ConstructionColumnCheck() {
         rows={open.table.zeilen.slice(0, 8).map((z, i) => ({ key: String(i), cells: Object.fromEntries(open.table.spalten.map((s) => [s.key, z[s.key] == null ? '' : String(z[s.key])])) }))}
       />
       <ui.Row kind="aktionen">
-        <ui.Button kind="haupt" onClick={() => reportMessage(st().constructionTableAdopt())}>
+        <ui.Button tip={t.assignmentTip} kind="haupt" onClick={() => reportMessage(st().constructionTableAdopt())}>
           {t.adopt}
         </ui.Button>
         <ui.Button onClick={() => st().constructionTableDiscard()}>{t.discard}</ui.Button>
@@ -876,7 +879,6 @@ export function ConstructionCostTracking() {
   return (
     <div data-bau-kosten>
       <ui.Subheading>{t.costsTitle}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.costsLead}</p>
       <ui.Table
         columns={(Object.keys(t.columns) as (keyof typeof t.columns)[]).map((key) => ({ key, label: t.columns[key], zahl: key !== 'name' }))}
         rows={[...k.zeilen.map(row), row(k.summe)]}
@@ -923,12 +925,19 @@ export function ConstructionServiceProgress() {
     <div data-bau-leistung="">
       <ui.Subheading>{t.serviceTitle}</ui.Subheading>
       <p className={`${classes.quiet} ${classes.small}`} data-bauablauf-hinweis="">{t.constructionSequenceHint}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.serviceLead}</p>
       <ui.Row kind="aktionen">
-        <ui.Button onClick={() => services.chooseFile('.json', read)}>{t.readService}</ui.Button>
+        <ui.Button tip={t.readServiceTip} onClick={() => services.chooseFile('.json', read)}>{t.readService}</ui.Button>
       </ui.Row>
-      {!costs ? <p className={classes.quiet}>{t.serviceNo}</p> : null}
-      {costs && !construction.vertrag ? <p className={classes.quiet}>{t.serviceWithoutAgreement}</p> : null}
+      {!costs ? (
+        <p className={classes.quiet} title={t.serviceNoTip}>
+          {t.serviceNo}
+        </p>
+      ) : null}
+      {costs && !construction.vertrag ? (
+        <p className={classes.quiet} title={t.serviceWithoutAgreementTip}>
+          {t.serviceWithoutAgreement}
+        </p>
+      ) : null}
       {r && !r.ok ? <p className={classes.strong}>{r.grund}</p> : null}
       {r?.ok ? (
         <>
@@ -1018,25 +1027,29 @@ export function Billing({ toConstruction }: { toConstruction?: () => void } = {}
   if (elsewhere && !oldState) {
     return (
       <div data-abrechnung data-abrechnung-weg="">
-        <p className={classes.small}>{trade ? t.removeLead(trade) : t.noTrade}</p>
         {trade ? (
           <ui.Row kind="aktionen">
-            <ui.Button kind="haupt" onClick={toConstruction}>
+            <ui.Button tip={t.toConstructionTip(trade)} kind="haupt" onClick={toConstruction}>
               {t.toConstruction}
             </ui.Button>
           </ui.Row>
-        ) : null}
+        ) : (
+          <p className={classes.small} title={t.noTradeTip}>
+            {t.noTrade}
+          </p>
+        )}
         <ConstructionCostTracking />
       </div>
     );
   }
   return (
     <div data-abrechnung>
-      <p className={classes.small}>{t.lead}</p>
       <ConstructionHint />
       {elsewhere && trade ? (
         <>
-          <p className={`${classes.small} ${classes.strong}`}>{t.oldState}</p>
+          <p className={`${classes.small} ${classes.strong}`} title={t.oldStateTip}>
+            {t.oldState}
+          </p>
           <ui.Row kind="aktionen">
             <ui.Button onClick={toConstruction}>{t.toConstruction}</ui.Button>
           </ui.Row>

@@ -61,7 +61,7 @@ function AssignWorkflows({ stack, phases, onReason }: { stack: ProjectStack; pha
   return (
     <div data-workflows-zuordnen="">
       <p className={classes.quiet}>
-        <b>{t.assignTitle}</b> · {t.assignLead}
+        <b>{t.assignTitle}</b>
       </p>
       {tracks.length === 0 ? (
         <p className={classes.quiet}>{t.noWorkflows}</p>
@@ -128,7 +128,7 @@ export function EditPhases() {
     if (!g) services.reportMessage(t.removed(name));
   };
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-phasen-bearbeiten': '' }}>
+    <ui.Section title={t.title} data={{ 'data-phasen-bearbeiten': '' }}>
       {reason ? (
         <ui.Hint kind="meldung" data={{ 'data-phasen-grund': '' }}>
           {reason}

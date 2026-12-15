@@ -1,11 +1,14 @@
 import type { LvColumn } from '@lv-studio/app-state';
 import { describe, expect, it } from 'vitest';
+import { columnDrag } from '../controls/column-drag.js';
 import {
   closedFor,
   GRID_LIMITS,
   GRID_START,
   gridColumns,
   gridKey,
+  gridLayout,
+  ozColumnWidth,
   presetOf,
   readSurface,
   repairSurface,
@@ -151,6 +154,92 @@ describe('the three title views', () => {
   });
 });
 
+describe('the drawn widths and a dragged edge (NF5e)', () => {
+  const GRID: LvColumn[] = [
+    { k: 'oz', w: 112 },
+    { k: 'short', w: 340 },
+    { k: 'qty', w: 80 },
+    { k: 'unit', w: 40 },
+    { k: 'ep', w: 72 },
+    { k: 'gp', w: 90 },
+    { k: 'status', w: 120 },
+  ];
+  const WITH_LONG: LvColumn[] = [GRID[0] as LvColumn, GRID[1] as LvColumn, { k: 'long', w: 360 }, ...GRID.slice(2)];
+  const [least, most] = GRID_LIMITS.width;
+  /** Where each column's right edge stands in a box `box` px wide, as a table with fixed layout draws it. */
+  function edges(cols: readonly LvColumn[], box: number, widths: Record<string, number>): Record<string, number> {
+    const l = gridLayout(cols, box, widths);
+    const fixed = l.widths.reduce<number>((n, w) => n + (w ?? 0), 0);
+    const table = l.width ?? Math.max(box, l.minWidth);
+    const out: Record<string, number> = {};
+    let x = 0;
+    cols.forEach((c, i) => {
+      x += l.widths[i] ?? Math.max(0, table - fixed);
+      out[c.k] = x;
+    });
+    return out;
+  }
+  /** Drag the right edge of `key` from the widths drawn now by every step of `way`, and say how far the edge went each time. */
+  function drag(cols: readonly LvColumn[], box: number, hand: Record<string, number>, key: string, way: number[]): number[] {
+    const before = edges(cols, box, hand);
+    const l = gridLayout(cols, box, hand);
+    const start: Record<string, number> = {};
+    let x = 0;
+    for (const c of cols) {
+      start[c.k] = (before[c.k] as number) - x;
+      x = before[c.k] as number;
+    }
+    return way.map((dx) => {
+      const widths = { ...hand, ...columnDrag({ order: cols.map((c) => c.k), start, flexible: l.flexible, key, dx, least, most }) };
+      return (edges(cols, box, widths)[key] as number) - (before[key] as number);
+    });
+  }
+  const WAY = [1, 2, 3, 5, 8, 13, 21, 34, 55, -1, -7, -20];
+
+  it('without the long text the short text takes what is left; the table fills its box', () => {
+    const l = gridLayout(GRID, 1000, {});
+    expect(l.widths).toEqual([112, null, 80, 40, 72, 90, 120]);
+    expect(l.width).toBeNull();
+    expect(l.flexible).toEqual(['short']);
+    expect(edges(GRID, 1000, {}).status).toBe(1000);
+  });
+
+  it('with the long text shown the long text takes the rest and the short text gives way to its least', () => {
+    // Room enough: the short text keeps its own width; narrow: it gives way, down to what is left beside the others.
+    expect(gridLayout(WITH_LONG, 1100, {}).widths[1]).toBe(340);
+    const l = gridLayout(WITH_LONG, 900, {});
+    expect(l.widths[2]).toBeNull();
+    expect(l.widths[1]).toBe(900 - (112 + 160 + 80 + 40 + 72 + 90 + 120));
+    expect(l.flexible).toEqual(['short', 'long']);
+  });
+
+  it('when every column has a width the table is as wide as they are: no room spread over them', () => {
+    const l = gridLayout(GRID, 1000, { short: 300 });
+    expect(l.widths).toEqual([112, 300, 80, 40, 72, 90, 120]);
+    expect(l.width).toBe(814);
+    expect(l.flexible).toEqual([]);
+  });
+
+  it('an edge left or right of the short text follows the pointer step by step (was: stood still or jumped)', () => {
+    // „ME“ (40 px) stands at the least width already: it is dragged only wider below.
+    expect(drag(GRID, 806, {}, 'unit', [1, 5, 30])).toEqual([1, 5, 30]);
+    for (const key of ['oz', 'short', 'qty', 'ep', 'gp', 'status']) {
+      expect(drag(GRID, 806, {}, key, WAY), key).toEqual(WAY);
+      expect(drag(GRID, 1400, {}, key, WAY), key).toEqual(WAY);
+    }
+  });
+
+  it('with the long text shown, and after an earlier drag, too', () => {
+    for (const key of ['oz', 'short', 'long', 'qty', 'gp']) expect(drag(WITH_LONG, 1300, {}, key, WAY), key).toEqual(WAY);
+    for (const key of ['oz', 'qty', 'status']) expect(drag(GRID, 900, { short: 260, qty: 120 }, key, WAY), key).toEqual(WAY);
+  });
+
+  it('stops at the least width and does not move further', () => {
+    // Menge is 80 px; the least width is 40: the edge goes 40 px to the left and no further.
+    expect(drag(GRID, 1000, {}, 'qty', [-10, -40, -41, -100])).toEqual([-10, -40, least - 80, least - 80]);
+  });
+});
+
 describe('columns that fit and „+ n Spalten“', () => {
   it('without a width nothing goes', () => {
     expect(gridColumns(COLS, null).hidden).toEqual([]);
@@ -174,5 +263,20 @@ describe('columns that fit and „+ n Spalten“', () => {
     expect(rowMovable({ flags: {} }, false)).toBe(true);
     expect(rowMovable({ flags: { isRemoved: true } }, false)).toBe(false);
     expect(rowMovable({ flags: {} }, true)).toBe(false);
+  });
+});
+
+describe('the OZ column of four levels (GL.4)', () => {
+  it('widens with the levels and the digits, never below the column’s own width', () => {
+    const two = { headings: [1, 2], position: 4, step: 10 };
+    const four = { headings: [1, 2, 2, 2], position: 4, step: 10 };
+    expect(ozColumnWidth(two, 2, 11.5, 112)).toBe(112);
+    const wide = ozColumnWidth(four, 4, 11.5, 112);
+    expect(wide).toBeGreaterThan(160);
+    // „1.01.01.01.0010“: 15 characters of about 0.58 em, the grip, four indent steps
+    expect(wide).toBe(Math.ceil(20 + 48 + 15 * 11.5 * 0.58 + 6));
+    expect(ozColumnWidth(four, 4, 13)).toBeGreaterThan(wide);
+    // the LV's levels count, not the mask's
+    expect(ozColumnWidth(four, 2, 11.5, 112)).toBe(112);
   });
 });

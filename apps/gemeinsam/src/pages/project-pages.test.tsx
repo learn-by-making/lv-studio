@@ -40,7 +40,10 @@ describe('the project pages as shared parts (0055)', () => {
     ensureBlock('raumliste');
     renderWith(<SourcesView />);
     const missing = document.querySelector('[data-quelle-fehlt]') as HTMLElement;
-    expect(missing.textContent?.startsWith(t.sources.dropHere)).toBe(true);
+    // Missing in a word; that a file can be dropped is the tooltip of „Quelle wählen“ (NF8b).
+    expect(missing.textContent?.startsWith(t.sources.missing)).toBe(true);
+    expect(missing.textContent).not.toContain(t.sources.dropHere);
+    expect(missing.querySelector(`[title="${t.sources.dropHere}"]`)).toBeTruthy();
   });
 
   it('a rule value is typed the German way, stays unconfirmed, and is confirmed through the part', async () => {
@@ -96,7 +99,9 @@ describe('the project pages as shared parts (0055)', () => {
     const x81 = [...choice.options].find((o) => o.value === 'x81');
     expect(x81?.textContent).toBe('GAEB DA XML X81 · Leistungsbeschreibung, ohne Preise');
     fireEvent.change(choice, { target: { value: 'x81' } });
-    expect(screen.getByText(t.export.unvalidated)).toBeTruthy();
+    // What was checked of GAEB is the tooltip of „Exportieren“, no sentence on the surface (NF8b).
+    expect(screen.queryByText(t.export.unvalidated)).toBeNull();
+    expect(screen.getByTitle(t.export.unvalidated)).toBeTruthy();
     await act(async () => {
       screen.getByRole('button', { name: t.export.button }).click();
     });
@@ -149,6 +154,29 @@ describe('the project pages as shared parts (0055)', () => {
     await waitFor(() => expect(useStore.getState().project?.outputs.length).toBe(1));
     await waitFor(() => expect((screen.getByLabelText(t.export.allowMissingQuantity) as HTMLInputElement).checked).toBe(false));
     expect((screen.getByRole('button', { name: t.export.button }) as HTMLButtonElement).disabled).toBe(true);
+    click.mockRestore();
+  });
+
+  it('positions on different levels: ▲ and the sentence above the export, and the GAEB file is still written (NE1b.3)', async () => {
+    await useStore.getState().startDemo();
+    const st = useStore.getState;
+    const project = st().project;
+    const holding = project?.titles.filter((x) => project.positions.some((p) => p.title === x.key && !p.flags.isRemoved)) ?? [];
+    expect(holding.length).toBeGreaterThan(1);
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderWith(<ExportView />);
+    expect(document.querySelector('[data-uneven-outline]')).toBeNull();
+    act(() => {
+      expect(st().insertTitle(0, 'EG', (holding[0] as { key: string }).key).ok).toBe(true);
+    });
+    expect(document.querySelector('[data-uneven-outline]')?.textContent).toMatch(/^▲ Die Gliederung ist nicht überall gleich tief: /);
+    const button = screen.getByRole('button', { name: t.export.button }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await act(async () => {
+      button.click();
+    });
+    await waitFor(() => expect(st().project?.outputs.length).toBe(1));
     click.mockRestore();
   });
 });

@@ -21,6 +21,7 @@ import { csvBytes, type XlsxCell, writeXlsx, type ZipEntry, writeZip } from '@lv
 import type { OzMask, Position, Project, Title } from '@lv-studio/lv-model';
 import { quantityMissing, quantityOf, shortTextOf } from '@lv-studio/lv-model';
 import { excelLv } from '@lv-studio/qualitaet';
+import { type BidComparison, bidComparisonAsTable } from '@lv-studio/rueckimport';
 import { isListe } from '@lv-studio/wandler';
 import {
   type BlockInstance,
@@ -45,6 +46,7 @@ import { lvFormatFile, type LvFileEnv, type OutputWriters } from './procedures/w
 import { columnLabel } from './result-columns.js';
 import { useStack } from './stack-store.js';
 import { stationsFile, useStore } from './store.js';
+import { fieldsOfProject, lvWithFields, textNotes } from './text-notes.js';
 
 /**
  * The formats a result file of one kind can take, the default first; for an LV the
@@ -253,6 +255,18 @@ export function tableOf(value: unknown, port?: PortKind): { table: ResultTable; 
     const t = listeTable(v);
     return { table: { header: t.header, rows: t.rows.map((r) => r.map((c) => (c === '' ? null : c))) }, single: false };
   }
+  // A Preisspiegel (NE14.3): its table, one column of prices per bidder („EP Bieter“), so every price says
+  // its offer; an empty price stays empty.
+  if (v.kind === 'preisspiegel' && isRecord(v.spiegel) && Array.isArray(v.spiegel.bieter) && Array.isArray(v.spiegel.zeilen)) {
+    const t = bidComparisonAsTable(v.spiegel as unknown as BidComparison);
+    return {
+      table: {
+        header: t.spalten.map((s) => (s.einheit ? `${s.label} (${s.einheit})` : s.label)),
+        rows: t.zeilen.map((z) => t.spalten.map((s) => { const c = z[s.key]; return isPrimitive(c) ? c : c == null ? null : String(c); })),
+      },
+      single: false,
+    };
+  }
   const table = v.table;
   if (isRecord(table) && Array.isArray(table.header) && Array.isArray(table.rows)) {
     return { table: { header: table.header.map(String), rows: (table.rows as unknown[][]).map((r) => r.map((c) => (isPrimitive(c) ? c : c == null ? null : String(c)))) }, single: false };
@@ -340,7 +354,7 @@ export type BlockTables =
 
 const NO_RUN = 'Noch kein Lauf: der Baustein hat keine Ergebnisse.';
 const NOT_RUN = 'Der Baustein ist im letzten Lauf nicht gelaufen; es gibt keine Tabelle.';
-const WORKFLOW_NODE = 'Ein Workflow-Knoten hat keine eigene Tabelle; die Tabellen stehen an den Bausteinen darin.';
+const WORKFLOW_NODE = 'Ein Workflow hat keine eigene Tabelle; die Tabellen stehen an den Bausteinen darin.';
 const NO_VALUE = 'Der Baustein ist gelaufen, hat aber an keinem Ausgang einen Wert gegeben.';
 const NO_TABLE = 'Der Baustein hat Werte gegeben, aber keiner lässt sich als Tabelle zeigen.';
 
@@ -487,8 +501,11 @@ function lvDrafts(values: readonly unknown[], chosen: ResultFormat | null, ctx: 
     const data: ResultData = { kind: 'lv', name: lvName, titles: value.titles, positions: value.positions };
     try {
       if (format === 'xlsx') {
-        const r = excelLv({ name: lvName, titles: value.titles, positions: value.positions }, { preise: 'mit', langtexte: true });
-        return { port: 'lv', kind, ext: 'xlsx', bytes: r.bytes, data, ...(r.hinweise.length > 0 ? { note: r.hinweise.join(' · ') } : {}) };
+        // Excel carries no formatting: plain words, a field with the project's value now (NE12.4).
+        const fields = fieldsOfProject(ctx.project);
+        const r = excelLv({ name: lvName, titles: value.titles, positions: lvWithFields(value, fields).positions }, { preise: 'mit', langtexte: true });
+        const hints = [...r.hinweise, ...textNotes(value, fields, 'none')];
+        return { port: 'lv', kind, ext: 'xlsx', bytes: r.bytes, data, ...(hints.length > 0 ? { note: hints.join(' · ') } : {}) };
       }
       // The warning comes before the download, not instead of the file: written without `<Qty>`.
       const f = stationsFile(value, ctx.project, {

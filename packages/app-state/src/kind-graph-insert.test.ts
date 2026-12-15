@@ -66,12 +66,14 @@ describe('LV parts and price lists', () => {
     const floors = lv('01', 'Bodenbeläge', [['a', 'Linoleum', 'm²']]);
     const doors = lv('01', 'Türen', [['b', 'Übergangsprofil', 'St']]);
     const r = mergeLvParts([floors, doors]);
+    // Both parts stand in the level-1 Gliederungspunkt 1 (gbn/23); the next free number is beside the taken one.
     expect(r.lv.titles.map((t) => [t.key, t.name])).toEqual([
-      ['01', 'Bodenbeläge'],
-      ['02', 'Türen'],
+      ['1', 'Ausbau – Flächengewerke'],
+      ['1.01', 'Bodenbeläge'],
+      ['1.02', 'Türen'],
     ]);
     const moved = r.lv.positions.find((p) => p.key === 'b');
-    expect(moved?.title).toBe('02');
+    expect(moved?.title).toBe('1.02');
     expect(moved?.oz.split('.').at(-2)).toBe('02');
   });
 

@@ -440,7 +440,7 @@ export function mergeLvTracksWithReport(raw: Raw): { stack: Raw; report: MergeRe
     }
     // Shared hints of the old kinds were re-scoped above; dedupe hints that became the same.
     const names = g.tracks.map((t) => String(t.name)).join(', ');
-    say(`Umwandlung lvprojekt/4: ${names} zur LV-Erstellung ${tradeName} zusammengeführt, je ein Workflow-Knoten.`, newId);
+    say(`Umwandlung lvprojekt/4: ${names} zur LV-Erstellung ${tradeName} zusammengeführt, je ein Workflow.`, newId);
     report.merged.push({ trade: g.trade, track: newId, from: oldIds });
   }
 

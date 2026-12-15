@@ -227,7 +227,7 @@ export function AvaDispatch() {
     await services.recalculate();
   };
   return (
-    <ui.Section title={t.dispatchTitle} lead={t.dispatchLead} data={{ 'data-versand': '' }}>
+    <ui.Section title={t.dispatchTitle} data={{ 'data-versand': '' }}>
       <ui.Row kind="auswahl">
         <ui.Choice
           label={t.chosenProfile}
@@ -252,22 +252,30 @@ export function AvaDispatch() {
         <ui.Input label={t.recipient} value={recipient} onChange={setRecipient} />
       </ui.Row>
       <ui.Subheading>{t.checklist}</ui.Subheading>
-      {pl ? <ChecklistView p={pl} /> : <p className={classes.quiet}>{t.noLv}</p>}
+      {pl ? (
+        <ChecklistView p={pl} />
+      ) : (
+        <p className={classes.quiet} title={t.noLvTip}>
+          {t.noLv}
+        </p>
+      )}
       {missing.length > 0 ? (
         <div data-missing-quantity={missing.length}>
           <p className={classes.warning}>▲ {t.missingQuantity(missingQuantityList(missing))}</p>
-          <ui.Tick label={t.allowMissingQuantity} on={allowMissing} onSwitch={() => setAllowMissing(!allowMissing)} />
+          <ui.Tick tip={t.allowMissingQuantityTip} label={t.allowMissingQuantity} on={allowMissing} onSwitch={() => setAllowMissing(!allowMissing)} />
         </div>
       ) : null}
       <ui.Row kind="aktionen">
+        {/* A control's explanation is its tooltip (NF8b). */}
         <ui.Button
+          tip={t.sendTip}
           kind="haupt"
           disabled={running || !pl || pl.blockiert || !occasion.trim() || (missing.length > 0 && !allowMissing)}
           onClick={() => void send()}
         >
           {running ? t.sendsCurrent : t.send}
         </ui.Button>
-        <ui.Button onClick={() => setRound(st().avaRundreise(phase === 'X82' ? '82' : '83', v))}>{t.roundTrip}</ui.Button>
+        <ui.Button tip={t.roundTripTip} onClick={() => setRound(st().avaRundreise(phase === 'X82' ? '82' : '83', v))}>{t.roundTrip}</ui.Button>
         <ui.Button
           onClick={() =>
             services.chooseFile('.x83,.x82,.X83,.X82,.xml', (f) =>
@@ -295,7 +303,6 @@ export function AvaDispatch() {
       {round ? (
         <>
           <ui.Subheading>{t.roundTrip}</ui.Subheading>
-          <p className={`${classes.quiet} ${classes.small}`}>{t.roundTripLead}</p>
           <RoundTripView r={round} />
         </>
       ) : null}
@@ -313,7 +320,9 @@ export function AvaChanges() {
   if (!a)
     return (
       <ui.Section title={t.parts.aenderungen} data={{ 'data-aenderungen': '' }}>
-        <p className={classes.quiet}>{t.noDispatch}</p>
+        <p className={classes.quiet} title={t.noDispatchTip}>
+          {t.noDispatch}
+        </p>
       </ui.Section>
     );
   const rows = [...a.neu, ...a.geaendert, ...a.entfallen];
@@ -358,9 +367,10 @@ export function AvaReturn({ onInLv }: { onInLv?: () => void }) {
   const [result, setResult] = useState<Record<string, string>>({});
   const sync = st().avaSynchronstatus();
   return (
-    <ui.Section title={t.returnTitle} lead={t.returnLead} data={{ 'data-ruecklauf': '' }}>
+    <ui.Section title={t.returnTitle} data={{ 'data-ruecklauf': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button
+          tip={t.readReturnTip}
           kind="haupt"
           onClick={() =>
             services.chooseFile('.x82,.x84,.x86,.X82,.X84,.X86,.xml', (f) =>
@@ -373,7 +383,11 @@ export function AvaReturn({ onInLv }: { onInLv?: () => void }) {
           {t.readReturn}
         </ui.Button>
       </ui.Row>
-      {imports.length === 0 ? <p className={classes.quiet}>{t.noReturn}</p> : null}
+      {imports.length === 0 ? (
+        <p className={classes.quiet} title={t.noReturnTip}>
+          {t.noReturn}
+        </p>
+      ) : null}
       {imports.map((v) => {
         const w = choice[v.id] ?? { preise: true, mengen: false, texte: false };
         const b = (protocol ? effectiveReference(protocol, v.id) : null) ?? v.bezug ?? null;
@@ -424,6 +438,7 @@ export function AvaReturn({ onInLv }: { onInLv?: () => void }) {
                 <ui.Tick key={k} label={t.field[k]} on={w[k]} onSwitch={() => setChoice({ ...choice, [v.id]: { ...w, [k]: !w[k] } })} />
               ))}
               <ui.Button
+                tip={t.applyTip}
                 kind="haupt"
                 onClick={async () => {
                   const r = await st().avaFeedbackApply(v.id, { options: w });
@@ -583,7 +598,11 @@ function Check({ a }: { a: AvaComparison }) {
               <OutputWord a={z.ausgang} />
             </ui.Row>
             {z.zuordnung ? <Rows rows={[t.assignment(z.zuordnung.grund)]} /> : null}
-            {z.erzeugt ? <Rows rows={[t.generated]} /> : null}
+            {z.erzeugt ? (
+              <div className={`${classes.small} ${classes.quiet}`} title={t.generatedTip}>
+                {t.generated}
+              </div>
+            ) : null}
             {fields.length > 0 ? (
               <ui.Table
                 columns={[
@@ -646,6 +665,7 @@ function Check({ a }: { a: AvaComparison }) {
       <p className={`${classes.small} ${classes.strong}`}>{a.hinweis}</p>
       <ui.Row kind="aktionen">
         <ui.Button
+          tip={t.adoptNTip}
           kind="haupt"
           disabled={!a.importId}
           onClick={async () => {
@@ -660,7 +680,6 @@ function Check({ a }: { a: AvaComparison }) {
           {t.adoptN(chosen.length)}
         </ui.Button>
       </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.onStep}</p>
       {after ? (
         <div data-nachher="">
           <p className={classes.strong}>{after.text}</p>
@@ -697,9 +716,9 @@ export function AvaEdited({ start = null }: { start?: string | null }) {
     setImportId(e.vorgang.id);
   };
   return (
-    <ui.Section title={t.parts.bearbeitet} lead={t.editedLead} data={{ 'data-bearbeitet': '' }}>
+    <ui.Section title={t.parts.bearbeitet} data={{ 'data-bearbeitet': '' }}>
       <ui.Row kind="aktionen">
-        <ui.Button kind="haupt" onClick={() => services.chooseFile('.x83,.x82,.x84,.x86,.X83,.X82,.X84,.X86,.xml', (f) => void read(f))}>
+        <ui.Button tip={t.readEditedTip} kind="haupt" onClick={() => services.chooseFile('.x83,.x82,.x84,.x86,.X83,.X82,.X84,.X86,.xml', (f) => void read(f))}>
           {t.readEdited}
         </ui.Button>
         <ui.Button
@@ -733,7 +752,11 @@ export function AvaEdited({ start = null }: { start?: string | null }) {
       {r && !r.ok ? <ui.Hint kind="meldung">{r.grund}</ui.Hint> : null}
       {/* A new file or a new leading system starts the ticks from the pre-selection again. */}
       {r?.ok ? <AssignmentProposals questions={comparisonQuestions(r.abgleich)} showSource={false} /> : null}
-      {r?.ok ? <Check key={`${r.abgleich.importId ?? 'ohne'}-${leading?.setting ?? ''}`} a={r.abgleich} /> : !id ? <p className={classes.quiet}>{t.editedNone}</p> : null}
+      {r?.ok ? <Check key={`${r.abgleich.importId ?? 'ohne'}-${leading?.setting ?? ''}`} a={r.abgleich} /> : !id ? (
+        <p className={classes.quiet} title={t.editedNoneTip}>
+          {t.editedNone}
+        </p>
+      ) : null}
     </ui.Section>
   );
 }
@@ -785,6 +808,7 @@ function ProfileCard({ p }: { p: AvaProgramProfile }) {
         <ui.Input label={t.experience} placeholder={t.experiencePlace} value={experience.text} onChange={(x) => setExperience({ ...experience, text: x })} wide />
         <ui.Input label={t.programVersion} value={experience.programmVersion} onChange={(x) => setExperience({ ...experience, programmVersion: x })} />
         <ui.Button
+          tip={t.experienceEnterTip}
           disabled={!experience.text.trim()}
           onClick={() => {
             const r = st().avaExperienceEnter(p.id, { text: experience.text.trim(), ...(experience.programmVersion.trim() ? { programmVersion: experience.programmVersion.trim() } : {}) });
@@ -807,7 +831,7 @@ export function AvaProfile() {
   const empty = { name: '', programm: 'andere' as AvaProgram, gaebVersion: '' as Version | '', notizen: '' };
   const [fresh, setNew] = useState(empty);
   return (
-    <ui.Section title={t.profileTitle} lead={t.profileLead} data={{ 'data-profile': '' }}>
+    <ui.Section title={t.profileTitle} data={{ 'data-profile': '' }}>
       {profile.map((p) => (
         <ProfileCard key={`${p.id}-${p.notizen}`} p={p} />
       ))}
@@ -929,7 +953,6 @@ export function AvaProtocol() {
           }))}
         />
       )}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.draft}</p>
     </ui.Section>
   );
 }

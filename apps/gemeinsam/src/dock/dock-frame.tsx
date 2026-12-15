@@ -7,16 +7,19 @@
  * - A window is the shared `WindowFrame`, held by the dock (`WindowDock`): in a zone, floating, as a
  *   panel at half width, or large over the middle. Its title line carries, after the title, the
  *   window's own tools (`DockWindowContent.bar`), then at the right one group of buttons in this
- *   order: the lock (a window that may be locked), the places the window may have (links, rechts,
- *   unten, oben, schwebend), ⧉ (a browser window of its own), Vollbild (a window that may be large) and
- *   ✕. A window that stays a narrow column (`narrowColumn`) keeps its side zone at half width,
- *   narrowed to `DOCK_NARROW_COLUMN` (`data-dock-narrow-column` on the work area).
- * - Opening a window from a rail or the top bar replaces the unlocked windows of a zone that replaces
- *   (`DockConfig.replaceIn`); a locked one stays and the new one stacks below it (`openWindow`).
+ *   order: the places the window may have (links, rechts, unten, oben, schwebend), ⧉ (a browser window of
+ *   its own; not for `noPopOut`, Fahrplan and Baukasten), Vollbild (a window that may be large) and ✕. The
+ *   sign of the place the window has now is pressed (`aria-pressed`, its tooltip names the place); the
+ *   layout draws it quietly. A window that stays a narrow column (`narrowColumn`) keeps its side zone at
+ *   half width, narrowed to `DOCK_NARROW_COLUMN` (`data-dock-narrow-column` on the work area). A double-click
+ *   on the head of a window that may be large makes it large and back.
+ * - Opening a window from a rail or the top bar never replaces another: it stacks below the open windows of
+ *   its side, and they share the side evenly (`openWindow`, 14 Dec 2026).
+ * - The side goes before the middle (14 Dec 2026): the layout's grid gives an open side zone the whole height of the
+ *   work area and the top and bottom zones only the middle's width; a closed side is 0px wide (`--dock-left`,
+ *   `--dock-right`), so a top or bottom window then reaches that edge. A large window fills the middle only.
  * - The middle has a head (`middleHead`: the work window's tools) with its Vollbild at the right: the
  *   middle then fills the work area, the zones are not drawn (`Dock.full`, not remembered; Escape ends it).
- * - The left zone may lie over the middle instead of beside it (`leftOverlay`, the layout's setting):
- *   the middle keeps its width (`data-dock-left-overlay` on the work area).
  * - The top bar: the layout's `brand` at the left; at the right `end`, the switches of the windows
  *   that have theirs in the bar (`switchAt: 'bar'`, the default), `tail` (undo, save, light/dark) and
  *   the full-screen sign, always there. Under the work area the layout's `status` line.
@@ -56,7 +59,6 @@ import {
 import {
   closeWindow,
   openWindow,
-  toggleLock,
   DOCK_NARROW_BELOW,
   DOCK_NARROW_COLUMN,
   type DockArrangement,
@@ -99,10 +101,10 @@ export interface DockWords {
   toggle: (title: string, open: boolean) => string;
   /** Names and signs of the title line's buttons (only the places the window may have are offered). */
   to: Record<DockSpot, { label: string; sign: ReactNode }>;
+  /** The tooltip of the place sign of the place the window has now (it names that place); else its `to` label. */
+  at?: Record<DockSpot, string>;
   large: { label: string; sign: ReactNode };
   unlarge: { label: string; sign: ReactNode };
-  /** The lock of a window that may be locked: its name while free (`off`) and while locked (`on`). */
-  lock: { off: string; on: string; sign: ReactNode };
   /** The Vollbild of the middle (in its head): its name while normal (`off`) and while full (`on`). */
   middleFull: { off: string; on: string; signOff: ReactNode; signOn: ReactNode };
   /** Line signs for ⧉ and ✕ in the title line (else the shared text signs). */
@@ -136,11 +138,11 @@ export interface DockWindowContent {
   id: string;
   title: string;
   /** What the window shows now, quiet after its title in the head (the open Workflow, the selection …). */
-  subject?: string;
+  subject?: ReactNode;
   content: ReactNode;
   /** Controls of the window's own in its title line, right after the title (e.g. the Fahrplan's „Legende“). */
   bar?: ReactNode;
-  /** The word on its switch in the top bar, where it differs from the title („Stationen“ for „LV-Erstellung“). */
+  /** The word on its switch in the top bar, where it differs from the title („Workflow“ for „LV-Erstellung“). */
   switchLabel?: string;
   /**
    * A short form of the switch's word for a narrow bar (optional): drawn beside the word as
@@ -305,6 +307,8 @@ export function useDock(setup: DockSetup): Dock {
   const isShown = (id: string) => {
     const w = arrangement.windows[id];
     if (!w || w.place === 'closed') return false;
+    // A large window fills the middle: seen, also while the middle is full.
+    if (arrangement.large === id) return true;
     // While the middle is full, only floating windows are seen.
     if (full && w.place !== 'float') return false;
     return !(narrow && isSide(arrangement, id, columns)) || panel === id;
@@ -330,7 +334,7 @@ function naturalHeight(el: HTMLElement): number {
 /**
  * How many pixels the docked window in `slot` lacks in height to show its content whole (negative: has
  * to spare): its content against the room it has, and, where the title line stands beside the content
- * (the layout's CSS makes the window a row, „Stationen“ at the top or bottom), the title line as well.
+ * (the layout's CSS makes the window a row, „Workflow“ at the top or bottom), the title line as well.
  * Layout sizes only (offset, client), so an entrance's transform does not count. Null where nothing is drawn.
  */
 export function heightLack(slot: HTMLElement): number | null {
@@ -406,9 +410,9 @@ export function DockFrame({
   status,
   rails,
   middleHead,
-  leftOverlay = false,
   toggleAfter,
   onMessage,
+  over,
 }: {
   dock: Dock;
   windows: readonly DockWindowContent[];
@@ -427,12 +431,16 @@ export function DockFrame({
   rails?: DockRails;
   /** The head of the middle: the work window's tools; the Vollbild of the middle follows at the right. Without it no head. */
   middleHead?: ReactNode;
-  /** The left zone lies over the middle instead of beside it (the layout's setting). */
-  leftOverlay?: boolean;
   /** In the group of window switches, after them (the frame's „Baukasten“, which switches the middle). */
   toggleAfter?: ReactNode;
   /** Says a sentence to the planner (the layout's message line). */
   onMessage?: (text: string) => void;
+  /**
+   * Drawn over the work area inside the frame (the guided demo's ring and box, 14 Dec 2026): the frame is fixed, so it
+   * is one layer of its own; only what stands inside it is ordered with its menus, sheets and floating windows, which
+   * then lie above and take their own clicks.
+   */
+  over?: ReactNode;
 }) {
   const { arrangement: a, narrow, panel, act, setPanel, toggle, setup } = dock;
   const words = setup.words;
@@ -456,7 +464,7 @@ export function DockFrame({
   }, [dock.setTop]);
 
   /*
-   * A top or bottom zone that holds only a window following its content (`fitsRow`, „Stationen“ in two
+   * A top or bottom zone that holds only a window following its content (`fitsRow`, „Workflow“ in two
    * rows): measured after each drawing and whenever the content changes its size. On docking the zone
    * takes the content's height; otherwise it only grows (a remembered size too low, a scroll bar that
    * came, a title line that wraps at half width), so a zone dragged higher stays so. The first look after
@@ -598,27 +606,14 @@ export function DockFrame({
   };
 
   /**
-   * The group at the right of the title line, before ⧉: the lock (a window that may be locked), then the
-   * places the window may have (`DockWindowSpec.places`) in the order left, right, bottom, top, float.
+   * The group at the right of the title line, before ⧉: the places the window may have
+   * (`DockWindowSpec.places`) in the order left, right, bottom, top, float; the one it has now is pressed.
    */
   const buttons = (id: string) => {
     const w = a.windows[id];
-    const spec = setup.config.windows.find((s) => s.id === id);
     const large = a.large === id;
     return (
       <>
-        {spec?.lockable ? (
-          <button
-            type="button"
-            data-dock-lock=""
-            aria-pressed={w?.locked === true}
-            aria-label={w?.locked ? words.lock.on : words.lock.off}
-            title={w?.locked ? words.lock.on : words.lock.off}
-            onClick={() => act((x) => toggleLock(x, id, setup.config))}
-          >
-            {words.lock.sign}
-          </button>
-        ) : null}
         {(['left', 'right', 'bottom', 'top', 'float'] as const).filter((to) => placesOf(setup.config, id).includes(to)).map((to) => (
           <button
             key={to}
@@ -626,7 +621,7 @@ export function DockFrame({
             data-dock-to={to}
             aria-pressed={w?.place === to}
             aria-label={words.to[to].label}
-            title={words.to[to].label}
+            title={w?.place === to && words.at ? words.at[to] : words.to[to].label}
             onClick={() => {
               if (large) act((x) => ({ ...x, large: null }));
               place(id, to);
@@ -644,6 +639,7 @@ export function DockFrame({
     const w = a.windows[id];
     if (!win || !w) return null;
     const side = held === 'docked' && (w.place === 'left' || w.place === 'right');
+    const spec = setup.config.windows.find((s) => s.id === id);
     const fold = side && words.fold ? { folded: isFolded(a, id), onFold: () => act((x) => toggleFold(x, id)), label: { open: words.fold.open(win.title), close: words.fold.close(win.title) } } : undefined;
     return (
       <WindowFrame
@@ -661,6 +657,9 @@ export function DockFrame({
           tools: tools(id),
           buttons: buttons(id),
           end: largeButton(id),
+          // Fahrplan and Baukasten: no browser window of their own (NF2; their other signs came back on 14 Dec 2026).
+          ...(spec?.noPopOut ? { noPopOut: true } : {}),
+          ...(spec?.canBeLarge && held !== 'panel' ? { onBarDoubleClick: () => act((x) => toggleLarge(x, id, setup.config)) } : {}),
           ...(words.signs ? { signs: words.signs } : {}),
           ...(fold ? { fold } : {}),
           onCarry: carryOf(id, held),
@@ -722,7 +721,7 @@ export function DockFrame({
     const ids = layout.zones[z];
     if (ids.length === 0) return null;
     const step = (d: number) => act((x, v) => resizeZone(x, z, x.zones[z].size + d, v, lowest(x, z, v)));
-    const reset = () => act((x, v) => (rowFitOf(x, z, setup.config) && need.current[z] !== undefined ? fitRowZone(x, z, need.current[z] ?? 0, v, true) : resetZone(x, z, v)));
+    const reset = () => act((x, v) => (rowFitOf(x, z, setup.config) && need.current[z] !== undefined ? fitRowZone(x, z, need.current[z] ?? 0, v, true) : resetZone(x, z, v, setup.config)));
     const grow = z === 'left' ? 'ArrowRight' : z === 'right' ? 'ArrowLeft' : z === 'top' ? 'ArrowDown' : 'ArrowUp';
     const shrink = z === 'left' ? 'ArrowLeft' : z === 'right' ? 'ArrowRight' : z === 'top' ? 'ArrowUp' : 'ArrowDown';
     return (
@@ -770,11 +769,9 @@ export function DockFrame({
     );
   };
 
-  // The left zone over the middle: it takes no column, the middle keeps its width (not at half width).
-  const overlay = leftOverlay && !narrow && layout.zones.left.length > 0;
   // At half width a side zone that still shows a narrow column is narrow too.
   const sizeVar = (z: DockZone) => {
-    if (layout.zones[z].length === 0 || (z === 'left' && overlay)) return '0px';
+    if (layout.zones[z].length === 0) return '0px';
     const size = narrow && (z === 'left' || z === 'right') ? Math.min(a.zones[z].size, DOCK_NARROW_COLUMN) : a.zones[z].size;
     return `${size}px`;
   };
@@ -860,9 +857,8 @@ export function DockFrame({
       <div
         ref={work}
         data-dock-work=""
-        style={{ '--dock-left': sizeVar('left'), '--dock-right': sizeVar('right'), '--dock-top': sizeVar('top'), '--dock-bottom': sizeVar('bottom'), '--dock-left-over': `${a.zones.left.size}px` } as CSSProperties}
+        style={{ '--dock-left': sizeVar('left'), '--dock-right': sizeVar('right'), '--dock-top': sizeVar('top'), '--dock-bottom': sizeVar('bottom') } as CSSProperties}
         data-dock-narrow-column={narrow && (layout.zones.left.length > 0 || layout.zones.right.length > 0) ? '' : undefined}
-        data-dock-left-overlay={overlay ? '' : undefined}
         data-dock-full={dock.full ? '' : undefined}
       >
         {zone('top')}
@@ -898,6 +894,7 @@ export function DockFrame({
       </div>
       {rail('right')}
       </div>
+      {over}
       <div data-dock-floating="">
         {layout.floating.map((id) => (
           <div key={`float:${id}`} data-dock-slot={id} data-dock-in="float">

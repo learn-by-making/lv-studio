@@ -16,6 +16,7 @@ export function ConfirmButton({
   children,
   label,
   name,
+  tip,
   data,
 }: {
   question: string;
@@ -23,12 +24,14 @@ export function ConfirmButton({
   children: string;
   label?: string;
   name?: string;
+  /** What the first step does, as its tooltip and accessible description (NF8). */
+  tip?: string;
   data?: Data;
 }) {
   const { ui, services } = useDesign();
   const [open, setOpen] = useState(false);
   const questions = services.confirm;
-  const first = name ? { label: name } : label ? { label: `${label}: ${children}` } : {};
+  const first = { ...(name ? { label: name } : label ? { label: `${label}: ${children}` } : {}), tip };
   const marks = data ? { data } : {};
   if (questions) {
     return (
@@ -74,6 +77,7 @@ export function Draft({
   date = false,
   wide,
   placeholder,
+  tip,
 }: {
   label: string;
   value: string;
@@ -82,6 +86,8 @@ export function Draft({
   date?: boolean;
   wide?: boolean;
   placeholder?: string;
+  /** What the field is for, as its tooltip and accessible description (NF8). */
+  tip?: string;
 }) {
   const { ui } = useDesign();
   const [draft, setDraft] = useState(value);
@@ -89,7 +95,7 @@ export function Draft({
   const done = () => {
     if (draft !== value) set(draft);
   };
-  const extra = placeholder === undefined ? {} : { platzhalter: placeholder };
+  const extra = placeholder === undefined ? {} : { placeholder };
   if (multiline)
     return (
       <ui.TextField
@@ -98,6 +104,7 @@ export function Draft({
         onChange={setDraft}
         onDone={done}
         rows={2}
+        tip={tip}
         {...extra}
       />
     );
@@ -107,6 +114,7 @@ export function Draft({
       value={draft}
       onChange={setDraft}
       onDone={done}
+      tip={tip}
       {...extra}
       {...(wide ? { wide } : {})}
       {...(date ? { kind: 'datum' as const } : {})}

@@ -19,6 +19,8 @@ export const lvAusPdfBlock = defineBlock({
   phase: 'vorlagen',
   inputs: [],
   outputs: ['lv'],
+  // NE7: the one step of its page by the rule.
+  steps: ['Lesen'],
   // KA3: the PDF comes over the wire from IN, as a Dokument.
   files: { inputs: [{ label: 'PDF', format: 'pdf', kind: 'pdf' }], outputs: [] },
   contains: [

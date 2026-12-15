@@ -1,10 +1,10 @@
 /**
  * The station model of one Workflow node of the LV track: for every station
- * the facts a row of stations, a Fahrplan stop or a station page needs — its group, its state, its
+ * the facts a row of stations, a Fahrplan stop or a station page needs — its Art, its state, its
  * signs (edited by hand, to refresh, changed, files), its neighbours and whether it has a table.
  *
  * Nothing here is derived anew. The stations are `nodeStations` (same ids, same order); the state is
- * `nodeStates` with the marks of `runMarksOf`; the group is `stationGroupOf`; the LV is `lvOfBlock`
+ * `nodeStates` with the marks of `runMarksOf`; the Art is `roleOf`; the LV is `lvOfBlock`
  * counted by `countManualChanges`; the files are `resultFilesOf`; the table is `blockTablesOf`.
  *
  * Pure: everything comes in as arguments, no store is read. Blocks are named by their report id
@@ -14,16 +14,15 @@ import { countManualChanges } from '@lv-studio/lv-model';
 import type { LvWorkflowNode, Track } from '@lv-studio/stapel';
 import {
   type BlockInstance,
+  type BlockRole,
   definitionOf,
   type FingerprintFile,
   innerWorkflow,
   reportId,
+  ROLE_NAME,
+  ROLE_ORDER,
+  roleOf,
   type RunReport,
-  STATION_GROUP_LABEL,
-  STATION_GROUP_OPEN,
-  STATION_GROUPS,
-  type StationGroup,
-  stationGroupOf,
 } from '@lv-studio/workflow';
 import { type NavStation, nodeStations } from './navigation.js';
 import { type NodeState, nodeStates, runMarksOf } from './node-state.js';
@@ -39,6 +38,8 @@ export interface StationRun {
   blockFiles?: Readonly<Record<string, readonly FingerprintFile[]>>;
   /** Names and writers for the result files (`resultContextNow`); without it `files` is null. */
   context?: ResultContext;
+  /** Texts by hand whose source moved (`blockTextsMoved`, NE16.6): their node says „!“ as everywhere. */
+  textMoved?: ReadonlySet<string>;
 }
 
 export interface StationSigns {
@@ -67,10 +68,8 @@ export interface StationEntry {
   label: string;
   /** The block type (`BlockInstance.definition`). */
   type: string;
-  /** Its station group (`stationGroupOf`); null when the catalogue gives none. */
-  group: StationGroup | null;
-  /** The group is a proposal still to be decided (`STATION_GROUP_OPEN`). */
-  groupOpen: boolean;
+  /** Its Art (`roleOf`); a block this build does not know counts as an Übersetzer, as on the Fahrplan. */
+  role: BlockRole;
   /** The state of the block in its node (`nodeStates`, with the marks of `runMarksOf`). */
   state: NodeState;
   signs: StationSigns;
@@ -87,22 +86,19 @@ export interface StationEntry {
 }
 
 export interface StationBucket {
-  /** The group; null for the last bucket, the stations without a group. */
-  group: StationGroup | null;
-  /** German: the group's label, or „ohne Gruppe“. */
+  /** The Art. */
+  role: BlockRole;
+  /** German: the Art's name (`ROLE_NAME`). */
   label: string;
   stations: StationEntry[];
 }
 
 export interface StationModel {
-  /** One entry per station, in the order of `nodeStations`. */
+  /** One entry per station, in the order of `nodeStations` (the order of the run, `executionOrder`). */
   stations: StationEntry[];
-  /** The four groups in their fixed order, then the stations without a group; every bucket always present. */
-  groups: StationBucket[];
+  /** The stations by Art, the Arten in `ROLE_ORDER`, each in the order of the run; every bucket always present. */
+  roles: StationBucket[];
 }
-
-/** The label of the last bucket: stations whose block has no station group. */
-export const NO_STATION_GROUP_LABEL = 'ohne Gruppe';
 
 const NO_FILES: Readonly<Record<string, readonly FingerprintFile[]>> = Object.freeze({});
 
@@ -118,7 +114,8 @@ export function stationModel(track: Track, node: LvWorkflowNode, trade: string |
   const fingerprints = run?.fingerprints ?? null;
   const blockFiles = run?.blockFiles ?? NO_FILES;
   const path = [node.id];
-  const marks = runMarksOf(track.workflow, fingerprints, blockFiles);
+  const runMarks = runMarksOf(track.workflow, fingerprints, blockFiles);
+  const marks = run?.textMoved && run.textMoved.size > 0 ? { ...runMarks, textMoved: run.textMoved } : runMarks;
   const states = inside
     ? nodeStates({
         workflow: inside,
@@ -147,8 +144,7 @@ export function stationModel(track: Track, node: LvWorkflowNode, trade: string |
       reportId: rid,
       label: nav.label,
       type,
-      group: stationGroupOf((block ? definitionOf(block) : undefined) ?? type),
-      groupOpen: type in STATION_GROUP_OPEN,
+      role: roleOf((block ? definitionOf(block) : undefined) ?? type) ?? 'uebersetzer',
       state,
       signs: {
         handEdited: lv ? countManualChanges(lv.positions) : null,
@@ -164,9 +160,6 @@ export function stationModel(track: Track, node: LvWorkflowNode, trade: string |
     };
   });
 
-  const groups: StationBucket[] = [
-    ...STATION_GROUPS.map((g): StationBucket => ({ group: g, label: STATION_GROUP_LABEL[g], stations: stations.filter((s) => s.group === g) })),
-    { group: null, label: NO_STATION_GROUP_LABEL, stations: stations.filter((s) => s.group === null) },
-  ];
-  return { stations, groups };
+  const roles = ROLE_ORDER.map((role): StationBucket => ({ role, label: ROLE_NAME[role], stations: stations.filter((s) => s.role === role) }));
+  return { stations, roles };
 }

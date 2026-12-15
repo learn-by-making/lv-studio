@@ -26,7 +26,7 @@ const HELP: Command = {
   },
 };
 
-/** The command list. Menu, keyboard, local models and the MCP helper all read this one. */
+/** The command list of the chat, the local models and the MCP helper. (The palette Strg+K lists the frame's commands since NE17.) */
 export const COMMANDS: readonly Command[] = [
   ...READ_COMMANDS,
   HELP,

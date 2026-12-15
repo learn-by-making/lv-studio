@@ -192,6 +192,8 @@ export function costsFromListe(liste: Liste): CostCalculation {
 /** A standard column of a Listenart: its German name and how a heading is recognised as it. */
 export interface StandardColumn {
   name: string;
+  /** The reader's field behind it (`id`, `width` …), for whoever needs to tell the columns apart. */
+  field: string;
   matches: (heading: string) => boolean;
 }
 
@@ -220,13 +222,14 @@ export function standardColumns(listType: ListType): StandardColumn[] {
   if (listType === 'raeume') {
     return ROOM_STANDARD.map((field) => ({
       name: labelOf(field),
+      field,
       matches: (h: string) => detectColumns([h], []).some((m) => m.field === field),
     }));
   }
   const words = listType === 'tueren' ? DOOR_WORDS : listType === 'bauteile' ? FIXTURE_WORDS : null;
   const fields = listType === 'tueren' ? DOOR_STANDARD : FIXTURE_STANDARD;
   if (!words) return [];
-  return fields.map(([field, name]) => ({ name, matches: (h: string) => words[field]?.test(h.trim()) === true }));
+  return fields.map(([field, name]) => ({ name, field, matches: (h: string) => words[field]?.test(h.trim()) === true }));
 }
 
 /** The Listenart in a block's config (`listType`); none or an unknown one is „andere“. */

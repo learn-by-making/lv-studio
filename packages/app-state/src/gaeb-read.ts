@@ -39,6 +39,7 @@ export function readGaebLv(file: BlockFile): ReadLv {
     datei: file.name,
     titles: read.titles,
     positions: read.positions.map((p) => (missing.has(p.key) ? { ...p, quantityMissing: true } : p)),
+    ...(read.outlineTexts && read.outlineTexts.length > 0 ? { outlineTexts: read.outlineTexts } : {}),
     bericht: [
       draft
         ? `${read.positions.length} Positionen aus ${file.name}${phase ? ` (X8${phase})` : ''}.`

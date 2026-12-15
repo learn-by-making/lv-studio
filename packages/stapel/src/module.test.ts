@@ -85,21 +85,23 @@ describe('setModul', () => {
 });
 
 describe('quellBloecke and the list Spur', () => {
-  it('a Listen → LV block without an incoming wire is a source', () => {
+  it('the Mengenfächer is no source of its own (B5.24): it reads the Liste on its wire', () => {
     let wf = emptyWorkflow('Liste');
-    wf = addBlock(wf, 'list2lv').workflow;
+    wf = addBlock(wf, 'mengenfaecher').workflow;
     wf = addBlock(wf, 'lv').workflow;
-    wf = connect(wf, 'list2lv', 'lv');
-    expect(sourceBlocks(wf).map((b) => b.id)).toEqual(['list2lv']);
-    const empty = stepsFromWorkflow(wf, EMPTY_FACTS, 'mengen')[0];
-    expect(empty).toMatchObject({ id: 'quellen', state: 'fehlt', count: '0 von 1' });
-    const there = stepsFromWorkflow(wf, { ...EMPTY_FACTS, sourcesLoaded: 1 }, 'mengen')[0];
-    expect(there).toMatchObject({ state: 'erledigt', count: '1 von 1' });
+    wf = connect(wf, 'mengenfaecher', 'lv');
+    expect(sourceBlocks(wf)).toEqual([]);
+    const added = addBlock(defaultWorkflow(), 'liste');
+    wf = addBlock(added.workflow, 'mengenfaecher').workflow;
+    wf = connect(wf, added.instance.id, 'mengenfaecher');
+    expect(sourceBlocks(wf).map((b) => b.id)).toEqual(['liste', added.instance.id]);
   });
 
-  it('a wired Listen → LV block is not counted twice', () => {
-    let wf = defaultWorkflow();
-    const added = addBlock(wf, 'liste');
+  it('„Listen → Positionen“ is no source of its own (KA6): it reads the Liste on its wire', () => {
+    let wf = emptyWorkflow('Liste');
+    wf = addBlock(wf, 'list2lv').workflow;
+    expect(sourceBlocks(wf)).toEqual([]);
+    const added = addBlock(defaultWorkflow(), 'liste');
     wf = addBlock(added.workflow, 'list2lv').workflow;
     wf = connect(wf, added.instance.id, 'list2lv');
     expect(sourceBlocks(wf).map((b) => b.id)).toEqual(['liste', added.instance.id]);

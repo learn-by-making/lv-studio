@@ -47,7 +47,7 @@ export const MODULE_BLOCKS: Readonly<Record<string, ModuleEntry>> = {
     // KA2.7: the own rule set is in the Eigene Einstellungen, no block of the module.
     blocks: ['flaechengewerke'],
   },
-  listen: { id: 'listen', name: 'Listen → LV', blocks: ['list2lv'] },
+  listen: { id: 'listen', name: 'Listen → Positionen', blocks: ['list2lv'] },
   mengenfaecher: { id: 'mengenfaecher', name: 'Mengenfächer', blocks: ['mengenfaecher'] },
   leistungsfaecher: {
     id: 'leistungsfaecher',

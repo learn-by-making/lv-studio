@@ -5,6 +5,7 @@ import { importGaeb } from '@lv-studio/gaeb';
 import { emptyProject } from '@lv-studio/lv-model';
 import { type ConvertedTable, tableToXlsx } from '@lv-studio/wandler';
 import { describe, expect, it } from 'vitest';
+import { readFileContent } from './convert.js';
 import {
   FILE_FORMATS,
   type FileFormat,
@@ -100,6 +101,16 @@ describe('KONVERTIERUNGEN — the matrix', () => {
 });
 
 describe('konvertiere — chains through Tabelle and LV', () => {
+  it('a GAEB file cut off before its end tag is refused, nothing read from it', async () => {
+    const whole = text(X83);
+    const cut = whole.slice(0, Math.floor(whole.length * 0.6));
+    const r = await readFileContent('gaeb', { name: 'LV_abgeschnitten.X83', inhalt: cut });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fehler).toBe('LV_abgeschnitten.X83 ist unvollständig oder beschädigt: das XML endet nicht mit </GAEB>. Nichts gelesen.');
+    // the whole file still reads
+    expect((await readFileContent('gaeb', { name: 'LV.X83', inhalt: whole })).ok).toBe(true);
+  });
+
   it('a refused pair is refused before anything is read', async () => {
     const r = await convertFile('txt', 'xlsx', { name: 'x.txt', inhalt: 'kaputt' });
     expect(r.ok).toBe(false);
@@ -272,6 +283,40 @@ describe('konvertiere — chains through Tabelle and LV', () => {
     const csv = ok(await convertFile('ifc', 'csv', ifc));
     expect(String(csv.datei?.inhalt)).toContain('GlobalId');
     expect((await convertFile('ifc', 'gaeb', ifc)).ok).toBe(false);
+  });
+
+  it('IFC → Excel reads the model completely: structure, types and „Alle Werte“ as sheets', async () => {
+    const ifc = { name: 'Modell.ifc', inhalt: text('kulturspeicher-kranhafen/02_Kranhafen_Modell_Stand-2026-10-19.ifc') };
+    const x = ok(await convertFile('ifc', 'xlsx', ifc));
+    expect(x.tabellen.map((t) => t.name)).toEqual([
+      'Räume',
+      'IfcWindow',
+      'IfcDoor',
+      'IfcWall',
+      'IfcSlab',
+      'IfcBeam',
+      'IfcProject',
+      'IfcSite',
+      'IfcBuilding',
+      'IfcBuildingStorey',
+      'Alle Werte',
+    ]);
+    const files = await readZip(x.datei?.inhalt as Uint8Array);
+    const workbook = new TextDecoder().decode(files['xl/workbook.xml']);
+    expect(workbook).toContain('name="Alle Werte"');
+    expect(workbook).toContain('name="IfcBuildingStorey"');
+    // Exact numbers, not two decimals: the sheet carries the number as the model has it.
+    const doors = x.tabellen.find((t) => t.name === 'IfcDoor') as ConvertedTable;
+    expect(doors.zeilen.some((row) => row['attr:OverallWidth'] === 1.01)).toBe(true);
+  });
+
+  it('IFC to one table: the exact class wins over a longer name, „Alle Werte“ can be chosen', async () => {
+    const ifc = { name: 'Modell.ifc', inhalt: text('Modell_Sonnenhof_Ausschnitt.ifc') };
+    const doors = ok(await convertFile('ifc', 'csv', ifc, { ifcTabelle: 'IfcDoor' }));
+    expect(doors.tabelle.name).toBe('IfcDoor');
+    expect(doors.tabelle.zeilen).toHaveLength(5);
+    const all = ok(await convertFile('ifc', 'tabelle', ifc, { ifcTabelle: 'Alle Werte' }));
+    expect(all.tabelle.spalten.map((c) => c.label)).toContain('Wert laut Datei');
   });
 
   it('a scanned PDF is refused: „Rasterbild, kein Text — OCR nicht eingebaut"', async () => {

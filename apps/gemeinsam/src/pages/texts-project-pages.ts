@@ -5,7 +5,7 @@ export const TEXTS_PROJECT_PAGES = {
     chooseSource: 'Quelle wählen',
     toRow: 'zur Zeile',
     nothingOpen: 'Nichts offen.',
-    noCheck: 'Kein Mengencheck im Workflow: die Mengen sind nicht geprüft.',
+    noCheck: 'Kein Mengencheck im Workflow: nicht geprüft',
     ingestCheck: 'Mengencheck aufnehmen',
     conflict: 'Konflikt',
     notChecked: 'nicht geprüft',
@@ -17,23 +17,24 @@ export const TEXTS_PROJECT_PAGES = {
 
   project: {
     head: 'Projekt',
-    sub: 'Stammdaten, aus dem Baustein Projektbeschreibung',
     name: 'Projektname',
     detail: 'Angabe',
     optional: 'optional',
     value: 'Wert',
     usedIn: 'erscheint in',
-    lead: 'Diese Angaben erscheinen dort, wo es daneben steht: auf dem Deckblatt, im LV-Kopf, in der GAEB-Datei. Ein Platzhalter ohne Wert lässt seine Zeile weg und wird gemeldet.',
     demo: 'Beispielangaben übernehmen',
     missing: (n: number, where: string) => `${n} Angabe${n === 1 ? '' : 'n'} fehlt für ${where}`,
-    notInWorkflow: 'Die Projektbeschreibung ist nicht im Workflow: die Angaben stehen auf dem Deckblatt, aber nicht im LV-Text.',
+    notInWorkflow: 'Projektbeschreibung nicht im Workflow',
+    notInWorkflowTip: 'Die Angaben stehen auf dem Deckblatt, aber nicht im LV-Text.',
   },
 
   sources: {
-    none: 'Dieser Workflow hat keine Quellen. Im Baukasten hinzufügen.',
+    none: 'Keine Quellen',
     missing: 'fehlt',
-    dropHere: 'Datei irgendwo auf die Seite ziehen',
+    /** The tooltip of „Quelle wählen“. */
+    dropHere: 'Oder eine Datei irgendwo auf die Seite ziehen',
     replace: 'ersetzen',
+    /** The tooltip of „ersetzen“. */
     replaceNote:
       'Eine neue Datei ersetzt die alte. Neu gelesen wird nur, was die Datei liest; das LV und was dahinter liegt, sind „nicht aktuell“, bis sie aktualisiert werden (↻). Werte von Hand bleiben, geänderte Quellwerte werden dabei zu Konflikten.',
     mapping: 'Spalten zuordnen',
@@ -63,6 +64,7 @@ export const TEXTS_PROJECT_PAGES = {
     fixtures: (n: number) => `${n} Einbauten`,
     ifcSpaces: (n: number, schema: string) => `${n} Räume aus dem Modell · ${schema}`,
     demoV2: 'neue Fassung der Beispiel-Raumliste laden (Rev. 2)',
+    /** The tooltip of „neue Fassung der Beispiel-Raumliste laden“. */
     demoV2Lead:
       'Zeigt, was eine geänderte Raumliste anrichtet: Räume kommen dazu, Mengen ändern sich, Werte von Hand werden zu Konflikten in ihrer Zeile.',
     demoDoors: 'Beispiel-Türliste laden',
@@ -70,14 +72,13 @@ export const TEXTS_PROJECT_PAGES = {
     demoIfc: 'Beispielmodell laden',
     addSource: 'weitere Quelle',
     ifcError: 'Modell nicht lesbar',
-    hint: 'Hinweis',
+    /** The tooltip of the door list's mapping. */
     doorMappingNote:
       'Die Spalten der Türliste werden über ihre Überschrift vorgeschlagen. Die Zuordnung bitte prüfen; eine falsche Spalte ergibt falsche Abzüge.',
   },
 
   presets: {
     head: 'Regeln der Flächengewerke',
-    headSub: 'Zahlen mit Fundstelle, nie der Wortlaut einer Norm',
     trade: 'Gewerk',
     rule: 'Regel',
     value: 'Wert',
@@ -91,21 +92,22 @@ export const TEXTS_PROJECT_PAGES = {
     clear: 'leeren',
     confirm: 'bestätigen',
     confirmAll: 'alle mit Wert bestätigen',
-    lead: '„default“ ist ein plausibler Platzhalter, kein Normwert. Ein leerer Wert wird nicht angewendet, und der Rechenweg sagt das. Ändern hebt die Bestätigung auf.',
+    /** The tooltip of „default · zu bestätigen“. */
+    placeholderTip: '„default“ ist ein plausibler Platzhalter, kein Normwert. Ein leerer Wert wird nicht angewendet, und der Rechenweg sagt das. Ändern hebt die Bestätigung auf.',
     ruleSet: 'Eigener Regelsatz',
+    /** The tooltip of „Regelsatz einlesen“. */
     ruleSetLead:
-      'Ein Regelsatz trägt Zahlen und Fundstellen, nie den Wortlaut. Eine Bestätigung reist nicht mit: das Büro, das ihn schickt, stand für seine Projekte dahinter, nicht für dieses.',
+      'Ein Regelsatz trägt Zahlen und Fundstellen, nie den Wortlaut. Eine Bestätigung reist nicht mit: wer ihn schickt, stand für seine Projekte dahinter, nicht für dieses.',
     ruleSetExport: 'Regelsatz exportieren',
     ruleSetImport: 'Regelsatz einlesen',
     ruleSetName: 'Eigener Regelsatz',
     units: 'Abrechnungseinheiten',
+    /** The tooltip of a unit's choice. */
     unitsLead: 'Die Einheit ist eine Rechenregel. Ein Wechsel rechnet die Menge neu und leert den Einheitspreis.',
     component: 'Bauteil',
     checks: 'Mengencheck',
-    checksSub: 'Plausibilitätsbänder, keine Normen',
     offNotChecked: 'aus · nicht geprüft',
     components: 'Bauteilvorgaben',
-    componentsSub: 'was ein Bauteil können muss, eigener Katalog',
     componentsEmpty: 'Noch kein Katalog.',
     componentsDemo: 'Beispiel-Katalog laden',
     componentsRead: 'Beispiel-Unterlage lesen',
@@ -117,8 +119,8 @@ export const TEXTS_PROJECT_PAGES = {
     from: (doc: string, read: string) => `aus ${doc}: „${read}“`,
     leadProduct: 'Leitprodukt',
     preliminaryNotes: 'Vorbemerkungen',
-    preliminaryNotesSub: 'eigene Texte und was LV-Studio über seine Arbeit schreibt',
-    notesEmpty: 'Noch keine Bausteine. In den Default-Einstellungen gibt es keine Vorbemerkungen.',
+    notesEmpty: 'Keine Vorbemerkungen',
+    notesEmptyTip: 'In den Default-Einstellungen gibt es keine Vorbemerkungen.',
     notesDemo: 'Beispiel-Bausteine laden',
     notesRegen: 'erzeugte Bausteine neu schreiben',
     notesAdd: 'Baustein hinzufügen',
@@ -133,40 +135,24 @@ export const TEXTS_PROJECT_PAGES = {
     topics: (answered: number, all: number) => `Checkliste: ${answered} von ${all} beantwortet`,
     topicsOpen: (list: string) => ` · offen: ${list}`,
     services: 'Leistungsfächer',
-    servicesSub: 'Neben-, Besondere und Standardleistungen',
     servicesEmpty: 'Noch keine Leistungen.',
     servicesDemo: 'Beispiel-Leistungen laden',
     serviceKind: 'Art',
     service: 'Leistung',
-    fans: 'Mengenfächer',
-    fansSub: 'ein Bauteil, mehrere abrechenbare Mengen; Faktoren je Bezeichnung',
-    fansEmpty: 'Noch keine Bauteilliste.',
-    fansDemo: 'Beispiel-Wandliste laden',
-    fansDerive: (from: string, by: string) => `${from} × Dicke aus „${by}“ als m³ ableiten`,
-    fansConfirm: 'Faktoren bestätigen',
-    fansRun: 'in das LV übernehmen',
-    quantity: 'Menge',
-    parts: 'Teile',
-    designation: 'Bezeichnung',
-    factor: (unit: string) => `Faktor (${unit})`,
-    reading: (r: string) => `gelesen: ${r}`,
-    rows: 'Zeilen',
   },
 
   check: {
     open: 'Offen',
-    openSub: 'wird hier entschieden',
     shortText: 'Kurztext',
     status: 'Status',
     check: 'Mengencheck',
-    checkSub: 'berichtet, ändert nie',
     oz: 'OZ',
     finding: 'Befund',
     evidence: 'Zahlen',
     notRun: 'Nicht geprüft',
     inspection: 'Prüfung',
     reason: 'Grund',
-    notRunNote: '„Nichts gefunden“ und „nicht geprüft“ sind verschiedene Antworten.',
+    notRunNone: 'keine',
     planned: (d: string) => `noch nicht gebaut: ${d}`,
     rerun: 'neu prüfen',
     nothing: 'Keine Auffälligkeiten in den angewandten Prüfungen.',
@@ -176,7 +162,6 @@ export const TEXTS_PROJECT_PAGES = {
 
   export: {
     head: 'Export',
-    sub: 'schreibt eine Datei. Das Einzige, das das LV verlässt',
     format: 'Format',
     formats: {
       x83: 'GAEB DA XML X83',
@@ -220,6 +205,7 @@ export const TEXTS_PROJECT_PAGES = {
     // Positions without quantity block GAEB
     missingQuantity: (list: string) => `${list}. Der GAEB-Export ist gesperrt.`,
     allowMissingQuantity: 'Trotzdem exportieren – Mengen werden in der AVA eingetragen',
+    /** The tooltip of „Exportieren“ for a GAEB format. */
     unvalidated: 'Der GAEB-Export ist gegen das Schema (XSD 3.3 und 3.2) geprüft und in einer AVA importiert worden. Vor dem Versand in der eigenen AVA öffnen und kontrollieren.',
     outputs: 'Erzeugte Dateien',
     noOutputs: 'Noch nichts exportiert.',

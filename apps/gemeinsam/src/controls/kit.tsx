@@ -60,19 +60,24 @@ export interface KitButtonProps {
   children: ReactNode;
   /** The accessible name and tooltip when the visible word or sign alone does not say it. */
   label?: string;
+  /**
+   * What the button does, as its tooltip and accessible description; the visible word stays its name (NF8a: the
+   * explanation of a control is its tooltip, never a sentence beside it). `label`'s tooltip wins.
+   */
+  tip?: string;
   disabled?: boolean;
   /** A button that opens something stays pressed while it is open. */
   pressed?: boolean;
   data?: Data;
 }
 
-export function Button({ kind = 'secondary', small = false, onClick, children, label, disabled, pressed, data }: KitButtonProps) {
+export function Button({ kind = 'secondary', small = false, onClick, children, label, tip, disabled, pressed, data }: KitButtonProps) {
   return (
     <button
       type="button"
       data-kit-button={kind}
       data-kit-size={small ? 'small' : undefined}
-      title={label}
+      title={label ?? tip}
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}
@@ -97,11 +102,13 @@ export interface SegmentsProps<T extends string> {
   data?: Data;
   /** An attribute every choice carries with its value, for a test or a layout's hook (`data-frame-x-button`). */
   each?: `data-${string}`;
+  /** What the choice means, as the group's tooltip and accessible description (NF8). */
+  tip?: string;
 }
 
-export function Segments<T extends string>({ label, value, options, onChoose, wide = false, data, each }: SegmentsProps<T>) {
+export function Segments<T extends string>({ label, value, options, onChoose, wide = false, data, each, tip }: SegmentsProps<T>) {
   return (
-    <span role="group" aria-label={label} data-kit-segments={wide ? 'wide' : ''} {...data}>
+    <span role="group" aria-label={label} title={tip} data-kit-segments={wide ? 'wide' : ''} {...data}>
       {options.map(([v, word]) => (
         <button key={v} type="button" data-kit-segment="" aria-pressed={value === v} onClick={() => onChoose(v)} {...(each ? { [each]: v } : {})}>
           {word}
@@ -184,13 +191,18 @@ export function Field({ name, set = false, children, data }: { name: string; set
   );
 }
 
-/** A text to edit in a field: handed over on every keystroke (`onChange`) and on leaving it or Enter (`onDone`). */
+/**
+ * A text to edit in a field: handed over on every keystroke (`onChange`) and on leaving it or Enter (`onDone`).
+ * `after`: what stands beside the field in the same row (a refusal in words).
+ */
 export function FieldText({
   name,
   value,
   onChange,
   onDone,
   placeholder,
+  tip,
+  after,
   data,
 }: {
   name: string;
@@ -198,12 +210,16 @@ export function FieldText({
   onChange: (value: string) => void;
   onDone?: () => void;
   placeholder?: string;
+  /** What the field is for, as its tooltip and accessible description (never a sentence under it). */
+  tip?: string;
+  after?: ReactNode;
   data?: Data;
 }) {
   return (
     <Field name={name} {...(data ? { data } : {})}>
       <input
         aria-label={name}
+        title={tip}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -212,6 +228,7 @@ export function FieldText({
           if (e.key === 'Enter') onDone?.();
         }}
       />
+      {after}
     </Field>
   );
 }
@@ -226,6 +243,7 @@ export function FieldChoice<T extends string>({
   options,
   onChoose,
   disabled,
+  tip,
   after,
   data,
 }: {
@@ -234,12 +252,14 @@ export function FieldChoice<T extends string>({
   options: readonly (readonly [T, string])[];
   onChoose: (value: T) => void;
   disabled?: boolean;
+  /** What the choice means, as its tooltip and accessible description (never a sentence under it). */
+  tip?: string;
   after?: ReactNode;
   data?: Data;
 }) {
   return (
     <Field name={name} {...(data ? { data } : {})}>
-      <select aria-label={name} value={value} disabled={disabled} onChange={(e) => onChoose(e.target.value as T)}>
+      <select aria-label={name} title={tip} value={value} disabled={disabled} onChange={(e) => onChoose(e.target.value as T)}>
         {options.map(([v, word]) => (
           <option key={v} value={v}>
             {word}
@@ -296,6 +316,8 @@ export interface TreeRowProps {
   family?: string;
   /** What a click on the name does; without it the name is plain text. */
   onOpen?: () => void;
+  /** What a double-click on the name does (rename it in place); only with `onOpen`. */
+  onDoubleOpen?: () => void;
   /** Attributes of the name (the button or the text): tests and a layout's hooks find the row by them. */
   labelData?: Data;
   /** A quiet note at the right (a count, a state). */
@@ -306,7 +328,7 @@ export interface TreeRowProps {
   data?: Data;
 }
 
-export function TreeRow({ depth = 1, item = true, open, onToggle, toggleLabel, head = false, current = false, marked = false, family, onOpen, labelData, meta, hint, toggleData, children, data }: TreeRowProps) {
+export function TreeRow({ depth = 1, item = true, open, onToggle, toggleLabel, head = false, current = false, marked = false, family, onOpen, onDoubleOpen, labelData, meta, hint, toggleData, children, data }: TreeRowProps) {
   return (
     <div
       {...(item ? { role: 'listitem' } : {})}
@@ -326,7 +348,7 @@ export function TreeRow({ depth = 1, item = true, open, onToggle, toggleLabel, h
       )}
       {family ? <span data-kit-tree-mark="" data-fam={family} aria-hidden="true" /> : null}
       {onOpen ? (
-        <button type="button" data-kit-tree-label="" aria-current={current || marked ? 'true' : undefined} onClick={onOpen} {...labelData}>
+        <button type="button" data-kit-tree-label="" aria-current={current || marked ? 'true' : undefined} onClick={onOpen} onDoubleClick={onDoubleOpen} {...labelData}>
           {children}
         </button>
       ) : (
@@ -357,10 +379,10 @@ export function TypeRow({ kind, number, name, hint, data }: { kind: ReactNode; n
   );
 }
 
-/** A quiet line inside a window: what is missing, what a click would show. */
-export function Note({ children, data }: { children: ReactNode; data?: Data }) {
+/** A quiet line inside a window: what is missing, what a click would show; `hint` is its explanation, shown on pointing. */
+export function Note({ children, data, hint }: { children: ReactNode; data?: Data; hint?: string }) {
   return (
-    <p data-kit-note="" {...data}>
+    <p data-kit-note="" title={hint} {...data}>
       {children}
     </p>
   );

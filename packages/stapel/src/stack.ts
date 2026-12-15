@@ -259,6 +259,30 @@ export function addTrade(stack: ProjectStack, input: TradeInput, when: When): Re
   return { ok: true, stack: withLog(out, when, `Gewerk „${name}“ angelegt`) };
 }
 
+/** Why `name` cannot be the name of the Vergabeeinheit `id` (empty, or another one's), or `null`. */
+export function tradeNameProblem(stack: ProjectStack, id: string, name: string): string | null {
+  const wanted = name.trim();
+  if (!wanted) return 'Eine Vergabeeinheit braucht einen Namen.';
+  const other = stack.trades.find((g) => g.id !== id && g.name.trim().toLowerCase() === wanted.toLowerCase());
+  return other ? `Die Vergabeeinheit „${other.name}“ gibt es in diesem Projekt schon.` : null;
+}
+
+/**
+ * Rename a Gewerk (a Vergabeeinheit). Its id stays, so every Workflow, wire and file that names it
+ * keeps naming it; whatever shows the name reads it from here. Same name: nothing changes and nothing
+ * is logged. An empty name or one another VE has (upper and lower case as one) is refused.
+ */
+export function renameTrade(stack: ProjectStack, id: string, name: string, when: When): Result {
+  const old = tradeById(stack, id);
+  if (!old) throw new StackError(`Vergabeeinheit „${id}“ ist nicht im Projekt.`);
+  const wanted = name.trim();
+  if (wanted === old.name) return { ok: true, stack };
+  const problem = tradeNameProblem(stack, id, wanted);
+  if (problem) return { ok: false, reason: problem };
+  const out: ProjectStack = { ...stack, trades: stack.trades.map((g) => (g.id === id ? { ...g, name: wanted } : g)) };
+  return { ok: true, stack: withLog(out, when, `Vergabeeinheit „${old.name}“ umbenannt in „${wanted}“`) };
+}
+
 export interface TrackInput {
   phase: PhaseKey;
   /** Gewerk id; `null` for a project-wide phase. */
@@ -280,7 +304,7 @@ export function addTrack(stack: ProjectStack, input: TrackInput, when: When): Re
     };
   }
   if (phase.key === 'lv-erstellung' && input.trade !== null && lvTrackOf(stack, input.trade)) {
-    return { ok: false, reason: 'Dieses Gewerk hat schon eine LV-Erstellung. Weitere Workflows kommen als Workflow-Knoten in ihren Baukasten.' };
+    return { ok: false, reason: 'Dieses Gewerk hat schon eine LV-Erstellung. Weitere Workflows kommen in ihren Baukasten.' };
   }
   if (phase.scope === 'projekt' && input.trade !== null) {
     return {

@@ -38,7 +38,7 @@ describe('Schätzpreise confirmed in the file', () => {
     block.priceConfirmations = CONFIRMED;
     block.estimateFills = KEPT;
     const text = serialize(stack);
-    expect(JSON.parse(text).format).toMatch(/^lvstudio\/7$/);
+    expect(JSON.parse(text).format).toMatch(/^lvstudio\/9$/);
     const opened = innerBlock(parse(text));
     expect(opened.priceConfirmations).toEqual(CONFIRMED);
     expect(opened.estimateFills).toEqual(KEPT);

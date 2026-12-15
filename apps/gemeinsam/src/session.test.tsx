@@ -7,7 +7,8 @@ import 'fake-indexeddb/auto';
 import { useStack, useStore } from '@lv-studio/app-state';
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyProject, openWorkflow, saveProject, useSession } from './session.js';
+import { planWorkUnsaved, studioPlanDesk } from './pages/plan-page.js';
+import { createTrade, emptyProject, openWorkflow, saveProject, useSession } from './session.js';
 
 /** A beforeunload as the browser sends it; true when the page asks before closing. */
 const asksBeforeClosing = () => {
@@ -47,6 +48,16 @@ describe('the question before the tab closes', () => {
     expect(asksBeforeClosing()).toBe(true);
   });
 
+  it('a change on project level asks too: a new LV (Gewerk), then a phase after saving (NB2.3)', async () => {
+    renderHook(() => useSession());
+    expect(createTrade('Fliesen')).toBeNull();
+    expect(asksBeforeClosing()).toBe(true);
+    await saveProject();
+    expect(asksBeforeClosing()).toBe(false);
+    expect(useStack.getState().phaseCreate('Nachtrag')).not.toBeNull();
+    expect(asksBeforeClosing()).toBe(true);
+  });
+
   it('opening another Workflow keeps the unsaved work of the one just left', async () => {
     renderHook(() => useSession());
     useStore.getState().addManualPosition();
@@ -55,6 +66,19 @@ describe('the question before the tab closes', () => {
     expect(other).toBeDefined();
     expect(await openWorkflow(other!.id, 'Test')).toBeNull();
     expect(asksBeforeClosing()).toBe(true);
+  });
+
+  it('a marking of the PDF-Werkzeug not saved in a marking file asks too (it is not in the project)', () => {
+    renderHook(() => useSession());
+    expect(asksBeforeClosing()).toBe(false);
+    const s = studioPlanDesk.open('Grundriss_EG.pdf', new Uint8Array([37, 80, 68, 70]));
+    s.add({ id: 'm1', art: 'text', seite: 1, punkte: [{ x: 10, y: 10 }], fang: [null], bezeichnung: 'Prüfen', notiz: '' });
+    expect(planWorkUnsaved()).toBe(true);
+    expect(useStore.getState().dirty).toBe(false);
+    expect(asksBeforeClosing()).toBe(true);
+    s.saved();
+    expect(asksBeforeClosing()).toBe(false);
+    studioPlanDesk.close(s.id);
   });
 
   it('the listener goes with the session', () => {

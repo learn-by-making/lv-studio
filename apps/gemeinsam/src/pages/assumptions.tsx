@@ -26,7 +26,7 @@ export function AssumptionPage() {
 
   return (
     <>
-      <ui.Section title={t.title} lead={t.lead} data={{ 'data-annahme-form': '' }}>
+      <ui.Section title={t.title} data={{ 'data-annahme-form': '' }}>
         <ui.Choice
           label={t.position}
           name="annahme-position"
@@ -47,11 +47,13 @@ export function AssumptionPage() {
           <ui.Input label={t.delivers} value={e.liefert} onChange={(v) => setE({ ...e, liefert: v })} placeholder="TGA" />
           <ui.Input label={t.until} value={e.bis} onChange={(v) => setE({ ...e, bis: v })} placeholder="15.11.2026" />
         </ui.Row>
-        <p className={preview ? classes.strong : classes.quiet} data-annahme-vorschau="">
+        <p className={preview ? classes.strong : classes.quiet} title={preview ? undefined : t.previewEmptyTip} data-annahme-vorschau="">
           {preview ? preview.grund : t.previewEmpty}
         </p>
         {p && assumptionUnitWarning(input, p.unit) ? <p className={classes.warning}>▲ {assumptionUnitWarning(input, p.unit)}</p> : null}
+        {/* What the button does is its tooltip (NF8b). */}
         <ui.Button
+          tip={t.setTip}
           kind="haupt"
           disabled={!p || !preview}
           onClick={() => {
@@ -65,9 +67,8 @@ export function AssumptionPage() {
           {t.set}
         </ui.Button>
         {message ? <ui.Hint kind="meldung">{message}</ui.Hint> : null}
-        <p className={`${classes.quiet} ${classes.small}`}>{t.internal}</p>
       </ui.Section>
-      <ui.Section title={t.register} lead={t.registerLead} data={{ 'data-annahmen-register': '' }}>
+      <ui.Section title={t.register} data={{ 'data-annahmen-register': '' }}>
         {register.length === 0 ? <p className={classes.quiet}>{t.registerEmpty}</p> : null}
         {register.length > 0 ? (
           <ui.Table
@@ -90,7 +91,7 @@ export function AssumptionPage() {
                 rechnung: <span className={classes.small}>{z.rechnung}</span>,
                 liefert: z.liefert || <i className={classes.quiet}>{t.nobody}</i>,
                 bis: z.bis || '—',
-                stand: z.stand === 'offen' ? <b className={classes.strong}>{t.state.open}</b> : z.stand === 'Konflikt' ? <span className={classes.warning}>▲ {t.state.conflict}</span> : <span className={classes.quiet}>{t.state.replaced}</span>,
+                stand: z.stand === 'offen' ? <b className={classes.strong}>{t.state.open}</b> : z.stand === 'Konflikt' ? <span className={classes.warning} title={t.state.conflictTip}>▲ {t.state.conflict}</span> : <span className={classes.quiet}>{t.state.replaced}</span>,
                 gehe: (
                   <ui.Button kind="link" label={`${t.toPosition} ${z.oz}`} onClick={() => services.toPosition(z.positionKey)}>
                     {t.toPosition}

@@ -4,21 +4,21 @@
  * the dock's title line, the tabs, the LV grid, the status line, the top bar's menu and buttons, the
  * start without a project.
  */
-import type { StationGroupWords } from '@lv-studio/gemeinsam/app';
 import type {
+  DemoWords,
   DockRepair,
   DockWords,
   DockZone,
   NoticesWords,
   ProjectBrowserWords,
-  ProjectsWords,
   StatusLineWords,
   TabStripWords,
   TopTabsWords,
   WorkflowPropertiesWords,
   BlockTabsWords,
 } from '@lv-studio/gemeinsam/dock';
-import type { LvGridWords, LvOutlineWords } from '@lv-studio/gemeinsam/lv';
+import type { HintWords } from '@lv-studio/gemeinsam/controls';
+import type { LvGridWords, LvOutlineWords, OutlineMoveWords } from '@lv-studio/gemeinsam/lv';
 import type { LoadedStandsWords } from '@lv-studio/gemeinsam/pages';
 
 const ZONE: Record<DockZone, string> = { left: 'links', right: 'rechts', top: 'oben', bottom: 'unten' };
@@ -51,9 +51,10 @@ export const DOCK_WORDS: DockWords = {
     right: { label: 'andocken rechts', sign: '◨' },
     float: { label: 'schwebend', sign: '❐' },
   },
+  // The tooltip of the sign of the place the window has now (14 Dec 2026: the sign is drawn quietly, the word says it).
+  at: { top: 'oben angedockt: hier steht es', left: 'links angedockt: hier steht es', bottom: 'unten angedockt: hier steht es', right: 'rechts angedockt: hier steht es', float: 'schwebend: so steht es' },
   large: { label: 'Vollbild: über die ganze Mitte', sign: '⤢' },
   unlarge: { label: 'Vollbild verlassen (Esc)', sign: '⤡' },
-  lock: { off: 'Andocken sperren: das nächste Fenster dieser Seite stapelt sich darunter', on: 'Andocken gesperrt: lösen', sign: '⊡' },
   middleFull: { off: 'Vollbild: die Mitte über den ganzen Arbeitsbereich', on: 'Vollbild verlassen (Esc)', signOff: '⤢', signOn: '⤡' },
   closePanel: 'ausblenden (Esc)',
   grip: (zone) => `Rand ${ZONE[zone]} verschieben; Doppelklick setzt die Breite zurück`,
@@ -72,26 +73,27 @@ export const DOCK_WORDS: DockWords = {
 };
 
 /**
- * The window „Stationen“. Words on screen: the track is the Workflow, a Workflow node a
- * Station, a block inside a Baustein, a Gewerk an LV.
+ * The window „Workflow“. Words on screen: the track is the Workflow, a Workflow node and a block
+ * inside it each a Baustein (never „Station“, NB1.8), a Gewerk an LV.
  */
 export const TAB_WORDS: TabStripWords = {
-  workflows: 'Stationen',
-  stations: 'Bausteine der Station',
+  workflows: 'Bausteine',
+  stations: 'Bausteine darin',
   noWorkflows: 'Kein LV geöffnet',
-  noStations: 'Diese Station hat noch keine Bausteine.',
-  workflowWithoutStations: 'Dieser Workflow hat keine Stationen.',
-  categories: 'Bausteine nach Bausteinart',
-  dataKinds: 'Bausteine nach Datenart',
-  noFamily: 'ohne Datenart',
-  noneInGroup: { sign: '–', name: 'kein Baustein' },
+  noStations: 'keine Bausteine',
+  workflowWithoutStations: 'keine Bausteine',
+  outside: 'Ohne Workflow',
+  // The heads of the sorting „Zustand“ (NE16.8): what needs the planner first.
+  stateGroups: { fehler: 'Fehler', pruefen: 'zu prüfen', veraltet: 'nicht aktuell', offen: 'offen', fertig: 'fertig', geplant: 'geplant' },
 };
 
-/**
- * The four station groups in the frame: English, lower case.
- * Deliberately English, an agreed exception to the German UI; do not translate.
- */
-export const STATION_GROUP_WORDS: StationGroupWords = { eingang: 'input', uebersetzt: 'data', arbeit: 'work', ausgabe: 'output', ohne: 'ohne Gruppe' };
+/** Moving in the outline, the table's and the window „Gliederung“'s words: the steps, their keys (for a Gliederungspunkt), the drop's note. */
+const OUTLINE_MOVES: OutlineMoveWords = {
+  steps: { up: 'Nach oben', down: 'Nach unten', out: 'Eine Ebene höher', in: 'Eine Ebene tiefer' },
+  keys: { up: 'Alt+Umschalt+↑', down: 'Alt+Umschalt+↓', out: 'Alt+Umschalt+←', in: 'Alt+Umschalt+→' },
+  drop: 'Ablegen:',
+  refused: '⊘ Nicht möglich:',
+};
 
 /** The words of the shared LV grid (`LvGridWords`): plain impersonal German, most of them Stapel's. */
 const LV_GRID: LvGridWords = {
@@ -101,7 +103,7 @@ const LV_GRID: LvGridWords = {
     names: { tabelle: 'Tabelle', baum: 'Baum' },
     tips: {
       tabelle: 'Das LV als Tabelle',
-      baum: 'Das LV als Baum: Titel zum Aufklappen, Menge, EP, GP; ein Doppelklick öffnet die Position',
+      baum: 'Das LV als Baum: Gliederungspunkte zum Aufklappen, Menge, EP, GP; ein Doppelklick öffnet die Position',
     },
     longColumn: { label: 'Langtext', tip: 'Spalte Langtext zeigen oder ausblenden' },
     allLong: { open: 'Langtexte auf', close: 'Langtexte zu', tip: 'Alle Langtexte aufklappen, oder wieder auf eine Zeile' },
@@ -128,21 +130,64 @@ const LV_GRID: LvGridWords = {
   },
   // Baum: a double-click opens the position, where it is edited.
   window: { title: (oz) => `Position ${oz}`, reason: 'Grund / Quelle', save: 'Übernehmen', close: 'Schließen' },
-  // Titel and Untertitel from the grid, the icon „Gliederung“.
+  // Gliederungspunkte from the grid: insert, rename, delete, move (menu, keys, drag); a text between positions.
   outline: {
     button: 'Gliederung',
-    tip: 'Gliederung: Titel, OZ-Maske und neu nummerieren',
+    tip: 'Gliederung: Gliederungspunkte, OZ-Maske und neu nummerieren',
     panel: 'Gliederung und Nummerierung',
     close: 'Schließen',
-    group: 'Titel einfügen',
-    menu: 'Titel einfügen',
-    insert: { before: 'Titel davor', after: 'Titel danach', sub: 'Untertitel' },
+    uneven: 'Hinweis zur Gliederung:',
+    group: 'Gliederungspunkt einfügen',
+    menu: 'Gliederungspunkt',
+    insert: { before: 'Gliederungspunkt davor', after: 'Gliederungspunkt danach', sub: 'Gliederungspunkt darunter' },
     tips: {
-      before: 'Einen Titel vor dem Titel der Cursorzeile einfügen',
-      after: 'Einen Titel nach dem Titel der Cursorzeile einfügen',
-      sub: 'Einen Untertitel einfügen; enthält der Titel Positionen, wandern sie ab der Cursorzeile darunter',
+      before: 'Einen Gliederungspunkt vor dem Gliederungspunkt der Zeile einfügen',
+      after: 'Einen Gliederungspunkt nach dem Gliederungspunkt der Zeile einfügen',
+      sub: 'Einen Gliederungspunkt eine Ebene tiefer einfügen; hält der Gliederungspunkt Positionen, wandern alle hinein',
     },
     noTitle: 'Keine Zeile gewählt: erst eine Position anklicken.',
+    menuHead: (oz, name) => `Gliederungspunkt ${oz} ${name}`.trim(),
+    rename: 'Umbenennen',
+    renameTip: 'Den Namen in der Zeile ändern (auch: Doppelklick auf den Namen); Enter übernimmt, Esc bricht ab',
+    renameField: (oz) => `Name des Gliederungspunkts ${oz}`,
+    remove: 'Löschen',
+    removeTip: 'Den Gliederungspunkt mit den Gliederungspunkten darunter löschen; hält er Positionen, sagt LV-Studio, warum nicht',
+    moves: OUTLINE_MOVES,
+    textBetweenTips: {
+      before: 'Einen Text vor diese Position stellen, zwischen die Positionen; er öffnet sich als Seite',
+      after: 'Einen Text nach dieser Position stellen, zwischen die Positionen; er öffnet sich als Seite',
+    },
+    textBeside: { before: 'Text davor', after: 'Text danach' },
+    textBesideTips: {
+      before: 'Einen Text ohne OZ vor diesen Gliederungspunkt stellen; er öffnet sich als Seite',
+      after: 'Einen Text ohne OZ nach diesem Gliederungspunkt und allem darunter stellen; er öffnet sich als Seite',
+    },
+    textStart: 'Text am Anfang des LV',
+    textStartTip: 'Einen Text ohne OZ vor den ersten Gliederungspunkt stellen; er öffnet sich als Seite',
+    textRow: {
+      word: 'Text',
+      empty: 'ohne Text',
+      tip: 'Text ohne OZ · Doppelklick oder Enter öffnet ihn · Ziehen verschiebt · Alt+↑/↓ nach oben oder unten · Alt+Umschalt+←/→ eine Ebene höher oder tiefer · Entf löscht',
+      menuHead: (where) => `Text ${where}`,
+      open: 'Öffnen',
+      openTip: 'Den ganzen Text als Seite öffnen und dort bearbeiten',
+      remove: 'Löschen',
+      removeTip: 'Den Text löschen; Rückgängig holt ihn zurück',
+    },
+    document: {
+      // One kind of text, one word (NE1b.1, 10.12.2026): beside Gliederungspunkte and between positions.
+      kinds: { text: 'Text', between: 'Text' },
+      at: (oz, title) => `Position ${oz} in Gliederungspunkt ${title}`,
+      field: (kind) => `${kind}: der ganze Text`,
+      empty: 'ohne Text',
+      back: 'Zur Tabelle',
+      backTip: 'Zurück zur Tabelle (Esc); was geändert ist, wird dann geschrieben, ein Schritt zum Rückgängigmachen',
+      gone: 'Text nicht mehr im LV',
+      // a text between positions by its OZ („Text 1.01.0015“), a text beside Gliederungspunkte by its place
+      subject: (_kind, at) => `Text ${at}`,
+      // in the file's name the OZ or the place alone: the pattern adds „Text“ („…_1.01.0015_Text.docx“, NF5i)
+      fileSubject: (_kind, at) => at,
+    },
     preview: {
       head: 'Vorschau',
       ozNew: 'OZ neu',
@@ -150,12 +195,12 @@ const LV_GRID: LvGridWords = {
       fresh: 'neu',
       summary: (titles, positions) =>
         [
-          titles > 0 ? `${titles === 1 ? '1 Titel bekommt' : `${titles} Titel bekommen`} eine neue OZ` : '',
+          titles > 0 ? `${titles === 1 ? '1 Gliederungspunkt bekommt' : `${titles} Gliederungspunkte bekommen`} eine neue OZ` : '',
           positions > 0 ? `${positions === 1 ? '1 Position bekommt' : `${positions} Positionen bekommen`} eine neue OZ` : '',
         ]
           .filter(Boolean)
           .join(', '),
-      mask: 'die OZ-Maske bekommt eine Untertitel-Ebene',
+      mask: (level) => `die OZ-Maske bekommt Ebene ${level}`,
       take: 'übernehmen',
       drop: 'verwerfen',
       dropped: 'Verworfen: LV und OZ-Maske bleiben, wie sie waren.',
@@ -167,15 +212,14 @@ const LV_GRID: LvGridWords = {
     net: 'Netto',
     vat: (rate) => `MwSt ${String(rate).replace('.', ',')} %`,
     gross: 'Brutto',
-    kindSigns: { bedarf: 'B', wahl: 'W', zulage: 'Z', ausfuehrungsbeschreibung: 'A', text: 'T', dokument: 'D' },
+    kindSigns: { bedarf: 'B', wahl: 'W', zulage: 'Z', ausfuehrungsbeschreibung: 'A', text: 'T' },
     kindNames: {
       normal: 'Normalposition',
       bedarf: 'Bedarfsposition',
       wahl: 'Wahlposition',
       zulage: 'Zulageposition',
       ausfuehrungsbeschreibung: 'Ausführungsbeschreibung',
-      text: 'Hinweistext',
-      dokument: 'Dokument',
+      text: 'Text',
     },
   },
   table: 'Leistungsverzeichnis',
@@ -193,8 +237,9 @@ const LV_GRID: LvGridWords = {
     sync: 'Sync',
     src: 'Herkunft',
     status: 'Status',
+    stand: 'Seit Stand',
   },
-  colNames: { unit: 'Mengeneinheit' },
+  colNames: { unit: 'Mengeneinheit', stand: 'Seit dem letzten Stand des LV' },
   // A missing value is the en dash, bold and red (frame.css); its name stays „fehlt“.
   missing: '–',
   missingName: 'fehlt',
@@ -204,7 +249,7 @@ const LV_GRID: LvGridWords = {
     sign: '!',
     name: (notes) => (notes.length === 0 ? 'Prüfmarke' : `Prüfmarke: ${notes.join('; ')}`),
     head: 'Prüfmarken',
-    none: 'Keine Prüfmarke an dieser Position.',
+    none: 'keine Prüfmarke',
     places: { position: 'Position', quantity: 'Menge', unitPrice: 'EP', shortText: 'Kurztext', longText: 'Langtext', unit: 'Einheit' },
     set: (place) => `Prüfmarke setzen: ${place}`,
     newNote: 'Notiz zur neuen Prüfmarke (nach Wunsch)',
@@ -228,7 +273,6 @@ const LV_GRID: LvGridWords = {
   conflict: 'Konflikt',
   manual: 'von Hand',
   newShort: 'Neue Position',
-  preamble: 'Vorbemerkung',
   fromRooms: (n, one, many) => `aus ${n} ${n === 1 ? one : many}`,
   subject: { raum: 'Raum', tuer: 'Tür', einbau: 'Einbau', bauteil: 'Bauteil' },
   subjects: { raum: 'Räumen', tuer: 'Türen', einbau: 'Einbauten', bauteil: 'Bauteilen' },
@@ -238,6 +282,7 @@ const LV_GRID: LvGridWords = {
   expand: (title) => `${title} aufklappen`,
   collapse: (title) => `${title} zuklappen`,
   sum: 'Summe netto',
+  titleSum: (oz: string, name: string) => `Summe ${oz} ${name}`.trim(),
   noPrices: 'noch keine Preise',
   unlockAsk: (n) => `berechnet aus ${n} ${n === 1 ? 'Zeile' : 'Zeilen'}. Enter: von Hand überschreiben, Esc: lassen`,
   reasonLabel: 'Grund / Quelle',
@@ -245,16 +290,16 @@ const LV_GRID: LvGridWords = {
   moreColumns: (n) => `+ ${n} ${n === 1 ? 'Spalte' : 'Spalten'}`,
   hiddenColumns: (names) => `Ausgeblendet: ${names}`,
   hiddenHead: 'Ausgeblendet, die Breite reicht nicht',
-  hiddenNote: 'Eine gezeigte Spalte macht die Tabelle breiter als das Fenster; sie scrollt dann waagrecht.',
+  hiddenNote: 'Eine gezeigte Spalte macht die Tabelle breiter als das Fenster; sie rollt dann waagrecht.',
   showColumn: 'zeigen',
   hideColumn: (name) => `Spalte ${name} wieder ausblenden`,
   resize: (name) => `Breite der Spalte ${name}: ziehen, Doppelklick setzt zurück`,
-  grip: 'Zeile verschieben: am Griff ziehen (Alt kopiert), oder Alt + Pfeil nach oben oder unten',
+  grip: 'Zeile verschieben: am Griff ziehen, auch in einen anderen Gliederungspunkt (Alt kopiert), oder Alt + Pfeil nach oben oder unten',
   noLv: 'Noch kein LV.',
   noHit: '0 Treffer',
   partial: 'Offene Bausteine',
   // The keys are the table's tooltip, not a line under it (no explaining text on the surface).
-  keys: 'Pfeiltasten bewegen · Enter bearbeitet · Esc bricht ab · Tab nächste Zelle · Entf löscht · + neue Position · ! Prüfmarke · Strg+X/C/V/D · am Griff ziehen verschiebt, Alt kopiert',
+  keys: 'Pfeiltasten bewegen · Enter bearbeitet · Esc bricht ab · Tab nächste Zelle · Entf löscht · + neue Position · ! Prüfmarke · Strg+X/C/V/D · am Griff ziehen verschiebt, Alt kopiert · Alt+↑/↓ verschiebt Positionen · Alt+Umschalt+Pfeil verschiebt den Gliederungspunkt · Menütaste oder Umschalt+F10: Menü der Zeile',
   propertyTabs: {
     group: 'Eigenschaften der Position',
     position: 'Position',
@@ -268,24 +313,24 @@ const LV_GRID: LvGridWords = {
       outline: 'Gliederung',
       columns: 'Spalten',
       display: 'Darstellung',
-      columnsLead: 'Spalten zeigen oder ausblenden (OZ, Kurztext, Menge, ME, EP und GP bleiben immer):',
+      columnsTip: 'Spalten zeigen oder ausblenden; OZ, Kurztext, Menge, ME, EP und GP bleiben immer',
     },
   },
   sumOf: (lv: string) => `Summe LV ${lv}`,
   head: {
-    fold: (next: number, depth: number) => (next === 0 ? 'Nur die Titel zeigen' : next === depth ? 'Alles aufklappen' : `Aufklappen bis Ebene ${next}`),
+    fold: (next: number, depth: number) => (next === 0 ? 'Nur Ebene 1 zeigen' : next === depth ? 'Alles aufklappen' : `Aufklappen bis Ebene ${next}`),
     filter: 'Filter',
     search: 'Suchen (Strg+F)',
-    plus: 'Einfügen: Titel, Untertitel, Spalte',
+    plus: 'Einfügen: Gliederungspunkt, Spalte',
     column: 'Spalte …',
   },
   folds: {
-    group: 'Titelansicht',
-    names: { titel: 'Nur die Titel', einzeln: 'Titel einzeln öffnen', offen: 'Ganzes LV offen' },
+    group: 'Ansicht der Gliederung',
+    names: { titel: 'Nur die Gliederungspunkte', einzeln: 'Gliederungspunkte einzeln öffnen', offen: 'Ganzes LV offen' },
     tips: {
-      titel: 'Nur die Titel: alle Titel zu, ein Klick auf einen Titel öffnet ihn',
-      einzeln: 'Titel einzeln: ein Titel ist offen, ein Klick auf einen anderen öffnet ihn und schließt den ersten',
-      offen: 'Ganzes LV: alle Titel offen',
+      titel: 'Nur die Gliederungspunkte: alle zu, ein Klick auf einen öffnet ihn',
+      einzeln: 'Einzeln: ein Gliederungspunkt ist offen, ein Klick auf einen anderen öffnet ihn und schließt den ersten',
+      offen: 'Ganzes LV: alle Gliederungspunkte offen',
     },
   },
   // Row height and text size of the table: its properties, tab „Darstellung“, in named steps.
@@ -302,7 +347,7 @@ const LV_GRID: LvGridWords = {
     quantityReason: '',
     priceReason: '',
     textReason: 'Text im Blatt bearbeitet',
-    newTitle: 'Neuer Titel',
+    newTitle: 'Neuer Gliederungspunkt',
     copied: (n, cut) => `${n} ${n === 1 ? 'Position' : 'Positionen'} ${cut ? 'ausgeschnitten' : 'kopiert'}`,
   },
   parts: {
@@ -314,8 +359,9 @@ const LV_GRID: LvGridWords = {
     unitPrice: 'EP',
     totalPrice: 'GP',
     breakdown: 'Rechenweg',
-    noFormula: 'Von Hand angelegt, keine Rechnung dahinter.',
-    lumpSum: 'Pauschal: die Menge ist 1, die Zeilen sagen, was sie abdeckt.',
+    noFormula: 'von Hand, ohne Rechnung',
+    lumpSum: 'pauschal',
+    lumpSumTip: 'Pauschal: die Menge ist 1, die Zeilen sagen, was sie abdeckt',
     componentId: 'Bauteil-ID',
     section: 'Bauabschnitt',
     deduction: 'Abzug',
@@ -332,9 +378,8 @@ const LV_GRID: LvGridWords = {
     when: 'gesetzt',
     reset: 'auf Quellwert zurücksetzen',
     historyHead: 'Verlauf',
-    noHistory: 'Noch keine Änderung und kein Eintrag im Protokoll für diese Position.',
+    noHistory: 'keine Änderung',
     conflictHead: (field) => `Konflikt: ${field}`,
-    conflictLead: 'Die Quelle hat sich geändert, der Wert war von Hand gesetzt. Hier wird entschieden.',
     fromSource: 'Quelle',
     fromManual: 'von Hand',
     takeSource: 'Quelle übernehmen',
@@ -347,7 +392,7 @@ const LV_GRID: LvGridWords = {
     priceConflict: 'Konflikt beim EP',
     sourceHead: 'Quelle',
     newFromSource: 'neu aus der Quelle',
-    noPosition: 'Diese Position gibt es im offenen LV nicht (mehr).',
+    noPosition: 'Position nicht im LV',
     textHead: 'Text',
   },
 };
@@ -375,7 +420,7 @@ export const NOTICES_WORDS: NoticesWords = {
   // The narrow top bar: the count alone after the sign; without notices the sign alone.
   short: (n) => (n === 0 ? '!' : String(n)),
   tip: (n) => (n === 0 ? 'Keine Hinweise zum offenen Workflow' : `${n} ${n === 1 ? 'Hinweis' : 'Hinweise'} zum offenen Workflow zeigen`),
-  none: 'Keine Hinweise.',
+  none: 'keine Hinweise',
   // Each notice names its task.
   kind: {
     nichtGelaufen: () => 'Fehler beheben',
@@ -402,7 +447,7 @@ export const NOTICES_WORDS: NoticesWords = {
   others: {
     head: 'Andere Workflows',
     line: (n, w) => `${n} in ${w}`,
-    tip: (n, w) => `${w}: ${n} ${n === 1 ? 'Station braucht' : 'Stationen brauchen'} Arbeit. Dorthin wechseln`,
+    tip: (n, w) => `${w}: ${n} ${n === 1 ? 'Baustein braucht' : 'Bausteine brauchen'} Arbeit. Dorthin wechseln`,
   },
 };
 
@@ -414,8 +459,6 @@ export const BLOCK_TABS_WORDS: BlockTabsWords = {
   tabsLabel: 'Eigenschaften des Bausteins',
   block: 'Baustein',
   kind: 'Art',
-  kinds: { eingang: 'Eingang', uebersetzt: 'übersetzt', arbeit: 'Arbeitsbaustein', ausgabe: 'Ausgabe' },
-  chain: 'Teil des Workflows',
   family: 'Familie',
   outline: 'Gliederung der Tabelle',
   outlineLink: 'in den Eigenschaften der Tabelle …',
@@ -430,14 +473,17 @@ export const BLOCK_TABS_WORDS: BlockTabsWords = {
   no: 'nein',
   missing: 'nicht bekannt',
   notWired: 'nicht verbunden',
-  noInputs: 'Dieser Baustein hat keine Eingänge.',
-  noOutputs: 'Dieser Baustein hat keinen Ausgang.',
+  noInputs: 'keine Eingänge',
+  noOutputs: 'kein Ausgang',
   free: 'frei',
   files: 'Datei',
-  noFiles: 'Im letzten Lauf keine Ergebnisdateien.',
-  notReachable: 'Die Einstellungen dieses Bausteins lassen sich hier nicht ändern: er liegt nicht in dem Workflow, der gerade offen ist. Über „Zur Station“ stehen sie hier.',
-  toStation: 'Zur Station',
-  unknown: 'Dieser Baustein ist im offenen Workflow nicht zu finden.',
+  noFiles: 'keine Ergebnisdateien',
+  notReachable: 'nicht im offenen Workflow',
+  notReachableTip: 'Die Einstellungen dieses Bausteins lassen sich hier nicht ändern: er liegt nicht im offenen Workflow. Über „Zum Baustein“ stehen sie hier.',
+  toStation: 'Zum Baustein',
+  unknown: 'nicht im offenen Workflow',
+  explanation: 'Erklärung',
+  explanationMore: 'Mehr dazu',
 };
 
 export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
@@ -445,10 +491,17 @@ export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
   kind: 'Art',
   lv: 'LV',
   projectWide: 'ganzes Projekt',
-  stations: 'Stationen',
-  station: 'Station',
-  hint: 'Eine Station, einen Baustein oder eine Zeile im LV anklicken: hier stehen dann ihre Eigenschaften.',
-  none: 'Kein Workflow geöffnet.',
+  stations: 'Bausteine',
+  stationsCount: (inner, boundaries) => {
+    const named = [boundaries.in ? 'IN' : null, boundaries.out ? 'OUT' : null].filter(Boolean).join(' und ');
+    if (!named) return String(inner);
+    return inner === 0 ? `nur ${named}` : `${inner}, dazu ${named}`;
+  },
+  station: 'Baustein',
+  workflows: 'Workflows',
+  workflow: 'Workflow',
+  within: 'Steht in',
+  none: 'Kein Workflow offen',
   phase: 'Phase',
   locked: 'Phase gesperrt: entsperren',
   open: 'Phase nicht gesperrt: sperren',
@@ -457,6 +510,7 @@ export const WORKFLOW_PROPERTIES_WORDS: WorkflowPropertiesWords = {
 /** The Ablage (KA3): every file loaded at IN, per LV. */
 export const LOADED_STANDS_WORDS: LoadedStandsWords = {
   title: 'Ablage',
+  files: 'Dateien',
   none: 'Noch nichts geladen',
   kind: {
     raumliste: 'Raumliste',
@@ -480,6 +534,7 @@ export const TOP_TABS_WORDS: TopTabsWords = {
   row: 'Workflows',
   more: { sign: (n) => `${n} »`, name: (n) => `${n} weitere ${n === 1 ? 'Workflow' : 'Workflows'}` },
   work: { sign: '•', name: 'braucht Arbeit' },
+  close: (label) => `Workflow „${label}“ löschen`,
 };
 
 export const T = {
@@ -488,17 +543,19 @@ export const T = {
   occasion: 'Rahmen',
   windows: {
     workflow: 'Workflow',
-    stationen: 'Stationen',
     fahrplan: 'Fahrplan',
     baukasten: 'Baukasten',
     eigenschaften: 'Eigenschaften',
     verlauf: 'Verlauf',
     gliederung: 'Gliederung',
-    projekte: 'Projekte',
-    projekt: 'Projekt',
+    /** The window by its id (`projekt`), as a repair of a stored arrangement names it: its name is its head's. */
+    projekt: 'Projekt-Browser',
+    /** The Projekt-Browser's head, its rail entry and its tooltip: one name (the maintainer, 14 Dec 2026). */
     projektBrowser: 'Projekt-Browser',
     dateien: 'Dateien',
     offenePunkte: 'Offene Punkte',
+    /** The guided demo of an example (NE5.4), in the right rail while it runs. */
+    demo: 'Demo',
   },
   /**
    * The middle's head: a fixed word for the kind of view, the same for every VE and Workflow, never
@@ -520,41 +577,47 @@ export const T = {
   settings: {
     title: 'Einstellungen',
     display: 'Darstellung',
-    skin: 'Skin',
+    /** The choice of the skin; on the surface the word is „Aussehen“ (the maintainer, 14 Dec 2026: not everyone knows „Skin“). */
+    skin: 'Aussehen',
     /** The skins' names as shown: working names, no product's name. */
     skins: { standard: 'Standard', 'system-os': 'System OS', 'system-ms': 'System MS', architekt: 'Architekt' },
-    skinEvening: 'Nur System MS hat keine dunkle Ansicht: es bleibt bei „Dunkel“ hell, im dunklen Rahmen.',
+    skinTip: 'Nur System MS hat keine dunkle Ansicht: es bleibt bei „Dunkel“ hell, im dunklen Rahmen.',
     density: 'Dichte',
     densities: { kompakt: 'Kompakt', komfort: 'Komfort' },
-    /** The switch for the explanation line and the note at the foot of „Baustein einfügen“. */
-    createExplanation: 'Erklärungen im Fenster „Baustein einfügen“',
+    /** The switch „Hinweise“ (NF8a): the floating hints and every explaining text still shown (a block's help, a step's sentence). */
+    hints: 'Hinweise',
     onOff: { an: 'an', aus: 'aus' },
     layout: 'Layout',
-    leftWindows: 'Fenster links',
-    leftDocked: 'neben der Mitte',
-    leftOverlay: 'über der Mitte',
     reset: 'Layout zurücksetzen',
     resetDone: 'Die Fenster stehen wieder an ihrem Anfangsplatz.',
     /** KA2.7: the page „Eigene Einstellungen“ (Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben, Preisdatenbank). */
     ownSettings: 'Eigene Einstellungen',
     ownSettingsOpen: 'Eigene Einstellungen öffnen',
-    ownSettingsLead: 'Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben und Preisdatenbank: für alle Projekte des Büros, keine Bausteine. Sie öffnen sich in der Mitte, wenn ein Projekt offen ist.',
+    ownSettingsTip: 'Vorlagenbibliothek, eigener Regelsatz, Bauteilvorgaben und Preisdatenbank: für alle eigenen Projekte, keine Bausteine. Sie öffnen sich in der Mitte, wenn ein Projekt offen ist.',
     own: 'Benutzerdefiniert',
-    logo: 'Logo',
+    /** „Eigenes Logo“ (`LogoSetting`, in LV-Studio, Wandler and PDF-Werkzeug alike): the logo and the text in use now, the learnbymaking ones at the start. */
+    logo: 'Eigenes Logo',
     logoStandard: 'Standard (learnbymaking)',
-    logoLoad: 'Eigenes Logo laden …',
+    logoLoad: 'Logo laden …',
     logoLoadTip: 'PNG, JPEG, WebP oder SVG bis 200 KB; es steht unten in der linken Leiste und bleibt in diesem Browser.',
-    logoReset: 'Standard-Logo',
+    logoReset: 'zurücksetzen',
+    logoResetTip: 'Zurück zum Logo von learnbymaking mit „learnbymaking“ daneben',
     logoText: 'Text daneben',
-    logoTextHint: 'nur bei ausgeklappter Leiste zu sehen',
+    logoTextTip: 'Steht nur bei ausgeklappter Leiste neben dem Logo; leer: kein Text',
+    /** The person's initials (Benutzerdefiniert), remembered in this browser; the PDF-Werkzeug's stamps, comments and replies carry them. */
+    initials: 'Kürzel',
+    initialsHint: 'Initialen',
+    initialsTip: 'Die Initialen der Person, die hier arbeitet. Sie bleiben in diesem Browser; Stempel, Kommentare und Antworten im PDF-Werkzeug tragen sie. Ohne Kürzel tragen sie keine.',
     keys: 'Tastenkürzel',
-    keyList: [
-      ['Strg+K', 'Suche und Befehle'],
-      ['Strg+F', 'in der Tabelle suchen'],
-      ['Strg+Z / Strg+Y', 'Rückgängig / Wiederholen'],
-      ['!', 'Prüfmarke an der Zelle'],
-      ['Esc', 'Vollbild verlassen, Liste schließen'],
-    ] as const,
+    /** What each key of the list does; the keys themselves are the chords that bind them (`keys.ts`, NE17). */
+    keyWords: {
+      palette: 'Suche und Befehle',
+      search: 'in der Tabelle suchen',
+      undo: 'Rückgängig',
+      redo: 'Wiederholen',
+      mark: 'Prüfmarke an der Zelle',
+      escape: 'Vollbild verlassen, Liste schließen',
+    },
   },
   /**
    * „Eigenschaften“ of the project and of a VE (a click on its line in the Projekt-Browser), and the
@@ -563,45 +626,74 @@ export const T = {
   properties: {
     project: 'Projekt',
     phases: 'Phasen des Projekts',
+    /** The project's facts under its name (14 Dec 2026: from the window „Projekte“, which went): its VEs and its linked folder. */
+    facts: 'Kurzinfos des Projekts',
+    ves: 'VEs',
+    folder: 'Ablage-Ordner',
+    noFolder: 'nicht verknüpft',
     noProject: 'Kein Projekt geöffnet.',
     ve: 'Vergabeeinheit',
     veName: 'Name',
     veCostGroup: 'Kostengruppe',
-    veGone: 'Diese VE gibt es im Projekt nicht mehr.',
-    veMore: 'Weitere Einstellungen der VE gibt es noch nicht.',
+    veGone: 'VE nicht mehr im Projekt',
     tableOutline: 'Gliederung der Tabelle',
     tableOutlineLink: 'in den Eigenschaften der Tabelle …',
   },
-  /** The logo at the foot of the left rail: the placeholder's word, and what is said about an own logo. */
+  /** The logo at the foot of the left rail: the standard mark's word and name, and what is said about an own logo. */
   logo: {
     word: 'learnbymaking',
-    placeholder: 'Logo (Platzhalter)',
+    mark: 'Logo learnbymaking',
     own: 'Eigenes Logo',
     wrongType: (name: string) => `„${name}“ ist kein Logo, das LV-Studio zeigen kann: PNG, JPEG, WebP oder SVG.`,
     tooLarge: (name: string, kb: number, max: number) => `„${name}“ ist ${kb} KB groß; ein Logo darf höchstens ${max} KB haben, damit dieser Browser es behalten kann.`,
     unreadable: (name: string) => `„${name}“ ließ sich nicht lesen.`,
     notKept: 'Dieser Browser behält das Logo nicht: es steht nur bis zum nächsten Öffnen da.',
     loaded: (name: string) => `Logo „${name}“ geladen.`,
-    reset: 'Das Standard-Logo steht wieder unten links.',
+    reset: 'Unten links steht wieder das Logo von learnbymaking.',
+  },
+  /** The frame of the standalone tools (`tool-frame.tsx`): the documents as tabs in the top bar, its windows. */
+  tool: {
+    documents: 'Geöffnete Dokumente',
+    close: (label: string) => `${label} schließen`,
+    about: (name: string) => `Über ${name}`,
+    /** A tab named by hand (the Wandler's): the entry of its menu, the field's name, the menu's name. */
+    rename: 'Umbenennen',
+    renameKeys: 'F2',
+    renameField: (label: string) => `Name des Tabs „${label}“`,
+    menu: (label: string) => `Tab „${label}“`,
   },
   /** The status line's density at its right end. */
   densityWord: (name: string) => `Dichte: ${name}`,
   /** The two tabs of the window „Dateien“. */
   /** „+ VE“ under the Projekt-Browser. */
   browser: { newName: 'Name der neuen VE', create: 'anlegen', created: (name: string) => `VE „${name}“ angelegt.` },
-  /** „Baukasten“ in the top bar: it switches the middle. */
+  /** The window „Baukasten“ (NF2). */
   kit: {
-    toKit: 'Baukasten in der Mitte zeigen',
-    toWork: 'zurück zur Arbeit (Tabelle oder Seite)',
-    /** The Baukasten in the middle while no project is open: what it would show, and the way back. */
-    noProject: 'Der Baukasten zeigt die Workflows eines Projekts. Dafür muss erst ein Projekt offen sein: ein Projekt öffnen, ein neues anlegen oder ein Beispiel laden.',
+    /** In the middle's head, while a page opened from the Baukasten that filled the middle is shown (D5). */
+    back: 'zurück zum Baukasten',
+    /** The Baukasten while no project is open: the state, and the way to the start page. */
+    noProject: 'Kein Projekt offen',
+    /** The one wording of the way home: here, the tooltip of the name in the top bar and the entry in ☰ (14 Dec 2026). */
     toStart: 'Zur Startseite',
+  },
+  /**
+   * „Zur Startseite“ (14 Dec 2026): the open project closes. With unsaved work (`projectUnsavedNow`) the question
+   * first, on a small sheet under the name in the top bar.
+   */
+  leave: {
+    ask: (name: string) => `„${name}“ hat ungespeicherte Änderungen. Vor dem Schließen speichern?`,
+    save: 'Speichern',
+    discard: 'Nicht speichern',
+    cancel: 'Abbrechen',
+    closed: (name: string) => `„${name}“ geschlossen.`,
   },
   /** The window „Gliederung“ when the middle has no structure to show. */
   outline: {
     noProject: 'Kein Projekt geöffnet.',
-    kit: 'Der Baukasten hat keine Gliederung. Sie zeigt die Struktur einer Tabelle in der Mitte.',
-    none: 'Was in der Mitte steht, hat keine Gliederung. Sie zeigt die Struktur einer Tabelle in der Mitte.',
+    /** The Baukasten or a page in the middle: nothing with a structure to show. */
+    none: 'keine Gliederung',
+    /** The head's subject while the PDF-Werkzeug is shown. */
+    layers: 'Ebenen',
   },
   /** The two side rails: their names and the places they open. */
   rails: {
@@ -610,7 +702,6 @@ export const T = {
     expand: 'Ausklappen',
     collapse: 'Einklappen',
     workflow: 'Workflow',
-    project: 'Projekt',
     files: 'Dateien',
     openItems: 'Offene Punkte',
     search: 'Suche',
@@ -618,8 +709,8 @@ export const T = {
     pdfTool: 'PDF-Werkzeug',
     converter: 'Wandler',
   },
-  /** The two views of the window „Stationen“, two buttons in its title line. */
-  stationsView: { group: 'Sortierung', stationen: 'Reihenfolge', kategorie: 'Bausteinart', datenart: 'Datenart' },
+  /** The three views of the window „Workflow“, buttons in its title line. */
+  stationsView: { group: 'Sortierung', ablauf: 'Ablauf', art: 'Art', zustand: 'Zustand' },
   /** At the right end of the status line: the frame is one example surface; short when the line is narrow. */
   example: { long: 'Beispiel-Oberfläche', short: 'Beispiel' },
   /** The menu ☰ at the left of the top bar. No examples: a demo project is opened like any other. */
@@ -629,12 +720,20 @@ export const T = {
     /** The LV list with its search (opened from the Projekt-Browser's head). */
     lv: (name: string) => `LV wechseln (${name}) …`,
     lvSearch: 'VE suchen …',
+    /** The list of projects (14 Dec 2026: the one, since the window „Projekte“ went): all this browser knows, the open one marked. */
     recent: 'Zuletzt geöffnet',
+    /** The tooltip of a project there: when it was last edited (a date `2026-12-14` said `14.12.2026`). */
+    recentEdited: (date: string) => `zuletzt bearbeitet ${date.split('-').reverse().join('.')}`,
+    /** The tooltip of the open project there: it is open already, a click changes nothing. */
+    recentOpen: 'geöffnet',
     saveAs: 'Speichern unter …',
     savedAs: (name: string) => `Kopie gespeichert: ${name}`,
     link: 'Ablage verknüpfen …',
     linked: (name: string) => `Ablage verknüpft: ${name}`,
-    noFolder: 'Dieser Browser kann keinen Ordner verknüpfen (Chrome oder Edge können es).',
+    /** The hint when „Ablage verknüpfen …“ is chosen in a browser without a folder dialog (NF8a: not said before). */
+    noFolder: 'Dieser Browser kann keinen Ordner verknüpfen. Chrome oder Edge können es.',
+    /** The switch „Hinweise“ with its check mark (NF8a). */
+    hints: 'Hinweise zeigen',
     settings: 'Einstellungen',
     newProject: 'Neues Projekt',
     open: 'Projekt öffnen …',
@@ -643,8 +742,6 @@ export const T = {
     /** The LV's undo history (the store's `undoLv`/`redoLv`), one step at a time. */
     undo: 'Rückgängig',
     redo: 'Wiederholen',
-    undoKey: 'Strg+Z',
-    redoKey: 'Strg+Y',
     nothingToUndo: 'Es gibt nichts rückgängig zu machen.',
     nothingToRedo: 'Es gibt nichts zu wiederholen.',
     /** While a cell of the LV grid is being edited, its field has Strg+Z; the two entries wait. */
@@ -669,6 +766,8 @@ export const T = {
     /** The sign button between the window switches and full screen: its name says where it leads. */
     toDark: 'Dunkel',
     toLight: 'Hell',
+    /** The floating hint at the Workflow tabs, on the first arrival at a project that shows them (`leiste.workflows`). */
+    tabsHint: 'Jeder Tab ist ein Workflow dieser VE. Das Plus fügt einen hinzu, das Kreuz entfernt ihn.',
   },
   /** The LV after „LV-Studio ▾“: its name with a list of every LV of the project. */
   lv: {
@@ -685,11 +784,18 @@ export const T = {
   add: {
     tip: 'Workflow hinzufügen',
     none: 'Alle Workflows sind angelegt',
+    /** NE6: the fertigen Workflows (GLOSSARY „Fertiger Workflow“) and an empty one, at any time, into the LV-Erstellung. */
+    defaults: 'Fertige Workflows',
+    empty: 'Leerer Workflow …',
+    emptyTip: 'Einen Workflow mit eigenem Namen anlegen, nur mit IN und OUT',
+    emptyName: 'Name des Workflows',
+    emptyCreate: 'anlegen',
+    added: (name: string) => `Workflow „${name}“ hinzugefügt.`,
     /** The palette's whole Workflows (entries of kind phase), and a palette file. */
     palette: 'Aus der Palette',
     file: 'Aus Datei laden …',
-    /** An entry of kind workflow is one Station: the plus does not put it in. */
-    station: (name: string) => `„${name}“ ist eine Station: im Baukasten einsetzen.`,
+    /** An entry of kind workflow is one Workflow node, a Baustein: the plus does not put it in, and says why without pointing elsewhere (NB1.6, NB1.8). */
+    station: (name: string) => `„${name}“ ist ein Baustein, kein Workflow.`,
     /** A second LV-Erstellung is refused until the engine allows one. */
     lvExists: (lv: string) => `LV-Erstellung gibt es in ${lv} schon.`,
     unknown: 'Dieser Eintrag ist nicht in der Palette.',
@@ -707,8 +813,8 @@ export const T = {
     markTip: 'Diese Fassung ist eine Beta: was noch nicht dabei ist, steht als „in Vorbereitung“.',
     pageOut: (page: string) => `${page} ist in der Beta nicht dabei (in Vorbereitung).`,
     workflowOut: (workflow: string) => `${workflow} ist in der Beta nicht dabei (in Vorbereitung).`,
-    /** The plus when only Vergabe or Abrechnung are missing: „Alle Workflows sind angelegt“ would not be true. */
-    plusNone: 'Eigene Workflows und weitere Workflow-Vorlagen kommen nach der Beta.',
+    /** The plus when only Vergabe or Abrechnung are missing: „Alle Workflows sind angelegt“ would not be true (the fertigen and empty Workflows stand above it). */
+    plusNone: 'Vergabe und Abrechnung: in Vorbereitung',
   },
   /** The Fahrplan's legend, opened by a button in the window's title line. */
   legend: { label: 'Legende', open: 'Legende des Fahrplans zeigen', close: 'Legende schließen (Esc)' },
@@ -722,21 +828,29 @@ export const T = {
   lvGrid: LV_GRID,
   empty: {
     title: 'Kein Projekt offen',
-    text: 'Ein Projekt öffnen, ein neues anlegen oder ein Beispiel laden.',
     newName: 'Neues Projekt',
     newTrade: 'Gewerk 1',
     create: 'Neues Projekt',
     open: 'Projekt öffnen …',
-    /** Loads the bundled example; with several, opens their list. */
+    /** Opens the list of the bundled examples. */
     example: 'Beispiel laden',
     exampleTip: (name: string, shows: string) => `${name}: ${shows}`,
+    /** The two ways to open an example (NE5.1): led through from the start, or finished. */
+    demoStart: 'Demo starten',
+    demoStartTip: (name: string) =>
+      `${name} als Demo: das Projekt mit seinen Workflows, die Dateien schon in der Ablage, noch nichts gerechnet; das Fenster „Demo“ führt Schritt für Schritt bis zur Ausgabe des LV.`,
+    finished: 'Fertiges Beispiel ansehen',
+    finishedTip: (name: string) => `${name} fertig gerechnet: das LV und seine Ausgabe.`,
   },
   /** Said in the middle where the frame has no screen yet. */
   notYet: {
-    track: 'Diesen Workflow zeigt LV-Studio in dieser Version noch nicht.',
+    track: 'in Vorbereitung',
+    trackTip: 'Diesen Workflow zeigt LV-Studio in dieser Version noch nicht.',
     page: (title: string) => `${title}: diese Seite ist in dieser Version von LV-Studio noch in Vorbereitung.`,
   },
   back: '← zurück zum Baustein',
+  /** The way back from a page opened on the page „Eigene Einstellungen“ (the Preisdatenbank, the Bauteilvorgaben …). */
+  backToOwnSettings: '← zurück zu „Eigene Einstellungen“',
   /** The way back from a page opened from the top bar or the menu. */
   backToTable: '← zurück zur Tabelle',
   /**
@@ -752,40 +866,221 @@ export const T = {
   },
 };
 
-/** The shared Gliederung of an LV (titles and positions) in the window „Gliederung“. */
+/** The shared Gliederung of an LV (Gliederungspunkte, texts beside them, positions) in the window „Gliederung“. */
 export const OUTLINE_WORDS: LvOutlineWords = {
   tree: 'Gliederung des LV',
   count: (n) => (n === 1 ? '1 Pos.' : `${n.toLocaleString('de-DE')} Pos.`),
   open: (name) => `${name} aufklappen`,
   close: (name) => `${name} zuklappen`,
-  empty: 'Das LV hat noch keine Titel und keine Positionen.',
+  empty: 'keine Gliederungspunkte, keine Positionen',
   noText: '(ohne Kurztext)',
+  emptyText: 'ohne Text',
+  text: 'Text',
+  keys: 'Ziehen verschiebt, auch auf eine andere Ebene · Alt+↑/↓ nach oben oder unten · Alt+Umschalt+←/→ eine Ebene höher oder tiefer · ein Klick auf einen Text öffnet ihn',
+  moves: OUTLINE_MOVES,
 };
 
 /** The Projekt-Browser in the window „Projekt“. */
 export const BROWSER_WORDS: ProjectBrowserWords = {
   tree: 'Workflows des Projekts',
   order: 'Ordnung',
-  byAva: 'nach AVA',
   byVe: 'nach VE',
+  byAva: 'nach AVA',
   wide: 'projektweit',
   all: 'alle VEs',
   ve: (name, costGroup) => (costGroup ? `VE ${costGroup} ${name}` : `VE ${name}`),
   open: (name) => `${name} aufklappen`,
   close: (name) => `${name} zuklappen`,
   addVe: '+ VE',
+  rename: (name) => `Name der VE ${name}`,
   empty: 'leer',
 };
 
-/** The window „Projekte“. */
-export const PROJECTS_WORDS: ProjectsWords = {
-  list: 'Projekte in diesem Browser',
-  none: 'Noch kein Projekt in diesem Browser gespeichert.',
-  edited: (date) => `zuletzt ${date.split('-').reverse().join('.')}`,
-  facts: 'Kurzinfos des Projekts',
-  name: 'Projekt',
-  ves: 'VEs',
-  phases: 'Phasen',
-  folder: 'Ablage-Ordner',
-  noFolder: 'nicht verknüpft',
+/** The window „Demo“: the guided demo of an example (NE5.4). */
+export const DEMO_WORDS: DemoWords = {
+  steps: 'Schritte der Demo',
+  progress: (done, all) => `${done} von ${all} Schritten erledigt`,
+  done: 'erledigt',
+  open: 'offen',
+  number: (n) => `${n}.`,
+  show: 'Zeig mir, wo',
+  showTip: 'Den Ort dieses Schritts zeigen und markieren: das Zeichen, die Seite oder den Baustein, in „Eigenschaften“ gewählt',
+  back: 'zurück',
+  next: 'weiter',
+  end: 'Demo beenden',
+  endTip: 'Die Demo beenden; das Projekt bleibt, wie es ist',
+  finished: 'Alle Schritte erledigt',
+  none: 'Keine Demo läuft',
+  nowhere: 'Der Ort dieses Schritts ist im Projekt nicht zu finden.',
+  pointer: (n) => `Demo, Schritt ${n}`,
+  move: 'Griff zum Verschieben',
+  moveTip: 'Kasten verschieben: ziehen oder Pfeiltasten; Enter oder Doppelklick stellt ihn zurück an seinen Platz',
+  nextTip: 'weiter: den Schritt tun, wenn er noch offen ist, dann zum nächsten',
+  working: 'Der Schritt wird getan …',
+  refused: {
+    cannot: (reason) => `„weiter“ kann diesen Schritt nicht tun: ${reason}`,
+    laeuft: 'Gerade läuft eine Aktualisierung. Gleich noch einmal „weiter“.',
+    missing: 'Der Baustein dieses Schritts fehlt im Projekt.',
+    eingefroren: 'Das Ergebnis des Bausteins ist festgehalten: ↻ rechnet ihn nicht neu.',
+    keinEingang: 'Es ist nichts geladen, woraus das LV entstehen kann.',
+    keinePosition: 'Das LV hat keine Position mit Menge.',
+    keinVorschlag: '„Schätzpreise“ hat keinen Vorschlag mit Preis.',
+    nochOffen: 'Der Schritt ist noch offen. Tu ihn von Hand.',
+  },
 };
+
+/** The floating hint (NF8a): its name and its two actions. */
+export const HINT_WORDS: HintWords = {
+  label: 'Hinweis',
+  hide: 'ausblenden',
+  hideTip: 'Diesen Hinweis nicht mehr zeigen',
+  hideAll: 'alle ausblenden',
+  hideAllTip: 'Keine Hinweise mehr zeigen; wieder einschalten: ☰ → Hinweise zeigen',
+};
+
+/** The names of keys in the frame's words (`keyLabel` in `keys.ts`): `Control+Shift+Z` is said „Strg+Umschalt+Z“. */
+export const KEY_WORDS: Readonly<Record<string, string>> = { Control: 'Strg', Shift: 'Umschalt', Delete: 'Entf', Escape: 'Esc', Alt: 'Alt', Enter: 'Enter' };
+
+/**
+ * The commands of the palette (NE17, `commands.ts`): each name is „Gegenstand: Tätigkeit“ in the words of
+ * `GLOSSARY.md`; „…“ at the end when the command asks or opens a choice before it acts. `why` are the
+ * reasons a command cannot run now, each a few words; `ask` the inputs a command asks for.
+ */
+export const COMMAND_WORDS = {
+  names: {
+    'projekt-neu': ['Projekt', 'neu anlegen'],
+    'projekt-oeffnen': ['Projekt', 'öffnen …'],
+    'projekt-speichern': ['Projekt', 'speichern'],
+    'projekt-speichern-unter': ['Projekt', 'speichern unter …'],
+    'projekt-eigenschaften': ['Projekt', 'Eigenschaften zeigen'],
+    've-waehlen': ['Vergabeeinheit', 'wählen …'],
+    've-anlegen': ['Vergabeeinheit', 'neu anlegen …'],
+    've-eigenschaften': ['Vergabeeinheit', 'Eigenschaften zeigen'],
+    'workflow-hinzufuegen': ['Workflow', 'hinzufügen …'],
+    'workflow-leer': ['Workflow', 'leer hinzufügen …'],
+    'workflow-aus-datei': ['Workflow', 'aus Datei laden …'],
+    'workflow-eigenschaften': ['Workflow', 'Eigenschaften zeigen'],
+    'lv-aktualisieren': ['LV', 'erzeugen oder aktualisieren'],
+    'lv-ausgeben': ['LV', 'ausgeben …'],
+    'lv-rueckgaengig': ['LV', 'rückgängig machen'],
+    'lv-wiederholen': ['LV', 'wiederholen'],
+    'lv-tabelle': ['LV', 'als Tabelle zeigen'],
+    'lv-baum': ['LV', 'als Baum zeigen'],
+    'lv-langtext-spalte': ['LV', 'Spalte Langtext zeigen oder ausblenden'],
+    'lv-langtexte': ['LV', 'Langtexte auf- oder zuklappen'],
+    'lv-stufen': ['LV', 'Gliederungspunkte stufenweise auf- und zuklappen'],
+    'lv-filter': ['LV', 'Filter zeigen oder schließen'],
+    'lv-suchen': ['LV', 'suchen'],
+    'lv-alles-markieren': ['LV', 'alle Positionen markieren'],
+    'pruefmarken-hervorheben': ['Prüfmarken', 'hervorheben oder nicht'],
+    eingabemodus: ['Eingabemodus', 'beginnen …'],
+    'entfallene-entfernen': ['Entfallene Positionen', 'entfernen …'],
+    'stand-sichern': ['Stand', 'sichern …'],
+    'gliederung-nummerierung': ['Gliederung', 'Ebenen und Nummerierung einstellen'],
+    'gliederungspunkt-davor': ['Gliederungspunkt', 'davor einfügen'],
+    'gliederungspunkt-danach': ['Gliederungspunkt', 'danach einfügen'],
+    'gliederungspunkt-darunter': ['Gliederungspunkt', 'darunter einfügen'],
+    'gliederungspunkt-umbenennen': ['Gliederungspunkt', 'umbenennen'],
+    'gliederungspunkt-loeschen': ['Gliederungspunkt', 'löschen'],
+    'position-zeigen': ['Position', 'zeigen …'],
+    'position-neu': ['Position', 'neu einfügen'],
+    'position-kopieren': ['Position', 'kopieren'],
+    'position-ausschneiden': ['Position', 'ausschneiden'],
+    'position-duplizieren': ['Position', 'duplizieren'],
+    'position-loeschen': ['Position', 'löschen'],
+    'position-fenster': ['Position', 'im Fenster zeigen'],
+    'zelle-bearbeiten': ['Zelle', 'bearbeiten'],
+    'pruefmarke-setzen': ['Prüfmarke', 'setzen'],
+    'text-davor': ['Text', 'davor einfügen'],
+    'text-danach': ['Text', 'danach einfügen'],
+    'text-anfang': ['Text', 'am Anfang des LV einfügen'],
+    'text-neben-gliederungspunkt': ['Text', 'neben dem Gliederungspunkt einfügen'],
+    'text-oeffnen': ['Text', 'öffnen'],
+    baukasten: ['Baukasten', 'zeigen oder schließen'],
+    'baukasten-oben': ['Baukasten', 'oben andocken'],
+    'baukasten-unten': ['Baukasten', 'unten andocken'],
+    'baukasten-schwebend': ['Baukasten', 'schwebend zeigen'],
+    'baukasten-vollbild': ['Baukasten', 'Vollbild'],
+    'baustein-einfuegen': ['Baustein', 'hinzufügen …'],
+    'fahrplan-oben': ['Fahrplan', 'oben andocken'],
+    'fahrplan-unten': ['Fahrplan', 'unten andocken'],
+    'fahrplan-schwebend': ['Fahrplan', 'schwebend zeigen'],
+    'fahrplan-vollbild': ['Fahrplan', 'Vollbild'],
+    'fahrplan-legende': ['Fahrplan', 'Legende zeigen oder schließen'],
+    'fahrplan-einpassen': ['Fahrplan', 'einpassen oder nicht'],
+    'fahrplan-hoeher': ['Fahrplan', 'eine Ebene höher'],
+    'fenster-projekt-browser': ['Fenster Projekt-Browser', 'zeigen'],
+    'fenster-workflow': ['Fenster Workflow', 'zeigen'],
+    'fenster-dateien': ['Fenster Dateien', 'zeigen'],
+    'fenster-offene-punkte': ['Fenster Offene Punkte', 'zeigen'],
+    'fenster-fahrplan': ['Fenster Fahrplan', 'zeigen'],
+    'fenster-eigenschaften': ['Fenster Eigenschaften', 'zeigen'],
+    'fenster-gliederung': ['Fenster Gliederung', 'zeigen'],
+    'fenster-verlauf': ['Fenster Verlauf', 'zeigen'],
+    'fenster-einstellungen': ['Fenster Einstellungen', 'zeigen'],
+    'fenster-ueber': ['Fenster Über LV-Studio', 'zeigen'],
+    'fenster-demo': ['Fenster Demo', 'zeigen'],
+    'workflow-nach-ablauf': ['Fenster Workflow', 'nach Ablauf sortieren'],
+    'workflow-nach-art': ['Fenster Workflow', 'nach Art sortieren'],
+    'workflow-nach-zustand': ['Fenster Workflow', 'nach Zustand sortieren'],
+    'projekt-browser-ordnung': ['Fenster Projekt-Browser', 'nach VE oder nach AVA ordnen'],
+    'ablage-zeigen': ['Ablage', 'zeigen'],
+    'ablage-verknuepfen': ['Ablage', 'mit Ordner verknüpfen …'],
+    'offene-punkte-tabelle': ['Offene Punkte', 'als Tabelle zeigen'],
+    'hinweise-zeigen': ['Hinweise', 'zeigen'],
+    'darstellung-hell-dunkel': ['Darstellung', 'hell oder dunkel'],
+    vollbild: ['Vollbild', 'ein oder aus'],
+    leisten: ['Leisten', 'aus- oder einklappen'],
+    dichte: ['Dichte', 'Kompakt oder Komfort'],
+    'hinweise-an-aus': ['Hinweise', 'an der Stelle zeigen oder nicht'],
+    'eigene-einstellungen': ['Eigene Einstellungen', 'öffnen'],
+    'logo-laden': ['Logo', 'eigenes laden …'],
+    'logo-standard': ['Logo', 'Standard wiederherstellen'],
+    'layout-zuruecksetzen': ['Layout', 'zurücksetzen'],
+    'pdf-werkzeug': ['PDF-Werkzeug', 'öffnen'],
+    wandler: ['Wandler', 'öffnen'],
+    'seite-zurueck': ['Seite', 'zurück'],
+    'beispiel-laden': ['Beispiel', 'laden …'],
+    'demo-weiter': ['Demo', 'nächster Schritt'],
+    'demo-zeigen': ['Demo', 'zeig mir, wo'],
+    'demo-beenden': ['Demo', 'beenden'],
+  },
+  why: {
+    noProject: 'kein Projekt offen',
+    noVe: 'keine Vergabeeinheit offen',
+    noWorkflow: 'kein Workflow offen',
+    noLvWorkflow: 'keine LV-Erstellung offen',
+    noLv: 'kein LV in der Mitte',
+    noRow: 'keine Zeile gewählt',
+    notText: 'Zeile ist kein Text',
+    noTitles: 'keine Gliederungspunkte',
+    onlyTable: 'nur in der Ansicht Tabelle',
+    already: 'schon so',
+    alreadyOpen: 'schon offen',
+    alreadyUp: 'schon eine Ebene höher',
+    nothingToUndo: 'nichts rückgängig zu machen',
+    nothingToRedo: 'nichts zu wiederholen',
+    cellOpen: 'Zelle in Bearbeitung',
+    running: 'läuft schon',
+    typingRuns: 'läuft schon',
+    noGone: 'keine entfallenen',
+    noOwnLogo: 'kein eigenes Logo',
+    noFolderSupport: 'Browser kann es nicht',
+    linked: 'schon verknüpft',
+    noFullscreen: 'Browser kann es nicht',
+    notInBeta: 'nicht in der Beta',
+    noPage: 'keine Seite offen',
+    projectOpen: 'nur ohne offenes Projekt',
+    noExamples: 'keine Beispiele',
+    noDemo: 'keine Demo läuft',
+    lastStep: 'letzter Schritt',
+    demoWindowClosed: 'Fenster Demo zu',
+  },
+  ask: {
+    format: 'Format (X83, X82, X81, PDF oder CSV)',
+    oz: 'OZ der Position',
+    standName: 'Name des Stands',
+  },
+  /** What the actions say themselves. */
+  noPosition: (oz: string) => `Keine Position mit der OZ ${oz}.`,
+} as const;

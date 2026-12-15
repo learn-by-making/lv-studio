@@ -167,6 +167,12 @@ describe('Positionsarten wie in der AVA aus einer Regel (0047)', () => {
     expect(!r.ok && r.reasons.join(' ')).toMatch(/keine eigene Positionsart mehr/);
   });
 
+  it('lehnt „dokument“ mit Grund ab — es gibt nur eine Art von Text (NE1b.1)', () => {
+    const r = readBlock(JSON.stringify(block('dokument' as PositionKind)));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.reasons.join(' ')).toMatch(/„dokument“ ist keine eigene Positionsart mehr — „text“ angeben/);
+  });
+
   it('trägt „ohne GP“ und die Wahlrolle bis in die Position', () => {
     const b = ablauf(lv(mitDann({ positionsart: 'bedarf', mitGp: false })).gen.positions);
     expect(b).toMatchObject({

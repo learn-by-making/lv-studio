@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * KB6.9: the LV read from the example's printed PDF (Kita Lerchenbühl) has one position without
- * quantity and with an empty unit (1.02.0030). Written as X83 it is checked like every GAEB file the
+ * quantity and with an empty unit (02.0030; the printed LV has no lot, and none is made up). Written as X83 it is checked like every GAEB file the
  * app writes (`gaeb-files.test.ts`): always `checkGaebStructure`, and with `GAEB_XSD_DIR` (the unpacked
  * GAEB ZIPs, not in the repository) the official XSD through `scripts/gaeb-xsd-pruefen.py`.
  */
@@ -23,7 +23,7 @@ describe('an LV read from a PDF with a position without quantity and unit, writt
     if (!read.ok) throw new Error(read.fehler);
     const { positionen: positions, titel: titles } = read.ergebnis;
     const empty = positions.filter((p) => p.unit === '');
-    expect(empty.map((p) => p.oz)).toEqual(['1.02.0030']);
+    expect(empty.map((p) => p.oz)).toEqual(['02.0030']);
     expect(empty.every((p) => quantityMissing(p))).toBe(true);
 
     const x83 = exportGaeb(positions, titles, { projectName: 'Kita Lerchenbühl', phase: '83', version: '3.3', date: '2026-12-08' });

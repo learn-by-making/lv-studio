@@ -84,7 +84,9 @@ export function FormSheetCollection() {
       <p className={classes.small}>
         {t.numbers(collection.formblaetter.length, collection.eigeneFelder.length)}
       </p>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.local}</p>
+      <p className={`${classes.quiet} ${classes.small}`} title={t.localTip}>
+        {t.local}
+      </p>
       <ui.Row kind="aktionen">
         {!example ? (
           <ui.Button onClick={() => void st().formSheetExampleShow(true)}>
@@ -171,7 +173,7 @@ export function FormSheetDataList() {
   const [kind, setKind] = useState<FieldKind>('text');
   const groups = [...new Set(liste.map((f) => f.gruppe))];
   return (
-    <ui.Section title={t.dataTitle} lead={t.dataLead} data={{ 'data-fb-datenliste': '' }}>
+    <ui.Section title={t.dataTitle} data={{ 'data-fb-datenliste': '' }}>
       {groups.map((g) => (
         <div key={g} data-fb-gruppe={g}>
           <p className={`${classes.strong} ${classes.small}`}>{g}</p>
@@ -281,9 +283,10 @@ export function FormSheetLists() {
   const { ui, texts, services, classes } = useDesign();
   const t = texts.formSheets;
   return (
-    <ui.Section title={t.listTitle} lead={t.listsLead} data={{ 'data-fb-listen': '' }}>
+    <ui.Section title={t.listTitle} data={{ 'data-fb-listen': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button
+          tip={t.readListTip}
           onClick={() =>
             services.chooseFile(
               '.xlsx,.xlsm,.csv',
@@ -322,11 +325,7 @@ export function FormSheetDatasheet() {
   const [from, setFrom] = useState<string[]>([]);
   const chosen = groups.filter((g) => !from.includes(g));
   return (
-    <ui.Section
-      title={t.datasheetTitle}
-      lead={t.datasheetLead}
-      data={{ 'data-fb-datenblatt': '' }}
-    >
+    <ui.Section title={t.datasheetTitle} data={{ 'data-fb-datenblatt': '' }}>
       <ui.Row kind="auswahl">
         {groups.map((g) => (
           <ui.Tick
@@ -368,13 +367,13 @@ function FormulaInput({
   set: (source: FieldSource) => void;
 }) {
   const { list: liste } = useData();
-  const { ui, texts, classes } = useDesign();
+  const { ui, texts } = useDesign();
   const t = texts.formSheets;
   const renderWith = (formula: string, format: FieldKind | undefined = q.format) =>
     set(format ? { art: 'formel', formel: formula, format } : { art: 'formel', formel: formula });
   return (
     <span data-fb-formel={field}>
-      <Draft label={`${field}: ${t.formel}`} wide value={q.formel} set={(v) => renderWith(v)} />
+      <Draft label={`${field}: ${t.formel}`} wide value={q.formel} set={(v) => renderWith(v)} tip={t.formulaTip} />
       <ui.Choice
         label={`${field}: ${t.formulaFormat}`}
         name={`fb-format-${field}`}
@@ -383,7 +382,6 @@ function FormulaInput({
         options={FORMULA_FORMATS.map((f) => ({ value: f, label: t.formulaFormats[f] }))}
         onChoice={(v) => renderWith(q.formel, (v || undefined) as FieldKind | undefined)}
       />
-      <span className={`${classes.quiet} ${classes.small}`}> {t.formulaHint}</span>
       <ui.Expand title={t.placeholder}>
         {liste.map((f) => {
           const p = `{${f.label}}`;
@@ -535,7 +533,7 @@ function fieldRows(fb: FormSheet, list: readonly DataField[], g: Design) {
   });
 }
 
-function Preview({ fb, proposed }: { fb: FormSheet; proposed: boolean }) {
+function Preview({ fb }: { fb: FormSheet }) {
   useData();
   const { ui, texts, services, classes } = useDesign();
   const down = useDownload();
@@ -586,6 +584,7 @@ function Preview({ fb, proposed }: { fb: FormSheet; proposed: boolean }) {
         ))}
         {fb.pdf ? (
           <ui.Button
+            tip={t.pdfFillTip}
             kind="haupt"
             onClick={() =>
               void st()
@@ -600,9 +599,6 @@ function Preview({ fb, proposed }: { fb: FormSheet; proposed: boolean }) {
           </ui.Button>
         ) : null}
       </ui.Row>
-      {fb.pdf && proposed ? (
-        <p className={`${classes.quiet} ${classes.small}`}>{t.pdfProposed}</p>
-      ) : null}
     </ui.Section>
   );
 }
@@ -669,7 +665,7 @@ function Editor({ fb }: { fb: FormSheet }) {
           {t.removeForm}
         </ConfirmButton>
       </ui.Row>
-      <Preview fb={fb} proposed={proposed} />
+      <Preview fb={fb} />
     </div>
   );
 }
@@ -682,9 +678,10 @@ export function FormSheetList() {
   const [newName, setNewName] = useState('');
   const open = collection.formblaetter.find((f) => f.id === active) ?? null;
   return (
-    <ui.Section title={t.formTitle} lead={t.formLead} data={{ 'data-fb-formblaetter': '' }}>
+    <ui.Section title={t.formTitle} data={{ 'data-fb-formblaetter': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button
+          tip={t.readPdfTip}
           onClick={() =>
             services.chooseFile(
               '.pdf',
@@ -755,7 +752,7 @@ export function FormSheetChecklist() {
     );
   const sp = t.checkColumns;
   return (
-    <ui.Section title={t.checkTitle} lead={t.checkLead} data={{ 'data-fb-pruefliste': '' }}>
+    <ui.Section title={t.checkTitle} data={{ 'data-fb-pruefliste': '' }}>
       <ui.Row kind="auswahl">
         {collection.formblaetter.map((fb) => (
           <ui.Tick
@@ -846,7 +843,9 @@ export function FormSheets() {
           <FormSheetDatasheet />
         </>
       ) : (
-        <p className={classes.strong}>{texts.formSheets.noProject}</p>
+        <p className={classes.strong} title={texts.formSheets.noProjectTip}>
+          {texts.formSheets.noProject}
+        </p>
       )}
       <FormSheetList />
       {project ? <FormSheetChecklist /> : null}

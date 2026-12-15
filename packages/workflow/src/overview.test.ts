@@ -38,9 +38,9 @@ describe('Baukasten-Übersicht', () => {
     expect(f.find((x) => x.info.code === 'LIS')?.blocks.some((b) => b.id === 'wandler')).toBe(false);
     // KA3: „Modell lesen“ went (IN reads an IFC model); the IFC-Ansicht stays.
     expect(n('BIM')).toBe(1);
-    // the Strukturbausteine show IN and OUT (KB1); the four AI blocks stand in „KI (geplant)“
+    // the Strukturbausteine show IN and OUT (KB1); the three AI blocks stand in „KI (geplant)“
     expect(f.find((x) => x.info.code === 'struktur')?.blocks.map((b) => b.id)).toEqual(['eingang', 'ausgang']);
-    expect(f.find((x) => x.info.code === 'ki')?.blocks.map((b) => b.id)).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock']);
+    expect(f.find((x) => x.info.code === 'ki')?.blocks.map((b) => b.id)).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp']);
   });
 
   it('planned blocks are in, with status geplant — never hidden', () => {

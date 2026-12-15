@@ -568,7 +568,7 @@ RULESET = {
     'meta': {
         'marker': 'lv-studio-Regelsatz',
         'version': 'gbn-regelsatz/1',
-        'name': 'Bürostandard Kita Sonnenhof (fiktiv)',
+        'name': 'Eigener Standard Kita Sonnenhof (fiktiv)',
         'createdAt': '2026-10-12T08:00:00.000Z',
     },
     'entries': [
@@ -590,7 +590,7 @@ RULESET = {
          'confirmed': False},
     ],
 }
-path = os.path.join(OUT, 'Regelsatz_Sonnenhof_Buero.json')
+path = os.path.join(OUT, 'Eigener-Regelsatz_Sonnenhof.json')
 with io.open(path, 'w', encoding='utf-8', newline='\n') as handle:
     handle.write(json.dumps(RULESET, ensure_ascii=False, indent=2) + '\n')
 print('  %-46s %6d B' % (os.path.basename(path), os.path.getsize(path)))

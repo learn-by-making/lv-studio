@@ -95,7 +95,13 @@
       "path": "./packages/preisdatenbank"
     },
     {
+      "path": "./packages/pdf-aendern"
+    },
+    {
       "path": "./packages/plaene"
+    },
+    {
+      "path": "./packages/texterkennung"
     },
     {
       "path": "./modules/bim-ansicht"

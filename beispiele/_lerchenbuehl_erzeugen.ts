@@ -41,17 +41,18 @@ const ROOMS: Room[] = [
   { nr: '0.10', name: 'Büro Leitung', area: '14,40', perimeter: '15,40', height: '2,80', floor: 'Linoleum', wall: 'Anstrich', ceiling: 'Akustikdecke', use: 'Büro', at: [7.4, -3.6, 4, 3.6] },
 ];
 
+// „Türschließer“ (ja/nein) is the Zulage column of the example (KA6.6): base execution „nein“.
 const DOORS: string[][] = [
-  ['T0.01', 'EG', '0.01', '', 'Außentür', 'Aluminium', '1,76', '2,26', '', '', 'Haupteingang'],
-  ['T0.02', 'EG', '0.01', '0.02', 'Innentür', 'Holz', '1,51', '2,135', '', '', 'zweiflügelig'],
-  ['T0.03', 'EG', '0.02', '0.03', 'Innentür', 'Holz', '1,01', '2,135', '', '', ''],
-  ['T0.04', 'EG', '0.02', '0.04', 'Innentür', 'Holz', '1,01', '2,135', '', '', ''],
-  ['T0.05', 'EG', '0.04', '0.05', 'Innentür', 'Holz', '0,885', '2,135', '', '', ''],
-  ['T0.06', 'EG', '0.02', '0.06', 'Innentür', 'Holz', '0,885', '2,135', '', '', 'Feuchtraum'],
-  ['T0.07', 'EG', '0.02', '0.07', 'Innentür', 'Holz', '0,885', '2,01', '', '', ''],
-  ['T0.08', 'EG', '0.02', '0.08', 'Innentür', 'Holz', '1,01', '2,135', 'T30', '', 'Küche'],
-  ['T0.09', 'EG', '0.02', '0.09', 'Innentür', 'Stahl', '0,885', '2,01', 'T30', '', ''],
-  ['T0.10', 'EG', '0.02', '0.10', 'Innentür', 'Holz', '0,885', '2,135', '', '', ''],
+  ['T0.01', 'EG', '0.01', '', 'Außentür', 'Aluminium', '1,76', '2,26', '', 'ja', '', 'Haupteingang'],
+  ['T0.02', 'EG', '0.01', '0.02', 'Innentür', 'Holz', '1,51', '2,135', '', 'nein', '', 'zweiflügelig'],
+  ['T0.03', 'EG', '0.02', '0.03', 'Innentür', 'Holz', '1,01', '2,135', '', 'nein', '', ''],
+  ['T0.04', 'EG', '0.02', '0.04', 'Innentür', 'Holz', '1,01', '2,135', '', 'nein', '', ''],
+  ['T0.05', 'EG', '0.04', '0.05', 'Innentür', 'Holz', '0,885', '2,135', '', 'nein', '', ''],
+  ['T0.06', 'EG', '0.02', '0.06', 'Innentür', 'Holz', '0,885', '2,135', '', 'nein', '', 'Feuchtraum'],
+  ['T0.07', 'EG', '0.02', '0.07', 'Innentür', 'Holz', '0,885', '2,01', '', 'nein', '', ''],
+  ['T0.08', 'EG', '0.02', '0.08', 'Innentür', 'Holz', '1,01', '2,135', 'T30', 'ja', '', 'Küche'],
+  ['T0.09', 'EG', '0.02', '0.09', 'Innentür', 'Stahl', '0,885', '2,01', 'T30', 'ja', '', ''],
+  ['T0.10', 'EG', '0.02', '0.10', 'Innentür', 'Holz', '0,885', '2,135', '', 'nein', '', ''],
 ];
 
 const csv = (rows: string[][]) => `﻿${rows.map((r) => r.join(';')).join('\r\n')}\r\n`;
@@ -65,7 +66,7 @@ writeFileSync(
 );
 writeFileSync(
   join(folder, '02_Tuerliste_Lerchenbuehl_EG.csv'),
-  csv([['Tür-Nr.', 'Geschoss', 'von Raum', 'nach Raum', 'Typ', 'Material', 'Breite [m]', 'Höhe [m]', 'Feuerschutz', 'Fabrikat', 'Bemerkung'], ...DOORS]),
+  csv([['Tür-Nr.', 'Geschoss', 'von Raum', 'nach Raum', 'Typ', 'Material', 'Breite [m]', 'Höhe [m]', 'Feuerschutz', 'Türschließer', 'Fabrikat', 'Bemerkung'], ...DOORS]),
 );
 
 /** The ground-floor plan: each room as its outline with its stamp, a title block; 1:100 on A3 landscape. */

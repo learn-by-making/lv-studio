@@ -29,7 +29,7 @@ describe('ValueSource ki', () => {
   });
 
   it('names path and model in words, and says when the model is unknown rather than guessing', () => {
-    expect(aiPaths).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock']);
+    expect(aiPaths).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp']);
     expect(aiProvenanceText({ path: 'claude-mcp', model: '' })).toBe(
       'Claude über MCP (Modell unbekannt)',
     );

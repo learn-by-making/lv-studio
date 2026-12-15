@@ -15,7 +15,9 @@ import {
   INPUT_NODE_ID,
   OUTPUT_NODE_ID,
   type PortKind,
+  readPlugs,
   reportId,
+  withPlugRole,
   WORKFLOW_NODE_ID,
   type Workflow,
   workflowAtPath,
@@ -38,7 +40,10 @@ function outputOf(
   if (!block) return [];
   if (block.definition === INPUT_NODE_ID) {
     if (path.length === 0) return [];
-    return gather(root, outputs, path.slice(0, -1), path.at(-1) as string, depth + 1)[port] ?? [];
+    const values = gather(root, outputs, path.slice(0, -1), path.at(-1) as string, depth + 1)[port] ?? [];
+    // NE14: what came in from outside carries the Rolle of the plug that takes it, as in the run.
+    const role = readPlugs(block.config).find((p) => p.kind === port && !p.source)?.role;
+    return role ? withPlugRole(values, role) : values;
   }
   if (block.definition === WORKFLOW_NODE_ID) {
     const inside = innerWorkflow(block);

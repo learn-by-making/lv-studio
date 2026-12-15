@@ -15,7 +15,7 @@
  * gestaltet sie in seinem CSS.
  */
 import { lvSources, type TextChange, textChange, adoptBlockFor, useStack, useStore } from '@lv-studio/app-state';
-import { longTextOf, type Position, shortTextOf } from '@lv-studio/lv-model';
+import { longTextOf, type Position, plainText, shortTextOf } from '@lv-studio/lv-model';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -39,6 +39,7 @@ import {
   slipId,
 } from './pinned.js';
 import { useDesign } from '../controls/design.js';
+import { openWindowInClick, useOwnWindowCore } from '../controls/own-window.js';
 import { type LvTable, useLvTable } from './lv-table.js';
 import { LongTextEditor } from './position-view.js';
 import { useReferences } from './references.js';
@@ -102,18 +103,13 @@ function SymbolButton({
 }
 
 const WINDOW_NAME = 'lvs-zettel';
-const WINDOW_DIMENSIONS = 'popup,width=1100,height=780';
 
 /**
- * Open the window right in the click: a browser lets a page open a window only while a click is
- * fresh. The effect that fills it later finds it again by its name.
+ * Open the window right in the click (the engine-free `openWindowInClick`); the slips' window by
+ * default.
  */
 export function windowInClick(name: string = WINDOW_NAME): void {
-  try {
-    window.open('', name, WINDOW_DIMENSIONS);
-  } catch {
-    /* blocked: the effect reports it and the pins stay at the side */
-  }
+  openWindowInClick(name);
 }
 
 /** Die Quelle eines Zettels aus dem offenen LV: die Spur, damit er nach einem Spurwechsel bei seinem LV bleibt. */
@@ -226,7 +222,8 @@ function useReadSlip(): ReadSlip[] {
     if (z.quelle.startsWith('ref:')) {
       const id = z.quelle.slice(4);
       const e = ref.liste.eintraege.find((x) => x.id === id);
-      const p = ref.inhalte[id]?.positionen.find((x) => x.key === z.key && !x.flags.isRemoved) ?? null;
+      const list = ref.inhalte[id]?.positionen ?? [];
+      const p = list.find((x) => x.key === z.key && !x.flags.isRemoved) ?? null;
       return {
         z,
         p,
@@ -234,12 +231,13 @@ function useReadSlip(): ReadSlip[] {
         datei: e?.art === 'datei' ? e.datei : null,
         oz: k?.oz ?? p?.oz ?? '',
         kurz: k?.kurz ?? (p ? shortTextOf(p) : ''),
-        lang: k?.lang ?? (p ? longTextOf(p) : ''),
+        lang: k?.lang ?? (p ? plainText(longTextOf(p), { positions: list }) : ''),
       };
     }
     const isOwn = z.quelle === own || z.quelle === 'dieses';
     const q = isOwn ? null : sources.find((x) => x.id === z.quelle);
-    const p = (isOwn ? project?.positions : q?.positions)?.find((x) => x.key === z.key && !x.flags.isRemoved) ?? null;
+    const list = (isOwn ? project?.positions : q?.positions) ?? [];
+    const p = list.find((x) => x.key === z.key && !x.flags.isRemoved) ?? null;
     const ownName = isOwn ? null : ref.liste.eintraege.find((x) => x.art === 'spur' && x.spur === z.quelle)?.name;
     return {
       z,
@@ -248,7 +246,8 @@ function useReadSlip(): ReadSlip[] {
       datei: null,
       oz: k?.oz ?? p?.oz ?? '',
       kurz: k?.kurz ?? (p ? shortTextOf(p) : ''),
-      lang: k?.lang ?? (p ? longTextOf(p) : ''),
+      // A reference in the text with the OZ its target has in its own LV (NE11.1).
+      lang: k?.lang ?? (p ? plainText(longTextOf(p), { positions: list }) : ''),
     };
   });
 }
@@ -452,10 +451,8 @@ function FloatingSlip({ g, r, table, mode }: { g: ReadSlip; r: number; table: Lv
 /* ---------- Eigenes Fenster ---------- */
 
 /**
- * Ein leeres Fenster, in das die Zettel per Portal gezeichnet werden. Es bekommt die Attribute von
- * `<html>` (Layout, Thema) und die Stile dieses Fensters; schließt es jemand, stehen die Zettel
- * wieder am Rand (`geschlossen`). Schließt das Hauptfenster, schließt es mit. Auch das Referenz-LV
- * nutzt es, unter eigenem Fensternamen.
+ * The slips' own window (the engine-free `useOwnWindowCore`): closed by someone, the slips stand at
+ * the side again (`closed`). The Referenz-LV uses it under a window name of its own.
  */
 export function useOwnWindow(
   on: boolean,
@@ -465,61 +462,7 @@ export function useOwnWindow(
   name: string = WINDOW_NAME,
   closed: () => void = () => placeSlipKind('rand'),
 ): HTMLElement | null {
-  const [target, setTarget] = useState<HTMLElement | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: opens and closes with `an` only
-  useEffect(() => {
-    if (!on || typeof window === 'undefined') return;
-    const w = window.open('', name, WINDOW_DIMENSIONS);
-    if (!w) {
-      locked();
-      return;
-    }
-    const d = w.document;
-    for (const at of Array.from(document.documentElement.attributes)) d.documentElement.setAttribute(at.name, at.value);
-    d.head.replaceChildren(...Array.from(document.head.querySelectorAll('style, link[rel="stylesheet"]')).map((n) => d.importNode(n, true)));
-    const meta = d.createElement('meta');
-    meta.setAttribute('charset', 'utf-8');
-    d.head.prepend(meta);
-    // After the head is replaced: set before, the <title> would go with the replaced head.
-    d.title = title;
-    d.body.className = document.body.className;
-    const colour = getComputedStyle(anchor.current?.parentElement ?? document.body);
-    d.body.style.margin = '0';
-    // The layout's colours and type often hang on its root element (`.xl`, `.kl` …), not on :root:
-    // the chain of classes around the anchor is rebuilt, its own layout (grid, height) neutralised.
-    let outside: HTMLElement = d.body;
-    const chain: Element[] = [];
-    for (let e = anchor.current?.parentElement ?? null; e && e !== document.body; e = e.parentElement) chain.unshift(e);
-    for (const e of chain) {
-      const div = d.createElement('div');
-      if (e.className && typeof e.className === 'string') div.className = e.className;
-      for (const at of Array.from(e.attributes)) if (at.name.startsWith('data-') && !at.name.startsWith('data-pa-')) div.setAttribute(at.name, at.value);
-      div.style.cssText = 'display:block;position:static;height:auto;min-height:0;width:auto;overflow:visible;padding:0;margin:0;border:0;';
-      outside.appendChild(div);
-      outside = div;
-    }
-    const root = d.createElement('div');
-    root.setAttribute('data-pa-zettel-fenster', '');
-    root.style.cssText = `min-height:100vh;background:${colour.backgroundColor};color:${colour.color};font-family:${colour.fontFamily};`;
-    outside.appendChild(root);
-    if (chain.length === 0) d.body.replaceChildren(root);
-    setTarget(root);
-    let self = false;
-    const to = () => {
-      if (!self) closed();
-    };
-    const withTo = () => w.close();
-    w.addEventListener('pagehide', to);
-    window.addEventListener('pagehide', withTo);
-    return () => {
-      self = true;
-      w.removeEventListener('pagehide', to);
-      window.removeEventListener('pagehide', withTo);
-      w.close();
-      setTarget(null);
-    };
-  }, [on]);
-  return target;
+  return useOwnWindowCore(on, title, locked, anchor, name, closed);
 }
 
 const today = () => new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' }).format(new Date());
@@ -646,7 +589,6 @@ function SlipWindowContent({ slip, table }: { slip: ReadSlip[]; table: LvTable }
         </div>
         <SlipButtons />
       </div>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.modeHint[mode]}</p>
       {change ? <InAllChange slip={slip} table={table} mode={mode} /> : null}
       {view === 'tabelle' ? (
         <table data-pa-zettel-tabelle="">

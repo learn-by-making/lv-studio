@@ -30,8 +30,14 @@ export function TemplateChoice({ id, onPage }: { id: string; onPage?: (page: str
   return (
     <div data-kp-vorlagen={chosen.length}>
       <p className={classes.strong}>{t.title}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.lead(chosen.length)}</p>
-      {entries.length === 0 ? <p className={classes.quiet}>{t.empty}</p> : null}
+      <p className={`${classes.quiet} ${classes.small}`} title={t.chosenTip}>
+        {t.chosen(chosen.length)}
+      </p>
+      {entries.length === 0 ? (
+        <p className={classes.quiet} title={t.emptyTip}>
+          {t.empty}
+        </p>
+      ) : null}
       {entries.map((e) => (
         <ui.Tick key={e.id} label={e.titel} on={chosen.includes(e.id)} onSwitch={() => choose(e.id)} />
       ))}

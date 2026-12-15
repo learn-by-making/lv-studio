@@ -6,7 +6,7 @@
  * Reiter the engine's open project), so the LV and editing a long text come in as props.
  */
 import { useStack, useStore } from '@lv-studio/app-state';
-import { longTextOf, type Project, shortTextOf } from '@lv-studio/lv-model';
+import { longTextOf, type Project, plainText, shortTextOf, textForEditing, textFromEditing } from '@lv-studio/lv-model';
 import { outputLabel } from '@lv-studio/stapel';
 import { type ReactNode, useState } from 'react';
 import { OutputBlocks } from './output-blocks.js';
@@ -40,7 +40,7 @@ export function ExecutionPart({ lv, changeLongText }: { lv: Project | null; chan
   const titles = lv?.titles ?? [];
   const live = (lv?.positions ?? []).filter((p) => !p.flags.isRemoved);
   return (
-    <ui.Section title={t.executionTitle} lead={t.executionLead} data={{ 'data-ausfuehrung': '' }}>
+    <ui.Section title={t.executionTitle} data={{ 'data-ausfuehrung': '' }}>
       {titles.length === 0 ? <p className={classes.quiet}>{t.noTitle}</p> : null}
       {titles.map((ti) => {
         const mine = notes.filter((n) => n.scope === ti.key);
@@ -53,6 +53,7 @@ export function ExecutionPart({ lv, changeLongText }: { lv: Project | null; chan
               <ui.Row kind="aktionen">
                 <span className={classes.quiet}>{t.executionEmpty}</span>
                 <ui.Button
+                  label={t.executionNewFor(ti.name)}
                   onClick={() => {
                     st().addNote();
                     const added = st().notes.at(-1);
@@ -77,7 +78,6 @@ export function ExecutionPart({ lv, changeLongText }: { lv: Project | null; chan
       })}
       <ui.Subheading>{t.longTextsTitle}</ui.Subheading>
       {live.length === 0 ? <p className={classes.quiet}>{t.noPositions}</p> : null}
-      {live.length > 0 && !changeLongText ? <p className={classes.quiet}>{t.readLongTextsOnly}</p> : null}
       {live.length > 0 ? (
         <ui.Table
           data={{ 'data-langtexte': '' }}
@@ -92,9 +92,16 @@ export function ExecutionPart({ lv, changeLongText }: { lv: Project | null; chan
               oz: <span className={`${classes.count} ${classes.quiet}`}>{p.oz}</span>,
               kurz: shortTextOf(p),
               lang: changeLongText ? (
-                <LongText key={`${p.key}-${longTextOf(p).length}`} oz={p.oz} value={longTextOf(p)} onDone={(v) => changeLongText(p.key, v)} />
+                <LongText
+                  key={`${p.key}-${longTextOf(p).length}`}
+                  oz={p.oz}
+                  value={textForEditing(longTextOf(p), lv?.positions ?? [])}
+                  onDone={(v) => changeLongText(p.key, textFromEditing(v, longTextOf(p), lv?.positions ?? []))}
+                />
               ) : (
-                <span className={classes.quiet}>{longTextOf(p)}</span>
+                <span className={classes.quiet} title={t.readLongTextsOnly}>
+                  {plainText(longTextOf(p), { positions: lv?.positions ?? [] })}
+                </span>
               ),
             },
           }))}
@@ -124,9 +131,11 @@ export function SupportingDocumentPart({ name, extra }: { name?: (output: string
       .filter((s) => s !== undefined)
       .map((s) => `${s.trade ? `${stack.trades.find((g) => g.id === s.trade)?.name} · ` : ''}${s.name}`);
   return (
-    <ui.Section title={t.supportingDocumentTitle} lead={t.supportingDocumentsLead} data={{ 'data-unterlagen': '' }}>
+    <ui.Section title={t.supportingDocumentTitle} data={{ 'data-unterlagen': '' }}>
       {outputs.length === 0 ? (
-        <p className={classes.quiet}>{t.supportingDocumentEmpty}</p>
+        <p className={classes.quiet} title={t.supportingDocumentEmptyTip}>
+          {t.supportingDocumentEmpty}
+        </p>
       ) : (
         <ui.Table
           columns={[
@@ -168,13 +177,16 @@ export function OutputDispatch() {
   );
 }
 
+const NO_OUTPUTS: readonly never[] = [];
+
 function DispatchList() {
   const { ui, texts, classes } = useDesign();
   const t = texts.trackPages;
-  const outputs = useStore((s) => s.project?.outputs ?? []);
+  // One empty list for „no project“: a new one per read would make the store redraw without end.
+  const outputs = useStore((s) => s.project?.outputs ?? NO_OUTPUTS);
   const [on, setOn] = useState('');
   return (
-    <ui.Section title={t.avaTitle} lead={t.avaLead} data={{ 'data-ausgabenversand': '' }}>
+    <ui.Section title={t.avaTitle} data={{ 'data-ausgabenversand': '' }}>
       {outputs.length === 0 ? (
         <p className={classes.quiet}>{t.noOutputs}</p>
       ) : (
@@ -237,7 +249,7 @@ export function TitleNull({ toLv }: { toLv: () => void }) {
     toLv();
   };
   return (
-    <ui.Section title={t.overarchingTitle} lead={t.overarchingLead} data={{ 'data-titelnull': '' }}>
+    <ui.Section title={t.overarchingTitle} data={{ 'data-titelnull': '' }}>
       <ui.Row kind="aktionen">
         {title ? <span>{t.overarchingExisting(n)}</span> : null}
         <ui.Button kind="haupt" onClick={create}>

@@ -1,9 +1,25 @@
-import { composeOz, type Position, type Title } from '@lv-studio/lv-model';
+import {
+  MAX_OUTLINE_DEPTH,
+  type OutlineText,
+  type Position,
+  type Title,
+  unevenOutline,
+  unevenOutlineSentence,
+} from '@lv-studio/lv-model';
 import { XMLParser } from 'fast-xml-parser';
 import type { GaebPhase, GaebVersion } from './export.js';
 
 /**
  * GAEB DA XML import (X81 and X83 without prices, X82 with prices).
+ *
+ * The outline (GL.6) is read as the XSD builds it: every `BoQCtgy` is a Gliederungspunkt, nested to
+ * four levels; its key is the path of `RNoPart`s, each part filled to its level's `BoQBkdn/Length`
+ * where the level is numeric (`Num`). A `Lot` level is level 1 like any other (decision 0070). A
+ * `Remark` beside `BoQCtgy` (`tgBoQBody`) becomes a text beside Gliederungspunkte at its place; a
+ * `Remark` in an `Itemlist` becomes a Hinweistext (a position of kind `text`). A Hinweistext has
+ * no OZ in the file (`tgRemark` has no `RNoPart`, Fachdokumentation 3.3 p. 33): it gets the number
+ * an insert between its neighbours would get (the middle of the gap, after the last one the next
+ * ten). A file with a fifth level is refused: LV-Studio has four.
  *
  * Reading is deliberately more forgiving than writing. Different AVA systems
  * nest the item texts differently (`OutlineText` directly, or wrapped in
@@ -29,6 +45,11 @@ export interface ImportedLv {
   version: GaebVersion | string;
   titles: Title[];
   positions: Position[];
+  /**
+   * The texts beside Gliederungspunkte and at the start of the LV: every `Remark` that stands in a
+   * `BoQBody` beside `BoQCtgy` (GL.6). A `Remark` in an `Itemlist` is a Hinweistext among `positions`.
+   */
+  outlineTexts: OutlineText[];
   warnings: string[];
   /**
    * Keys of the positions whose file had no readable quantity.
@@ -174,72 +195,111 @@ function detectPhase(xml: string, root: XmlNode, fileName: string): GaebPhase {
   );
 }
 
+/** A node of the order-keeping parse: `{ Name: [children…], ':@': attributes }`. */
+type Ordered = Record<string, unknown>;
+
 /**
- * A `BoQCtgy` that holds an `Itemlist` of its own is a title. One that only
- * holds further categories is the lot bracketing them — counting that as a
- * title would invent an extra, empty title in every imported LV.
+ * The same file read once more with its order kept: `tgBoQBody` and `tgItemlist` are choices „in any
+ * order“, so where a `Remark` stands among `BoQCtgy` or `Item` is only in the order of the elements,
+ * which the parse above groups by name.
  */
-function isTitleCategory(category: XmlNode): boolean {
-  return asArray(category.BoQBody).some(
-    (body) =>
-      typeof body === 'object' && body !== null && asArray((body as XmlNode).Itemlist).length > 0,
-  );
+const orderedParser = new XMLParser({
+  preserveOrder: true,
+  ignoreAttributes: true,
+  parseTagValue: false,
+  trimValues: true,
+  removeNSPrefix: true,
+});
+
+function nameOf(entry: unknown): string | null {
+  if (typeof entry !== 'object' || entry === null) return null;
+  const name = Object.keys(entry).find((k) => k !== ':@');
+  return name === undefined || name === '#text' || name.startsWith('?') ? null : name;
 }
 
-/** Depth-first walk collecting every `Item` together with the title it sits in. */
-function collectItems(
-  node: unknown,
-  titleKey: string | null,
-  titleName: string,
-  out: { lotKey: string; titleKey: string; titleName: string; item: XmlNode }[],
-  titles: Map<string, string>,
-  lotKey: string | null = null,
-): void {
-  if (typeof node !== 'object' || node === null) return;
-  const current = node as XmlNode;
-
-  for (const body of asArray(current.BoQBody)) {
-    collectItems(body, titleKey, titleName, out, titles, lotKey);
-  }
-
-  for (const list of asArray(current.Itemlist)) {
-    if (typeof list !== 'object' || list === null) continue;
-    for (const item of asArray((list as XmlNode).Item)) {
-      if (typeof item !== 'object' || item === null) continue;
-      out.push({
-        lotKey: lotKey ?? '1',
-        titleKey: titleKey ?? '01',
-        titleName: titleName || 'Ohne Titel',
-        item: item as XmlNode,
-      });
-    }
-  }
-
-  for (const category of asArray(current.BoQCtgy)) {
-    if (typeof category !== 'object' || category === null) continue;
-    const cat = category as XmlNode;
-    const key = String(cat['@_RNoPart'] ?? '').trim();
-    const name = firstText(cat, 'LblTx', 'Name');
-    const isTitle = key !== '' && isTitleCategory(cat);
-    if (isTitle && !titles.has(key)) titles.set(key, name || key);
-    // The outermost category without items of its own is the lot (`export.ts` writes it so):
-    // its number is the first part of every OZ below it.
-    const lot = !isTitle && key !== '' && lotKey === null ? key : lotKey;
-    collectItems(
-      cat,
-      isTitle ? key : titleKey,
-      isTitle ? name || key : titleName,
-      out,
-      titles,
-      lot,
-    );
-  }
+/** The children of the first element `name` among `entries` (the order-keeping parse). */
+function orderedChild(entries: readonly unknown[], name: string): unknown[] {
+  const found = entries.find((e) => nameOf(e) === name) as Ordered | undefined;
+  return (found?.[name] as unknown[] | undefined) ?? [];
 }
+
+/**
+ * The children of a node in document order: each the element as the first parse has it (`node`),
+ * with its own children in order (`ordered`).
+ */
+function inOrder(node: XmlNode, ordered: readonly unknown[]): { name: string; node: XmlNode; ordered: unknown[] }[] {
+  const seen = new Map<string, number>();
+  const out: { name: string; node: XmlNode; ordered: unknown[] }[] = [];
+  for (const entry of ordered) {
+    const name = nameOf(entry);
+    if (name === null) continue;
+    const at = seen.get(name) ?? 0;
+    seen.set(name, at + 1);
+    const element = asArray(node[name])[at];
+    out.push({
+      name,
+      node: typeof element === 'object' && element !== null ? (element as XmlNode) : {},
+      ordered: ((entry as Ordered)[name] as unknown[] | undefined) ?? [],
+    });
+  }
+  return out;
+}
+
+/** One level of the file's `BoQBkdn`: its length and whether its parts are numbers (`Num`). */
+interface Level {
+  length: number;
+  numeric: boolean;
+}
+
+/** The `BoQBkdn` of the file: the levels before `Item` (a `Lot` is the first of them), then the item. */
+function breakdownOf(boqInfo: XmlNode): { levels: Level[]; item: Level } {
+  const levels: Level[] = [];
+  let item: Level = { length: 4, numeric: true };
+  for (const raw of asArray(boqInfo.BoQBkdn)) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const b = raw as XmlNode;
+    const type = firstText(b, 'Type');
+    const length = Number.parseInt(firstText(b, 'Length'), 10);
+    const level = { length: Number.isFinite(length) && length > 0 ? length : 2, numeric: firstText(b, 'Num') !== 'No' };
+    if (type === 'Item') item = level;
+    else if (type === 'Lot' || type === 'BoQLevel') levels.push(level);
+  }
+  return { levels, item };
+}
+
+/**
+ * A part of the OZ filled to its level's length when the level counts in numbers (`Num`: leading
+ * zeros are not relevant there, so the file may leave them out). A level the file does not describe
+ * keeps its part as written (`fallback` 0), the position number its four places as before.
+ */
+function filled(part: string, level: Level | undefined, fallback: number): string {
+  if (level && !level.numeric) return part;
+  return part.padStart(level?.length ?? fallback, '0');
+}
+
+/**
+ * The words of a `Remark`: its Kurztext, then its Langtext on the next line (as GL.5 types a text).
+ * The Langtext keeps an empty first paragraph (`<p/>`): a text whose second paragraph follows an
+ * empty line comes back with it.
+ */
+function remarkText(remark: XmlNode): { shortText: string; longText: string; text: string } {
+  const shortText = deepText(remark, 'OutlineText', 'OutlTxt');
+  const detail = deepFind(remark, 'DetailTxt');
+  const longText = detail === undefined ? '' : textOf(detail).replace(/\s+$/, '');
+  return { shortText, longText, text: longText === '' ? shortText : `${shortText}\n${longText}` };
+}
+
+type Entry = { kind: 'item'; heading: string; item: XmlNode } | { kind: 'hint'; heading: string; remark: XmlNode };
+
+/** The heading of the items that stand in the LV's own `Itemlist`, without any category. */
+const LOOSE_HEADING = '01';
 
 export function importGaeb(xml: string, fileName: string): ImportedLv {
   let doc: XmlNode;
+  let orderedDoc: unknown[];
   try {
     doc = parser.parse(xml) as XmlNode;
+    orderedDoc = orderedParser.parse(xml) as unknown[];
   } catch (error) {
     throw new GaebImportError(
       `Keine gültige GAEB-XML-Datei: ${error instanceof Error ? error.message : 'unbekannter Fehler'}`,
@@ -265,11 +325,52 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
     firstText(boqInfo, 'LblBoQ', 'Name') ||
     fileName.replace(/\.[^.]+$/, '');
 
-  const collected: { lotKey: string; titleKey: string; titleName: string; item: XmlNode }[] = [];
-  const titleMap = new Map<string, string>();
-  collectItems(boq, null, '', collected, titleMap);
+  // The same path in the order-keeping parse: GAEB › Award › BoQ.
+  const orderedRoot = doc.GAEB ? orderedChild(orderedDoc, 'GAEB') : orderedDoc;
+  const orderedAward = root.Award ? orderedChild(orderedRoot, 'Award') : orderedRoot;
+  const orderedBoq = orderedChild(orderedAward, 'BoQ');
 
-  if (collected.length === 0) {
+  const breakdown = breakdownOf(boqInfo);
+  const titleList: Title[] = [];
+  const outlineTexts: OutlineText[] = [];
+  const entries: Entry[] = [];
+
+  const readItemlist = (list: XmlNode, ordered: readonly unknown[], heading: string) => {
+    for (const child of inOrder(list, ordered)) {
+      if (child.name === 'Item') entries.push({ kind: 'item', heading, item: child.node });
+      else if (child.name === 'Remark') entries.push({ kind: 'hint', heading, remark: child.node });
+    }
+  };
+  const readBody = (body: XmlNode, ordered: readonly unknown[], parent: string | null, depth: number) => {
+    let slot = 0;
+    for (const child of inOrder(body, ordered)) {
+      if (child.name === 'Itemlist') {
+        if (parent === null && !titleList.some((t) => t.key === LOOSE_HEADING)) titleList.push({ key: LOOSE_HEADING, name: 'Ohne Titel' });
+        readItemlist(child.node, child.ordered, parent ?? LOOSE_HEADING);
+      } else if (child.name === 'Remark') {
+        const { text } = remarkText(child.node);
+        outlineTexts.push({ id: `t${outlineTexts.length + 1}`, ...(parent === null ? {} : { parent }), slot, text });
+      } else if (child.name === 'BoQCtgy') {
+        const level = depth + 1;
+        if (level > MAX_OUTLINE_DEPTH) {
+          throw new GaebImportError(
+            `Die Datei ist in mehr als ${MAX_OUTLINE_DEPTH} Ebenen gegliedert; LV-Studio liest höchstens ${MAX_OUTLINE_DEPTH} Gliederungsebenen.`,
+          );
+        }
+        const part = filled(String(child.node['@_RNoPart'] ?? '').trim(), breakdown.levels[depth], 0);
+        const key = parent === null ? part : `${parent}.${part}`;
+        const name = firstText(child.node, 'LblTx', 'Name');
+        titleList.push({ key, name: name || key });
+        slot += 1;
+        const inner = asArray(child.node.BoQBody)[0];
+        if (typeof inner === 'object' && inner !== null) readBody(inner as XmlNode, orderedChild(child.ordered, 'BoQBody'), key, level);
+      }
+    }
+  };
+  const boqBody = asArray(boq.BoQBody)[0];
+  if (typeof boqBody === 'object' && boqBody !== null) readBody(boqBody as XmlNode, orderedChild(orderedBoq, 'BoQBody'), null, 0);
+
+  if (!entries.some((e) => e.kind === 'item')) {
     throw new GaebImportError('Die Datei enthält keine Positionen (<Item>).');
   }
 
@@ -277,8 +378,42 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
   const missingQuantity: string[] = [];
   const missingUnit: string[] = [];
   const seenKeys = new Map<string, number>();
-  const positions: Position[] = collected.map(({ lotKey, titleKey, item }) => {
-    const number = String(item['@_RNoPart'] ?? '').trim();
+  const keyFor = (oz: string) => {
+    // The OZ is kept as written — a duplicate is a finding about the file,
+    // and renumbering it would hide exactly that. The *key* must be unique in
+    // a project, so the second one gets a suffix.
+    const seen = (seenKeys.get(oz) ?? 0) + 1;
+    seenKeys.set(oz, seen);
+    return seen === 1 ? `import:${oz}` : `import:${oz}#${seen}`;
+  };
+  const numberOf = (item: XmlNode) => filled(String(item['@_RNoPart'] ?? '').trim() || '10', breakdown.item, 4);
+  const hintNumbers = hintNumbering(entries, numberOf, breakdown.item, warnings);
+
+  const positions: Position[] = entries.map((entry, index) => {
+    const heading = entry.heading;
+    if (entry.kind === 'hint') {
+      const { shortText, longText } = remarkText(entry.remark);
+      const oz = `${heading}.${hintNumbers.get(index) as string}`;
+      return {
+        key: keyFor(oz),
+        oz,
+        title: heading,
+        unit: '',
+        source: { shortText, longText, quantity: 0 },
+        unitPrice: null,
+        contributions: [],
+        skipped: [],
+        formula: '',
+        overrides: {},
+        unlocked: {},
+        conflicts: {},
+        changes: {},
+        flags: {},
+        manual: true,
+        kind: 'text',
+      };
+    }
+    const item = entry.item;
     const quantity = parseXmlNumber(firstText(item, 'Qty'));
     // A missing unit stays missing. „psch" here was an invented billing rule:
     // it turned an unknown measure into a lump sum nobody had decided on.
@@ -286,14 +421,8 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
     const unitPrice = phase === '82' ? parseXmlNumber(firstText(item, 'UP')) : null;
     const shortText = deepText(item, 'OutlineText', 'OutlTxt', 'LblTx');
     const longText = deepText(item, 'DetailTxt');
-    const oz = composeOz({ lot: lotKey, title: titleKey, position: number || '0010' });
-
-    // The OZ is kept as written — a duplicate is a finding about the file,
-    // and renumbering it would hide exactly that. The *key* must be unique in
-    // a project, so the second one gets a suffix.
-    const seen = (seenKeys.get(oz) ?? 0) + 1;
-    seenKeys.set(oz, seen);
-    const key = seen === 1 ? `import:${oz}` : `import:${oz}#${seen}`;
+    const oz = `${heading}.${numberOf(item)}`;
+    const key = keyFor(oz);
 
     if (quantity == null) {
       missingQuantity.push(key);
@@ -313,7 +442,7 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
     return {
       key,
       oz,
-      title: titleKey,
+      title: heading,
       unit,
       // The project format has no empty quantity: 0 is the data model's
       // placeholder, and `skipped`, `formula` and `missingQuantity` say so.
@@ -334,8 +463,24 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
     };
   });
 
-  const titles: Title[] = [...titleMap.entries()].map(([key, name]) => ({ key, name }));
-  titles.sort((a, b) => a.key.localeCompare(b.key, 'de-DE'));
+  // A category is a Gliederungspunkt of the LV when a position or a text stands in it or below it:
+  // an empty `LV-Bereich` of a foreign file is not taken in.
+  const below = (key: string, inner: string | undefined) => inner !== undefined && (inner === key || inner.startsWith(`${key}.`));
+  const titles = titleList.filter(
+    (t) => positions.some((p) => below(t.key, p.title)) || outlineTexts.some((x) => below(t.key, x.parent)),
+  );
+  const kept = new Set(titles.map((t) => t.key));
+  // A text's slot counts the Gliederungspunkte before it that are taken in.
+  const texts = outlineTexts
+    .filter((x) => x.parent === undefined || kept.has(x.parent))
+    .map((x) => {
+      const before = titleList.filter((t) => (t.key.includes('.') ? t.key.slice(0, t.key.lastIndexOf('.')) : undefined) === x.parent);
+      return { ...x, slot: before.slice(0, x.slot).filter((t) => kept.has(t.key)).length };
+    });
+
+  // Positions on different levels (NE1b.3): said in the app's one sentence; the file is read as it stands.
+  const uneven = unevenOutline({ titles, positions });
+  if (uneven) warnings.push(unevenOutlineSentence(uneven));
 
   return {
     projectName,
@@ -343,8 +488,58 @@ export function importGaeb(xml: string, fileName: string): ImportedLv {
     version,
     titles,
     positions,
+    outlineTexts: texts,
     warnings,
     missingQuantity,
     missingUnit,
   };
+}
+
+/**
+ * The position numbers of the Hinweistexte (entries of kind `hint`, by index), which the file does not
+ * carry: as an insert between the items before and after would number them (`fitIn` in core), in the
+ * middle of the gap, after the last item the next tens. Without a gap a Hinweistext takes the number
+ * of the item before it and the import says so.
+ */
+function hintNumbering(
+  entries: readonly Entry[],
+  numberOf: (item: XmlNode) => string,
+  level: Level,
+  warnings: string[],
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const step = 10;
+  const width = level.length;
+  let i = 0;
+  while (i < entries.length) {
+    const entry = entries[i] as Entry;
+    if (entry.kind !== 'hint') {
+      i += 1;
+      continue;
+    }
+    const heading = entry.heading;
+    const run: number[] = [];
+    while (i < entries.length && (entries[i] as Entry).kind === 'hint' && (entries[i] as Entry).heading === heading) {
+      run.push(i);
+      i += 1;
+    }
+    const previous = [...entries.slice(0, run[0])].reverse().find((e) => e.heading === heading && e.kind === 'item');
+    const next = entries[i]?.heading === heading && entries[i]?.kind === 'item' ? (entries[i] as Entry) : undefined;
+    const prevText = previous?.kind === 'item' ? numberOf(previous.item) : '';
+    const before = prevText === '' ? 0 : Number(prevText);
+    const until = next?.kind === 'item' ? Number(numberOf(next.item)) : null;
+    const fits = Number.isFinite(before) && (until === null || (Number.isFinite(until) && until - before - 1 >= run.length));
+    run.forEach((at, k) => {
+      if (!fits) {
+        out.set(at, prevText || '0'.padStart(width, '0'));
+        return;
+      }
+      const n = until === null ? Math.floor(before / step) * step + step * (k + 1) : before + Math.floor(((until - before) * (k + 1)) / (run.length + 1));
+      out.set(at, level.numeric ? String(n).padStart(width, '0') : String(n));
+    });
+    if (!fits) {
+      warnings.push(`${heading}: zwischen den Positionen ist keine Nummer frei für ${run.length === 1 ? 'einen Text' : `${run.length} Texte`}; ${run.length === 1 ? 'er trägt' : 'sie tragen'} die OZ der Position davor.`);
+    }
+  }
+  return out;
 }

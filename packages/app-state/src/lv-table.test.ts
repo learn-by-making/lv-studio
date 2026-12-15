@@ -12,6 +12,7 @@ import {
   checkInput,
   columnsMinWidth,
   fitColumns,
+  LV_LONG_MIN,
   LV_TEXT_MIN,
   shortTextWidth,
   visibleColumns,
@@ -53,6 +54,35 @@ describe('LV-Tabelle: Zeilen', () => {
     expect(z.unit).toBe(z.p.unit);
     // Missing stays missing: menge null only when it is missing or the kind has none.
     for (const x of pos) if (x.quantity === null) expect(x.quantityMissing || !x.withQuantityAndPrice).toBe(true);
+  });
+
+  it('in the Gliederung a sum row follows each Gliederungspunkt of every level, after everything below it (NE1.5)', () => {
+    const rows = tablesRows(s(), {}, NO_FILTER, { outline: true });
+    const titles = rows.flatMap((z) => (z.type === 'titel' ? [z.key.slice(2)] : []));
+    const sums = rows.flatMap((z) => (z.type === 'titelsumme' ? [z.title] : []));
+    expect([...sums].sort()).toEqual([...titles].sort());
+    expect(titles.some((k) => k.includes('.'))).toBe(true);
+    const at = (type: string, key: string) => rows.findIndex((z) => z.type === type && (z.type === 'titelsumme' ? z.title : z.key.slice(2)) === key);
+    for (const key of titles) {
+      const end = at('titelsumme', key);
+      expect(end).toBeGreaterThan(at('titel', key));
+      // Nothing of it after its sum, nothing of another between its head and its sum.
+      for (const [i, z] of rows.entries()) {
+        const of = z.type === 'position' ? z.title : z.type === 'titel' ? z.key.slice(2) : z.type === 'titelsumme' ? z.title : null;
+        if (of === null) continue;
+        const inside = of === key || of.startsWith(`${key}.`);
+        if (i > at('titel', key) && i < end) expect(inside, `${of} in ${key}`).toBe(true);
+        if (i > end && z.type !== 'titelsumme') expect(inside).toBe(false);
+      }
+      const head = rows[at('titel', key)];
+      const sum = rows[end];
+      if (head?.type === 'titel' && sum?.type === 'titelsumme') expect(sum.sum).toBe(head.sum);
+    }
+    expect(rows.at(-1)?.type).toBe('summe');
+    // Without the Gliederung (the frozen layouts) and for a closed Gliederungspunkt: no sum row.
+    expect(tablesRows(s(), {}).some((z) => z.type === 'titelsumme')).toBe(false);
+    const top = titles[0] as string;
+    expect(tablesRows(s(), { [top]: true }, NO_FILTER, { outline: true }).some((z) => z.type === 'titelsumme' && z.title === top)).toBe(false);
   });
 
   it('a closed title keeps its row and hides its positions from the cursor', () => {
@@ -165,22 +195,23 @@ describe('the LV table fits its width (Q3)', () => {
   ];
   const keys = (cols: readonly LvColumn[]) => cols.map((c) => c.k);
 
-  it('at 1,280 px every column stays and the short text keeps its width; the long text takes what is left', () => {
-    expect(keys(fitColumns(COLS, 1280))).toEqual(keys(COLS));
-    expect(shortTextWidth(COLS, 1280)).toBe(340);
+  it('at 1,440 px every column stays and the short text keeps its width; the long text takes what is left, at least LV_LONG_MIN', () => {
+    expect(keys(fitColumns(COLS, 1440))).toEqual(keys(COLS));
+    expect(shortTextWidth(COLS, 1440)).toBe(340);
   });
 
-  it('with the outline open (1,060 px) the short text gives way, then Herkunft goes; quantity, unit and prices stay', () => {
+  it('with the outline open (1,060 px) the short text gives way, then Herkunft and Art go; quantity, unit and prices stay', () => {
     const cols = fitColumns(COLS, 1060);
-    expect(keys(cols)).toEqual(['oz', 'art', 'short', 'long', 'qty', 'unit', 'ep', 'gp', 'status']);
+    // The long text keeps its least width (NE16.3), so Art goes as well.
+    expect(keys(cols)).toEqual(['oz', 'short', 'long', 'qty', 'unit', 'ep', 'gp', 'status']);
     expect(columnsMinWidth(cols)).toBeLessThanOrEqual(1060);
-    expect(shortTextWidth(cols, 1060)).toBe(300);
+    expect(shortTextWidth(cols, 1060)).toBe(1060 - (108 + LV_LONG_MIN + 112 + 86 + 92 + 118 + 120));
   });
 
   it('with the preview open (794 px) Herkunft, Art and Status go; never OZ, the short text, Menge, Einheit, EP or GP', () => {
     const cols = fitColumns(COLS, 794);
     expect(keys(cols)).toEqual(['oz', 'short', 'long', 'qty', 'unit', 'ep', 'gp']);
-    expect(shortTextWidth(cols, 794)).toBe(278);
+    expect(shortTextWidth(cols, 794)).toBe(LV_TEXT_MIN);
     // Even narrower: nothing else goes, the short text stays at its least width and the table scrolls.
     const tiny = fitColumns(COLS, 400);
     expect(keys(tiny)).toEqual(['oz', 'short', 'long', 'qty', 'unit', 'ep', 'gp']);
@@ -193,6 +224,25 @@ describe('the LV table fits its width (Q3)', () => {
     expect(keys(fitColumns(narrow, 960))).toEqual(keys(narrow));
     expect(shortTextWidth(narrow, 960)).toBe(324);
     expect(columnsMinWidth(narrow)).toBeLessThanOrEqual(960);
+  });
+
+  it('the long text, once shown, never has 0 px left: the short text gives way to it, then the table scrolls (NE16.3)', () => {
+    // Kita Lerchenbühl beside „Workflow“ and „Eigenschaften“: OZ, Kurztext, Langtext, Menge, ME, EP, GP in 644 px.
+    const grid: LvColumn[] = [
+      { k: 'oz', w: 112 },
+      { k: 'short', w: 250 },
+      { k: 'long', w: 360 },
+      { k: 'qty', w: 80, n: true },
+      { k: 'unit', w: 40 },
+      { k: 'ep', w: 72, n: true },
+      { k: 'gp', w: 90, n: true },
+    ];
+    const short = shortTextWidth(grid, 644) ?? 0;
+    const others = 112 + 80 + 40 + 72 + 90;
+    expect(short).toBe(LV_TEXT_MIN);
+    expect(columnsMinWidth(grid)).toBe(others + LV_TEXT_MIN + LV_LONG_MIN);
+    // What the long text gets: the table is at least that wide (it scrolls), and the long text has its least width.
+    expect(columnsMinWidth(grid) - others - short).toBeGreaterThanOrEqual(LV_LONG_MIN);
   });
 
   it('a width set by hand is kept; without a measured width nothing goes', () => {

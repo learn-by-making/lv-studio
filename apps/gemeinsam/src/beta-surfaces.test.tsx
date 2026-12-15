@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { inFilesInto, loadExample, registerFrom, trackLastRun, useStack, useStore } from '@lv-studio/app-state';
 import { writeXlsx } from '@lv-studio/datei';
-import { blockAt, reportId, setBetaCut, workflowAtPath } from '@lv-studio/workflow';
+import { blockAt, changeWorkflowAtPath, reportId, setBetaCut, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { type Design, DesignFrame } from './controls/design.js';
@@ -80,7 +80,7 @@ const click = (el: Element | null) => act(() => void fireEvent.click(el as HTMLE
 
 describe('the four blocks are usable without the Baukasten', () => {
   it('1 · Liste: load at the node, the Liste at the output, the sheet choice and the report', async () => {
-    goTo('wf-positions', 'gaeb-tabelle');
+    goTo('wf-positions', 'uebernehmen-bewerten');
     act(() => void st().addBlockToWorkflow('liste'));
     const id = workflowAtPath(st().workflow, st().kitPath).blocks.find((b) => b.definition === 'liste')?.id as string;
     expect(id).toBeTruthy();
@@ -113,7 +113,10 @@ describe('the four blocks are usable without the Baukasten', () => {
   });
 
   it('2 · LV lesen: a GAEB file at the node gives the LV and its report; GAEB 90 is refused with its reason', async () => {
-    goTo('wf-positions', 'gaeb-tabelle');
+    goTo('wf-positions', 'uebernehmen-bewerten');
+    // KA3.1: Lindenhof reads its GAEB file at IN; „LV lesen“ is retired and lives on only in older
+    // projects. One is put in here, as such a project has it.
+    act(() => useStore.setState({ workflow: changeWorkflowAtPath(st().workflow, st().kitPath, (w) => ({ ...w, blocks: [...w.blocks, { id: 'gaeb-tabelle', definition: 'gaeb-tabelle', config: {} }] })) }));
     file = new File([GAEB], 'Fremd-LV.X81');
     draw(
       <>
@@ -137,13 +140,13 @@ describe('the four blocks are usable without the Baukasten', () => {
     // KA2.7: the library left the catalogue; the page „Eigene Einstellungen“ opens it, „Übernehmen“ chooses from it.
     opened.length = 0;
     draw(<SharedPage id="eigene-einstellungen" title="" table={table} toLv={() => {}} />);
-    // KB6.7: the Preisdatenbank is not in the Beta; under the cut it has no entry here.
-    expect([...document.querySelectorAll('[data-eigene-einstellung]')].map((e) => e.getAttribute('data-eigene-einstellung'))).toEqual(['bibliothek', 'bauteile']);
+    // NB4.4: the Preisdatenbank is in the Beta; under the cut it has its entry here as without it.
+    expect([...document.querySelectorAll('[data-eigene-einstellung]')].map((e) => e.getAttribute('data-eigene-einstellung'))).toEqual(['bibliothek', 'bauteile', 'preisdatenbank', 'bezugswortlaut']);
     cleanup();
     setBetaCut(false);
     try {
       draw(<SharedPage id="eigene-einstellungen" title="" table={table} toLv={() => {}} />);
-      expect([...document.querySelectorAll('[data-eigene-einstellung]')].map((e) => e.getAttribute('data-eigene-einstellung'))).toEqual(['bibliothek', 'bauteile', 'preisdatenbank']);
+      expect([...document.querySelectorAll('[data-eigene-einstellung]')].map((e) => e.getAttribute('data-eigene-einstellung'))).toEqual(['bibliothek', 'bauteile', 'preisdatenbank', 'bezugswortlaut']);
     } finally {
       setBetaCut(true);
     }
@@ -157,7 +160,7 @@ describe('the four blocks are usable without the Baukasten', () => {
     expect(pageForBlock('vorlagenbibliothek')).toBe('bibliothek');
     expect(PAGES.find((p) => p.id === 'bibliothek')?.shared).toBe(true);
     goTo('wf-positions', 'uebernehmen-bewerten');
-    file = new File([GAEB], 'Buero-Vorlage.X81');
+    file = new File([GAEB], 'Eigene-Vorlage.X81');
     draw(<SharedPage id="bibliothek" title="" table={table} toLv={() => {}} />);
     const before = st().library.eintraege.length;
     click(document.querySelector('[data-bibliothek-gaeb]'));

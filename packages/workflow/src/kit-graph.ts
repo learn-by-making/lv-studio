@@ -251,6 +251,19 @@ export function addEmptyWorkflow(root: Workflow, name: string): { ok: true; work
 }
 
 /**
+ * A name for a new Workflow on the top level of `root` that no Workflow node there has yet: `base`, else `base 2`,
+ * `base 3` … („Workflow“ from „Baustein einfügen“ on the level of the Workflows, NF2; the planner renames it).
+ */
+export function freeWorkflowName(root: Workflow, base: string): string {
+  const taken = new Set(root.blocks.filter((b) => b.definition === WORKFLOW_NODE_ID).map((b) => instanceLabel(b).trim()));
+  const label = base.trim();
+  if (!taken.has(label)) return label;
+  let n = 2;
+  while (taken.has(`${label} ${n}`)) n += 1;
+  return `${label} ${n}`;
+}
+
+/**
  * Bring the Workflow nodes on the top level of `root` up to their kind's template revision
  * (`TEMPLATE_UPGRADES`), on reading a file: a node of an older revision gets each
  * block added since, with an id free on every level and fed from its Eingang where that carries the

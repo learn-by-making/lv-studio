@@ -21,13 +21,14 @@ export const PRICE_DATABASE_FORMAT_1 = 'lvstudio-preisdatenbank/1';
  * What a source was. `preisspiegel`: the block „In Preisdatenbank übernehmen", one bidder of a
  * Preisspiegel that ran in LV-Studio. (A PDF Preisspiegel is not read yet — a known gap.)
  */
-export type SourceKind = 'x84' | 'x86' | 'preisspiegel-tabelle' | 'preisspiegel';
+export type SourceKind = 'x84' | 'x86' | 'preisspiegel-tabelle' | 'preisspiegel' | 'lv';
 
 export const SOURCE_WORD: Record<SourceKind, string> = {
   x84: 'Angebot (X84)',
   x86: 'Auftrag (X86)',
   'preisspiegel-tabelle': 'Preisspiegel (Tabelle)',
   preisspiegel: 'Preisspiegel (LV-Studio)',
+  lv: 'LV (LV-Studio)',
 };
 
 export interface PriceSource {
@@ -65,6 +66,11 @@ export interface PriceEntry {
   menge: number | null;
   /** Only real prices are entries; a missing price is counted at intake, never stored as 0. */
   ep: number;
+  /**
+   * Where this EP came from inside its source (NE8.5, an LV's prices): „von Hand: …“ with the planner's
+   * reason, „aus <Datei>“, „vorbelegt“. Absent for a bidder's offer, whose source says it all.
+   */
+  herkunft?: string;
 }
 
 /** The award of one Vergabe (project + Gewerk). Set by the planner, or by an X86. */

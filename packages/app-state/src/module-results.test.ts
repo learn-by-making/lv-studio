@@ -142,7 +142,7 @@ describe('Produkte blocks', () => {
 });
 
 describe('LV-Vergleich blocks', () => {
-  const office = { ...file(`${GLASS}/02_Buero-Standard-LV_Maler.X81`), rolle: 'vorlage' };
+  const office = { ...file(`${GLASS}/02_Eigenes-Standard-LV_Maler.X81`), rolle: 'vorlage' };
   const foreign = { ...file(`${GLASS}/03_Fremd-LV_Bodenbelag_Glashuette.X81`), rolle: 'fremd' };
 
   it('compares two held files; three LVs without a choice is a question', async () => {

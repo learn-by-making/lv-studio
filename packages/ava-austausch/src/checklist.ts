@@ -7,7 +7,6 @@ import {
   type OzMask,
   POSITION_KIND_WORD,
   type Position,
-  parseOz,
   shortTextOf,
 } from '@lv-studio/lv-model';
 import type { ChangesSinceDispatch } from './changes.js';
@@ -122,25 +121,21 @@ export function ozAgainstMask(
 ): { passt: boolean; abweichend: string[]; unlesbar: string[] } {
   const deviating: string[] = [];
   const unreadable: string[] = [];
+  // Every part against its level's digits (gbn/23: one to four outline levels, then the position).
+  const widths = [...mask.headings, mask.position];
   for (const p of positionList) {
-    const t = parseOz(p.oz);
-    if (!t) {
+    const t = p.oz.trim().split('.');
+    if (t.length !== widths.length || t.some((x) => !/^[0-9]+$/.test(x))) {
       unreadable.push(p.oz);
       continue;
     }
-    if (
-      t.lot.length !== mask.lot ||
-      t.title.length !== mask.title ||
-      t.position.length !== mask.position
-    ) {
-      deviating.push(p.oz);
-    }
+    if (t.some((x, i) => x.length !== widths[i])) deviating.push(p.oz);
   }
   return { passt: deviating.length + unreadable.length === 0, abweichend: deviating, unlesbar: unreadable };
 }
 
 function maskText(m: OzMask): string {
-  return [m.lot, m.title, m.position].map((n) => 'N'.repeat(n)).join('.');
+  return [...m.headings, m.position].map((n) => 'N'.repeat(n)).join('.');
 }
 
 export function checklist(e: ChecklistInput): Checklist {
@@ -225,8 +220,8 @@ export function checklist(e: ChecklistInput): Checklist {
     );
   }
 
-  // 5. Positionsart
-  const special = live.filter((p) => kindOf(p) !== 'normal');
+  // 5. Positionsart (a text goes out as `Remark` since GL.6: not counted)
+  const special = live.filter((p) => kindOf(p) !== 'normal' && kindOf(p) !== 'text');
   if (special.length > 0) {
     const kinds = [...new Set(special.map((p) => POSITION_KIND_WORD[kindOf(p)]))].join(', ');
     items.push(
@@ -266,7 +261,7 @@ export function checklist(e: ChecklistInput): Checklist {
       `das Profil „${e.profil?.name}“ nennt ${maskText(profileMask)}, das Projekt nummeriert ${maskText(projectMask)}`,
     );
   }
-  maskTexts.push('die Maske wird nicht in die Datei geschrieben (BoQBkdn ist offen)');
+  maskTexts.push('die Datei nennt je Gliederungsebene ihre Stellen (BoQBkdn, eine BoQLevel je Ebene)');
   items.push(item('oz-maske', 'OZ-Maske', maskState, `${maskTexts.join('; ')}.`, maskOz));
 
   // 7. Kurztext-Länge

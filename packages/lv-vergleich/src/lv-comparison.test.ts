@@ -31,7 +31,7 @@ function lv(file: string, name: string): ComparedLv {
     missingQuantity: imp.missingQuantity,
   };
 }
-const office = () => lv('02_Buero-Standard-LV_Maler.X81', 'Büro-LV Maler');
+const office = () => lv('02_Eigenes-Standard-LV_Maler.X81', 'Büro-LV Maler');
 const foreign = () => lv('03_Fremd-LV_Bodenbelag_Glashuette.X81', 'Fremd-LV Bodenbelag');
 
 describe('OZ-Maske', () => {
@@ -39,7 +39,7 @@ describe('OZ-Maske', () => {
     const r = readOzMask('1.01.0010');
     if (!('maske' in r)) throw new Error(r.fehler);
     expect(r.maske).toEqual({ levels: [1, 2, 4], step: 10, pattern: '1.01.0010' });
-    expect(asLvModelMask(r.maske)).toEqual({ lot: 1, title: 2, position: 4, step: 10 });
+    expect(asLvModelMask(r.maske)).toEqual({ headings: [1, 2], position: 4, step: 10 });
     expect(formatOz([1, 3, 20], r.maske)).toBe('1.03.0020');
     expect(formatOz([1, 100, 20], r.maske)).toBeNull();
   });
@@ -75,19 +75,22 @@ describe('Text', () => {
 });
 
 describe('Vergleich', () => {
-  it('Büro-LV Maler against Fremd-LV Bodenbelag: equal OZ, different work — not paired', () => {
+  it('Büro-LV Maler against Fremd-LV Bodenbelag: different work, and since gbn/23 different outlines — not paired', () => {
+    // The Büro-LV has a level-1 Gliederungspunkt (what was its Los), the Fremd-LV none: its OZ
+    // are read as they are written (01.0010), never completed with a lot (KA4.2).
     const v = compareLv(office(), foreign());
     expect(v.counts).toMatchObject({ gleich: 0, geaendert: 0, nurLinks: 12, nurRechts: 8 });
     const p = v.pairs.find((x) => x.left?.oz === '1.01.0010');
     expect(p?.status).toBe('nurLinks');
-    expect(p?.hint).toContain('anderer Inhalt');
     expect(v.titles).toContainEqual({
       kind: 'umbenannt',
-      left: { key: '01', name: 'Vorarbeiten' },
+      left: { key: '1', name: 'Malerarbeiten' },
       right: { key: '01', name: 'Bodenbelagsarbeiten Ateliers' },
     });
     expect(v.titles.filter((t) => t.kind === 'nurLinks').map((t) => t.left?.name)).toEqual([
+      'Vorarbeiten',
       'Wandflächen',
+      'Deckenflächen',
       'Stundenlohnarbeiten',
     ]);
     // The template has no quantities: missing, never 0.
@@ -104,15 +107,15 @@ describe('Vergleich', () => {
     };
     const pos = right.positions as Position[];
     const find = (key: string) => pos.find((p) => p.key === key) as Position;
-    find('import:1.01.0020').source.longText = 'Spachtelmasse bis 5 mm, vollflächig, geschliffen.';
-    find('import:1.01.0010').source.quantity = 420;
-    find('import:1.01.0060').unit = 'St';
-    find('import:1.03.0010').oz = '1.03.0030';
-    pos.splice(pos.indexOf(find('import:1.03.0020')), 1);
+    find('import:01.0020').source.longText = 'Spachtelmasse bis 5 mm, vollflächig, geschliffen.';
+    find('import:01.0010').source.quantity = 420;
+    find('import:01.0060').unit = 'St';
+    find('import:03.0010').oz = '03.0030';
+    pos.splice(pos.indexOf(find('import:03.0020')), 1);
     pos.splice(6, 0, {
-      ...structuredClone(find('import:1.01.0010')),
+      ...structuredClone(find('import:01.0010')),
       key: 'neu',
-      oz: '1.01.0080',
+      oz: '01.0080',
       source: {
         shortText: 'Fugenabdichtung',
         longText: 'Randfugen dauerelastisch schließen.',
@@ -126,24 +129,24 @@ describe('Vergleich', () => {
       v.pairs.map((p) => [`${p.left?.oz ?? '-'}>${p.right?.oz ?? '-'}`, pairKind(p)]),
     );
     expect(kind).toEqual({
-      '1.01.0010>1.01.0010': 'Menge/Einheit anders',
-      '1.01.0020>1.01.0020': 'Text geändert',
-      '1.01.0030>1.01.0030': 'gleich',
-      '1.01.0060>1.01.0060': 'Menge/Einheit anders',
-      '1.01.0070>1.01.0070': 'gleich',
-      '->1.01.0080': 'nur rechts',
-      '1.03.0010>1.03.0030': 'OZ anders',
-      '1.03.0020>-': 'nur links',
+      '01.0010>01.0010': 'Menge/Einheit anders',
+      '01.0020>01.0020': 'Text geändert',
+      '01.0030>01.0030': 'gleich',
+      '01.0060>01.0060': 'Menge/Einheit anders',
+      '01.0070>01.0070': 'gleich',
+      '->01.0080': 'nur rechts',
+      '03.0010>03.0030': 'OZ anders',
+      '03.0020>-': 'nur links',
     });
     // The duplicate OZ 01.0070 pairs each with its own text.
-    const duplicate = v.pairs.filter((p) => p.left?.oz === '1.01.0070');
+    const duplicate = v.pairs.filter((p) => p.left?.oz === '01.0070');
     expect(duplicate.map((p) => [p.left?.shortText, p.right?.shortText])).toEqual([
       ['Treppenstufe Kautschuk', 'Treppenstufe Kautschuk'],
       ['Sauberlaufzone', 'Sauberlaufzone'],
     ]);
-    const filler = v.pairs.find((p) => p.left?.oz === '1.01.0020');
+    const filler = v.pairs.find((p) => p.left?.oz === '01.0020');
     expect(filler?.longTextDiff).toContainEqual({ kind: 'neu', text: '5' });
-    expect(v.pairs.find((p) => p.right?.oz === '1.03.0030')?.assignment).toBe('text');
+    expect(v.pairs.find((p) => p.right?.oz === '03.0030')?.assignment).toBe('text');
     expect(v.titles).toEqual([
       {
         kind: 'umbenannt',
@@ -152,7 +155,7 @@ describe('Vergleich', () => {
       },
     ]);
     // Order: the right-only position sits after its right-hand predecessor.
-    expect(v.pairs.findIndex((p) => p.right?.oz === '1.01.0080')).toBe(
+    expect(v.pairs.findIndex((p) => p.right?.oz === '01.0080')).toBe(
       v.pairs.findIndex((p) => p.left?.shortText === 'Sauberlaufzone') + 1,
     );
   });
@@ -162,7 +165,7 @@ describe('Vergleich', () => {
     s.textSimilarity.value = null;
     const left = foreign();
     const right = structuredClone(left);
-    (right.positions[0] as Position).oz = '1.01.0005';
+    (right.positions[0] as Position).oz = '01.0005';
     const v = compareLv(left, right, s);
     expect(v.counts.nurLinks).toBe(1);
     expect(v.notApplied).toHaveLength(1);
@@ -189,9 +192,9 @@ describe('Übernehmen und Gliederung', () => {
     s = mark(s, b, 'import:1.02.0030', 'uebernehmen', 'Silikat für die Ateliers');
     s = mark(s, b, 'import:1.01.0010', 'uebernehmen');
     s = mark(s, b, 'import:1.04.0010', 'verwerfen');
-    s = mark(s, f, 'import:1.01.0010', 'uebernehmen');
-    s = mark(s, f, 'import:1.01.0030', 'uebernehmen');
-    s = mark(s, f, 'import:1.01.0020', 'pruefen', 'Spachteldicke klären');
+    s = mark(s, f, 'import:01.0010', 'uebernehmen');
+    s = mark(s, f, 'import:01.0030', 'uebernehmen');
+    s = mark(s, f, 'import:01.0020', 'pruefen', 'Spachteldicke klären');
     return { s, b, f };
   }
 
@@ -205,7 +208,7 @@ describe('Übernehmen und Gliederung', () => {
     expect(g.proposals.map((p) => `${p.oz} ${p.shortText} | ${p.provenance}`)).toEqual([
       '1.01.0010 Untergrund prüfen | aus Büro-LV Maler 1.01.0010',
       '1.02.0010 Silikatanstrich Wand | aus Büro-LV Maler 1.02.0030',
-      '1.03.0010 Untergrund vorbereiten | aus Fremd-LV Bodenbelag 1.01.0010',
+      '1.03.0010 Untergrund vorbereiten | aus Fremd-LV Bodenbelag 01.0010',
     ]);
     for (const p of g.proposals) {
       expect(p.quantity).toBeNull();
@@ -219,8 +222,8 @@ describe('Übernehmen und Gliederung', () => {
   it('„prüfen" and a text with a product name stay open, with the reason', () => {
     const g = structureFrom(selection().s, '1.01.0010');
     expect(g.open.map((o) => `${o.oz} ${o.reason}`)).toEqual([
-      '1.01.0020 zur Prüfung markiert — nicht übernommen',
-      '1.01.0030 Produktname im Text — erst neutralisieren (Workflow Bauteilvorgaben), dann übernehmen',
+      '01.0020 zur Prüfung markiert — nicht übernommen',
+      '01.0030 Produktname im Text — erst neutralisieren (Workflow Bauteilvorgaben), dann übernehmen',
     ]);
   });
 
@@ -236,7 +239,7 @@ describe('Übernehmen und Gliederung', () => {
       return { text: out, names };
     };
     const g = structureFrom(selection().s, '01.0010', { neutralise: neutral });
-    const p = g.proposals.find((x) => x.provenance.endsWith('1.01.0030'));
+    const p = g.proposals.find((x) => x.provenance.endsWith(' 01.0030'));
     expect(p?.oz).toBe('03.0020');
     expect(p?.longText).not.toContain('Weber');
     expect(p?.removedNames).toEqual(['Belagsmanufaktur Weber & Sohn', 'Weberflex Atelier 3.0']);
@@ -264,8 +267,8 @@ describe('Übernehmen und Gliederung', () => {
     const f = foreign();
     const copy: ComparedLv = { ...structuredClone(f), name: 'Fremd-LV alt' };
     let s = emptySelection();
-    s = mark(s, f, 'import:1.01.0010', 'uebernehmen');
-    s = mark(s, copy, 'import:1.01.0010', 'uebernehmen');
+    s = mark(s, f, 'import:01.0010', 'uebernehmen');
+    s = mark(s, copy, 'import:01.0010', 'uebernehmen');
     const g = structureFrom(s, '1.01.0010');
     expect(g.titles).toHaveLength(1);
     expect(g.titles[0]?.provenance).toEqual(['aus Fremd-LV Bodenbelag 01', 'aus Fremd-LV alt 01']);

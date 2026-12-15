@@ -1,7 +1,7 @@
 /**
  * The project pages as shared parts: Projekt (master data), Quellen (files, column
  * mapping), Vorgaben (rule values, units, rule set, check bands, Bauteilvorgaben,
- * Vorbemerkungen, Leistungsfächer, Mengenfächer), Prüfen (conflicts, findings, what was not
+ * Vorbemerkungen, Leistungsfächer), Prüfen (conflicts, findings, what was not
  * checked) and Export. Each layout places these parts.
  *
  * What a page *does* goes through the store and the shared actions (`motor.ts`); a recalculation
@@ -27,8 +27,7 @@ import {
   ROOM_FIELDS,
 } from '@lv-studio/flaechen';
 import { KIND_LABEL as SERVICE_KIND } from '@lv-studio/leistungsfaecher';
-import { eur, shortTextOf } from '@lv-studio/lv-model';
-import { factorsSummary } from '@lv-studio/mengenfaecher';
+import { eur, shortTextOf, unevenOutline, unevenOutlineSentence } from '@lv-studio/lv-model';
 import { fieldGroups, GROUP_LABEL, missingFor, outputs, PROJECT_FIELDS, USE_LABEL } from '@lv-studio/projekt';
 import { citationOf, unanswered } from '@lv-studio/vorbemerkungen';
 import { BLOCKS, classificationOf, isBuilt } from '@lv-studio/workflow';
@@ -74,11 +73,11 @@ function when(iso: string): string {
 const blockName = (id: string) => BLOCKS.find((b) => b.id === id)?.name ?? id;
 
 /** „… nicht im Workflow. in den Workflow nehmen" */
-function AddBlockLine({ definition, note }: { definition: string; note?: string }) {
+function AddBlockLine({ definition, note, tip }: { definition: string; note?: string; tip?: string }) {
   const { ui, texts, classes } = useDesign();
   const t = texts.projectPages.general;
   return (
-    <p className={classes.quiet} data-baustein-fehlt={definition}>
+    <p className={classes.quiet} data-baustein-fehlt={definition} title={tip}>
       {note ?? `${blockName(definition)}: ${t.notInWorkflow}.`}{' '}
       <ui.Button onClick={() => void addBlockNow(definition)}>{t.inWorkflow}</ui.Button>
     </p>
@@ -128,7 +127,7 @@ export function ProjectView() {
   const info = project.info;
   return (
     <div data-projektseite="projekt">
-      <ui.Section title={t.head} lead={t.sub}>
+      <ui.Section title={t.head}>
         <ui.Row kind="aktionen">
           <ui.Button onClick={() => st().loadDemoProjectInfo()}>{t.demo}</ui.Button>
         </ui.Row>
@@ -149,7 +148,6 @@ export function ProjectView() {
           </div>
         </ui.Section>
       ))}
-      <p className={classes.quiet}>{t.lead}</p>
       {outputs.map((use) => {
         const missing = missingFor(info, use);
         return missing.length > 0 ? (
@@ -159,7 +157,7 @@ export function ProjectView() {
           </p>
         ) : null;
       })}
-      {!has(workflow, 'projektbeschreibung') ? <AddBlockLine definition="projektbeschreibung" note={t.notInWorkflow} /> : null}
+      {!has(workflow, 'projektbeschreibung') ? <AddBlockLine definition="projektbeschreibung" note={t.notInWorkflow} tip={t.notInWorkflowTip} /> : null}
     </div>
   );
 }
@@ -273,8 +271,8 @@ function SourceMissing({ kind, demo }: { kind: SourceKind; demo?: (() => void) |
   const t = texts.projectPages;
   return (
     <div data-quelle-fehlt={kind}>
-      <span>{t.sources.dropHere}</span>
-      <ui.Button kind="haupt" onClick={() => services.chooseFile(kind === 'bim' ? '.ifc' : ACCEPT_TABLE, (f) => void importFile(f, kind))}>
+      <span>{t.sources.missing}</span>
+      <ui.Button tip={t.sources.dropHere} kind="haupt" onClick={() => services.chooseFile(kind === 'bim' ? '.ifc' : ACCEPT_TABLE, (f) => void importFile(f, kind))}>
         {t.general.chooseSource}
       </ui.Button>
       {demo ? (
@@ -315,7 +313,7 @@ export function SourcesView() {
             </ui.Row>
           ) : null;
         const replace = (
-          <ui.Button onClick={() => services.chooseFile(x.definition === 'bim' ? '.ifc' : ACCEPT_TABLE, (f) => void importFile(f, kind))}>{t.replace}</ui.Button>
+          <ui.Button tip={t.replaceNote} onClick={() => services.chooseFile(x.definition === 'bim' ? '.ifc' : ACCEPT_TABLE, (f) => void importFile(f, kind))}>{t.replace}</ui.Button>
         );
         const row = (third: ReactNode) => (
           <ui.Row kind="auswahl" data={{ 'data-quelle-datei': '' }}>
@@ -364,8 +362,8 @@ export function SourcesView() {
               ) : null}
               <Warnings list={s.warnings.filter((w) => w.kind !== 'skipped')} />
               {project.sourceFile === DEMO_FILE_V1 ? (
-                <p className={classes.quiet}>
-                  {t.demoV2Lead} <ui.Button onClick={() => loadDemoUpdate()}>{t.demoV2}</ui.Button>
+                <p className={classes.quiet} title={t.demoV2Lead}>
+                  <ui.Button onClick={() => loadDemoUpdate()}>{t.demoV2}</ui.Button>
                 </p>
               ) : null}
             </>
@@ -377,7 +375,7 @@ export function SourcesView() {
             <>
               {row(null)}
               {listData ? (
-                <>
+                <div title={t.doorMappingNote}>
                   <MappingTable
                     header={listData.table.header}
                     rows={listData.table.rows}
@@ -386,8 +384,7 @@ export function SourcesView() {
                     labels={(list === 'tuerliste' ? DOOR_FIELD_LABEL : FIXTURE_FIELD_LABEL) as Record<string, string>}
                     onChange={(c, f) => void setListColumn(list, c, f)}
                   />
-                  <p className={classes.quiet}>{t.doorMappingNote}</p>
-                </>
+                </div>
               ) : null}
               <Warnings list={list === 'tuerliste' ? s.doorWarnings : s.fixtureWarnings} />
             </>
@@ -406,14 +403,13 @@ export function SourcesView() {
           );
         }
         return (
-          <ui.Section key={x.id} title={x.name} lead={x.description} data={{ 'data-quelle': x.definition }}>
+          <ui.Section key={x.id} title={x.name} data={{ 'data-quelle': x.definition }}>
             {mappingToggle}
             {content}
           </ui.Section>
         );
       })}
       <AddBlocks title={t.addSource} ids={extra} />
-      <p className={classes.quiet}>{t.replaceNote}</p>
     </div>
   );
 }
@@ -437,7 +433,7 @@ export function StateWord({ value, confirmed }: { value: number | null; confirme
       </span>
     );
   return (
-    <span data-zustand={state}>
+    <span data-zustand={state} title={t.placeholderTip}>
       {t.placeholder} · <span className={classes.strong}>{t.toConfirm}</span>
     </span>
   );
@@ -445,9 +441,10 @@ export function StateWord({ value, confirmed }: { value: number | null; confirme
 
 /**
  * Rule values, billing units, the own rule set, and the parts of the blocks in the workflow.
- * `rulesOnly`: Reiter's „Regeln" step, which offers only the blocks that belong to it.
+ * `rulesOnly`: Reiter's „Regeln" step, which offers only the blocks that belong to it. `own`: only what
+ * belongs to „Flächengewerke“ itself (NE7: the block's page by the rule; the other blocks have pages of their own).
  */
-export function PresetsView({ rulesOnly = false }: { rulesOnly?: boolean }) {
+export function PresetsView({ rulesOnly = false, own = false }: { rulesOnly?: boolean; own?: boolean }) {
   const { ui, texts, classes } = useDesign();
   const t = texts.projectPages.presets;
   const s = useStore();
@@ -464,7 +461,7 @@ export function PresetsView({ rulesOnly = false }: { rulesOnly?: boolean }) {
     <div data-projektseite="vorgaben">
       {has(s.workflow, 'flaechengewerke') ? (
         <>
-          <ui.Section title={t.head} lead={t.headSub} data={{ 'data-regeln': '' }}>
+          <ui.Section title={t.head} data={{ 'data-regeln': '' }}>
             <ui.Row kind="aktionen">
               <ui.Button onClick={() => confirmAllRules()}>{t.confirmAll}</ui.Button>
             </ui.Row>
@@ -504,10 +501,9 @@ export function PresetsView({ rulesOnly = false }: { rulesOnly?: boolean }) {
                 },
               }))}
             />
-            <p className={classes.quiet}>{t.lead}</p>
           </ui.Section>
 
-          <ui.Section title={t.units} lead={t.unitsLead} data={{ 'data-einheiten': '' }}>
+          <ui.Section title={t.units} data={{ 'data-einheiten': '' }}>
             {units.length > 0 ? (
               <ui.Table
                 columns={[
@@ -524,6 +520,7 @@ export function PresetsView({ rulesOnly = false }: { rulesOnly?: boolean }) {
                       einheit:
                         choices.length > 1 ? (
                           <ui.Choice
+                            tip={t.unitsLead}
                             label={`${t.unit}: ${FINISH_LABEL[k]}`}
                             name={`einheit-${k}`}
                             list
@@ -547,13 +544,16 @@ export function PresetsView({ rulesOnly = false }: { rulesOnly?: boolean }) {
 
       <OwnRuleSet />
 
-      {has(s.workflow, 'mengencheck') ? <CheckRules /> : null}
-      {has(s.workflow, 'bauteilvorgaben') ? <Components /> : null}
-      {has(s.workflow, 'vorbemerkungen') ? <Notes /> : null}
-      {has(s.workflow, 'leistungsfaecher') ? <Services /> : null}
-      {has(s.workflow, 'mengenfaecher') ? <Fans /> : null}
+      {own ? null : (
+        <>
+          {has(s.workflow, 'mengencheck') ? <CheckRules /> : null}
+          {has(s.workflow, 'bauteilvorgaben') ? <Components /> : null}
+          {has(s.workflow, 'vorbemerkungen') ? <Notes /> : null}
+          {has(s.workflow, 'leistungsfaecher') ? <Services /> : null}
 
-      <AddBlocks title={texts.projectPages.general.inWorkflow} ids={missingBlocks} />
+          <AddBlocks title={texts.projectPages.general.inWorkflow} ids={missingBlocks} />
+        </>
+      )}
     </div>
   );
 }
@@ -568,9 +568,10 @@ export function OwnRuleSet() {
   const report = useStore((s) => s.ruleSetReport);
   const [ruleSetName, setRuleSetName] = useState(t.ruleSetName);
   return (
-    <ui.Section title={t.ruleSet} lead={t.ruleSetLead} data={{ 'data-regelsatz': '' }}>
+    <ui.Section title={t.ruleSet} data={{ 'data-regelsatz': '' }}>
       <ui.Row kind="aktionen">
         <ui.Button
+          tip={t.ruleSetLead}
           kind="haupt"
           onClick={() =>
             services.chooseFile('.json', (f) => {
@@ -602,7 +603,7 @@ export function CheckRules() {
   const t = texts.projectPages.presets;
   const rules = useStore((s) => s.checkRules);
   return (
-    <ui.Section title={t.checks} lead={t.checksSub} data={{ 'data-projektteil': 'mengencheck' }}>
+    <ui.Section title={t.checks} data={{ 'data-projektteil': 'mengencheck' }}>
       <ui.Table
         columns={[
           { key: 'regel', label: t.rule },
@@ -650,7 +651,7 @@ export function Components() {
   const catalogue = useStore((s) => s.catalogue);
   const readResult = useStore((s) => s.readResult);
   return (
-    <ui.Section title={t.components} lead={t.componentsSub} data={{ 'data-projektteil': 'bauteile' }}>
+    <ui.Section title={t.components} data={{ 'data-projektteil': 'bauteile' }}>
       <ui.Row kind="aktionen">
         <ui.Button onClick={() => st().loadDemoCatalogue()}>{t.componentsDemo}</ui.Button>
         {catalogue.length > 0 ? (
@@ -721,13 +722,17 @@ export function Notes() {
   const topics = useStore((s) => s.topics);
   const open = unanswered(topics, notes);
   return (
-    <ui.Section title={t.preliminaryNotes} lead={t.preliminaryNotesSub} data={{ 'data-projektteil': 'vorbemerkungen' }}>
+    <ui.Section title={t.preliminaryNotes} data={{ 'data-projektteil': 'vorbemerkungen' }}>
       <ui.Row kind="aktionen">
         <ui.Button onClick={() => st().loadDemoNotes()}>{t.notesDemo}</ui.Button>
         <ui.Button onClick={() => st().regenerateNotes()}>{t.notesRegen}</ui.Button>
         <ui.Button onClick={() => st().addNote()}>{t.notesAdd}</ui.Button>
       </ui.Row>
-      {notes.length === 0 ? <p className={classes.quiet}>{t.notesEmpty}</p> : null}
+      {notes.length === 0 ? (
+        <p className={classes.quiet} title={t.notesEmptyTip}>
+          {t.notesEmpty}
+        </p>
+      ) : null}
       {notes.length > 0 ? (
         <ui.Table
           data={{ 'data-vorbemerkungen': '' }}
@@ -787,7 +792,7 @@ export function Services() {
   const t = texts.projectPages.presets;
   const serviceRows = useStore((s) => s.services);
   return (
-    <ui.Section title={t.services} lead={t.servicesSub} data={{ 'data-projektteil': 'leistungen' }}>
+    <ui.Section title={t.services} data={{ 'data-projektteil': 'leistungen' }}>
       <ui.Row kind="aktionen">
         <ui.Button onClick={() => st().loadDemoServices()}>{t.servicesDemo}</ui.Button>
       </ui.Row>
@@ -845,84 +850,6 @@ export function Services() {
   );
 }
 
-/** The Mengenfächer: one component, several billable quantities, a factor per designation. */
-export function Fans() {
-  const { ui, texts, classes } = useDesign();
-  const t = texts.projectPages.presets;
-  const table = useStore((s) => s.fansTable);
-  const file = useStore((s) => s.fansFile);
-  const mapping = useStore((s) => s.fansMapping);
-  const derived = useStore((s) => s.fansDerived);
-  const note = useStore((s) => s.fansNote);
-  const area = mapping?.quantities.find((q) => q.unit === 'm²');
-  const by = mapping?.properties[0];
-  return (
-    <ui.Section title={t.fans} lead={t.fansSub} data={{ 'data-projektteil': 'mengenfaecher' }}>
-      <ui.Row kind="aktionen">
-        <ui.Button onClick={() => st().loadDemoWallList()}>{t.fansDemo}</ui.Button>
-        {mapping ? <ui.Button onClick={() => void st().generateFansNow()}>{t.fansRun}</ui.Button> : null}
-      </ui.Row>
-      {!table ? <p className={classes.quiet}>{t.fansEmpty}</p> : null}
-      {table && mapping ? (
-        <>
-          <p>
-            {file} · <span className={classes.quiet}>{note}</span>
-          </p>
-          <ui.Table
-            columns={[
-              { key: 'menge', label: t.quantity },
-              { key: 'einheit', label: t.unit },
-              { key: 'teile', label: t.parts },
-            ]}
-            rows={mapping.quantities.map((q) => ({
-              key: q.column,
-              cells: {
-                menge: q.label,
-                einheit: <span className={classes.quiet}>{q.unit}</span>,
-                teile: <span className={classes.quiet}>{q.parts.length > 1 ? `÷ ${q.parts.length} (${q.parts.join(', ')})` : ''}</span>,
-              },
-            }))}
-          />
-          {area && by && !derived.some((d) => d.from === area.column) ? (
-            <ui.Row kind="aktionen">
-              <ui.Button onClick={() => st().addDerived(area.column, by)}>{t.fansDerive(area.label, by)}</ui.Button>
-            </ui.Row>
-          ) : null}
-          {derived.map((d) => (
-            <div key={d.label} data-abgeleitet={d.label}>
-              <ui.Subheading>
-                {d.label} ({d.unit}) · {factorsSummary(d.factors)}
-              </ui.Subheading>
-              <ui.Row kind="aktionen">
-                <ui.Button onClick={() => st().confirmDerivedFactors(d.label)}>{t.fansConfirm}</ui.Button>
-              </ui.Row>
-              <ui.Table
-                columns={[
-                  { key: 'bezeichnung', label: t.designation },
-                  { key: 'zeilen', label: t.rows, count: true },
-                  { key: 'faktor', label: t.factor(d.factorUnit), count: true },
-                  { key: 'zustand', label: t.state },
-                  { key: 'gelesen', label: '' },
-                ]}
-                rows={d.factors.map((f) => ({
-                  key: f.value,
-                  cells: {
-                    bezeichnung: f.value,
-                    zeilen: <span className={`${classes.quiet} ${classes.count}`}>{f.count}</span>,
-                    faktor: <NumberField label={f.value} value={f.factor.value} placeholder={t.enter} onSet={(v) => st().setDerivedFactor(d.label, f.value, v)} />,
-                    zustand: <StateWord value={f.factor.value} confirmed={f.factor.confirmed} />,
-                    gelesen: <span className={classes.quiet}>{t.reading(f.reading)}</span>,
-                  },
-                }))}
-              />
-            </div>
-          ))}
-        </>
-      ) : null}
-    </ui.Section>
-  );
-}
-
 /* ---------- Prüfen ---------- */
 
 export function CheckView() {
@@ -937,7 +864,7 @@ export function CheckView() {
   const checkIn = has(s.workflow, 'mengencheck');
   return (
     <div data-projektseite="pruefen">
-      <ui.Section title={t.open} lead={t.openSub} data={{ 'data-pruefen': 'offen' }}>
+      <ui.Section title={t.open} data={{ 'data-pruefen': 'offen' }}>
         {conflicted.length === 0 ? (
           <p className={classes.quiet}>{a.nothingOpen}</p>
         ) : (
@@ -961,7 +888,7 @@ export function CheckView() {
         )}
       </ui.Section>
 
-      <ui.Section title={t.check} lead={t.checkSub} data={{ 'data-pruefen': 'mengencheck' }}>
+      <ui.Section title={t.check} data={{ 'data-pruefen': 'mengencheck' }}>
         {checkIn ? (
           <ui.Row kind="aktionen">
             <ui.Button onClick={() => void services.recalculate()}>{t.rerun}</ui.Button>
@@ -1036,8 +963,9 @@ export function CheckView() {
               })),
             ]}
           />
+        ) : result ? (
+          <p className={classes.quiet}>{t.notRunNone}</p>
         ) : null}
-        <p className={classes.quiet}>{t.notRunNote}</p>
       </ui.Section>
     </div>
   );
@@ -1071,6 +999,8 @@ export function ExportView({ only, initial }: { only?: readonly ExportFormat[]; 
   const written = s.project?.outputs ?? [];
   const missing = isGaebFormat(format) ? missingQuantities(s.project?.positions ?? []) : [];
   const stopped = missing.length > 0 && !allowMissing;
+  // Positions on different levels (NE1b.3): warned in the engine's sentence; the file is still written.
+  const uneven = s.project && format !== 'log' ? unevenOutline(s.project) : null;
   // An LV that is not current: asked once before it goes out.
   const stale = useLvStale().stale;
   const [asking, setAsking] = useState<string | null>(null);
@@ -1081,7 +1011,7 @@ export function ExportView({ only, initial }: { only?: readonly ExportFormat[]; 
     });
   return (
     <div data-projektseite="export">
-      <ui.Section title={t.head} lead={t.sub} data={{ 'data-export': format }}>
+      <ui.Section title={t.head} data={{ 'data-export': format }}>
         <ui.Row kind="auswahl">
           <ui.Choice
             label={t.format}
@@ -1111,6 +1041,7 @@ export function ExportView({ only, initial }: { only?: readonly ExportFormat[]; 
         ) : null}
         <ui.Row kind="aktionen">
           <ui.Button
+            tip={format === 'x83' || format === 'x81' || format === 'x82' ? t.unvalidated : undefined}
             kind="ziel"
             disabled={c.positions === 0 || stopped}
             onClick={() => {
@@ -1148,7 +1079,11 @@ export function ExportView({ only, initial }: { only?: readonly ExportFormat[]; 
             <ui.Tick label={t.allowMissingQuantity} on={allowMissing} onSwitch={() => setAllowMissing(!allowMissing)} />
           </div>
         ) : null}
-        {format === 'x83' || format === 'x81' || format === 'x82' ? <p className={classes.quiet}>{t.unvalidated}</p> : null}
+        {uneven ? (
+          <p data-uneven-outline="" role="note" className={classes.warning}>
+            ▲ {unevenOutlineSentence(uneven)}
+          </p>
+        ) : null}
       </ui.Section>
       <ui.Section title={t.outputs} data={{ 'data-export-dateien': '' }}>
         {written.length === 0 ? (

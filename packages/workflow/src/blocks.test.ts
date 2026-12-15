@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { blockOffered, isBuilt } from './block-status.js';
-import { BLOCK_PHASES, BLOCKS, blockById, blocksByPhase, type PortKind } from './catalogue.js';
+import { BLOCK_PHASES, BLOCKS, blockById, blocksByPhase, type PortKind, shippedBlock } from './catalogue.js';
 import { PORT_FORMAT_LABEL, PORT_FORMATS, portFormat, portFormatLabel } from './ports.js';
-import { addBlock, connect, connectionProblem, emptyWorkflow } from './workflow.js';
-import { blockCode, classificationOf } from './families.js';
+import { addBlock, connect, connectionProblem, emptyWorkflow, readWorkflow, type Workflow } from './workflow.js';
 import { runWorkflow } from './run.js';
 
 /** Whether the catalogue block `id` is built; undefined for an unknown id. */
@@ -110,18 +109,19 @@ describe('blocks added in 0024', () => {
   });
 
   it('gives every new block a phase; IFC readers hold their model as a file', () => {
-    // The BIM checks, the converters and the module blocks stand in the catalogue from „bim-pruefung“ to „ava-austausch“.
-    const ids = BLOCKS.map((block) => block.id);
-    const added = BLOCKS.slice(ids.indexOf('bim-pruefung'), ids.indexOf('ava-austausch') + 1);
-    // 45 until 08.12.2026, when „Mengen zuordnen“ moved to the LV beside the LVZ (it has a phase too);
-    // 45 again with „LV aus PDF lesen“ (KA4) beside „LV lesen“; 42 since KA2, when „Excel → Tabelle“,
-    // „Kostenberechnung lesen“ and the Leitfabrikat-Liste became the one „Liste“ at the catalogue's head;
-    // 40 since KA2.3, when the Informationsauswertung and „IFC → Tabelle“ became „Modell → Liste“ there;
-    // 37 since KA2.4, when GAEB, PDF, Tabelle and Austausch schreiben became the one „LV ausgeben“;
-    // 36 since KA2.5, when Herstellertexte importieren and Neutralisieren became one block.
-    expect(added).toHaveLength(36);
+    // Until NB3.2 (09.12.2026) the BIM checks, the converters and the module blocks stood together in
+    // the catalogue (36 of them); since the catalogue is ordered by family, the blocks without a phase
+    // are named instead: the blocks older than 0024, the Strukturbausteine and the AI blocks. Every
+    // other block has a phase.
+    const withoutPhase = BLOCKS.filter((block) => block.phase === undefined).map((block) => block.id);
+    expect(withoutPhase.sort()).toEqual(
+      [
+        'aufmassvorlage', 'ausgang', 'bauteilvorgaben', 'claude-mcp', 'eigene-regeln', 'eingang', 'flaechengewerke', 'ki-lokal', 'ki-winzig',
+        'leistungsfaecher', 'list2lv', 'lv', 'lvmorph', 'mengencheck', 'mengenfaecher', 'produktcheck', 'projektbeschreibung',
+        'qualitaetspruefung', 'vorbemerkungen',
+      ].sort(),
+    );
     expect(blockById('assign-quantities')?.phase).toBeDefined();
-    for (const block of added) expect(block.phase, block.id).toBeDefined();
     for (const id of ['bim-pruefung', 'modell-liste', 'modellvergleich']) {
       expect(blockById(id)?.inputs).toEqual([]);
       expect(blockById(id)?.files?.inputs.some((f) => f.format === 'ifc')).toBe(true);
@@ -183,38 +183,26 @@ describe('Wandler (0042)', () => {
   });
 });
 
-describe('the planned block „Positionsfächer“ (KA1, 08.12.2026)', () => {
-  it('is in the POS family, an Übersetzer from Liste to Positionen, planned and saying so', () => {
-    const def = blockById('positionsfaecher');
-    expect(def).toMatchObject({ name: 'Positionsfächer', status: 'planned', inputs: ['list'], outputs: ['positions'] });
-    expect(classificationOf('positionsfaecher')).toEqual({ family: 'POS', role: 'uebersetzer' });
-    expect(blockCode('positionsfaecher')).toBe('PFA');
-    expect(isBuilt(def as NonNullable<typeof def>)).toBe(false);
-    const help = BLOCKS.find((b) => b.id === 'positionsfaecher')?.help;
-    expect(help?.long).toContain('noch nicht gebaut');
-    expect(help?.long).toMatch(/Spalte für Spalte/);
-    expect(help?.long).toMatch(/Zulage/);
-    expect(help?.long).toMatch(/Positionsvorlage/);
+describe('the planned block „Positionsfächer“ went into „Listen → Positionen“ (KA6)', () => {
+  it('is no block of the catalogue any more, and the Positionsfächer is in „Listen → Positionen“', () => {
+    expect(shippedBlock('positionsfaecher')).toBeUndefined();
+    expect(BLOCKS.some((b) => b.code === 'PFA')).toBe(false);
+    expect(blockById('list2lv')).toMatchObject({ name: 'Listen → Positionen', inputs: ['list'], outputs: ['positions'] });
   });
 
-  it('can be planned and connected: a Liste in, its positions on to the LV', () => {
-    let wf = addBlock(emptyWorkflow('t'), 'liste').workflow;
-    wf = addBlock(wf, 'positionsfaecher').workflow;
-    wf = addBlock(wf, 'lv').workflow;
-    expect(connectionProblem(wf, 'liste', 'positionsfaecher')).toBeNull();
-    wf = connect(wf, 'liste', 'positionsfaecher');
-    expect(connectionProblem(wf, 'positionsfaecher', 'lv')).toBeNull();
-    wf = connect(wf, 'positionsfaecher', 'lv');
-    expect(wf.connections).toHaveLength(2);
-  });
-
-  it('never pretends to run: the run reports it with its reason and goes on', async () => {
-    let wf = addBlock(emptyWorkflow('t'), 'liste').workflow;
-    wf = addBlock(wf, 'positionsfaecher').workflow;
-    wf = connect(wf, 'liste', 'positionsfaecher');
-    const report = await runWorkflow(wf, { liste: () => ({ list: ['Türen'] }), positionsfaecher: () => ({ positions: ['erfunden'] }) });
+  it('a project of 0.2.0 that placed it still opens and runs: the block is named as unknown, the rest runs', async () => {
+    const stored = {
+      ...emptyWorkflow('t'),
+      blocks: [
+        { id: 'liste', definition: 'liste', config: { listType: 'tueren' } },
+        { id: 'positionsfaecher', definition: 'positionsfaecher', config: {} },
+      ],
+      connections: [{ from: 'liste', to: 'positionsfaecher', kind: 'list' }],
+    } as unknown as Workflow;
+    const wf = readWorkflow(stored);
+    expect(wf.blocks.map((b) => b.definition)).toEqual(['liste', 'positionsfaecher']);
+    const report = await runWorkflow(wf, { liste: () => ({ list: ['Türen'] }) });
     expect(report.ran).toEqual(['liste']);
     expect(report.skipped.map((s) => s.id)).toEqual(['positionsfaecher']);
-    expect(report.outputs.get('positionsfaecher')).toBeUndefined();
   });
 });

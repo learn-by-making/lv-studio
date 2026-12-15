@@ -3,14 +3,26 @@
  * Block surfaces, part 2 on the Lindenhof example, one path each:
  * 5. „Mengen zuordnen“: the list with what each position takes, assign (a sum), release, „offen mit
  *    Grund“; „x von y mit Menge“ on the page and in the node's report; quantities without position listed;
- * 6. „Listen → LV“: the four steps — the list, column → field, grouping and quantity, the preview of
- *    what the block gave.
+ * 6. „Listen → Positionen“: the Positionsfächer in the steps Gruppieren and Text — a use per column
+ *    with the live count, a Zulage with its base execution, the Positionsvorlage and its preview.
  */
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
-import { arrivedAt, loadExample, trackLastRun, useStack, useStore } from '@lv-studio/app-state';
+import {
+  arrivedAt,
+  fanChoiceOf,
+  fanListeOf,
+  fanListOf,
+  type ListeOnWire,
+  loadExample,
+  trackLastRun,
+  useStack,
+  useStore,
+} from '@lv-studio/app-state';
+import { fanCount } from '@lv-studio/list-lv';
+import { isListe } from '@lv-studio/wandler';
 import { blockAt, isWorkBlock } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -193,66 +205,47 @@ describe('Mengen zuordnen and Listen → LV are usable without the Baukasten', (
     ).toBe(String(left));
   });
 
-  it('6 · Listen → LV: the list, the columns, the grouping and the quantity, the preview of the positions', async () => {
+  it('6 · Listen → Positionen: Gruppieren with the live count, a Zulage, then the Positionsvorlage in Text', async () => {
     expect(pageForBlock('list2lv')).toBe('liste');
     expect(isWorkBlock('list2lv')).toBe(true);
     goTo('wf-quantities', 'list2lv');
     draw(<SharedPage id="liste" title="" table={table} toLv={() => {}} block={LTL} />);
-    // 1 · the list Lindenhof loaded (its door list, read as a free list).
-    expect(document.querySelector('[data-ltl-datei]')?.getAttribute('data-ltl-datei')).toBe(
-      st().listFile,
-    );
-    for (const step of ['liste', 'zuordnung', 'gruppierung', 'vorschau'])
-      expect(document.querySelector(`[data-ltl-schritt="${step}"]`), step).toBeTruthy();
-    // 2 · column → field, with the confidence as a word.
-    const mapping = st().listMapping;
-    expect(document.querySelector('[data-ltl-spalten]')?.getAttribute('data-ltl-spalten')).toBe(
-      String(mapping.length),
-    );
-    const free = mapping.find((m) => m.field === '' && m.column.trim() !== '');
-    if (!free) throw new Error('Lindenhof: no free column in the list');
-    const field = document.querySelector(
-      `select[aria-label="${TEXTS.trackPages.list.fieldFor(free.column)}"]`,
-    ) as HTMLSelectElement;
-    expect(field.value).toBe('');
-    // 4 · the preview is what the block gave.
-    const before = Number(
-      document.querySelector('[data-ltl-positionen]')?.getAttribute('data-ltl-positionen'),
-    );
-    expect(before).toBeGreaterThan(0);
-    // 3 · all rows one position: no tick left → one position.
-    const groupTicks = () =>
-      [
-        ...document.querySelectorAll('[data-ltl-schritt="gruppierung"] input[type="checkbox"]'),
-      ] as HTMLInputElement[];
-    for (const box of groupTicks().filter((x) => x.checked)) click(box);
-    expect(st().listSettings.groupBy).toEqual([]);
-    await waitFor(
-      () =>
-        expect(
-          document.querySelector('[data-ltl-positionen]')?.getAttribute('data-ltl-positionen'),
-        ).toBe('1'),
-      T_OUT,
-    );
-    // Back to the default grouping; the preview follows.
-    click(document.querySelector('[data-ltl-gleich-zurueck]'));
-    expect(st().listSettings.groupBy).toBeUndefined();
-    await waitFor(
-      () =>
-        expect(
-          Number(
-            document.querySelector('[data-ltl-positionen]')?.getAttribute('data-ltl-positionen'),
-          ),
-        ).toBeGreaterThan(1),
-      T_OUT,
-    );
-    // A column given a field by hand says so.
-    act(() => void fireEvent.change(field, { target: { value: 'bezeichnung' } }));
-    await waitFor(
-      () =>
-        expect(st().listMapping.find((m) => m.column === free.column)?.confidence).toBe('manual'),
-      T_OUT,
-    );
-    expect(document.querySelector(`[data-ltl-guete="manual"]`)).toBeTruthy();
+    // The steps are the definition's, as tabs in the one bar; Reiter shows Gruppieren first.
+    const tabs = [...document.querySelectorAll('[data-block-step-tab]')].map((b) => b.getAttribute('data-block-step-tab'));
+    expect(tabs).toEqual(['Gruppieren', 'Text']);
+    expect(document.querySelector('[data-block-step="Gruppieren"]')).toBeTruthy();
+    // Every column of the arriving Liste is a row, in its order, with four equal buttons.
+    const listen = (arrivedAt(st().workflow, st().runReport?.outputs, LTL).list ?? []).filter(isListe) as ListeOnWire[];
+    const liste = fanListeOf(listen, configOf(LTL));
+    const rows = [...document.querySelectorAll('[data-pf-row]')];
+    expect(rows.map((r) => r.getAttribute('data-pf-row'))).toEqual(liste.spalten.map((s) => s.label));
+    expect(rows.every((r) => r.querySelectorAll('[data-pf-use]').length === 4)).toBe(true);
+    const shownCount = () => Number(document.querySelector('[data-pf-count-number]')?.getAttribute('data-pf-count-number'));
+    const engineCount = () => fanCount(fanListOf(liste), fanChoiceOf(configOf(LTL), liste)).positions;
+    expect(shownCount()).toBe(engineCount());
+    // A text column made „trennt“: the config holds it, the count follows at once; a second click takes it back.
+    const text = liste.spalten.find((s) => s.type === 'text' && fanChoiceOf(configOf(LTL), liste).uses[s.label] === undefined);
+    expect(text).toBeTruthy();
+    const name = text?.label as string;
+    const button = (use: string) => byAttr('data-pf-row', name)?.querySelector(`[data-pf-use="${use}"]`) as HTMLElement;
+    click(button('trennt'));
+    await waitFor(() => expect((configOf(LTL).uses as Record<string, string>)[name]).toBe('trennt'), T_OUT);
+    expect(button('trennt').getAttribute('aria-checked')).toBe('true');
+    expect(shownCount()).toBe(engineCount());
+    // A Zulage asks for its base execution; without it no Zulage, and the row says what is missing.
+    click(button('zulage'));
+    await waitFor(() => expect(byAttr('data-pf-base-row', name)).toBeTruthy(), T_OUT);
+    expect(byAttr('data-pf-base-row', name)?.querySelector('[data-pf-missing]')?.textContent).toBe(TEXTS.trackPages.list.baseMissing);
+    click(button('zulage'));
+    await waitFor(() => expect((configOf(LTL).uses as Record<string, string>)[name]).toBeUndefined(), T_OUT);
+    // Text: the row of fields names every column; a chip goes into the editor and the preview shows it.
+    click(byAttr('data-block-step-tab', 'Text'));
+    expect(document.querySelector('[data-block-step="Text"]')).toBeTruthy();
+    expect(document.querySelector('[data-block-step="Gruppieren"]')).toBeNull();
+    const chips = [...document.querySelectorAll('[data-pf-fields] button[data-pf-chip="field"]')].map((c) => c.textContent);
+    expect(chips).toEqual(liste.spalten.map((s) => s.label));
+    const editor = document.querySelector('[data-pf-editor]') as HTMLElement;
+    expect(editor).toBeTruthy();
+    expect(document.querySelector('[data-pf-browse]')).toBeTruthy();
   });
 });

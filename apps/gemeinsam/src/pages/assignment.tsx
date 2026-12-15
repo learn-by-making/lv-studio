@@ -46,7 +46,6 @@ export function AssignmentProposals({ questions, showSource = true }: { question
   return (
     <div data-zuordnungen="">
       <ui.Subheading>{t.title(questions.length)}</ui.Subheading>
-      <p className={classes.small}>{t.lead}</p>
       <ui.List
         columns={[
           ...(showSource ? [{ key: 'quelle', label: t.columns.source }] : []),
@@ -78,7 +77,7 @@ export function AssignmentProposals({ questions, showSource = true }: { question
             ep: f.ep === undefined ? '' : f.ep === null ? t.withoutPrice : <span className={classes.count}>{eur(f.ep)}</span>,
             aktion: (
               <span data-zuordnung-aktion={f.fileOz}>
-                <ui.Button kind="link" onClick={() => decide(f, true)}>
+                <ui.Button kind="link" tip={t.confirmTip} onClick={() => decide(f, true)}>
                   {t.confirm}
                 </ui.Button>{' '}
                 <ui.Button kind="link" onClick={() => decide(f, false)}>

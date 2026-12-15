@@ -1,6 +1,6 @@
 /**
  * The arrangement of the windows around the middle (the frame): four zones — left,
- * right, top (for the window „Stationen“), bottom — each with its size and its windows,
+ * right, top (for the window „Workflow“), bottom — each with its size and its windows,
  * which share the zone by their shares; every window is docked in a zone, floats at its own
  * rectangle, or is closed; one of them may be large (it fills the middle; never remembered).
  *
@@ -8,9 +8,15 @@
  * those places, a carried window lands only there, and a stored place it may not have is repaired to
  * its start. Without a list a window has the default places: left, bottom, right, float.
  *
- * A window may be locked (`locked`, its title line's lock): in a zone where opening a window replaces
- * the one shown (`DockConfig.replaceIn`, the left side), a locked window stays and the next one
- * stacks below it. The middle itself may fill the work area (`dockLayout`'s `full`, not remembered).
+ * The side goes before the middle (14 Dec 2026): a side zone (left, right) that holds a window runs the whole height
+ * of the work area; the top and the bottom zone belong to the middle and are only as wide as it, between the open
+ * sides (the layout's grid). So a side's width and a row zone's height never limit each other: `zoneMax` of a side
+ * asks only the other side and the middle's width, of a row zone only the other row zone and the middle's height.
+ *
+ * Opening a window never replaces another (14 Dec 2026): it joins its zone below (or after) the windows
+ * there, and they share the zone evenly; what the planner no longer wants, she closes. There is no lock (a
+ * stored `locked` is read and dropped). The middle itself may fill the work area (`dockLayout`'s `full`, not
+ * remembered).
  * A window in a side column folds to its head and opens again (`toggleFold`, `isFolded`), remembered.
  *
  * Pure: no DOM, no React, no storage. The frame (`dock-frame.tsx`) draws what this says and calls
@@ -54,15 +60,15 @@ export interface DockWindowState {
   /** Where it opens again after being closed. */
   back: DockSpot;
   /**
-   * Locked to its place (the title line's lock): opening another window in its zone does not replace
-   * it, the other stacks below (`openWindow`). Only a window that may be locked (`lockable`).
-   */
-  locked?: boolean;
-  /**
    * Folded to its head in a side column (the arrow in its head, `toggleFold`): the other windows of
    * the zone take the room. Remembered; it counts only while the window stands at the left or right.
    */
   folded?: boolean;
+  /**
+   * It was large when it was closed, so opening it again makes it large again (`openWindow`); remembered.
+   * Only a window that may be large (`canBeLarge`). A window that starts closed with `startLarge` has it.
+   */
+  backLarge?: boolean;
 }
 
 export interface DockZoneState {
@@ -87,36 +93,44 @@ export interface DockWindowSpec {
   back?: DockSpot;
   /** It may be made large (Fahrplan and Baukasten). */
   canBeLarge?: boolean;
+  /** Starting closed, it opens large the first time (the Baukasten fills the middle); afterwards as it was closed (`backLarge`). */
+  startLarge?: boolean;
+  /**
+   * Its head has no ⧉ (a browser window of its own): Fahrplan and Baukasten (NF2, 14 Dec 2026). Its places, Vollbild and
+   * ✕ stay; it is also carried by its head and made large by a double-click on it.
+   */
+  noPopOut?: boolean;
   /** Where it may stand; `start` and `back` are among them. Default `DOCK_DEFAULT_PLACES`. */
   places?: readonly DockSpot[];
   /**
    * At half width it stays in its side zone as a narrow column (`DOCK_NARROW_COLUMN`) instead of lying
-   * over the middle as a panel („Stationen“, the way through the work, stays usable).
+   * over the middle as a panel („Workflow“, the way through the work, stays usable).
    */
   narrowColumn?: boolean;
   /**
-   * Alone in the top or the bottom zone, the zone's height follows the window's content („Stationen“
+   * Alone in the top or the bottom zone, the zone's height follows the window's content („Workflow“
    * in two rows): the frame measures the content, fits the zone to it on docking, makes it higher when
    * the content grows and lets a drag make it higher, never lower than the content (`fitRowZone`). Such
    * a zone may be as low as `DOCK_MIN.top`, also at the bottom.
    */
   fitsRow?: boolean;
-  /** Its title line has the lock (`locked`). */
-  lockable?: boolean;
-  /** Windows it never replaces on opening and that never replace it: they share the zone (Eigenschaften and Gliederung). */
+  /**
+   * Windows that belong together in one zone (Eigenschaften and Gliederung). Since no window replaces another
+   * (14 Dec 2026) every window stacks; the field stays for the tools that name it.
+   */
   stacksWith?: readonly string[];
 }
 
 export interface DockConfig {
   windows: readonly DockWindowSpec[];
-  /**
-   * The zones where opening a window (`openWindow`) replaces the windows shown there — except a
-   * locked one and one it stacks with (`stacksWith`): only one window at a time, unless locked.
-   */
-  replaceIn?: readonly DockZone[];
   /** Windows the frame had and gave up: a stored place of theirs is dropped without a word. */
   retired?: readonly string[];
+  /** The start size of a zone where the layout's own differs from `DOCK_SIZE` (a tool's narrow page list). */
+  sizes?: Partial<Record<DockZone, number>>;
 }
+
+/** A zone's start size in this arrangement: the layout's own, else `DOCK_SIZE`. */
+export const startSize = (zone: DockZone, config?: DockConfig): number => config?.sizes?.[zone] ?? DOCK_SIZE[zone];
 
 /** The smallest sizes: a zone, a window inside a zone, the middle, a floating window. */
 export const DOCK_MIN = { side: 200, top: 64, bottom: 140, window: 120, middleW: 360, middleH: 200, floatW: 320, floatH: 200 } as const;
@@ -217,16 +231,22 @@ export function defaultRect(view: DockView): DockRect {
 export function startArrangement(config: DockConfig, view: DockView): DockArrangement {
   const a: DockArrangement = {
     zones: {
-      left: { size: DOCK_SIZE.left, windows: [] },
-      right: { size: DOCK_SIZE.right, windows: [] },
-      top: { size: DOCK_SIZE.top, windows: [] },
-      bottom: { size: DOCK_SIZE.bottom, windows: [] },
+      left: { size: startSize('left', config), windows: [] },
+      right: { size: startSize('right', config), windows: [] },
+      top: { size: startSize('top', config), windows: [] },
+      bottom: { size: startSize('bottom', config), windows: [] },
     },
     windows: {},
     large: null,
   };
   for (const s of config.windows) {
-    a.windows[s.id] = { place: s.start, share: 1, rect: defaultRect(view), back: s.start === 'closed' ? (s.back ?? 'float') : s.start };
+    a.windows[s.id] = {
+      place: s.start,
+      share: 1,
+      rect: defaultRect(view),
+      back: s.start === 'closed' ? (s.back ?? 'float') : s.start,
+      ...(s.start === 'closed' && s.startLarge && s.canBeLarge ? { backLarge: true } : {}),
+    };
     if (isZone(s.start)) a.zones[s.start].windows.push(s.id);
   }
   return fitArrangement(a, view, config).arrangement;
@@ -334,32 +354,31 @@ function unfitted(before: DockArrangement, after: DockArrangement, config?: Dock
   return zones === after.zones ? after : { ...after, zones };
 }
 
-/** Close a window; it remembers where it was. A large window stops being large. */
+/** Close a window; it remembers where it was, and whether it was large (`backLarge`). A large window stops being large. */
 export function closeWindow(a: DockArrangement, id: string, config?: DockConfig): DockArrangement {
   const w = a.windows[id];
   if (!w || w.place === 'closed') return a;
   const back: DockSpot = w.place === 'float' ? 'float' : w.place;
-  return unfitted(a, { ...a, zones: without(a, id), large: a.large === id ? null : a.large, windows: { ...a.windows, [id]: { ...w, place: 'closed', back } } }, config);
+  const { backLarge: _, ...rest } = w;
+  const closed: DockWindowState = { ...rest, place: 'closed', back, ...(a.large === id ? { backLarge: true } : {}) };
+  return unfitted(a, { ...a, zones: without(a, id), large: a.large === id ? null : a.large, windows: { ...a.windows, [id]: closed } }, config);
 }
 
 /**
- * Open a closed window where it was last. In a zone that replaces (`DockConfig.replaceIn`) the windows
- * shown there close first — not a locked one, not one it stacks with — so the new one takes their
- * place, or stacks below the locked ones. An open window stays as it is.
+ * Open a closed window where it was last, large again when it was closed large (`backLarge`, a window that
+ * may be large). It never replaces another window: in a zone it joins at the end, below (or after) the
+ * windows there, and the zone is shared evenly (`moveWindow`). An open window stays as it is.
  */
 export function openWindow(a: DockArrangement, id: string, view: DockView, config?: DockConfig): DockArrangement {
   const w = a.windows[id];
   if (w?.place !== 'closed') return a;
-  let base = a;
-  const to = w.back;
-  if (config && isZone(to) && config.replaceIn?.includes(to)) {
-    const spec = config.windows.find((s) => s.id === id);
-    for (const other of a.zones[to].windows) {
-      const stays = base.windows[other]?.locked || spec?.stacksWith?.includes(other) || config.windows.find((s) => s.id === other)?.stacksWith?.includes(id);
-      if (!stays) base = closeWindow(base, other, config);
-    }
+  if (w.backLarge) {
+    const { backLarge: _, ...plain } = w;
+    const opened = openWindow({ ...a, windows: { ...a.windows, [id]: plain } }, id, view, config);
+    const large = config?.windows.find((s) => s.id === id)?.canBeLarge && opened.windows[id]?.place !== 'closed';
+    return large ? { ...opened, large: id } : opened;
   }
-  return moveWindow(base, id, to, view, undefined, config);
+  return moveWindow(a, id, w.back, view, undefined, config);
 }
 
 /** Open a closed window (`openWindow`), or close an open one (the switches in the top bar and the rails). */
@@ -368,13 +387,6 @@ export function toggleWindow(a: DockArrangement, id: string, view: DockView, con
   if (!w) return a;
   if (w.place !== 'closed') return closeWindow(a, id, config);
   return openWindow(a, id, view, config);
-}
-
-/** Lock a window to its place or free it again; only a window that may be locked (`lockable`). */
-export function toggleLock(a: DockArrangement, id: string, config: DockConfig): DockArrangement {
-  const w = a.windows[id];
-  if (!w || !config.windows.find((s) => s.id === id)?.lockable) return a;
-  return { ...a, windows: { ...a.windows, [id]: { ...w, locked: !w.locked } } };
 }
 
 /** Whether a window shows only its head: folded and standing in a side column (left or right). */
@@ -414,8 +426,8 @@ export function fitRowZone(a: DockArrangement, zone: DockZone, need: number, vie
 }
 
 /** A double-click on a zone's border: back to its start size (as far as the screen allows). */
-export function resetZone(a: DockArrangement, zone: DockZone, view: DockView): DockArrangement {
-  return resizeZone(a, zone, DOCK_SIZE[zone], view);
+export function resetZone(a: DockArrangement, zone: DockZone, view: DockView, config?: DockConfig): DockArrangement {
+  return resizeZone(a, zone, startSize(zone, config), view);
 }
 
 /**
@@ -583,8 +595,9 @@ export function readArrangement(raw: string | null | undefined, config: DockConf
       share: finite(w.share) && w.share > 0 ? w.share : 1,
       rect,
       back: allowed(id, back) ? back : fresh.back,
-      ...(w.locked === true && config.windows.find((s) => s.id === id)?.lockable ? { locked: true } : {}),
+      // A stored `locked` (the lock went on 14 Dec 2026) is dropped without a word: it changes nothing on the screen.
       ...(w.folded === true ? { folded: true } : {}),
+      ...(w.backLarge === true && config.windows.find((s) => s.id === id)?.canBeLarge ? { backLarge: true } : {}),
     };
   }
   for (const s of config.windows) {

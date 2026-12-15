@@ -5,12 +5,13 @@
  * own content), and so said „Noch nichts geladen“ with Lindenhof loaded. This reads the Stände of every
  * LV (`loadedStandsOf`) and says „nothing loaded“ only when no LV has one. Read only.
  *
- * Built of the kit: each LV a heading row, each input a row (its file and the Baustein that holds it,
- * its kind as the quiet note at the right; the whole line with when it was loaded on pointing).
+ * Built of the kit: each LV a heading row („Dateien“; with files in several VEs the VE's name, NF6), each
+ * input a row (its file's name, its kind as the quiet note at the right; the whole line with the Baustein
+ * that holds it and when it was loaded on pointing).
  * Like every shared part it writes no class and no colour of its own: the root `data-loaded-stands`
  * (with `data-loaded-none` when nothing is loaded), one `data-loaded-lv` (the track's id) per LV with
  * `data-loaded-lv-name`, one `data-loaded-stand` (the Stand's id) per input with `data-loaded-kind`; a
- * block's file names the Baustein that holds it (two may read the same file).
+ * block's file names the Baustein that holds it in its tooltip (two may read the same file).
  * The words are the layout's (`LoadedStandsWords`).
  */
 import { loadedStandsOf, useStack, useStore } from '@lv-studio/app-state';
@@ -23,13 +24,15 @@ import { Tree, TreeRow } from '../controls/kit.js';
 export interface LoadedStandsWords {
   /** The heading of the page. */
   title: string;
+  /** The heading of the files while one VE has any (with several, each VE's name heads its own). */
+  files: string;
   /** Nothing is loaded in any LV. */
   none: string;
   /** The word for a source's kind (`SourceRef.kind`). */
   kind: Record<SourceStand['source']['kind'], string>;
   /** A Stand without a file name. */
   noFileName: string;
-  /** „im Baustein „…““: which Baustein holds a block's file. */
+  /** „im Baustein „…““: which Baustein holds a block's file (in the row's tooltip). */
   inBlock: (block: string) => string;
   /** „geladen am …“ from an ISO time; null: the time was not recorded. */
   loaded: (iso: string | null) => string;
@@ -50,14 +53,14 @@ export function LoadedStands({ words }: { words: LoadedStandsWords }) {
         <section key={lv.track} data-loaded-lv={lv.track} aria-label={lv.name}>
           <Tree label={`${words.title}: ${lv.name}`}>
             <TreeRow head labelData={{ 'data-loaded-lv-name': '' }}>
-              {lv.name}
+              {lvs.length === 1 ? words.files : lv.name}
             </TreeRow>
             {lv.stands.map(({ stand: s, block }) => {
               const file = s.fileName ?? words.noFileName;
               const whole = [words.kind[s.source.kind], file, ...(block ? [words.inBlock(block)] : []), words.loaded(s.loadedAt ?? null)].join(' · ');
               return (
                 <TreeRow key={s.id} depth={2} meta={words.kind[s.source.kind]} hint={whole} data={{ 'data-loaded-stand': s.id, 'data-loaded-kind': s.source.kind }}>
-                  {block ? `${file} · ${words.inBlock(block)}` : file}
+                  {file}
                 </TreeRow>
               );
             })}

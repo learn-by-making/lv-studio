@@ -113,7 +113,7 @@ export const CONVERTERS: readonly ConverterEntry[] = [
     von: 'ifc',
     nach: 'tabelle',
     beschreibung:
-      'Liest Räume (Nummer, Name, Geschoss, Fläche, Höhe, Umfang mit Herkunft) und je IFC-Klasse eine Liste. Was das Modell nicht hat, bleibt leer.',
+      'Liest Räume (Nummer, Name, Geschoss, Fläche, Höhe, Umfang mit Herkunft) und je IFC-Klasse eine Liste. Vollständig gelesen (so im Wandler): jeder Wert des Modells mit ungerundeten Zahlen, dazu Projekt, Grundstück, Gebäude, Geschosse, Typobjekte und die Tabelle „Alle Werte“ mit einem Wert je Zeile; was nicht übertragen wird, nennt der Bericht mit Anzahl. Was das Modell nicht hat, bleibt leer.',
     funktion: 'ifcToTable',
     asynchron: false,
   },
@@ -185,7 +185,7 @@ export const CONVERTERS: readonly ConverterEntry[] = [
     von: 'tabelle',
     nach: 'tabelle',
     beschreibung:
-      'Eine Datei von einem Format ins andere, als Kette über Tabelle oder LV; die Berichte aller Schritte stehen hintereinander. Welche Paare gehen, sagt KONVERTIERUNGEN.',
+      'Eine Datei von einem Format ins andere, als Kette über Tabelle oder LV; die Berichte aller Schritte stehen hintereinander. Welche Paare gehen, sagt die Übersicht.',
     funktion: 'convertFile',
     asynchron: true,
     modul: 'drehscheibe',

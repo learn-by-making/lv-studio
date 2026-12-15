@@ -21,7 +21,7 @@ import { useDesign } from './design-core.js';
 export const THIRD_PARTY_NOTICES: string = drittanbieterLizenzen;
 
 /** Die Version aller Dateien eines Releases (wie `APP_VERSION` in app-state; ein Test hält beide gleich). */
-export const LV_STUDIO_VERSION = '0.2.0';
+export const LV_STUDIO_VERSION = '0.2.1';
 
 /**
  * Wo der Quellcode liegt (§ 13 AGPL-3.0): das öffentliche Repository, wie im README. Ohne
@@ -37,11 +37,11 @@ export const ABOUT = {
   copyright: '© 2026 die Mitwirkenden von learnbymaking.com',
   beruhtAuf: 'Beruht auf LV-Studio von learnbymaking (learnbymaking.com)',
   lizenz: 'Lizenz: GNU Affero General Public License, Version 3 oder später (AGPL-3.0-or-later).',
-  gewaehr:
-    'LV-Studio ist freie Software: Sie darf nach den Bedingungen der AGPL weitergegeben und verändert werden. Sie wird ohne jede Gewährleistung bereitgestellt, soweit das Gesetz es zulässt — auch ohne die Gewähr der Marktreife oder der Eignung für einen bestimmten Zweck. Einzelheiten stehen in der Lizenz (Datei LICENSE).',
+  /** The warranty line names the program it stands in (`subjectOf`): LV-Studio, the Wandler, the PDF-Werkzeug. */
+  gewaehr: (subject: string) =>
+    `${subject} ist freie Software: Sie darf nach den Bedingungen der AGPL weitergegeben und verändert werden. Sie wird ohne jede Gewährleistung bereitgestellt, soweit das Gesetz es zulässt — auch ohne die Gewähr der Marktreife oder der Eignung für einen bestimmten Zweck. Einzelheiten stehen in der Lizenz (Datei LICENSE).`,
   quelle: (place: string) => `Quellcode: ${place} — dort auch LICENSE, NOTICE und die zusätzlichen Bedingungen nach § 7 AGPL.`,
-  freizeit: 'LV-Studio ist ein privates Freizeitprojekt.',
-  drittanbieter: 'Freie Software in LV-Studio: Lizenztexte',
+  drittanbieter: (where: string) => `Freie Software ${where}: Lizenztexte`,
 } as const;
 
 /**
@@ -58,10 +58,34 @@ export const UEBERTEXT = 'LV-Studio ist ein Baukasten für die AVA.';
  */
 export const WEBSITE = 'lv-studio.de';
 
-/** Die Info-Ansicht. `name` ist der Name der Datei (LV-Studio, LV-Studio Wandler, LV-Studio PDF). */
+/**
+ * The name of LV-Studio's second file `lv-studio-texterkennung.html` (15.12.2026), as the PDF-Werkzeug's second file
+ * names itself „PDF-Werkzeug mit Texterkennung“: in the top bar, in „Über“ and in the page's title. LV-Studio names
+ * itself so when its PDF-Werkzeug has the recognition (`studioProgramName()`).
+ */
+export const LV_STUDIO_TEXTERKENNUNG = 'LV-Studio mit Texterkennung';
+
+/**
+ * How the fixed sentences name the program they stand in (the maintainer, 14.12.2026: the Wandler and the
+ * PDF-Werkzeug speak of themselves, not of LV-Studio): as the subject of a sentence and after „in“. The line
+ * „Beruht auf LV-Studio …“ keeps its wording in all three (NOTICE, § 7). The PDF-Werkzeug's second file („PDF-Werkzeug mit Texterkennung“)
+ * is spoken of the same way. An unknown name stands as it is (so does „LV-Studio mit Texterkennung“).
+ */
+export function subjectOf(name: string): string {
+  return name === 'Wandler' ? 'Der Wandler' : name.startsWith('PDF-Werkzeug') ? `Das ${name}` : name;
+}
+export function whereOf(name: string): string {
+  return name === 'Wandler' ? 'im Wandler' : name.startsWith('PDF-Werkzeug') ? `im ${name}` : `in ${name}`;
+}
+
+/**
+ * Die Info-Ansicht. `name` ist der Name der Datei (LV-Studio, LV-Studio mit Texterkennung, Wandler, PDF-Werkzeug).
+ * Kein Satz zur Entstehung („privates Freizeitprojekt“, bis 14.12.2026): er steht auf der Website und im README, nicht
+ * im Programm, das jemand verändert weitergeben kann.
+ */
 export function AboutLvStudio({ name = 'LV-Studio' }: { name?: string }) {
   const { classes } = useDesign();
-  const own = name === 'LV-Studio';
+  const own = name === 'LV-Studio' || name === LV_STUDIO_TEXTERKENNUNG;
   return (
     <section data-ueber="" aria-label={`${ABOUT.titel} ${name}`}>
       <p className={classes.strong}>
@@ -74,11 +98,10 @@ export function AboutLvStudio({ name = 'LV-Studio' }: { name?: string }) {
         {ABOUT.beruhtAuf}
       </p>
       <p>{ABOUT.lizenz}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{ABOUT.gewaehr}</p>
+      <p className={`${classes.quiet} ${classes.small}`}>{ABOUT.gewaehr(subjectOf(name))}</p>
       <p className={`${classes.quiet} ${classes.small}`}>{ABOUT.quelle(SOURCE_CODE_PLACE)}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{ABOUT.freizeit}</p>
       <details data-ueber-lizenzen="">
-        <summary className={classes.small}>{ABOUT.drittanbieter}</summary>
+        <summary className={classes.small}>{ABOUT.drittanbieter(whereOf(name))}</summary>
         <pre className={classes.small} style={{ whiteSpace: 'pre-wrap', maxHeight: '24em', overflow: 'auto' }}>
           {THIRD_PARTY_NOTICES}
         </pre>

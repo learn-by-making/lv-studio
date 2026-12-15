@@ -29,6 +29,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asBlockFile } from './block-file.js';
 import { type Design, DesignFrame } from './controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from './controls/hint.js';
 import { FilingTool } from './pages/filing.js';
 import { importFile, type MotorServices, setMotor } from './motor.js';
 import { FolderConnect, FolderLine } from './project-folder.js';
@@ -121,11 +122,30 @@ describe('„Projektordner verbinden“', () => {
     expect(screen.getByRole('button', { name: t.disconnect })).toBeTruthy();
   });
 
-  it('a browser without the folder picker says so and offers no button', () => {
+  it('a browser without the folder picker looks the same; the hint comes at the button when the folder is to be chosen (NF8a)', async () => {
     picker(false);
-    draw(<FolderConnect />);
-    expect(screen.getByText(t.unsupported)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: t.connectLabel })).toBeNull();
+    act(() => setHintsOn(true));
+    draw(
+      <>
+        <FolderConnect />
+        <FloatingHint words={{ label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' }} />
+      </>,
+    );
+    // No sentence on the surface: the same sign, „…“ and button as in any browser.
+    expect(screen.queryByText(t.unsupported)).toBeNull();
+    expect(screen.getByRole('status', { name: t.none })).toBeTruthy();
+    const button = screen.getByRole('button', { name: t.connectLabel });
+    button.getBoundingClientRect = () => ({ x: 10, y: 10, left: 10, top: 10, right: 190, bottom: 34, width: 180, height: 24, toJSON: () => ({}) });
+    await act(async () => void fireEvent.click(button));
+    const hint = document.querySelector('[data-hint="ablage.ordner-browser"]');
+    expect(hint?.querySelector('[data-hint-text]')?.textContent).toBe(t.unsupported);
+    expect(useProjectFolder.getState().status).toBe('kein');
+    act(() => closeHint());
+    // Hints off: the click stays silent.
+    act(() => setHintsOn(false));
+    await act(async () => void fireEvent.click(button));
+    expect(document.querySelector('[data-hint]')).toBeNull();
+    act(() => setHintsOn(true));
   });
 });
 
@@ -142,7 +162,9 @@ describe('the line after opening a project whose folder wants the one click', ()
     });
     draw(<FolderLine />);
     const line = document.querySelector('[data-folder-line="erneut-verbinden"]') as HTMLElement;
+    // The state as words, why as their tooltip (NF8b).
     expect(line.textContent).toContain(t.again);
+    expect(within(line).getByText(t.again).getAttribute('title')).toBe(t.againTip);
     disk.permission = 'granted';
     await act(async () => {
       fireEvent.click(within(line).getByRole('button', { name: t.connect }));
@@ -223,6 +245,11 @@ describe('the line after opening a project whose folder wants the one click', ()
 });
 
 describe('the page „Ablage“ shows the folder', () => {
+  it('names the own LVs „Eigene LV“, also in the folder Buero-LV of an older project', () => {
+    expect(t.subKind('Eigene-LV')).toBe('Eigene LV');
+    expect(t.subKind('Buero-LV')).toBe('Eigene LV');
+  });
+
   it('every file with kind, version and state; an unknown file „unbekannt“, never lost when the plan is written', async () => {
     const stand = await connectAndLoad();
     disk.put('00_Projekt/projekt.lvstudio', 'von Hand hineingelegt');
@@ -254,7 +281,7 @@ describe('the page „Ablage“ shows the folder', () => {
       fireEvent.click(screen.getByRole('button', { name: TEXTS.filing.inProjectFolder }));
     });
     await waitFor(() => expect(messages.some((m) => /in den Ordner geschrieben/.test(m))).toBe(true));
-    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/7');
+    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/9');
     const kept = [...disk.files.keys()].filter((p) => p.startsWith('90_Sicherungen/') && disk.text(p) === 'von Hand hineingelegt');
     expect(kept).toHaveLength(1);
     expect(disk.text('01_Grundlagen/Sonstiges/notiz.txt')).toBe('fremd');
@@ -417,7 +444,7 @@ describe('the one save (session.ts over saveProjectFile)', () => {
     await connectAndLoad();
     const r = await saveProject();
     expect(r).toMatchObject({ where: 'ordner', path: '00_Projekt/projekt.lvstudio' });
-    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/7');
+    expect(JSON.parse(disk.text('00_Projekt/projekt.lvstudio') ?? '{}').format).toBe('lvstudio/9');
     expect(saveSentence(r as NonNullable<typeof r>, TEXTS.filing.save)).toMatch(/^Gespeichert im Projektordner „Haus am See“: 00_Projekt\/projekt\.lvstudio/);
   });
 

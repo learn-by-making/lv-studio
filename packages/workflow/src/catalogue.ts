@@ -1,8 +1,8 @@
 import { CATALOGUE_BLOCKS, WORKFLOW_NODES, workflowNode } from './blocks/index.js';
 import type { BlockRole, Family } from './families.js';
 import { isWorkflowNodeId, type WorkflowNodeId } from './nodes.js';
+import type { InputRoles } from './plug-role.js';
 import type { FilePort } from './ports.js';
-import type { StationGroupOverride } from './station-group.js';
 import { extraBlock } from './extra-blocks.js';
 import { blockOffered } from './block-status.js';
 
@@ -183,13 +183,6 @@ interface ShippedFields {
    */
   holdsOneFile?: true;
   /**
-   * Where the rule of `station-group.ts` gives this block the wrong station group: the group (or
-   * `null`: not a station) and why. A test refuses an override that equals the rule's answer.
-   * `stationGroupOf()` reads it by id from the shipped definition, so a caller's copy of the
-   * definition keeps it and an own block cannot claim one.
-   */
-  stationGroup?: StationGroupOverride;
-  /**
    * The block's help text, in German (its tip in `@lv-studio/tipps` until that package went with
    * Stapel and Reiter, 08.12.2026). Derived from the catalogue's description but written as help: what the block
    * does, what it never does, and — for a block that cannot run — that it is „Vorschau“ or
@@ -224,7 +217,15 @@ interface BlockFields<Id extends string> {
   /** A port's own name where the kind's name does not say it („LV-Teile“ on the LV block). */
   inputLabels?: Partial<Record<PortKind, string>>;
   outputLabels?: Partial<Record<PortKind, string>>;
-  /** The block's own work chain, shown in its header when it is open. */
+  /**
+   * NE14: what an input asks of the Rolle of a plug of IN wired into it (Ausschreibung, Angebot, Vorlage,
+   * Vergleich; `plug-role.ts`). `connectionProblem()` reads it; an input without an entry takes any plug.
+   */
+  inputRoles?: Partial<Record<PortKind, InputRoles>>;
+  /**
+   * The block's own work chain: the steps of its surface, as tabs in the bar of the shared part
+   * `BlockSteps` (gemeinsam `dock/block-steps.tsx`), where a block's page uses it.
+   */
   steps?: string[];
   /** What the block brings along, for the catalogue detail panel. */
   contains?: string[];

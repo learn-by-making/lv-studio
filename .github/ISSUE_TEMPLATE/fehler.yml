@@ -32,8 +32,8 @@ body:
       label: Fassung
       options:
         - LV-Studio (lv-studio.html)
-        - Wandler (lv-studio-wandler.html)
-        - PDF-Werkzeug (lv-studio-pdf.html)
+        - Wandler (wandler.html)
+        - PDF-Werkzeug (pdf-werkzeug.html)
         - selbst gebaut / Entwicklungsserver
     validations:
       required: true

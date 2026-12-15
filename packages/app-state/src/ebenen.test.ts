@@ -71,8 +71,8 @@ describe('levels of the Baukasten', () => {
     expect(s().kitExpand('workflow')).toBeNull();
     expect(s().workflow.blocks.some((b) => b.id === 'workflow')).toBe(false);
     const log = s().project?.log.map((l) => l.text) ?? [];
-    expect(log.some((t) => t === 'Workflow-Knoten „Flächen“ aus 2 Bausteinen zusammengeklappt')).toBe(true);
-    expect(log.some((t) => t === 'Workflow-Knoten „Flächen“ aufgeklappt')).toBe(true);
+    expect(log.some((t) => t === 'Workflow „Flächen“ aus 2 Bausteinen zusammengefasst')).toBe(true);
+    expect(log.some((t) => t === 'Workflow „Flächen“ aufgeklappt')).toBe(true);
   });
 
   it('a refused collapse says why and changes nothing; a block that is no node cannot be entered', () => {

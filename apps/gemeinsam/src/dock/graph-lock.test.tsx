@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { GRAPH_LOCKED_REASON, type NavTarget, useGraphLock, usePalette, useStack, useStore } from '@lv-studio/app-state';
-import { defaultWorkflow, INPUT_NODE_ID, WORKFLOW_NODE_ID, workflowAtPath } from '@lv-studio/workflow';
+import { changeWorkflowAtPath, collapse, defaultWorkflow, INPUT_NODE_ID, WORKFLOW_NODE_ID, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
@@ -66,9 +66,11 @@ describe('a double-click on any node', () => {
   });
 
   it('a Workflow node below the top is stepped into', () => {
-    // A Workflow node inside the Workflow node: no tab of its own.
+    // A Workflow node inside the Workflow node (a file from before Q40, which no insert makes now, NE16.7): no tab of its own.
     act(() => useStore.getState().kitIn(node));
-    act(() => void useStore.getState().kitCollapse(['flaechengewerke', 'lv'], 'Innen'));
+    const r = collapse(level(), ['flaechengewerke', 'lv'], 'Innen');
+    if (!r.ok) throw new Error(r.reason);
+    act(() => useStore.setState({ workflow: changeWorkflowAtPath(useStore.getState().workflow, [node], () => r.workflow) }));
     const inner = level().blocks.find((b) => b.definition === WORKFLOW_NODE_ID)?.id ?? '';
     expect(inner).not.toBe('');
     render(frame(<KitGraph />));

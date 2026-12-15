@@ -9,7 +9,8 @@ import { checkGaebStructure } from './check.js';
 import { exportGaeb, type GaebPhase } from './export.js';
 
 /**
- * X81/X82/X83 for OZ masks with 2, 3 (Los/Titel or Titel/Untertitel) and 4 levels: the
+ * X81/X82/X83 for OZ masks with one to four outline levels (every level a `BoQLevel`, no `Lot`
+ * since GL.6): the
  * `BoQBkdn` entries and the nesting follow the mask, the file passes the structural check, and
  * with `GAEB_XSD_DIR` (unpacked GAEB ZIPs, outside the repository) also the official XSD through
  * `scripts/gaeb-xsd-pruefen.py` (`GAEB_PYTHON` names the Python with lxml, default `python`).
@@ -35,25 +36,25 @@ function pos(key: string, oz: string, title: string): Position {
   };
 }
 
-const BASE = { lot: 1, title: 2, position: 4, step: 10 };
+const BASE: OzMask = { headings: [2], position: 4, step: 10 };
 const CASES: { name: string; mask: OzMask; titles: Title[]; positions: Position[]; bkdn: string[] }[] = [
   {
-    name: '2 levels (Titel, Position)',
-    mask: { ...BASE, levels: ['title'] },
+    name: '1 outline level (Titel, Position)',
+    mask: BASE,
     titles: [{ key: '01', name: 'Boden' }, { key: '02', name: 'Maler' }],
     positions: [pos('a', '01.0010', '01'), pos('b', '01.0020', '01'), pos('c', '02.0010', '02')],
     bkdn: ['BoQLevel', 'Item'],
   },
   {
-    name: '3 levels (Los, Titel, Position), the old mask',
-    mask: BASE,
-    titles: [{ key: '01', name: 'Boden' }],
-    positions: [pos('a', '1.01.0010', '01'), pos('b', '1.01.0020', '01')],
-    bkdn: ['Lot', 'BoQLevel', 'Item'],
+    name: '2 levels, the default mask (what was the Los is level 1, a BoQLevel since GL.6)',
+    mask: { headings: [1, 2], position: 4, step: 10 },
+    titles: [{ key: '1', name: 'Ausbau' }, { key: '1.01', name: 'Boden' }],
+    positions: [pos('a', '1.01.0010', '1.01'), pos('b', '1.01.0020', '1.01')],
+    bkdn: ['BoQLevel', 'BoQLevel', 'Item'],
   },
   {
-    name: '3 levels (Titel, Untertitel, Position)',
-    mask: { ...BASE, levels: ['title', 'subtitle'], subtitle: 2 },
+    name: '2 levels (Titel, Untertitel, Position)',
+    mask: { headings: [2, 2], position: 4, step: 10 },
     titles: [
       { key: '01', name: 'Innen' },
       { key: '01.01', name: 'Wand' },
@@ -64,15 +65,28 @@ const CASES: { name: string; mask: OzMask; titles: Title[]; positions: Position[
     bkdn: ['BoQLevel', 'BoQLevel', 'Item'],
   },
   {
-    name: '4 levels (Los, Titel, Untertitel, Position)',
-    mask: { ...BASE, levels: ['lot', 'title', 'subtitle'], subtitle: 2 },
+    name: '3 levels',
+    mask: { headings: [1, 2, 2], position: 4, step: 10 },
     titles: [
-      { key: '01', name: 'Innen' },
-      { key: '01.01', name: 'Wand' },
-      { key: '01.02', name: 'Decke' },
+      { key: '1', name: 'Ausbau' },
+      { key: '1.01', name: 'Innen' },
+      { key: '1.01.01', name: 'Wand' },
+      { key: '1.01.02', name: 'Decke' },
     ],
-    positions: [pos('a', '1.01.01.0010', '01.01'), pos('b', '1.01.02.0010', '01.02'), pos('c', '1.01.02.0020', '01.02')],
-    bkdn: ['Lot', 'BoQLevel', 'BoQLevel', 'Item'],
+    positions: [pos('a', '1.01.01.0010', '1.01.01'), pos('b', '1.01.02.0010', '1.01.02'), pos('c', '1.01.02.0020', '1.01.02')],
+    bkdn: ['BoQLevel', 'BoQLevel', 'BoQLevel', 'Item'],
+  },
+  {
+    name: '4 levels',
+    mask: { headings: [1, 2, 2, 2], position: 4, step: 10 },
+    titles: [
+      { key: '1', name: 'Haus A' },
+      { key: '1.01', name: 'Innen' },
+      { key: '1.01.01', name: 'EG' },
+      { key: '1.01.01.01', name: 'Wand' },
+    ],
+    positions: [pos('a', '1.01.01.01.0010', '1.01.01.01')],
+    bkdn: ['BoQLevel', 'BoQLevel', 'BoQLevel', 'BoQLevel', 'Item'],
   },
 ];
 
@@ -89,7 +103,7 @@ describe('GAEB export follows the OZ mask', () => {
         expect(r.positionCount).toBe(c.positions.length);
         const check = checkGaebStructure(r.xml);
         expect(check.errors).toEqual([]);
-        const path = join(mkdtempSync(join(tmpdir(), 'lv-studio-mask-')), `${c.mask.levels?.join('-') ?? 'lot-title'}.x${phase}`);
+        const path = join(mkdtempSync(join(tmpdir(), 'lv-studio-mask-')), `${c.mask.headings.join('-')}.x${phase}`);
         writeFileSync(path, r.xml, 'utf8');
         files.push(path);
       }

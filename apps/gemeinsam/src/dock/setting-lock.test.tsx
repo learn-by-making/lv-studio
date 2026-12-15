@@ -128,7 +128,8 @@ describe('a setting locked in the Baukasten (3b-2)', () => {
     const mark = group.querySelector('[data-setting-locked-mark="files"]') as HTMLElement;
     expect(mark.textContent).toContain(TEXTS.properties.lockedSign);
     expect(mark.textContent).toContain(TEXTS.properties.locked);
-    expect(mark.textContent).toContain(TEXTS.properties.lockedSentence);
+    // No hint where the lock is lifted (NB1.4).
+    expect(mark.textContent).not.toContain('Baukasten');
     expect(mark.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(TEXTS.properties.lockedLabel(TEXTS.node.settingGroup.files));
     // The name is not locked: still offered.
     expect(nameInput(root)).toBeTruthy();
@@ -183,30 +184,30 @@ describe('a setting locked in the Baukasten (3b-2)', () => {
     expect(root.querySelector('[data-kp-datei-laden]')).toBeTruthy();
   });
 
-  it('locks on result formats and refresh: their values as words, no choice and no switch', () => {
+  it('a lock on result formats: its value as words, no choice; a lock of „refresh“ kept in a file is read as it came and stops nothing (14 Dec 2026)', () => {
     goTo('wf-lv-assembly', 'lv');
     const before = drawProperties();
     expect(before.querySelector('[data-result-formats] select')).toBeTruthy();
-    expect(before.querySelector('[data-node-refresh-settings] [role="switch"]')).toBeTruthy();
+    expect(before.querySelector('[data-node-checkpoint-settings] [role="switch"]')).toBeTruthy();
     cleanup();
     lock('wf-lv-assembly', 'lv', 'resultFormats');
     lock('wf-lv-assembly', 'lv', 'refresh');
+    // Kept on the block as it came (the project format does not change) …
+    expect(blockAt(useStore.getState().workflow, 'wf-lv-assembly/lv')?.lockedSettings).toEqual(['resultFormats', 'refresh']);
     const root = drawProperties();
     expect(root.querySelector('[data-result-formats] select')).toBeNull();
     expect(root.querySelector('[data-setting-locked="resultFormats"] [data-setting-value="resultFormats"]')?.textContent).toBeTruthy();
-    expect(root.querySelector('[data-node-refresh-settings] [role="switch"]')).toBeNull();
-    const refresh = root.querySelector('[data-setting-locked="refresh"]') as HTMLElement;
-    expect(refresh.querySelector('[data-setting-value="frozen"]')?.textContent).toBe(`${TEXTS.refresh.freeze}: ${TEXTS.properties.no}`);
-    // The lock group „refresh“ is „einfrieren“ alone: the Prüfpunkt is read only here anyway, outside it.
-    expect(TEXTS.node.settingGroup.refresh).toBe('einfrieren');
-    expect(refresh.querySelector('[data-setting-value="checkpoint"]')).toBeNull();
-    expect(root.querySelector('[data-setting-value="checkpoint"]')?.textContent).toContain(TEXTS.refresh.checkpoint);
-    // ↻ is an action, not a setting: the lock does not hide it.
+    // … but „Ergebnis festhalten“ and the Prüfpunkt act in every view: no lock group, no lock mark for them.
+    expect(root.querySelector('[data-setting-group="refresh"], [data-setting-locked="refresh"]')).toBeNull();
+    expect(root.querySelector('[data-node-hold]')?.hasAttribute('disabled')).toBe(false);
+    expect(root.querySelector('[data-node-checkpoint-settings] [role="switch"]')?.hasAttribute('disabled')).toBe(false);
+    // ↻ is an action, not a setting: no lock hides it.
     expect(root.querySelector('[data-node-refresh-now-button]')).toBeTruthy();
-    // In the Baukasten both stay editable, the Prüfpunkt as well.
+    // In the Baukasten: the result formats keep their tick, „refresh“ has none any more.
     const kit = drawKit('lv');
     expect(kit.querySelector('[data-result-formats] select')).toBeTruthy();
-    expect(kit.querySelectorAll('[data-node-refresh-settings] [role="switch"]').length).toBe(2);
-    expect(kit.querySelector('[data-setting-lock-toggle="refresh"]')?.textContent).toBe(TEXTS.node.lockToggle('einfrieren'));
+    expect(kit.querySelector('[data-setting-lock-toggle="resultFormats"]')).toBeTruthy();
+    expect(kit.querySelector('[data-setting-lock-toggle="refresh"]')).toBeNull();
+    expect(kit.querySelectorAll('[data-node-checkpoint-settings] [role="switch"]').length).toBe(1);
   });
 });

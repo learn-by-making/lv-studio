@@ -5,7 +5,7 @@ import {
   quantityMissing,
   quantityOrNull,
   type Project,
-  parseOz,
+  readOz,
   SCHEMA_VERSION,
   shortTextOf,
 } from '@lv-studio/lv-model';
@@ -187,11 +187,15 @@ export function lvJson(source: ExportSource, options: LvJsonOptions = {}): LvJso
       .map((p) => {
         const r = prices?.preis(p.oz) ?? { preis: null, grund: null };
         if (prices && !r.preis) withoutPrice.push(`${p.oz} (${r.grund})`);
+        // lvstudio-lv/1 as before gbn/23: `los` is the first part of an OZ of more than one level, `titel`
+        // the Gliederungspunkt's key without it (`01` in `1.01.0010`; `01.02` in `1.01.02.0010` since GL).
+        const read = readOz(p.oz);
+        const lot = read?.title.includes('.') ? (read.title.split('.')[0] as string) : null;
         return {
           key: p.key,
           oz: p.oz,
-          los: parseOz(p.oz)?.lot ?? null,
-          titel: { key: p.title, name: titleName.get(p.title) ?? null },
+          los: lot,
+          titel: { key: lot !== null && p.title.startsWith(`${lot}.`) ? p.title.slice(lot.length + 1) : p.title, name: titleName.get(p.title) ?? null },
           art: kindOf(p),
           kurztext: shortTextOf(p),
           einheit: p.unit,

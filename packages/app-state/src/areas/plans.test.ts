@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
+import { blockWithId } from '@lv-studio/workflow';
 import { describe, expect, it } from 'vitest';
 import { workStateFields, projectWithWorkState } from '../work-state.js';
 import { STANDARD_LV_OPTIONS } from '../lv-actions.js';
@@ -147,14 +148,15 @@ describe('Mengen aus PDF-Plan', () => {
     expect(p?.tabellen.map((t) => t.einheit)).toEqual(['m²', 'Stk']);
   });
 
-  it('hands the m² table to „Listen → LV" and the chain makes the LV; state is kept with the Spur', async () => {
+  it('hands the m² table to „Listen → Positionen“ and the chain makes the LV; state is kept with the Spur', async () => {
     s().newProject();
     const id = await s().blockFileLoad('mengen-aus-pdf', PLAN);
     await s().pdfKalibrieren(id, { art: 'massstab', n: 100 });
     await s().pdfRoomsMeasure(id, 'Bodenfläche');
     const r = await s().pdfMeasurementAdopt('m²', id);
     expect(r.ok).toBe(true);
-    expect(s().listFile).toBe('07_Grundriss_EG_Vektor.pdf (m²)');
+    // The table travels on the wire (KA6); the block keeps its choice: one position per Bezeichnung, the area summed.
+    expect(blockWithId(s().workflow, 'list2lv')?.block.config).toMatchObject({ uses: { Bezeichnung: 'trennt' }, quantityBy: 'Fläche', unit: 'm²' });
     const live = (s().project?.positions ?? []).filter((x) => !x.flags.isRemoved);
     expect(live).toHaveLength(1);
     expect(live[0]?.unit).toBe('m²');

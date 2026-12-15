@@ -1,7 +1,8 @@
-import { type ListType, listeFromRows, listeFromTable } from '@lv-studio/wandler';
+import { type ListType, listeFromRows, listeFromTable, listeWithLegends } from '@lv-studio/wandler';
 import { roomsAsTable } from '@lv-studio/eigene-bausteine';
 import { type BlockInstance, NothingToReadYet } from '@lv-studio/workflow';
 import { sheetRowsOf as rowsOf } from '../runner-helpers.js';
+import { legendsOf } from '../legends.js';
 import { columnChoicesOf, LIST_TYPE_NAME, type ListeOnWire, listenAt, listTypeOf, onWire } from '../liste-read.js';
 import type { BlockFile, RunnerContext } from '../runners.js';
 import { defineBehaviour } from './behaviour.js';
@@ -32,14 +33,16 @@ export const listeBehaviour = defineBehaviour('liste', {
   /**
    * „Liste“: the spreadsheet the block holds → one Liste with its Listenart. The heading row, one
    * or two heading rows and the planner's choice per column come from the config (`headerRow`,
-   * `headerRows`, `columns`); what the reading reported travels with the Liste (`hinweise`).
+   * `headerRows`, `columns`); what the reading reported travels with the Liste (`hinweise`). NE13: the
+   * planner's Legenden (`legenden`) go beside their columns; the cells stay as the file had them.
    */
   runner: (context) => ({ instance, inputs }) => {
     const listType = listTypeOf(instance.config);
+    const legends = legendsOf(instance.config);
     // KA3: what the wire brings first — a table loaded at IN is read again with this block's choices.
     const atWire = wireListe(instance, listenAt(inputs));
     if (atWire && !atWire.file) {
-      return { list: [onWire(listeFromTable(atWire, listType), atWire.note)] };
+      return { list: [listeWithLegends(onWire(listeFromTable(atWire, listType), atWire.note), legends)] };
     }
     const file = atWire?.file ?? context.files?.(instance.id);
     if (!file) {
@@ -52,7 +55,7 @@ export const listeBehaviour = defineBehaviour('liste', {
       }
       throw new Error(`Keine Tabelle am Eingang (Liste der Art ${LIST_TYPE_NAME[listType]}): an IN eine xlsx- oder CSV-Datei laden.`);
     }
-    return { list: [readTable(instance, file, listType)] };
+    return { list: [listeWithLegends(readTable(instance, file, listType), legends)] };
   },
 });
 

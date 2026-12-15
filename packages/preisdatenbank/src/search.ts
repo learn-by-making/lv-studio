@@ -31,7 +31,6 @@ export interface SearchQuery {
   text: string;
   /** Only this unit (spelling folded: m2 = m²). */
   einheit?: string | null;
-  nurBeauftragt?: boolean;
   /** Price date from this year on, e.g. `2022`. */
   seitJahr?: number | null;
   gewerk?: string | null;
@@ -124,7 +123,6 @@ export function search(db: PriceDatabaseData, query: SearchQuery, options: Searc
     const j = year(q.preisstand);
     if (query.seitJahr && (j === null || j < query.seitJahr)) continue;
     const commissioned = isCommissioned(db, e);
-    if (query.nurBeauftragt && !commissioned) continue;
     const short = searchWords(e.kurztext);
     const long = searchWords(e.langtext ?? '');
     let items = 0;
@@ -202,10 +200,12 @@ export function search(db: PriceDatabaseData, query: SearchQuery, options: Searc
   } else if (!isSet) {
     hints.push('Keine Indexreihe gewählt (weder Standard noch Gewerk) — Preise wie angeboten, mit ihrem Preisstand.');
   }
-  if (raw.length === 0 && db.eintraege.length > 0) {
+  if (db.eintraege.length === 0) {
+    // „0 Treffer“ alone reads as a search that failed; the database is what is empty.
+    hints.push('Die Preisdatenbank enthält noch keine Preise: erst Preise aufnehmen oder eine Preisdatenbank-Datei einlesen.');
+  } else if (raw.length === 0) {
     const filter = [
       unit ? `Einheit ${query.einheit}` : '',
-      query.nurBeauftragt ? 'nur beauftragt' : '',
       query.seitJahr ? `ab ${query.seitJahr}` : '',
       query.gewerk ? `Gewerk ${query.gewerk}` : '',
     ].filter(Boolean);
@@ -222,7 +222,6 @@ export function search(db: PriceDatabaseData, query: SearchQuery, options: Searc
 export function asPriceApproaches(
   db: PriceDatabaseData,
   filter: {
-    nurBeauftragt?: boolean;
     /** Only prices dated from this year on; an undated price is left out then (its age is unknown). */
     seitJahr?: number | null;
     /** Index every price to this year through the index chain, where its series covers both dates. */
@@ -235,7 +234,6 @@ export function asPriceApproaches(
     const q = sourceOf(db, e);
     if (!q) return [];
     const commissioned = isCommissioned(db, e);
-    if (filter.nurBeauftragt && !commissioned) return [];
     const from = year(q.preisstand);
     if (filter.seitJahr != null && (from === null || from < filter.seitJahr)) return [];
     const ix = filter.zielJahr != null && e.ep !== null ? indexGone(db, e.ep, q.preisstand, filter.zielJahr, { gewerk: q.gewerk, projekt: filter.projektIndex ?? null }) : null;

@@ -18,9 +18,9 @@
  */
 import { type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { useDesign } from '../controls/design.js';
+import { useDesign } from '../controls/design-core.js';
 import { FoldSign, WindowHead } from '../controls/kit.js';
-import { windowInClick, useOwnWindow } from '../lv/slip.js';
+import { openWindowInClick, useOwnWindowCore } from '../controls/own-window.js';
 import { resizeRect, WINDOW_EDGES, WINDOW_MIN, type WindowEdge } from './window-resize.js';
 
 export type WindowMode = 'float' | 'max' | 'min' | 'popup';
@@ -199,7 +199,7 @@ export interface WindowDock {
   onRect: (r: WindowRect) => void;
   /** The window's own tools, right after the title (`data-window-tools`). */
   tools?: ReactNode;
-  /** The dock's buttons at the start of the group at the right (lock, places). */
+  /** The dock's buttons at the start of the group at the right (the places). */
   buttons: ReactNode;
   /** After ⧉ and before ✕ (Vollbild). */
   end?: ReactNode;
@@ -212,6 +212,10 @@ export interface WindowDock {
    * the content stays mounted, hidden (`data-window-folded`).
    */
   fold?: { folded: boolean; onFold: () => void; label: { open: string; close: string } };
+  /** No ⧉ in the group at the right (`DockWindowSpec.noPopOut`: Fahrplan and Baukasten, NF2). */
+  noPopOut?: boolean;
+  /** A double-click on the title bar, outside its buttons (the dock: Vollbild of a window that may be large). */
+  onBarDoubleClick?: () => void;
 }
 
 export function WindowFrame({
@@ -227,7 +231,7 @@ export function WindowFrame({
   id: string;
   title: string;
   /** What the window shows now, quiet after its name in the head (`WindowHead`). */
-  subject?: string;
+  subject?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   initial?: WindowRect;
@@ -290,7 +294,7 @@ export function WindowFrame({
   }, [id]);
 
   const popupName = `lvs-window-${id}`;
-  const popupTarget = useOwnWindow(
+  const popupTarget = useOwnWindowCore(
     mode === 'popup',
     title,
     () => {
@@ -388,7 +392,11 @@ export function WindowFrame({
           style={floating ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 70 + z } : undefined}
           onPointerDownCapture={() => raiseWindow(id)}
         >
-          <div data-window-bar="" onPointerDown={drag}>
+          <div
+            data-window-bar=""
+            onPointerDown={drag}
+            onDoubleClick={dock.onBarDoubleClick ? (e) => !(e.target as HTMLElement).closest('button') && dock.onBarDoubleClick?.() : undefined}
+          >
             {dock.fold ? (
               <button
                 type="button"
@@ -405,18 +413,20 @@ export function WindowFrame({
             {dock.tools ? <span data-window-tools="">{dock.tools}</span> : <span data-window-space="" />}
             <span data-window-buttons="">
               {dock.buttons}
-              <button
-                type="button"
-                data-window-popout=""
-                aria-label={t.popOut}
-                title={t.popOut}
-                onClick={() => {
-                  windowInClick(popupName);
-                  setMode('popup');
-                }}
-              >
-                {dock.signs?.popOut ?? t.popOutSign}
-              </button>
+              {dock.noPopOut ? null : (
+                <button
+                  type="button"
+                  data-window-popout=""
+                  aria-label={t.popOut}
+                  title={t.popOut}
+                  onClick={() => {
+                    openWindowInClick(popupName);
+                    setMode('popup');
+                  }}
+                >
+                  {dock.signs?.popOut ?? t.popOutSign}
+                </button>
+              )}
               {dock.end}
               <button type="button" data-window-close="" aria-label={t.close} title={t.close} onClick={onClose}>
                 {dock.signs?.close ?? t.closeSign}
@@ -474,7 +484,7 @@ export function WindowFrame({
                   aria-label={t.popOut}
                   title={t.popOut}
                   onClick={() => {
-                    windowInClick(popupName);
+                    openWindowInClick(popupName);
                     setMode('popup');
                   }}
                 >

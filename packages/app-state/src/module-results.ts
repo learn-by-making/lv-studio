@@ -31,8 +31,8 @@ import type {
   AssignmentEntry,
 } from '@lv-studio/kosten';
 import type { IncorporateTarget, HintRow, ReadComment } from '@lv-studio/leselv';
-import type { Position, Title } from '@lv-studio/lv-model';
-import type { Structure, LvComparison } from '@lv-studio/lv-vergleich';
+import type { OutlineText, Position, Title } from '@lv-studio/lv-model';
+import type { ComparisonFinding, Structure, LvComparison } from '@lv-studio/lv-vergleich';
 import type { ProposalResult } from '@lv-studio/module-api';
 import type {
   ManufacturerText,
@@ -68,6 +68,8 @@ export interface ModuleFile {
 export interface ModuleContext {
   existing: readonly Position[];
   existingTitles?: readonly Title[];
+  /** The texts beside the Gliederungspunkte of the project's LV (GL.5); the main LV hands them on. */
+  existingOutlineTexts?: readonly OutlineText[];
   /** Every file the block instance holds, in the order they were loaded. */
   fileList?: (instanceId: string) => ModuleFile[];
   /** The office's equivalence phrase (project setting, empty by default). */
@@ -144,7 +146,8 @@ export interface ProductCheckPayload {
 export interface LvComparisonPayload {
   kind: 'lv-vergleich';
   vergleich: LvComparison;
-  findings: LvComparison['pairs'];
+  /** Every difference as a Befund (NE8.4): what the block's page and its result file show. */
+  findings: ComparisonFinding[];
 }
 export interface CostCheckPayload {
   kind: 'kostenabgleich';

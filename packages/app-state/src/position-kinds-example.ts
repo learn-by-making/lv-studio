@@ -28,7 +28,7 @@ export interface PositionKindsExample {
  * On the open Trockenbau LV of Nordtor: one Ausführungsbeschreibung
  * (Trockenbauwände) referenced by three walls, one Bedarfsposition ohne GP,
  * a Zulage with its base and the Stundenlohn positions (as Bedarf mit GP).
- * No Vortext and no Wahl pair: the example stays plain.
+ * No text and no Wahl pair: the example stays plain.
  */
 export function nordtorPositionKinds(): PositionKindsExample {
   const error: string[] = [];

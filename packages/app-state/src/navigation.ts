@@ -26,7 +26,7 @@ import {
   type LvWorkflowNode,
   ALL_PHASES,
 } from '@lv-studio/stapel';
-import { definitionOf, executionOrder, innerWorkflow, INPUT_NODE_ID, instanceLabel, isBuilt, mainLvBlock, OUTPUT_NODE_ID } from '@lv-studio/workflow';
+import { definitionOf, executionOrder, innerWorkflow, INPUT_NODE_ID, instanceLabel, isBuilt, mainLvBlock, OUTPUT_NODE_ID, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
 import { behaviourOf } from './blocks/index.js';
 
 /* ---------- wohin ein Sprung führt ---------- */
@@ -137,6 +137,11 @@ export interface NavModel {
   otherOpen: number;
   /** Wo Arbeit wartet, in Reihenfolge: je Workflow die Stationen mit Arbeit, sonst der Workflow. */
   work: { workflow: NavWorkflow; station: NavStation | null }[];
+  /**
+   * The blocks on the top level of the open LV track beside its Workflow nodes („Außerhalb der
+   * Workflows“, `outsideStations`); empty when there are none or no LV track is open.
+   */
+  outside: NavStation[];
 }
 
 /**
@@ -219,6 +224,33 @@ export function nodeStations(track: Track, node: LvWorkflowNode, trade: string |
       ...(count ? { count } : {}),
       needsWork: state === 'offen' || state === 'fehlt',
       target: { kind: 'workflow', phase: track.phase, track: track.id, trade, station: b.id, node: node.id },
+    };
+  });
+}
+
+/**
+ * The blocks on the top level of an LV track that stand in no Workflow node (NB1.2): a block
+ * „Baustein einfügen“ put there. In run order, without Workflow nodes, Eingang and Ausgang. A click
+ * opens the Baukasten on the top level with the block chosen (`kit`, `node: null`); its state comes
+ * from the remembered run of the track (`lastRun`, keyed by the plain block id on the top level).
+ */
+export function outsideStations(track: Track, trade: string | null): NavStation[] {
+  const w = track.workflow;
+  const blocks = (executionOrder(w) ?? w.blocks).filter(
+    (b) => b.definition !== WORKFLOW_NODE_ID && b.definition !== INPUT_NODE_ID && b.definition !== OUTPUT_NODE_ID,
+  );
+  return blocks.map((b): NavStation => {
+    const def = definitionOf(b);
+    const planned = !!def && !isBuilt(def);
+    const remembered = track.lastRun?.nodes[b.id]?.state;
+    const state: StepState = planned ? 'wartet' : remembered ? STATE_OF_NODE[remembered] : 'wartet';
+    return {
+      id: b.id,
+      label: instanceLabel(b),
+      definition: b.definition,
+      state,
+      needsWork: state === 'offen' || state === 'fehlt',
+      target: { kind: 'workflow', phase: track.phase, track: track.id, trade, station: b.id, node: null, kit: true },
     };
   });
 }
@@ -319,6 +351,8 @@ export function navigationModel(stack: ProjectStack, activeTrack: string | null,
   });
   const trades = m.trades.map((g) => ({ id: g.id, name: g.name, active: g.active, open: g.open }));
   const active = workflows.find((w) => w.active) ?? null;
+  const openLv = active?.node && active.track ? stack.tracks.find((s) => s.id === active.track) : undefined;
+  const outside = openLv ? outsideStations(openLv, active?.projektweit ? null : trade) : [];
   return {
     project: stack.name,
     trade: trades.find((g) => g.active) ?? null,
@@ -333,6 +367,7 @@ export function navigationModel(stack: ProjectStack, activeTrack: string | null,
         const open = w.stations.filter((s) => s.needsWork);
         return open.length > 0 ? open.map((s) => ({ workflow: w, station: s })) : [{ workflow: w, station: null }];
       }),
+    outside,
   };
 }
 
@@ -350,16 +385,21 @@ export function targetForTrade(stack: ProjectStack, trade: string, phase: PhaseK
 /* ---------- the top bar of the frame: one tab per Workflow (track), the LV switch that keeps it ---------- */
 
 /**
- * One tab of the top bar: one Workflow (track) of the open LV or of the project. The LV-Erstellung is one
- * tab although the model lists its Workflow nodes (the Stationen) one by one (`workflows`).
+ * One tab of the top bar: one Workflow of the open LV or of the project — each Workflow node of the
+ * LV-Erstellung a tab of its own (NF1: „Planung auswerten“, „Positionen“ …, a Workflow put in by „+“ too),
+ * every other Workflow (track) one tab.
  */
 export interface NavTab {
-  /** The track's id (unique: one tab per track). */
+  /** Unique: the track's id, for a Workflow node of the LV-Erstellung `track#node`. */
   key: string;
   track: string;
+  /** The Workflow node this tab shows (LV-Erstellung); null: the track itself. */
+  node: string | null;
   phase: PhaseKey;
-  /** The track's name („LV-Erstellung“, „Grundlagen“), else the kind's label. */
+  /** The Workflow's name: a node's own name, else the track's name („Grundlagen“), else the kind's label. */
   label: string;
+  /** The track's name (or the kind's label): what „Hinweise“ names when it counts a whole track's work. */
+  trackLabel: string;
   projektweit: boolean;
   ablaufphaseId: string;
   /** The first tab of another phase than the tab before it: the layout sets it apart. */
@@ -369,9 +409,9 @@ export interface NavTab {
   needsWork: boolean;
   /** The state of the workflow that needs work, else of the open one, else of the first. */
   state: TrackState;
-  /** The model's workflows of this track: the Workflow nodes of the LV-Erstellung, else the one. */
+  /** The model's workflows of this tab: its Workflow node, else the track's one (or a second Vergabe's). */
   workflows: NavWorkflow[];
-  /** Where a click leads: the track; for the LV-Erstellung its open node, else its first. */
+  /** Where a click leads: the Workflow node, else the track. */
   target: NavTarget;
 }
 
@@ -381,25 +421,30 @@ export function phaseLabel(phase: PhaseKey): string {
 }
 
 /**
- * The tabs of the top bar (frame): one per created track of the model, in the
- * model's order (the phases), the nodes of the LV-Erstellung folded into one. A Workflow not created yet
- * is no tab (`missingWorkflowsOf` lists those). `groupStart` is counted among the tabs, so the gap stands
- * where the phase changes between two tabs that are shown. `stack` only gives the tracks' names.
+ * The tabs of the top bar (frame): one per Workflow of the model, in the model's order (the phases): each
+ * Workflow node of the LV-Erstellung a tab named by the node (NF1), every other created track one tab named
+ * by the track. A Workflow not created yet is no tab (`missingWorkflowsOf` lists those). `groupStart` is
+ * counted among the tabs, so the gap stands where the phase changes between two tabs that are shown.
+ * `stack` only gives the tracks' names.
  */
 export function workflowTabsOf(nav: NavModel, stack?: Pick<ProjectStack, 'tracks'> | null): NavTab[] {
   const tabs: NavTab[] = [];
   for (const w of nav.workflows.flatMap((x) => x.sameKind ?? [x])) {
     if (!w.angelegt || !w.track) continue;
-    const there = tabs.find((t) => t.track === w.track);
+    const key = w.node ? `${w.track}#${w.node}` : w.track;
+    const there = tabs.find((t) => t.key === key);
     if (there) {
       there.workflows.push(w);
       continue;
     }
+    const trackLabel = stack?.tracks.find((t) => t.id === w.track)?.name ?? phaseLabel(w.phase);
     tabs.push({
-      key: w.track,
+      key,
       track: w.track,
+      node: w.node,
       phase: w.phase,
-      label: stack?.tracks.find((t) => t.id === w.track)?.name ?? phaseLabel(w.phase),
+      label: w.node ? w.label : trackLabel,
+      trackLabel,
       projektweit: w.projektweit,
       ablaufphaseId: w.ablaufphaseId,
       groupStart: false,
@@ -434,10 +479,10 @@ export function workflowTabsOf(nav: NavModel, stack?: Pick<ProjectStack, 'tracks
 }
 
 /**
- * The Stationen of the open Workflow that are steps, not Workflow nodes (every
+ * The entries of the open Workflow that are steps, not Workflow nodes (every
  * Workflow kind alike): Vergabe, Abrechnung, Grundlagen and Offene Punkte list the steps the model
  * already has for them (`NavWorkflow.stations`, from the track's Fahrplan steps) until they have a graph
- * of their own. The LV-Erstellung's Stationen are its Workflow nodes (`workflows`), so it has none here.
+ * of their own. The LV-Erstellung's entries are its Workflow nodes (`workflows`), so it has none here.
  * No open Workflow: none.
  */
 export function stepsOfOpen(nav: NavModel | null): NavStation[] {
@@ -450,25 +495,32 @@ export interface OtherWork {
   track: string;
   /** The tab's name („LV-Erstellung“, „Vergabe 2“). */
   label: string;
-  /** How many of its Stationen need work (the Workflow itself counts as one when it has none that do). */
+  /** How many of its entries need work (the Workflow itself counts as one when it has none that do). */
   count: number;
   /** Where a click leads: the Workflow, as its tab opens it. */
   target: NavTarget;
 }
 
 /**
- * The Workflows of the tabs that are not open and need work, in the tabs' order, each with how many of
- * its Stationen need work — the model's own judgement (`needsWork`), never the open Workflow's notices.
+ * The Workflows (tracks) of the tabs that are not open and need work, in the tabs' order, each with how
+ * many of its entries need work — the model's own judgement (`needsWork`), never the open Workflow's
+ * notices. The Workflow nodes of one LV-Erstellung are one line under the track's name (its run is the open
+ * one's when one of its tabs is open); a click leads to its first tab with work.
  */
 export function otherWorkOf(tabs: readonly NavTab[]): OtherWork[] {
-  return tabs
-    .filter((t) => !t.active)
-    .map((t) => ({
-      track: t.track,
-      label: t.label,
-      count: t.workflows.reduce((n, w) => n + (w.stations.filter((s) => s.needsWork).length || (w.needsWork ? 1 : 0)), 0),
-      target: t.target,
-    }))
+  const tracks = [...new Set(tabs.map((t) => t.track))];
+  return tracks
+    .map((track) => tabs.filter((t) => t.track === track))
+    .filter((group) => !group.some((t) => t.active))
+    .map((group) => {
+      const first = group[0] as NavTab;
+      return {
+        track: first.track,
+        label: first.trackLabel,
+        count: group.flatMap((t) => t.workflows).reduce((n, w) => n + (w.stations.filter((s) => s.needsWork).length || (w.needsWork ? 1 : 0)), 0),
+        target: (group.find((t) => t.needsWork) ?? first).target,
+      };
+    })
     .filter((o) => o.count > 0);
 }
 

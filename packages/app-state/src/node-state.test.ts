@@ -57,6 +57,20 @@ describe('knotenZustand (Zustand am Knoten)', () => {
     expect(z.ran).toBe(false);
   });
 
+  it('an open Prüfpunkt is a mark at the output and a task, never the node’s state „prüfen“ (NF3); other warnings keep theirs', () => {
+    const workflow = construction(['liste']);
+    const report = makeReport({ ran: ['liste'], outputs: new Map([['liste', { list: [{}] }]]) });
+    const open = nodeState({ workflow, report, path: [], marks: { checkpoints: new Map([['liste', 'open']]) } }, 'liste');
+    expect(open.stage).toBe('gut');
+    expect(open.checkpoint).toBe('open');
+    expect(open.warnings).toEqual([{ kind: 'checkpoint', count: 1, texts: [] }]);
+    const confirmed = nodeState({ workflow, report, path: [], marks: { checkpoints: new Map([['liste', 'confirmed']]) } }, 'liste');
+    expect(confirmed).toMatchObject({ stage: 'gut', checkpoint: 'confirmed', warnings: [] });
+    // A warning of its own stays „prüfen“ with the Prüfpunkt beside it.
+    const hint = makeReport({ ran: ['liste'], outputs: new Map([['liste', { positions: [{ proposals: [], warnings: [{ text: 'Höhe fehlt' }] }] }]]) });
+    expect(nodeState({ workflow, report: hint, path: [], marks: { checkpoints: new Map([['liste', 'open']]) } }, 'liste').stage).toBe('warnung');
+  });
+
   it('a block that waits on one before it waits (◌), not a second error or warning (the cause is there)', () => {
     const workflow = construction(['liste', 'flaechengewerke'], [['liste', 'flaechengewerke']]);
     const report = makeReport({

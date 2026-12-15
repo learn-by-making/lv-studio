@@ -140,7 +140,7 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
   {
     kind: 'templates',
     label: 'Vorlagen',
-    purpose: 'Positionen und Texte aus Positionsdateien (an IN geladen) und dem Leistungsfächer; Vorlagen aus der Vorlagenbibliothek wählt „Übernehmen“.',
+    purpose: 'Positionen und Texte aus Positionsdateien (an IN geladen); Vorlagen aus der Vorlagenbibliothek wählt „Übernehmen“. Der Leistungsfächer ist in Vorbereitung.',
     inNewProject: false,
     takes: [],
     gives: ['positions', 'text'],
@@ -206,7 +206,7 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
     // Retired with its three blocks; the template stays for saved projects and tests.
     retired: {
       reason:
-        'Baustelleneinrichtung und Gerüst sind meist Nebenleistungen und werden im Leistungsfächer eingetragen; Stundenlohnarbeiten sind normale Positionen.',
+        'Baustelleneinrichtung und Gerüst sind meist Nebenleistungen; Stundenlohnarbeiten sind normale Positionen, von Hand oder aus einer Positionsdatei an IN.',
     },
     inNewProject: false,
     takes: ['list'],
@@ -236,7 +236,7 @@ export const WORKFLOW_KINDS: readonly WorkflowKindDefinition[] = [
   {
     kind: 'lv-assembly',
     label: 'LV zusammenstellen',
-    purpose: 'Positionen, Texte und LV-Teile zum LV oder zu einem LV-Teil zusammenstellen und prüfen; Preise füllen leere Preise.',
+    purpose: 'Positionen, Texte und Teil-LVs zum LV oder zu einem Teil-LV zusammenstellen und prüfen; Preise füllen leere Preise.',
     inNewProject: true,
     takes: ['positions', 'text', 'lv', 'prices'],
     gives: ['lv'],

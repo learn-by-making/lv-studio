@@ -9,8 +9,9 @@
  * The title view („Titelansicht“) has three states: only the Titel (`titel`),
  * Titel that open one by one (`einzeln`: opening one closes the others), the whole LV open (`offen`).
  */
-import { fitColumns, type LvColumn } from '@lv-studio/app-state';
-import { type CheckMark, type CheckMarkField, type Position, titleKeyDepth } from '@lv-studio/lv-model';
+import { columnsMinWidth, fitColumns, type LvColumn, shortTextWidth } from '@lv-studio/app-state';
+import { type CheckMark, type CheckMarkField, type OzMask, type Position, titleKeyDepth } from '@lv-studio/lv-model';
+import { fixedTableWidth } from '../controls/column-drag.js';
 
 /* ---------- row height and text size ---------- */
 
@@ -242,6 +243,47 @@ export function gridColumns<S extends LvColumn>(
     cols: visible.filter((c) => fitted.has(c.k) || shown.includes(c.k)),
     hidden: visible.filter((c) => !fitted.has(c.k) && !shown.includes(c.k)),
   };
+}
+
+/** How the grid's columns are drawn in a box `box` px wide. */
+export interface GridLayout {
+  /** Each drawn column's width (px), in order; null for the one column that takes what is left. */
+  widths: (number | null)[];
+  /** The table's own width when no column takes the rest (the sum of the widths), else null: it fills its box. */
+  width: number | null;
+  /** The least width of the table: below it the box scrolls sideways. */
+  minWidth: number;
+  /** The columns whose width is not the planner's (they follow the box): Kurztext and Langtext until dragged. */
+  flexible: string[];
+}
+
+/**
+ * The widths of the drawn columns (NF5e). A width dragged by hand is kept exactly. The long text, while it
+ * is shown and not dragged, takes what is left, and the short text gives way down to its least width
+ * (`shortTextWidth`); without the long text the short text takes what is left. When both have a width of
+ * their own, the table is exactly as wide as its columns, so the browser spreads no room over them and a
+ * dragged edge stays under the pointer.
+ */
+export function gridLayout<S extends LvColumn>(cols: readonly S[], box: number | null, widths: Readonly<Record<string, number | undefined>> = {}): GridLayout {
+  const has = (k: string) => cols.some((c) => c.k === k) && widths[k] == null;
+  const long = has('long') ? 'long' : null;
+  const short = has('short') ? 'short' : null;
+  const rest = long ?? short;
+  const drawn = cols.map((c) => (c.k === rest ? null : c.k === 'short' ? (shortTextWidth(cols, box, widths) ?? c.w) : (widths[c.k] ?? c.w)));
+  const flexible = [short, long].filter((k): k is string => k !== null);
+  return { widths: drawn, width: rest === null ? fixedTableWidth(drawn) : null, minWidth: columnsMinWidth(cols, widths), flexible };
+}
+
+/**
+ * The width the OZ column needs so the OZ of a position on the deepest level is read whole (GL.4): the
+ * grip, one indent step per level, the OZ's characters at the text size (tabular figures, about 0.6 em
+ * each) and the cell's edge. Never below `least` (the column's own width); a width dragged by hand wins
+ * over it, and the cell's tooltip carries the whole OZ in any case.
+ */
+export function ozColumnWidth(mask: OzMask, depth: number, textSize: number, least = 0): number {
+  const levels = Math.max(1, Math.min(depth, mask.headings.length));
+  const chars = mask.headings.slice(0, levels).reduce((n, d) => n + d + 1, 0) + mask.position;
+  return Math.max(least, Math.ceil(20 + 12 * levels + chars * textSize * 0.58 + 6));
 }
 
 /**

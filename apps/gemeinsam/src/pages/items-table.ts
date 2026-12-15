@@ -1,6 +1,7 @@
 /**
- * The Excel-like table of Offene Punkte: columns, sort, filter, Excel file, and the view state
- * both layouts share (an office template's columns, the pinned list).
+ * The table of Offene Punkte (a table like the LV's, NF10): columns, sort by a click on a head, filter,
+ * the widths dragged at a head's edge, Excel file, and the view state both layouts share (an office
+ * template's columns, the pinned list).
  *
  * The points themselves are `OpenItem` of `@lv-studio/stapel` (their text is `thema`);
  * collecting, answering, ticking and reading answers back are the package's. This file only
@@ -9,6 +10,7 @@
 import { writeXlsx } from '@lv-studio/datei';
 import { pickSheet, readCsv, readXlsx } from '@lv-studio/import';
 import { ALL_PHASES, type OpenItem, type ProjectStack } from '@lv-studio/stapel';
+import { columnWidthAt } from '../controls/column-drag.js';
 
 export type ColKey = 'nr' | 'spur' | 'art' | 'thema' | 'oz' | 'von' | 'antwort' | 'erledigt' | '';
 
@@ -28,16 +30,39 @@ export const DEFAULT_COLS: Col[] = [
   { label: 'Erledigt', key: 'erledigt' },
 ];
 
+/**
+ * The start width of a column in px. „Punkt / Frage“ and „Antwort“ have none: they share what is left, as
+ * the long text in the LV does, until their edge is dragged (`ITEM_WIDTH_LEAST` the least a drag leaves).
+ */
 export const COL_WIDTH: Record<string, number> = {
-  nr: 46,
-  spur: 170,
-  art: 80,
-  thema: 360,
-  oz: 90,
-  von: 90,
-  antwort: 270,
-  erledigt: 70,
+  nr: 36,
+  spur: 100,
+  art: 64,
+  oz: 60,
+  von: 72,
+  erledigt: 76,
 };
+export const ITEM_WIDTH_LEAST = 40;
+/** The least width a column that shares what is left keeps (the table scrolls sideways instead). */
+export const ITEM_FLEX_LEAST = 150;
+
+/** A column's width after its edge was dragged by `dx` px from `start`; never below the least. */
+export function draggedWidth(start: number, dx: number): number {
+  return columnWidthAt(start, dx, ITEM_WIDTH_LEAST);
+}
+
+/**
+ * The sort after a click on a column's head (NF10, Befund 36): the column sorted already turns
+ * round (ascending ⇄ descending); another column starts ascending.
+ */
+export function sortByHead(sort: SortState, key: ColKey): SortState {
+  return sort.key === key ? { key, dir: sort.dir > 0 ? -1 : 1 } : { key, dir: 1 };
+}
+
+/** The column head's `aria-sort`: the sorted column says its direction, every other one `none`. */
+export function ariaSortOf(sort: SortState, key: ColKey): 'ascending' | 'descending' | 'none' {
+  return sort.key !== key ? 'none' : sort.dir > 0 ? 'ascending' : 'descending';
+}
 
 /** Which field a heading of an office template means. Unknown stays unknown. */
 export function guessKey(label: string): ColKey {

@@ -1,204 +1,214 @@
 import {
+  childHeadings,
   compareOz,
   DEFAULT_OZ_MASK,
   joinOz,
+  MAX_OUTLINE_DEPTH,
   type OzMask,
-  ozLevels,
-  ozTitleDepth,
-  ozTitleDigits,
+  ozDepth,
+  ozHeadingDigits,
+  ozHeadingStep,
   parentTitleKey,
   splitOz,
   type Title,
   titleKeyDepth,
 } from '@lv-studio/lv-model';
-import { type EditOptions, type EditResult, insertTitle, type Lv } from './lvedit.js';
+import {
+  deepestAfterMove,
+  type EditOptions,
+  type EditResult,
+  insertTitle,
+  type Lv,
+  moveTitle,
+  movePositions,
+  positionRefusal,
+  type Target,
+} from './lvedit.js';
+import { isTextPosition, type OutlineTextPlace, planHintTextsOut, planTextMove, type TextMoveResult } from './outline-text.js';
 
 /**
- * Inserting Titel and Untertitel from the LV grid: „Titel davor“,
- * „Titel danach“ and „Untertitel“, planned on a copy before anything is written.
+ * Inserting and moving Gliederungspunkte and positions in the outline of one to four levels
+ * (gbn/23, decision 0070), planned on a copy before anything is written.
  *
  * A plan says what the LV would look like, which OZ would change (old and new, per position and per
- * title) and whether the OZ mask has to grow an Untertitel level. The screen shows a plan that changes
+ * Gliederungspunkt) and whether the OZ mask needs a level more. The screen shows a plan that changes
  * an OZ as a preview („OZ neu“ beside „OZ“) and writes it only on „übernehmen“; a plan that changes no
  * OZ is written at once. Nothing here writes the log or the undo stack: the store does, once.
  *
- * An Untertitel in a Titel that holds positions (`insertTitle` refuses that) takes the positions with
- * it: they move under the new Untertitel and keep their position number, so only the title part of
- * their OZ changes. With `from` (the cursor row) only the positions from there on move under the new
- * Untertitel; the ones before go under a first Untertitel that carries the Titel's name, because a
- * Titel holds either positions or Untertitel, never both (a GAEB `BoQBody` is an item list or
- * categories). A position with a fixed OZ (`ozFixed`) cannot move: the plan is refused with its OZ.
+ * A Gliederungspunkt holds either Gliederungspunkte or positions (and texts beside Gliederungspunkte).
+ * So a Gliederungspunkt inserted below one that holds positions takes **all** of them: they move into
+ * it and keep their position number, only the heading part of their OZ changes. To split, the planner
+ * inserts a second Gliederungspunkt beside it and moves positions there. A move that would put
+ * positions beside Gliederungspunkte in one parent is refused with the reason, never repaired: a
+ * Gliederungspunkt dropped onto one that holds positions, positions dropped onto one that holds
+ * Gliederungspunkte. The only other refusal is a fifth level.
  */
 
-/** Where a new title goes, relative to the title `title` (its key). */
+/** Where a new Gliederungspunkt goes, relative to the Gliederungspunkt `title` (its key). */
 export type OutlineInsert =
   | { kind: 'before'; title: string; name?: string }
   | { kind: 'after'; title: string; name?: string }
-  /** An Untertitel of `title`; `from`: the positions from this one on (by key) go under it. */
-  | { kind: 'sub'; title: string; name?: string; from?: string };
+  /** Below `title`, as its last Gliederungspunkt; the positions `title` holds move into it. */
+  | { kind: 'sub'; title: string; name?: string };
 
 export interface OzChange {
-  /** The position's key, or the title's old key. */
+  /** The position's key, or the Gliederungspunkt's old key. */
   key: string;
   oz: string;
   ozNew: string;
-  /** For a title: its new key. */
+  /** For a Gliederungspunkt: its new key. */
   keyNew?: string;
 }
 
 export type OutlinePlan =
   | {
       ok: true;
-      /** The LV after the insert. */
+      /** The LV after the change. */
       lv: Lv;
       /** One sentence for the log. */
       text: string;
-      /** The key of the inserted title (the new Untertitel for `sub`). */
+      /** The Gliederungspunkt the change is about: the inserted one, the moved one (its new key), the one positions moved into. */
       titleKey: string;
-      /** Every title the plan adds (two when an Untertitel splits a Titel at `from`). */
+      /** Every Gliederungspunkt the plan adds. */
       added: string[];
-      /** The mask the plan needs, when it is not the current one (an Untertitel level added). */
+      /** The mask the plan needs, when it is not the current one (a level added). */
       mask: OzMask | null;
       /** Positions whose OZ changes (live and removed ones), in the new LV order. */
       positions: OzChange[];
-      /** Titles already there whose key changes (old key → new key). */
+      /** Gliederungspunkte already there whose key changes (old key → new key). */
       titles: OzChange[];
-      /** Positions that move under a new Untertitel (keys). */
+      /** Positions that move into another Gliederungspunkt or to another place (keys). */
       moved: string[];
     }
   | { ok: false; grund: string };
 
 const no = (grund: string): OutlinePlan => ({ ok: false, grund });
 
-/**
- * The mask with an Untertitel level: Los.Titel → Los.Titel.Untertitel, Titel → Titel.Untertitel; a
- * mask that has one comes back as it is. The Untertitel gets two digits unless it says otherwise.
- */
-export function withSubtitleLevel(mask: OzMask): OzMask {
-  const levels = ozLevels(mask);
-  if (levels.includes('subtitle')) return mask;
-  return { ...mask, levels: [...levels, 'subtitle'], subtitle: mask.subtitle ?? 2 };
-}
+const fifthLevel = (parent: string) => `Ein LV hat höchstens ${MAX_OUTLINE_DEPTH} Gliederungsebenen; unter ${parent} entstünde die fünfte.`;
 
 /**
- * Put an Untertitel under `parent`. A Titel without positions gets it as its last Untertitel (the
- * ordinary `insertTitle`); a Titel with positions hands them over (see the head of this file). The
- * mask must already have the Untertitel level.
+ * The mask with one outline level more, of two digits (`1.01` → `1.01.01`); a mask that has four
+ * comes back as it is.
  */
-export function insertSubtitle(
-  lv: Lv,
-  parent: string,
-  name: string,
-  options: EditOptions = {},
-  from?: string,
-): EditResult & { titleKey?: string; added?: string[]; moved?: string[] } {
-  const mask = options.mask ?? DEFAULT_OZ_MASK;
-  const title = lv.titles.find((t) => t.key === parent);
-  if (!title) return { ok: false, grund: `Titel ${parent} gibt es in diesem LV nicht.` };
-  const depth = titleKeyDepth(parent) + 1;
-  if (depth > ozTitleDepth(mask)) return { ok: false, grund: 'Die OZ-Maske hat keine Untertitel-Ebene.' };
-  const held = lv.positions.filter((p) => p.title === parent).sort((a, b) => compareOz(a.oz, b.oz));
-  if (held.length === 0) {
-    const kids = lv.titles.filter((t) => parentTitleKey(t.key) === parent).length;
-    const r = insertTitle(lv, kids, name, options, parent);
-    return r.ok ? { ...r, ...(r.titleKey ? { added: [r.titleKey] } : {}), moved: [] } : r;
-  }
-  // A Titel that already holds Untertitel besides its positions (a state that should not exist):
-  // handing the positions over would make a second Untertitel with a key that is taken.
-  if (lv.titles.some((t) => parentTitleKey(t.key) === parent)) {
-    return {
-      ok: false,
-      grund: `Titel ${parent} hat schon Untertitel und dazu eigene Positionen; erst die Positionen unter einen Untertitel verschieben.`,
-    };
-  }
-  const fixed = held.find((p) => p.ozFixed);
-  if (fixed) {
-    return {
-      ok: false,
-      grund: `Position ${fixed.oz} hat eine feste OZ und kann nicht unter einen Untertitel wandern; erst die feste OZ lösen.`,
-    };
-  }
-  const live = held.filter((p) => p.flags.isRemoved !== true);
-  const at = from ? held.findIndex((p) => p.key === from) : -1;
-  if (from && at < 0) return { ok: false, grund: 'Die Position steht nicht in diesem Titel.' };
-  // Split only when positions stay before the cursor row (a removed one alone does not count).
-  const split = at > 0 && live.some((p) => held.indexOf(p) < at);
-  const digits = ozTitleDigits(mask, depth);
-  const keyOf = (n: number) => `${parent}.${String(n).padStart(digits, '0')}`;
-  const newName = name.trim() === '' ? 'Neuer Untertitel' : name.trim();
-  const first: Title = { key: keyOf(1), name: split ? title.name : newName, manual: true };
-  const second: Title | null = split ? { key: keyOf(2), name: newName, manual: true } : null;
-  const into = new Map<string, string>();
-  held.forEach((p, i) => {
-    into.set(p.key, second && i >= at ? second.key : first.key);
-  });
+export function withOutlineLevel(mask: OzMask): OzMask {
+  if (ozDepth(mask) >= MAX_OUTLINE_DEPTH) return mask;
+  return { ...mask, headings: [...mask.headings, 2] };
+}
+
+/** The mask widened to `depth` levels (at most four), or `null` when it has them already. */
+function maskFor(mask: OzMask, depth: number): OzMask | null {
+  if (depth <= ozDepth(mask)) return null;
+  let m = mask;
+  while (ozDepth(m) < Math.min(depth, MAX_OUTLINE_DEPTH)) m = withOutlineLevel(m);
+  return m;
+}
+
+/** A sentence for the log when the mask grew. */
+function maskWords(needed: OzMask | null): string {
+  return needed ? `; OZ-Maske um ${needed.headings.length === 1 ? 'eine Ebene' : `Ebene ${needed.headings.length}`} erweitert` : '';
+}
+
+type Inserted = EditResult & { titleKey?: string; added?: string[]; moved?: string[] };
+
+/**
+ * Put a new Gliederungspunkt as the first and only one below `parent`, which holds positions: every
+ * position (removed ones too) moves into it with its position number. A generated `parent` hands its
+ * generator key (`origin`) on, so a regeneration puts new positions of that generator title into the
+ * new Gliederungspunkt and not beside it. The mask must have the level.
+ */
+function takePositionsBelow(lv: Lv, parent: Title, name: string, mask: OzMask): Inserted {
+  const held = lv.positions.filter((p) => p.title === parent.key).sort((a, b) => compareOz(a.oz, b.oz));
+  const depth = titleKeyDepth(parent.key) + 1;
+  const key = `${parent.key}.${String(ozHeadingStep(mask, depth)).padStart(ozHeadingDigits(mask, depth), '0')}`;
+  const newName = name.trim() === '' ? 'Neuer Gliederungspunkt' : name.trim();
+  const origin = parent.manual ? undefined : (parent.origin ?? parent.key);
+  const child: Title = { key, name: newName, manual: true, ...(origin ? { origin } : {}) };
+  const { origin: _handed, ...parentNow } = parent;
   const positions = lv.positions
     .map((p) => {
-      const key = into.get(p.key);
-      if (!key) return p;
-      const parts = splitOz(p.oz, mask);
-      const oz = joinOz({ lot: parts?.lot ?? null, title: key, position: parts?.position ?? p.oz.split('.').at(-1) ?? '' }, mask);
+      if (p.title !== parent.key) return p;
+      const oz = joinOz({ title: key, position: splitOz(p.oz, mask)?.position ?? p.oz.split('.').at(-1) ?? '' }, mask);
       return { ...p, oz, title: key, ...(p.manual ? {} : { ozSet: true }) };
     })
     .sort((a, b) => compareOz(a.oz, b.oz));
-  const slot = lv.titles.indexOf(title) + 1;
-  const titles = [...lv.titles.slice(0, slot), first, ...(second ? [second] : []), ...lv.titles.slice(slot)];
-  const target = second ?? first;
-  const moved = held.filter((p) => into.get(p.key) === target.key).map((p) => p.key);
+  const at = lv.titles.indexOf(parent);
+  const titles = [...lv.titles.slice(0, at), parentNow, child, ...lv.titles.slice(at + 1)];
   return {
     ok: true,
-    lv: { titles, positions },
-    text: second
-      ? `Untertitel ${second.key} ${second.name} eingefügt; Titel ${parent} geteilt: ${held.length - moved.length} Position(en) unter ${first.key} ${first.name}, ${moved.length} unter ${second.key}`
-      : `Untertitel ${first.key} ${first.name} eingefügt; ${held.length} Position(en) von Titel ${parent} darunter`,
+    lv: { ...lv, titles, positions },
+    text: `Gliederungspunkt ${key} ${newName} eingefügt; ${held.length} Position(en) aus ${parent.key} hineinverschoben`,
     keys: held.map((p) => p.key),
-    titleKey: target.key,
-    added: second ? [first.key, second.key] : [first.key],
-    moved,
+    titleKey: key,
+    added: [key],
+    moved: held.map((p) => p.key),
   };
 }
 
+/** What changed between two LVs: OZ of positions, keys of Gliederungspunkte already there (`renamed`). */
+function changes(
+  lv: Lv,
+  next: Lv,
+  renamed: ReadonlyMap<string, string>,
+  mask: OzMask,
+  used: OzMask,
+): { positions: OzChange[]; titles: OzChange[] } {
+  const titles: OzChange[] = [];
+  for (const t of lv.titles) {
+    const now = renamed.get(t.key);
+    if (now !== undefined && now !== t.key) titles.push({ key: t.key, oz: outlineTitleOz(lv, t.key, mask), ozNew: outlineTitleOz(next, now, used), keyNew: now });
+  }
+  const old = new Map(lv.positions.map((p) => [p.key, p.oz]));
+  const positions = next.positions
+    .filter((p) => old.has(p.key) && old.get(p.key) !== p.oz)
+    .map((p) => ({ key: p.key, oz: old.get(p.key) as string, ozNew: p.oz }));
+  return { positions, titles };
+}
+
+/** The keys of the Gliederungspunkte that were there before, old → new, read by their order (an insert keeps it). */
+function renamedByOrder(lv: Lv, next: Lv, added: readonly string[]): Map<string, string> {
+  const kept = next.titles.filter((t) => !added.includes(t.key));
+  return new Map(lv.titles.map((t, i) => [t.key, kept[i]?.key ?? t.key]));
+}
+
 /**
- * Plan an insert on a copy of the LV: the new LV, the mask it needs, and every OZ that would change.
- * Refused with the reason when the insert cannot be made (a fixed OZ in the way, a third title level).
+ * Plan a new Gliederungspunkt at `index` among the Gliederungspunkte of `parent` (`null`: the top
+ * level). Below a Gliederungspunkt that holds positions it is the first one and takes all of them.
+ * The mask grows a level when the new one needs it; refused only where a fifth level would arise
+ * (and for a Gliederungspunkt the LV does not have, or one that holds both, which should not exist).
  */
-export function planOutlineInsert(lv: Lv, request: OutlineInsert, options: EditOptions = {}): OutlinePlan {
+export function planHeadingInsert(
+  lv: Lv,
+  parent: string | null,
+  index: number,
+  name = '',
+  options: EditOptions = {},
+): OutlinePlan {
   const mask = options.mask ?? DEFAULT_OZ_MASK;
-  const ref = lv.titles.find((t) => t.key === request.title);
-  if (!ref) return no(`Titel ${request.title} gibt es in diesem LV nicht.`);
-  const name = request.name ?? '';
-  let needed: OzMask | null = null;
-  let r: EditResult & { titleKey?: string; added?: string[]; moved?: string[] };
-  if (request.kind === 'sub') {
-    const depth = titleKeyDepth(ref.key) + 1;
-    if (depth > 2) return no('Ein Untertitel hat keine weitere Ebene unter sich: die OZ-Maske kennt Titel und Untertitel.');
-    if (depth > ozTitleDepth(mask)) needed = withSubtitleLevel(mask);
-    r = insertSubtitle(lv, ref.key, name, { ...options, mask: needed ?? mask }, request.from);
+  const above = parent === null ? null : lv.titles.find((t) => t.key === parent);
+  if (parent !== null && !above) return no(`Gliederungspunkt ${parent} gibt es in diesem LV nicht.`);
+  const depth = parent === null ? 1 : titleKeyDepth(parent) + 1;
+  if (parent !== null && depth > MAX_OUTLINE_DEPTH) return no(fifthLevel(parent));
+  const needed = maskFor(mask, depth);
+  const used = needed ?? mask;
+  let r: Inserted;
+  if (above && lv.positions.some((p) => p.title === above.key)) {
+    if (lv.titles.some((t) => parentTitleKey(t.key) === above.key)) {
+      return no(
+        `Gliederungspunkt ${above.key} hält Gliederungspunkte und Positionen; erst die Positionen in einen seiner Gliederungspunkte verschieben.`,
+      );
+    }
+    r = takePositionsBelow(lv, above, name, used);
   } else {
-    const parent = parentTitleKey(ref.key);
-    const siblings = lv.titles.filter((t) => parentTitleKey(t.key) === parent);
-    const at = siblings.indexOf(ref) + (request.kind === 'after' ? 1 : 0);
-    const plain = insertTitle(lv, at, name, options, parent);
+    const plain = insertTitle(lv, index, name, { ...options, mask: used }, parent);
     r = plain.ok && plain.titleKey ? { ...plain, added: [plain.titleKey], moved: [] } : plain;
   }
   if (!r.ok) return r;
   const added = r.added ?? (r.titleKey ? [r.titleKey] : []);
-  const used = needed ?? mask;
-  // The titles that were there before, in order, against the same titles after (the added ones out).
-  const kept = r.lv.titles.filter((t) => !added.includes(t.key));
-  const titles: OzChange[] = [];
-  lv.titles.forEach((t, i) => {
-    const now = kept[i];
-    if (now && now.key !== t.key) titles.push({ key: t.key, oz: outlineTitleOz(lv, t.key, mask), ozNew: outlineTitleOz(r.lv, now.key, used), keyNew: now.key });
-  });
-  const old = new Map(lv.positions.map((p) => [p.key, p.oz]));
-  const positions: OzChange[] = r.lv.positions
-    .filter((p) => old.has(p.key) && old.get(p.key) !== p.oz)
-    .map((p) => ({ key: p.key, oz: old.get(p.key) as string, ozNew: p.oz }));
+  const { positions, titles } = changes(lv, r.lv, renamedByOrder(lv, r.lv, added), mask, used);
   return {
     ok: true,
     lv: r.lv,
-    text: needed ? `${r.text}; OZ-Maske um die Untertitel-Ebene erweitert` : r.text,
+    text: `${r.text}${maskWords(needed)}`,
     titleKey: r.titleKey ?? added.at(-1) ?? '',
     added,
     mask: needed,
@@ -208,18 +218,199 @@ export function planOutlineInsert(lv: Lv, request: OutlineInsert, options: EditO
   };
 }
 
+/**
+ * Plan an insert on a copy of the LV: „davor“ and „danach“ beside the Gliederungspunkt `title`,
+ * „darunter“ (`sub`) as its last Gliederungspunkt, taking its positions when it holds them.
+ */
+export function planOutlineInsert(lv: Lv, request: OutlineInsert, options: EditOptions = {}): OutlinePlan {
+  const ref = lv.titles.find((t) => t.key === request.title);
+  if (!ref) return no(`Gliederungspunkt ${request.title} gibt es in diesem LV nicht.`);
+  const name = request.name ?? '';
+  if (request.kind === 'sub') {
+    const below = lv.titles.filter((t) => parentTitleKey(t.key) === ref.key).length;
+    return planHeadingInsert(lv, ref.key, below, name, options);
+  }
+  const parent = parentTitleKey(ref.key);
+  const siblings = lv.titles.filter((t) => parentTitleKey(t.key) === parent);
+  return planHeadingInsert(lv, parent, siblings.indexOf(ref) + (request.kind === 'after' ? 1 : 0), name, options);
+}
+
+/**
+ * What is dragged: one Gliederungspunkt with everything under it, positions (keys), or a text beside
+ * Gliederungspunkte (its id; GL.5).
+ */
+export type OutlineDrag =
+  | { kind: 'gliederungspunkt'; title: string }
+  | { kind: 'positionen'; keys: readonly string[] }
+  | { kind: 'text'; id: string };
+
+/**
+ * Where it is dropped:
+ * - `before` / `after` with `title`: beside that Gliederungspunkt, among its siblings. Positions
+ *   dropped `after` a Gliederungspunkt go first into it (the row below a heading is its first
+ *   position); `before` one they have no place.
+ * - `into` with `title`: into that Gliederungspunkt (`null`: the top level), at `index` among what
+ *   it holds (its Gliederungspunkte with the moved one taken out, or its live positions), default
+ *   the end.
+ * - `before` / `after` with `position`: beside that position, in its Gliederungspunkt. A
+ *   Gliederungspunkt dropped there is refused (it would stand beside positions).
+ * - `before` / `after` with `text`: beside that text beside Gliederungspunkte (GL.5). A Gliederungspunkt
+ *   goes only after it (before it stands the Gliederungspunkt the text follows); positions never.
+ */
+export type OutlineDrop =
+  | { kind: 'before' | 'after'; title: string }
+  | { kind: 'into'; title: string | null; index?: number }
+  | { kind: 'before' | 'after'; position: string }
+  | { kind: 'before' | 'after'; text: string };
+
+/**
+ * Plan a drag and drop in the outline on a copy of the LV: what would happen (the new LV, every OZ
+ * and key that changes, the mask a move to a deeper level needs) or the German reason why not. The
+ * screen asks this for every drop target it shows; the store's `moveInOutline` writes the same plan.
+ *
+ * Positions keep their key, rooms and formula; a generated one whose OZ changes becomes `ozGesetzt`,
+ * so `carryManual()` keeps it where the planner put it. Texts beside Gliederungspunkte follow theirs.
+ *
+ * A text beside Gliederungspunkte (GL.5) moves among them; dropped among positions it becomes a
+ * text position there. Text positions dragged beside Gliederungspunkte become texts there when nothing
+ * is lost (`hintTextsCrossRefusal`).
+ */
+export function planOutlineMove(lv: Lv, drag: OutlineDrag, drop: OutlineDrop, options: EditOptions = {}): OutlinePlan {
+  if (drag.kind === 'text') return planOutlineTextMove(lv, drag.id, drop, options);
+  return drag.kind === 'gliederungspunkt' ? planHeadingMove(lv, drag.title, drop, options) : planPositionMove(lv, drag.keys, drop, options);
+}
+
+/** A move of texts as an outline plan: no Gliederungspunkt changes, no mask grows. */
+function textPlan(r: TextMoveResult): OutlinePlan {
+  if (!r.ok) return r;
+  return { ok: true, lv: r.lv, text: r.text, titleKey: r.titleKey, added: [], mask: null, positions: r.positions, titles: [], moved: r.moved };
+}
+
+/** The place of a text the drop names, among Gliederungspunkte (a drop beside a position is not one). */
+function textPlaceOf(drop: OutlineDrop): OutlineTextPlace | null {
+  if ('position' in drop) return null;
+  if ('text' in drop) return { kind: drop.kind, text: drop.text };
+  if (drop.kind === 'into') return { kind: 'into', title: drop.title, ...(drop.index === undefined ? {} : { index: drop.index }) };
+  return { kind: drop.kind, title: drop.title };
+}
+
+function planOutlineTextMove(lv: Lv, id: string, drop: OutlineDrop, options: EditOptions): OutlinePlan {
+  if ('position' in drop) {
+    const q = lv.positions.find((p) => p.key === drop.position);
+    if (!q) return no('Diese Position gibt es in diesem LV nicht.');
+    const target: Target = drop.kind === 'before' ? { title: q.title, before: q.key } : { title: q.title, after: q.key };
+    return textPlan(planTextMove(lv, id, { position: target }, options));
+  }
+  return textPlan(planTextMove(lv, id, textPlaceOf(drop) as OutlineTextPlace, options));
+}
+
+function planHeadingMove(lv: Lv, titleKey: string, drop: OutlineDrop, options: EditOptions): OutlinePlan {
+  const mask = options.mask ?? DEFAULT_OZ_MASK;
+  const title = lv.titles.find((t) => t.key === titleKey);
+  if (!title) return no(`Gliederungspunkt ${titleKey} gibt es in diesem LV nicht.`);
+  const inside = (key: string) => key === titleKey || key.startsWith(`${titleKey}.`);
+  const rest = lv.titles.filter((t) => !inside(t.key));
+  let parent: string | null;
+  let index: number;
+  if ('position' in drop) {
+    const p = lv.positions.find((x) => x.key === drop.position);
+    if (!p) return no('Diese Position gibt es in diesem LV nicht.');
+    // Beside a position is inside its Gliederungspunkt, which holds positions: `moveTitle` says why not.
+    parent = p.title;
+    index = 0;
+  } else if ('text' in drop) {
+    const near = (lv.outlineTexts ?? []).find((t) => t.id === drop.text);
+    if (!near) return no('Diesen Text gibt es in diesem LV nicht.');
+    if (drop.kind === 'before') {
+      return no('Vor einem Text steht kein Gliederungspunkt: der Text gehört zu dem Gliederungspunkt davor. Den Gliederungspunkt nach dem Text ablegen.');
+    }
+    parent = near.parent ?? null;
+    if (parent !== null && inside(parent)) return no(`Gliederungspunkt ${titleKey} ${title.name} kann nicht in sich selbst verschoben werden.`);
+    index = childHeadings(lv, parent).slice(0, near.slot).filter((t) => !inside(t.key)).length;
+  } else if (drop.kind === 'into') {
+    parent = drop.title;
+    index = drop.index ?? rest.filter((t) => parentTitleKey(t.key) === parent).length;
+  } else {
+    if (drop.title === titleKey) return no(`Gliederungspunkt ${titleKey} ${title.name} steht schon an dieser Stelle.`);
+    if (inside(drop.title)) return no(`Gliederungspunkt ${titleKey} ${title.name} kann nicht in sich selbst verschoben werden.`);
+    const ref = lv.titles.find((t) => t.key === drop.title);
+    if (!ref) return no(`Gliederungspunkt ${drop.title} gibt es in diesem LV nicht.`);
+    parent = parentTitleKey(ref.key);
+    index = rest.filter((t) => parentTitleKey(t.key) === parent).indexOf(ref) + (drop.kind === 'after' ? 1 : 0);
+  }
+  const reach = parent !== null && inside(parent) ? 0 : deepestAfterMove(lv, titleKey, parent);
+  const needed = reach <= MAX_OUTLINE_DEPTH ? maskFor(mask, reach) : null;
+  const used = needed ?? mask;
+  const r = moveTitle(lv, titleKey, index, { ...options, mask: used }, parent);
+  if (!r.ok) return r;
+  const renamed = r.renamed ?? new Map<string, string>();
+  const { positions, titles } = changes(lv, r.lv, renamed, mask, used);
+  return {
+    ok: true,
+    lv: r.lv,
+    text: `${r.text}${maskWords(needed)}`,
+    titleKey: renamed.get(titleKey) ?? titleKey,
+    added: [],
+    mask: needed,
+    positions,
+    titles,
+    moved: r.keys,
+  };
+}
+
+function planPositionMove(lv: Lv, keys: readonly string[], drop: OutlineDrop, options: EditOptions): OutlinePlan {
+  const mask = options.mask ?? DEFAULT_OZ_MASK;
+  const chosen = lv.positions.filter((p) => keys.includes(p.key));
+  if (chosen.length === 0) return no('Keine Position zum Verschieben markiert.');
+  // Text positions dragged where texts beside Gliederungspunkte stand.
+  const texts = chosen.filter((p) => !p.flags.isRemoved).every(isTextPosition);
+  if ('text' in drop) {
+    if (!texts) return no('Neben Texten für Gliederungspunkte stehen keine Positionen; Positionen auf einen Gliederungspunkt oder zwischen Positionen ziehen.');
+    return textPlan(planHintTextsOut(lv, keys, { kind: drop.kind, text: drop.text }));
+  }
+  if (texts && !('position' in drop)) {
+    const at = drop.title === null ? null : lv.titles.find((t) => t.key === drop.title);
+    const takesNoPositions = drop.title === null || (at !== undefined && at !== null && positionRefusal(lv, at.key) !== null);
+    if (drop.kind === 'before' && at) return textPlan(planHintTextsOut(lv, keys, { kind: 'before', title: at.key }));
+    if (takesNoPositions && at !== undefined) {
+      const index = drop.kind === 'after' ? 0 : drop.kind === 'into' ? drop.index : undefined;
+      return textPlan(planHintTextsOut(lv, keys, { kind: 'into', title: drop.title, ...(index === undefined ? {} : { index }) }));
+    }
+  }
+  let target: Target;
+  if ('position' in drop) {
+    const q = lv.positions.find((p) => p.key === drop.position);
+    if (!q) return no('Diese Position gibt es in diesem LV nicht.');
+    if (keys.includes(q.key)) return no('Die Positionen stehen schon an dieser Stelle.');
+    target = drop.kind === 'before' ? { title: q.title, before: q.key } : { title: q.title, after: q.key };
+  } else if (drop.kind === 'into') {
+    if (drop.title === null) return no('Positionen stehen immer in einem Gliederungspunkt; sie auf einen Gliederungspunkt oder zwischen Positionen ziehen.');
+    target = { title: drop.title, ...(drop.index === undefined ? {} : { index: drop.index }) };
+  } else if (drop.kind === 'after') {
+    target = { title: drop.title, index: 0 };
+  } else {
+    return no('Vor einem Gliederungspunkt stehen keine Positionen; sie auf einen Gliederungspunkt oder zwischen Positionen ziehen.');
+  }
+  const r = movePositions(lv, keys, target, options);
+  if (!r.ok) return r;
+  const before = new Map(lv.positions.map((p) => [p.key, `${p.title} ${p.oz}`]));
+  if (r.lv.positions.every((p) => before.get(p.key) === `${p.title} ${p.oz}`)) return no('Die Positionen stehen schon an dieser Stelle.');
+  const { positions } = changes(lv, r.lv, new Map(), mask, mask);
+  return { ok: true, lv: r.lv, text: r.text, titleKey: target.title, added: [], mask: null, positions, titles: [], moved: r.keys };
+}
+
 /** Whether a plan changes an OZ (then the screen shows it first and writes it only when taken). */
 export function planChangesOz(plan: Extract<OutlinePlan, { ok: true }>): boolean {
   return plan.positions.length > 0 || plan.titles.length > 0;
 }
 
 /**
- * The OZ of a title as the LV writes it: the Los of its positions (or of the LV) and the title key,
- * without a position part (`1.02`, `1.02.01`).
+ * The OZ of a Gliederungspunkt as the LV writes it: its key, each part padded to its level's digits
+ * (`1.02`, `1.02.01`). Since gbn/23 the key is the whole path; `lv` is kept for the callers.
  */
-export function outlineTitleOz(lv: Lv, key: string, mask: OzMask = DEFAULT_OZ_MASK): string {
-  if (!ozLevels(mask).includes('lot')) return key;
-  const inside = lv.positions.find((p) => p.title === key || p.title.startsWith(`${key}.`)) ?? lv.positions[0];
-  const lot = (inside && splitOz(inside.oz, mask)?.lot) || '1';
-  return `${lot.padStart(mask.lot, '0')}.${key}`;
+export function outlineTitleOz(_lv: Lv, key: string, mask: OzMask = DEFAULT_OZ_MASK): string {
+  return key
+    .split('.')
+    .map((x, i) => x.padStart(ozHeadingDigits(mask, i + 1), '0'))
+    .join('.');
 }

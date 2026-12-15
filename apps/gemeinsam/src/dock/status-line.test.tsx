@@ -38,8 +38,8 @@ const WORDS: StatusLineWords = {
 
 describe('the pure parts', () => {
   it('the path leaves out what the model does not have', () => {
-    expect(statusPath({ project: 'Lindenhof', trade: 'Bodenbelag', group: 'Arbeit', station: 'LV' })).toEqual(['Lindenhof', 'Bodenbelag', 'Arbeit', 'LV']);
-    expect(statusPath({ project: 'Lindenhof', trade: null, group: ' ', station: 'LV' })).toEqual(['Lindenhof', 'LV']);
+    expect(statusPath({ project: 'Lindenhof', trade: 'Bodenbelag', art: 'Hauptbaustein', station: 'LV' })).toEqual(['Lindenhof', 'Bodenbelag', 'Hauptbaustein', 'LV']);
+    expect(statusPath({ project: 'Lindenhof', trade: null, art: ' ', station: 'LV' })).toEqual(['Lindenhof', 'LV']);
   });
   it('what is open: nothing when both are 0', () => {
     expect(openCounts({ noQuantity: 0, noPrice: 0 })).toBeNull();

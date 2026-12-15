@@ -6,7 +6,7 @@ export const lvAusgebenBlock = defineBlock({
   id: 'lv-ausgeben',
   name: 'LV ausgeben',
   description:
-    'Das LV in den angehakten Formaten ausgeben: GAEB X81, X82, X83, PDF für Bieter oder bepreist, Excel-LV, Mengenermittlung als CSV, Word-LV, lvstudio-lv/1 — je Format eine Ergebnisdatei, mit den Exportern der Export-Station',
+    'Das LV in den angehakten Formaten ausgeben: GAEB X81, X82, X83, PDF für Bieter oder bepreist, Excel-LV, Mengenermittlung als CSV, Word-LV, lvstudio-lv/1 — je Format eine Ergebnisdatei, mit den Exportern des Exports',
   family: 'LV',
   role: 'ausgabe',
   code: 'LVA',
@@ -18,6 +18,8 @@ export const lvAusgebenBlock = defineBlock({
   phase: 'export',
   inputs: ['lv'],
   outputs: [],
+  // NE7: the one step of its page by the rule (the formats to tick and write left, its files right).
+  steps: ['Formate'],
   files: {
     inputs: [],
     outputs: [
@@ -31,7 +33,7 @@ export const lvAusgebenBlock = defineBlock({
   contains: [
     'Formate als Häkchen: X81, X82, X83, Bieter-PDF, LV-PDF bepreist, Excel-LV, Excel-LV bepreist, CSV, Word-LV, lvstudio-lv/1',
     'X84, X86 und DA11 geplant, mit Grund abgelehnt',
-    'Je angehaktem Format eine Ergebnisdatei, mit demselben Exporter wie die Export-Station',
+    'Je angehaktem Format eine Ergebnisdatei, mit demselben Exporter wie der Export',
     'Nimmt nur ein LV; Tabelle → GAEB macht der Wandler',
     'Fehlende Menge bleibt „fehlt“, nie 0',
   ],

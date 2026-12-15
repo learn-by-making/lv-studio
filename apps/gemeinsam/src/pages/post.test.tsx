@@ -35,6 +35,8 @@ describe('Post as a shared part (0036, 0040, 0055)', () => {
     useStack.getState().newProject('bim', 'Kulturspeicher Kranhafen', ['Bodenbelag', 'Maler', 'Trockenbau', 'Türen']);
     renderWith();
     expect(screen.getByText(t.empty)).toBeTruthy();
+    // No lead above the page: what „Mails lesen …“ does is its tooltip (NF8b).
+    expect(screen.getByRole('button', { name: t.read }).getAttribute('title')).toBe(t.readTip);
     await act(async () => {
       await useStore.getState().postFilesRead(MAILS);
       useStore.getState().postEvaluate();

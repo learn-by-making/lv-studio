@@ -3,7 +3,7 @@
  * of kind `phase` holds whole Workflows (tracks) and is put in through the palette's one path
  * (`usePalette.insert`) for a given LV; an entry of kind `workflow` is one Station and is not put in
  * here (it belongs in the Baukasten). A phase with an LV-Erstellung is refused whole for an LV that
- * already has one (Q1 a): the engine would put its Stationen into the existing one,
+ * already has one (Q1 a): the engine would put its Workflow nodes into the existing one,
  * which is a different act. No words: the layout says what each answer means.
  */
 import { type PaletteResult, usePalette, useStack } from '@lv-studio/app-state';

@@ -20,6 +20,7 @@ import {
   tickFormat,
   useStore,
 } from '@lv-studio/app-state';
+import { unevenOutline, unevenOutlineSentence } from '@lv-studio/lv-model';
 import { blockById } from '@lv-studio/workflow';
 import { useState } from 'react';
 import { useDesign } from '../controls/design.js';
@@ -40,6 +41,8 @@ function LvOutput({ blockId }: { blockId: string }) {
   const name = blockById(block.definition)?.name ?? block.definition;
   const ticked = tickedFormats(block.config);
   const missing = run?.lv && ticked.some(isGaebFormat) ? missingQuantities(run.lv.positions) : [];
+  // Positions on different levels (NE1b.3): warned in the engine's sentence; every format is still written.
+  const uneven = run?.lv ? unevenOutline(run.lv) : null;
   const write = (format: string) =>
     void (missing.length > 0 && allowMissing && isGaebFormat(format)
       ? st().outputWrite(blockId, { format, allowMissingQuantity: true })
@@ -51,7 +54,9 @@ function LvOutput({ blockId }: { blockId: string }) {
     });
   return (
     <div data-ausgabe-baustein={blockId}>
-      <p className={classes.small}>{t.outputFormats(name)}</p>
+      <p className={classes.small} title={t.outputFormatsTip}>
+        {t.outputFormats(name)}
+      </p>
       <div data-ausgabe-formate={blockId}>
         {def.formate.map((f) => {
           const on = ticked.includes(f.id);
@@ -68,7 +73,11 @@ function LvOutput({ blockId }: { blockId: string }) {
           );
         })}
       </div>
-      {ticked.length === 0 ? <p className={classes.warning}>{t.outputNoFormat}</p> : null}
+      {ticked.length === 0 ? (
+        <p className={classes.warning} title={t.outputNoFormatTip}>
+          {t.outputNoFormat}
+        </p>
+      ) : null}
       {ticked.map((id) => {
         const f = def.formate.find((x) => x.id === id);
         const label = f?.label ?? id;
@@ -96,10 +105,17 @@ function LvOutput({ blockId }: { blockId: string }) {
           <ui.Tick label={t.outputAllowMissingQuantity} on={allowMissing} onSwitch={() => setAllowMissing(!allowMissing)} />
         </div>
       ) : null}
+      {uneven ? (
+        <p data-uneven-outline="" role="note" className={classes.warning}>
+          ▲ {unevenOutlineSentence(uneven)}
+        </p>
+      ) : null}
       {run ? (
         <p className={`${classes.quiet} ${classes.small}`}>{run.report[0]}</p>
       ) : (
-        <p className={classes.quiet}>{t.outputNotRun}</p>
+        <p className={classes.quiet} title={t.outputNotRunTip}>
+          {t.outputNotRun}
+        </p>
       )}
     </div>
   );
@@ -150,7 +166,9 @@ function ReportOutput({ blockId }: { blockId: string }) {
           </p>
         ))
       ) : (
-        <p className={classes.quiet}>{t.outputNotRun}</p>
+        <p className={classes.quiet} title={t.outputNotRunTip}>
+          {t.outputNotRun}
+        </p>
       )}
     </div>
   );
@@ -167,11 +185,7 @@ export function OutputBlocks() {
   );
   if (!blocks) return null;
   return (
-    <ui.Section
-      title={texts.trackPages.outputTitle}
-      lead={texts.trackPages.outputLead}
-      data={{ 'data-ausgabe-bausteine': '' }}
-    >
+    <ui.Section title={texts.trackPages.outputTitle} data={{ 'data-ausgabe-bausteine': '' }}>
       {blocks.split('|').map((entry) => {
         const at = entry.indexOf(':');
         const definition = entry.slice(0, at);

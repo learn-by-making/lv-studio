@@ -18,11 +18,11 @@ const read = (path: string) => readFileSync(join(EXAMPLES, path), 'utf8');
 
 describe('Referenz-LVs lesen: nur über die Leser der App', () => {
   it('X81: Name aus der Datei, Format, Positionen und der Text für „als Vorlage laden“', () => {
-    const r = referenceLvRead('02_Buero-Standard-LV_Maler.X81', read('atelierhaus-glashuette/02_Buero-Standard-LV_Maler.X81'));
+    const r = referenceLvRead('02_Eigenes-Standard-LV_Maler.X81', read('atelierhaus-glashuette/02_Eigenes-Standard-LV_Maler.X81'));
     if (!r.ok) throw new Error(r.grund);
     expect(r.lvs).toHaveLength(1);
     const lv = r.lvs[0];
-    expect(lv?.name).toBe('02_Buero-Standard-LV_Maler');
+    expect(lv?.name).toBe('02_Eigenes-Standard-LV_Maler');
     expect(lv?.format).toBe('X81');
     expect(lv?.inhalt.positionen.length).toBeGreaterThan(0);
     expect(lv?.inhalt.gaebText).toContain('<GAEB');

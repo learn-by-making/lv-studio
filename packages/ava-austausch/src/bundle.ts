@@ -89,7 +89,7 @@ export function coverSentences(specialKinds: number): Record<string, string> {
   return {
     positionsartSatz:
       specialKinds > 0
-        ? `${specialKinds} Position(en) haben eine Positionsart (Bedarf, Wahl, Zulage, Hinweistext), die in der GAEB-Datei nicht gekennzeichnet ist; maßgeblich ist die Angabe im PDF.`
+        ? `${specialKinds} Position(en) haben eine Positionsart (Bedarf, Wahl, Zulage), die in der GAEB-Datei nicht gekennzeichnet ist; maßgeblich ist die Angabe im PDF.`
         : '',
     viewerSatz: `Die GAEB-Datei wurde mit LV-Studio geschrieben. ${VIEWER_HINT}`,
   };

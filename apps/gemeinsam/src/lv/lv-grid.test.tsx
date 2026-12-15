@@ -5,16 +5,18 @@ import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { aiHuman, loadExample, useStack, useStore } from '@lv-studio/app-state';
 import { GONE_FORMULA } from '@lv-studio/core';
-import { longTextOf, type Position, shortTextOf } from '@lv-studio/lv-model';
+import { longTextOf, type Position, serializeText, shortTextOf } from '@lv-studio/lv-model';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
 import { LV_GRID_FIXED, LvGrid, type LvGridModel, LvGridProperties, LvRowDetails, LvTableProperties, lvGrid } from './lv-grid.js';
 import { GRID_LIMITS, markColumnOf, markFieldOf, markItemSource, markTaken, openMarksAt } from './lv-grid-state.js';
 import { CHOICE_START, placePositionView } from './position-view.js';
 import { select, selectionNow } from '../dock/selection.js';
 import { BARE } from '../controls/test-design.js';
+import { readBlocks } from '../controls/text-editor-dom.js';
 import { LV_GRID_WORDS_DE } from './test-lv-grid-words.js';
+import { headSigns, SIGNS_MARGIN } from './head-signs.js';
 
 /**
  * The shared LV grid with Lindenhof's LV: Stapel's view buttons, the
@@ -70,7 +72,7 @@ describe('the LV grid: Lindenhof', () => {
     const heads = [...document.querySelectorAll('thead th')].map((th) => th.getAttribute('data-lv-grid-col'));
     expect(heads[0]).toBe('oz');
     for (const k of LV_GRID_FIXED) expect(heads).toContain(k);
-    expect(document.querySelectorAll('tr[data-lv-grid-row="position"], tr[data-lv-grid-row="dokument"]').length).toBe(grid.table.rows().length);
+    expect(document.querySelectorAll('tr[data-lv-grid-row="position"]').length).toBe(grid.table.rows().length);
     expect(grid.table.rows().length).toBeGreaterThan(10);
     expect(document.querySelectorAll('tr[data-lv-grid-row="titel"]').length).toBe(useStore.getState().project?.titles.length);
     expect(document.querySelectorAll('tr[data-lv-grid-row="summe"]').length).toBe(1);
@@ -288,7 +290,7 @@ describe('the LV grid: Lindenhof', () => {
 
   it('a price typed in the EP cell goes through the price layer; the row parts show it with its reason', async () => {
     const grid = draw();
-    const p = positions().find((x) => !x.manual && x.kind !== 'ausfuehrungsbeschreibung' && !x.manualPrice && x.kind !== 'dokument');
+    const p = positions().find((x) => !x.manual && x.kind !== 'ausfuehrungsbeschreibung' && !x.manualPrice && x.kind !== 'text');
     if (!p) throw new Error('keine Position');
     fireEvent.doubleClick(cellOf(p.key, 'ep'));
     const ed = cellOf(p.key, 'ep').querySelector('[data-lv-grid-editor]') as HTMLInputElement;
@@ -392,7 +394,7 @@ describe('the LV grid: Lindenhof', () => {
     const keys = useStore.getState().project?.titles.map((t) => t.key) ?? [];
     const depth = Math.max(...keys.map((k) => k.split('.').length));
     // Lindenhof starts open: the button leads to the titles only.
-    expect(fold().getAttribute('aria-label')).toBe('Nur die Titel zeigen');
+    expect(fold().getAttribute('aria-label')).toBe('Nur Ebene 1 zeigen');
     fireEvent.click(fold());
     expect(document.querySelectorAll('tr[data-lv-grid-row="position"]').length).toBe(0);
     expect(fold().getAttribute('data-lv-grid-fold-step')).toBe('0');
@@ -542,8 +544,9 @@ describe('the LV grid: the dash, „Prüfmarken“, no side regions, the text in
     expect(root().getAttribute('data-lv-grid-marks')).toBe('on');
     expect(screen.getByRole('button', { name: 'Prüfmarken' }).getAttribute('aria-pressed')).toBe('true');
     expect(JSON.parse(localStorage.getItem('lvs.grid.frame') ?? '{}').marks).toBe(true);
-    // The title rows' notes „n ohne Menge“ carry their mark, so the skin can draw them red as well.
-    expect(document.querySelector('tr[data-lv-grid-row="titel"] [data-lv-grid-gaps]')?.textContent).toMatch(/ohne (Menge|Preis)/);
+    // The notes „n ohne Menge“ of a Gliederungspunkt carry their mark, so the skin can draw them red as well;
+    // they stand in its sum row (NE1.5), and on its own row only while it is closed.
+    expect(document.querySelector('tr[data-lv-grid-row="titelsumme"] [data-lv-grid-gaps]')?.textContent).toMatch(/ohne (Menge|Preis)/);
     cleanup();
     drawDash();
     expect(root().getAttribute('data-lv-grid-marks')).toBe('on');
@@ -575,6 +578,43 @@ describe('the LV grid: the dash, „Prüfmarken“, no side regions, the text in
     expect(text.querySelector('[data-lv-part-text="short"]')?.textContent).toBe(shortTextOf(p));
     expect(text.querySelector('[data-lv-part-text="long"]')?.textContent).toBe(longTextOf(p) || '—');
     expect(text.querySelector('input, textarea')).toBeNull();
+  });
+});
+
+describe('NF5i: the four toggles of the head stand as words or, in a narrow middle, as signs, all together', () => {
+  it('each holds its sign and its word, is named by the word and keeps aria-pressed; away from the middle\'s head they stay words', () => {
+    draw();
+    const bar = document.querySelector('[data-lv-grid-bar]') as HTMLElement;
+    expect(bar.hasAttribute('data-lv-grid-signs')).toBe(false);
+    const four = [...bar.querySelectorAll<HTMLElement>('[data-lv-grid-long-column], [data-lv-grid-all-long], [data-lv-grid-typing-button], [data-lv-grid-marks-button]')];
+    expect(four.map((b) => b.getAttribute('aria-label'))).toEqual(['Langtext', 'Langtexte auf', 'Eingabemodus', 'Prüfmarken']);
+    for (const b of four) {
+      // a drawn sign, never a letter: the only text in the button is its word
+      expect(b.querySelector(':scope > svg[data-lv-grid-sign] path')?.getAttribute('d')).toBeTruthy();
+      expect(b.querySelector(':scope > span')?.textContent).toBe(b.getAttribute('aria-label'));
+      expect(b.textContent).toBe(b.getAttribute('aria-label'));
+      expect(b.getAttribute('aria-pressed')).toBe('false');
+    }
+    // as words the tooltip is what the toggle does
+    expect(four[3]?.getAttribute('title')).toBe('Fehlende Mengen und Preise hervorheben');
+    fireEvent.click(screen.getByRole('button', { name: 'Langtexte auf' }));
+    expect(screen.getByRole('button', { name: 'Langtexte zu' }).getAttribute('aria-pressed')).toBe('true');
+    // the four signs differ from each other and from the views' signs
+    const signs = [...bar.querySelectorAll('svg[data-lv-grid-sign] path')].map((x) => x.getAttribute('d'));
+    expect(new Set(signs).size).toBe(signs.length);
+  });
+
+  it('the switch: words become signs when the head stands out; signs become words only with room for the words and a margin', () => {
+    const room = { overflow: 0, slack: 0, wordsExtra: 200 };
+    expect(headSigns(false, room)).toBe(false);
+    expect(headSigns(false, { ...room, overflow: 0.4 })).toBe(false);
+    expect(headSigns(false, { ...room, overflow: 1 })).toBe(true);
+    expect(headSigns(true, { ...room, slack: 200 })).toBe(true);
+    expect(headSigns(true, { ...room, slack: 200 + SIGNS_MARGIN - 1 })).toBe(true);
+    expect(headSigns(true, { ...room, slack: 200 + SIGNS_MARGIN })).toBe(false);
+    // between the two thresholds whatever stands stays: no flicker
+    const between = { overflow: 0, slack: 200 + SIGNS_MARGIN / 2, wordsExtra: 200 };
+    expect([headSigns(false, between), headSigns(true, between)]).toEqual([false, true]);
   });
 });
 
@@ -842,8 +882,9 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
       fireEvent.click(screen.getByRole('button', { name: view }));
       const title = document.querySelector('tr[data-lv-grid-row="titel"]') as HTMLElement;
       expect(title.getAttribute('data-lv-grid-depth')).toBe('1');
+      // Lindenhof's positions stand on level 3: under the level-1 Gliederungspunkt of their Teil-LV (NE10).
       const row = document.querySelector('tr[data-lv-grid-row="position"]') as HTMLElement;
-      expect(row.getAttribute('data-lv-grid-depth')).toBe('2');
+      expect(row.getAttribute('data-lv-grid-depth')).toBe('4');
       const oz = row.querySelector('td[data-lv-grid-cell="oz"] [data-lv-grid-kind-sign] + span, td[data-lv-grid-cell="oz"] > span:last-child') as HTMLElement;
       expect(oz.textContent).toMatch(/^[0-9.]+$/);
       // the title's OZ is not set right like a figure
@@ -851,7 +892,7 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     }
   });
 
-  it('„Untertitel“ in a Titel with positions: preview first; „verwerfen“ leaves LV and mask; „übernehmen“ writes once; one undo step', () => {
+  it('„Gliederungspunkt darunter“ in one with positions: preview first; „verwerfen“ leaves LV and mask; „übernehmen“ writes once; one undo step', () => {
     const grid = draw();
     const title = firstTitleWithPositions();
     const before = useStore.getState().project;
@@ -859,12 +900,12 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     const first = positions().find((p) => p.title === title) as Position;
     fireEvent.mouseDown(cellOf(first.key, 'short'));
     plus();
-    fireEvent.click(screen.getByRole('button', { name: 'Untertitel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gliederungspunkt darunter' }));
     const preview = document.querySelector('[data-lv-grid-preview]') as HTMLElement;
     expect(preview).not.toBeNull();
     expect(within(preview).getByRole('columnheader', { name: 'OZ neu' })).toBeTruthy();
     expect(preview.querySelectorAll('tr[data-changed]').length).toBeGreaterThan(1);
-    expect(preview.textContent).toContain('Untertitel-Ebene');
+    expect(preview.textContent).toContain('die OZ-Maske bekommt Ebene 4');
     // nothing written yet
     expect(useStore.getState().project).toBe(before);
     fireEvent.click(within(preview).getByRole('button', { name: 'verwerfen' }));
@@ -873,13 +914,13 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     expect(useStore.getState().lvOptions.mask).toEqual(mask);
     // again, through the context menu of a title row, and taken
     fireEvent.contextMenu(titleRow(title) as HTMLElement, { clientX: 40, clientY: 40 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Untertitel' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Gliederungspunkt darunter' }));
     fireEvent.click(screen.getByRole('button', { name: 'übernehmen' }));
-    expect(titleRow(`${title}.01`)?.getAttribute('data-lv-grid-depth')).toBe('2');
-    expect(rowOf(first.key).getAttribute('data-lv-grid-depth')).toBe('3');
-    expect(byKey(first.key).oz).toContain(`.${title}.01.`);
+    expect(titleRow(`${title}.01`)?.getAttribute('data-lv-grid-depth')).toBe('4');
+    expect(rowOf(first.key).getAttribute('data-lv-grid-depth')).toBe('5');
+    expect(byKey(first.key).oz).toContain(`${title}.01.`);
     expect(useStore.getState().project?.history.undo.length).toBe((before?.history.undo.length ?? 0) + 1);
-    expect(hints.at(-1)).toContain('Untertitel');
+    expect(hints.at(-1)).toContain(`Gliederungspunkt ${title}.01`);
     // one undo step brings titles, OZ and the mask back
     act(() => {
       useStore.getState().undoLv();
@@ -903,7 +944,7 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     // verwerfen
     fireEvent.mouseDown(cellOf(first.key, 'short'));
     fireEvent.contextMenu(titleRow(title) as HTMLElement, { clientX: 40, clientY: 40 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Untertitel' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Gliederungspunkt darunter' }));
     const drop = within(document.querySelector('[data-lv-grid-preview]') as HTMLElement).getByRole('button', { name: 'verwerfen' });
     drop.focus();
     fireEvent.click(drop);
@@ -911,35 +952,35 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     // übernehmen
     fireEvent.mouseDown(cellOf(first.key, 'short'));
     fireEvent.contextMenu(titleRow(title) as HTMLElement, { clientX: 40, clientY: 40 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Untertitel' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Gliederungspunkt darunter' }));
     const take = within(document.querySelector('[data-lv-grid-preview]') as HTMLElement).getByRole('button', { name: 'übernehmen' });
     take.focus();
     fireEvent.click(take);
     expect(document.querySelector('[data-lv-grid-preview]')).toBeNull();
     arrowMoves();
-    // written at once: „Titel danach“ at the last Titel, from the context menu
+    // written at once: „Gliederungspunkt danach“ at the last one, from the context menu
     const titles = useStore.getState().project?.titles ?? [];
-    const last = titles.filter((t) => !t.key.includes('.') && positions().some((p) => p.title === t.key)).at(-1)?.key as string;
+    const last = titles.filter((t) => t.key.split('.').length === 3 && positions().some((p) => p.title === t.key)).at(-1)?.key as string;
     fireEvent.mouseDown(cellOf((positions().find((p) => p.title === last) as Position).key, 'short'));
     fireEvent.contextMenu(titleRow(last) as HTMLElement, { clientX: 40, clientY: 40 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Titel danach' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Gliederungspunkt danach' }));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(box());
   });
 
-  it('„Titel danach“ at the last Titel changes no OZ: written at once, the new title stands empty in the grid', () => {
+  it('„Gliederungspunkt danach“ at the last one changes no OZ: written at once, the new title stands empty in the grid', () => {
     draw();
     const titles = useStore.getState().project?.titles ?? [];
-    const last = titles.filter((t) => !t.key.includes('.') && positions().some((p) => p.title === t.key)).at(-1)?.key as string;
-    const lastOfAll = titles.filter((t) => !t.key.includes('.')).at(-1)?.key;
+    const last = titles.filter((t) => t.key.split('.').length === 3 && positions().some((p) => p.title === t.key)).at(-1)?.key as string;
+    const lastOfAll = titles.filter((t) => t.key.split('.').length === 3).at(-1)?.key;
     expect(last).toBe(lastOfAll);
     const inLast = positions().find((p) => p.title === last) as Position;
     fireEvent.mouseDown(cellOf(inLast.key, 'short'));
     plus();
-    fireEvent.click(screen.getByRole('button', { name: 'Titel danach' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gliederungspunkt danach' }));
     expect(document.querySelector('[data-lv-grid-preview]')).toBeNull();
     const added = (useStore.getState().project?.titles ?? []).find((t) => !titles.some((x) => x.key === t.key));
-    expect(added?.name).toBe('Neuer Titel');
+    expect(added?.name).toBe('Neuer Gliederungspunkt');
     expect(titleRow(added?.key as string)).not.toBeNull();
   });
 
@@ -996,6 +1037,416 @@ describe('the OZ set, Titel and Untertitel with the preview „OZ neu“, Baum a
     );
     plus();
     expect(document.querySelector('[data-lv-grid-insert]')).toBeNull();
+  });
+});
+
+describe('GL.4: Gliederungspunkte in the LV view — menu, rename, delete, drag, keys, four levels', () => {
+  const titleRow = (key: string) => document.querySelector(`tr[data-lv-grid-row="titel"][data-title="${key}"]`) as HTMLElement;
+  const titles = () => useStore.getState().project?.titles ?? [];
+  const undoSteps = () => useStore.getState().project?.history.undo.length ?? 0;
+  /** Lindenhof's Gliederungspunkte that hold positions, in order. */
+  const leaves = () => titles().filter((t) => positions().some((p) => p.title === t.key)).map((t) => t.key);
+  const menuOn = (row: HTMLElement) => fireEvent.contextMenu(row, { clientX: 40, clientY: 40 });
+
+  it('the row menu: its Gliederungspunkt at the head, davor / danach / darunter, Umbenennen, Löschen, the four moves; no word „Titel“', () => {
+    draw();
+    const [leaf] = leaves();
+    menuOn(titleRow(leaf as string));
+    const menu = screen.getByRole('menu');
+    expect(menu.querySelector('[data-lv-grid-menu-head]')?.textContent).toContain(`Gliederungspunkt ${leaf}`);
+    const items = within(menu)
+      .getAllByRole('menuitem')
+      .map((b) => b.textContent);
+    // GL.5: a Gliederungspunkt's row offers texts beside it („Text davor“ / „Text danach“).
+    expect(items).toEqual([
+      'Gliederungspunkt davor',
+      'Gliederungspunkt danach',
+      'Gliederungspunkt darunter',
+      'Text davor',
+      'Text danach',
+      'Umbenennen',
+      'Löschen',
+      'Nach oben',
+      'Nach unten',
+      'Eine Ebene höher',
+      'Eine Ebene tiefer',
+    ]);
+    expect(menu.textContent).not.toMatch(/Untertitel|\bTitel\b|\bLos\b/);
+    // The first one on its level cannot go up: marked with the reason, said on a click, nothing written.
+    const up = within(menu).getByRole('menuitem', { name: 'Nach oben' });
+    expect(up.hasAttribute('data-refused')).toBe(true);
+    expect(up.getAttribute('title')).toContain('steht schon als erster');
+    const before = useStore.getState().project;
+    fireEvent.click(up);
+    expect(useStore.getState().project).toBe(before);
+    expect(hints.at(-1)).toContain('steht schon als erster');
+    // A position row's menu acts on its Gliederungspunkt and offers „Text davor“ and „Text danach“ in the same
+    // place and words as a Gliederungspunkt's row (NE1.5): a text between positions, before or after this one.
+    const p = positions().find((x) => x.title === leaf) as Position;
+    menuOn(rowOf(p.key));
+    const onPosition = within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((b) => b.textContent);
+    expect(onPosition.slice(0, 5)).toEqual(['Gliederungspunkt davor', 'Gliederungspunkt danach', 'Gliederungspunkt darunter', 'Text davor', 'Text danach']);
+    const keyBefore = new Set(positions().map((x) => x.key));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text davor' }));
+    const fresh = positions().find((x) => !keyBefore.has(x.key)) as Position;
+    expect(fresh.kind).toBe('text');
+    const inTitle = positions().filter((x) => x.title === leaf && !x.flags.isRemoved);
+    expect(inTitle.findIndex((x) => x.key === fresh.key)).toBe(inTitle.findIndex((x) => x.key === p.key) - 1);
+  });
+
+  it('rename in the row: the menu opens the field, Enter writes once and says it, Escape keeps the name', () => {
+    const grid = draw();
+    const [leaf] = leaves() as [string];
+    const old = titles().find((t) => t.key === leaf)?.name;
+    const steps = undoSteps();
+    menuOn(titleRow(leaf));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Umbenennen' }));
+    const field = screen.getByRole('textbox', { name: `Name des Gliederungspunkts ${leaf}` }) as HTMLInputElement;
+    expect(field.value).toBe(old);
+    fireEvent.change(field, { target: { value: 'Bodenbeläge Erdgeschoss' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(titles().find((t) => t.key === leaf)?.name).toBe('Bodenbeläge Erdgeschoss');
+    expect(undoSteps()).toBe(steps + 1);
+    expect(hints.at(-1)).toContain('umbenannt');
+    expect(grid.outline().renaming).toBeNull();
+    // Escape: nothing written (a double-click on the name opens the field too)
+    fireEvent.doubleClick(titleRow(leaf).querySelector('td[data-lv-grid-cell="titel"]') as HTMLElement);
+    const again = screen.getByRole('textbox', { name: `Name des Gliederungspunkts ${leaf}` });
+    fireEvent.change(again, { target: { value: 'anders' } });
+    fireEvent.keyDown(again, { key: 'Escape' });
+    expect(titles().find((t) => t.key === leaf)?.name).toBe('Bodenbeläge Erdgeschoss');
+    expect(undoSteps()).toBe(steps + 1);
+  });
+
+  it('delete: refused with the engine’s reason while it holds positions; an empty one goes in one undo step', () => {
+    draw();
+    const [leaf] = leaves() as [string];
+    const before = useStore.getState().project;
+    menuOn(titleRow(leaf));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    expect(useStore.getState().project).toBe(before);
+    expect(hints.at(-1)).toMatch(/enthält \d+ Position/);
+    // an empty one, inserted after the last, goes
+    const last = leaves().at(-1) as string;
+    menuOn(titleRow(last));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Gliederungspunkt danach' }));
+    const added = titles().find((t) => !(before?.titles ?? []).some((x) => x.key === t.key))?.key as string;
+    // empty: no sum, never 0
+    expect(titleRow(added).querySelector('td[data-lv-grid-cell="gp"]')?.textContent).toBe('');
+    const steps = undoSteps();
+    menuOn(titleRow(added));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Löschen' }));
+    expect(titles().some((t) => t.key === added)).toBe(false);
+    expect(undoSteps()).toBe(steps + 1);
+    act(() => void useStore.getState().undoLv());
+    expect(titles().some((t) => t.key === added)).toBe(true);
+  });
+
+  it('drag positions into another Gliederungspunkt: the row marked „into“ before the drop, written once; undo brings them back', () => {
+    const grid = draw();
+    const [a, b] = leaves() as [string, string];
+    const p = positions().find((x) => x.title === a) as Position;
+    act(() => grid.view.set({ cur: { r: grid.table.rows().findIndex((x) => x.key === p.key), c: 1 } }));
+    const steps = undoSteps();
+    fireEvent.dragStart(rowOf(p.key).querySelector('[data-lv-grid-grip]') as HTMLElement);
+    // the middle of a Gliederungspunkt's row is „into“ (jsdom's rows have no height: clientY 0 is the middle)
+    fireEvent.dragOver(titleRow(b), { clientY: 0 });
+    expect(titleRow(b).getAttribute('data-drop')).toBe('into');
+    expect(titleRow(b).hasAttribute('data-drop-refused')).toBe(false);
+    expect(document.querySelector('[data-lv-grid-drop-note="ok"]')?.textContent).toContain('Ablegen:');
+    fireEvent.drop(titleRow(b), { clientY: 0 });
+    expect(byKey(p.key).title).toBe(b);
+    expect(undoSteps()).toBe(steps + 1);
+    expect(document.querySelector('[data-lv-grid-drop-note]')).toBeNull();
+    act(() => void useStore.getState().undoLv());
+    expect(byKey(p.key).title).toBe(a);
+  });
+
+  it('a refused drop: a Gliederungspunkt over a position row is marked refused with the reason and never takes the drop', () => {
+    draw();
+    const [a, b] = leaves() as [string, string];
+    const p = positions().find((x) => x.title === b) as Position;
+    const before = useStore.getState().project;
+    fireEvent.dragStart(titleRow(a));
+    fireEvent.dragOver(rowOf(p.key), { clientY: 0 });
+    expect(rowOf(p.key).hasAttribute('data-drop-refused')).toBe(true);
+    const note = document.querySelector('[data-lv-grid-drop-note="refused"]') as HTMLElement;
+    expect(note.textContent).toContain('⊘ Nicht möglich:');
+    expect(note.getAttribute('role')).toBe('status');
+    fireEvent.drop(rowOf(p.key), { clientY: 0 });
+    expect(useStore.getState().project).toBe(before);
+    fireEvent.dragEnd(titleRow(a));
+  });
+
+  it('drag a Gliederungspunkt with its positions under another one: one level deeper, one undo step', () => {
+    draw();
+    act(() => void useStore.getState().insertTitle(1, 'Haus B', null));
+    const [a] = leaves() as [string];
+    const held = positions().filter((p) => p.title === a).map((p) => p.key);
+    const top = titles().find((t) => t.name === 'Haus B')?.key as string;
+    const steps = undoSteps();
+    fireEvent.dragStart(titleRow(a));
+    fireEvent.dragOver(titleRow(top), { clientY: 0 });
+    expect(titleRow(top).getAttribute('data-drop')).toBe('into');
+    fireEvent.drop(titleRow(top), { clientY: 0 });
+    const moved = titles().find((t) => t.key.startsWith(`${top}.`));
+    expect(moved).toBeTruthy();
+    expect(held.every((k) => byKey(k).title === moved?.key)).toBe(true);
+    expect(undoSteps()).toBe(steps + 1);
+  });
+
+  it('keys: Alt+↓ at the end of a Gliederungspunkt moves the position into the next; Alt+Umschalt+← moves its Gliederungspunkt a level higher; each one undo step, said', () => {
+    const grid = draw();
+    const [a, b] = leaves() as [string, string];
+    const last = positions().filter((x) => x.title === a).at(-1) as Position;
+    act(() => grid.view.set({ cur: { r: grid.table.rows().findIndex((x) => x.key === last.key), c: 1 } }));
+    const steps = undoSteps();
+    fireEvent.keyDown(box(), { key: 'ArrowDown', altKey: true });
+    expect(byKey(last.key).title).toBe(b);
+    expect(positions().filter((x) => x.title === b)[0]?.key).toBe(last.key);
+    expect(grid.table.rows()[grid.view.getState().cur.r]?.key).toBe(last.key);
+    expect(undoSteps()).toBe(steps + 1);
+    expect(hints.at(-1)).toBeTruthy();
+    fireEvent.keyDown(box(), { key: 'ArrowLeft', altKey: true, shiftKey: true });
+    expect(byKey(last.key).title.split('.')).toHaveLength(b.split('.').length - 1);
+    expect(undoSteps()).toBe(steps + 2);
+    act(() => void useStore.getState().undoLv());
+    act(() => void useStore.getState().undoLv());
+    expect(byKey(last.key).title).toBe(a);
+    // the menu key opens the cursor row's menu
+    fireEvent.keyDown(box(), { key: 'F10', shiftKey: true });
+    expect(screen.getByRole('menu').querySelector('[data-lv-grid-menu-head]')?.textContent).toContain('Gliederungspunkt');
+  });
+
+  it('four levels: the indent goes to the fifth row level, the OZ column widens so a four-level OZ is read whole, the full OZ is the tooltip', () => {
+    draw(1400);
+    const ozWidth = () => {
+      const ths = [...document.querySelectorAll('thead th[data-lv-grid-col]')];
+      const at = ths.findIndex((th) => th.getAttribute('data-lv-grid-col') === 'oz');
+      return Number.parseInt((document.querySelectorAll('colgroup col')[at] as HTMLElement).style.width, 10);
+    };
+    const narrow = ozWidth();
+    const [leaf] = leaves() as [string];
+    act(() => void useStore.getState().insertOutline({ kind: 'sub', title: leaf }));
+    act(() => void useStore.getState().insertOutline({ kind: 'sub', title: `${leaf}.01` }));
+    const p = positions().find((x) => x.title.split('.').length === 4) as Position;
+    expect(p).toBeTruthy();
+    expect(rowOf(p.key).getAttribute('data-lv-grid-depth')).toBe('5');
+    expect(ozWidth()).toBeGreaterThan(narrow);
+    const oz = cellOf(p.key, 'oz').querySelector(`[title="${p.oz}"]`) as HTMLElement;
+    expect(oz.getAttribute('title')).toBe(p.oz);
+    expect(oz.textContent).toBe(p.oz);
+  });
+});
+
+describe('GL.5: texts in the LV view — insert, open as a page, edit, move, delete', () => {
+  const texts = () => useStore.getState().project?.outlineTexts ?? [];
+  const undoSteps = () => useStore.getState().project?.history.undo.length ?? 0;
+  const textRow = (id: string) => document.querySelector(`tr[data-lv-grid-row="text"][data-text="${id}"]`) as HTMLElement;
+  const textCell = (id: string) => textRow(id).querySelector('td[data-lv-grid-cell="text"]') as HTMLElement;
+  const page = () => document.querySelector('[data-lv-text-document]') as HTMLElement | null;
+  // The page's text editor (NE12.3): what it shows, and typing as the browser writes it (one block per line).
+  const field = () => document.querySelector('[data-lv-text-document] [data-rt-editor]') as HTMLElement;
+  const shownText = () => serializeText(readBlocks(field()));
+  const type = (text: string) => {
+    field().replaceChildren(
+      ...text.split('\n').map((line) => {
+        const block = document.createElement('div');
+        block.setAttribute('data-rt-block', 'p');
+        if (line === '') block.append(document.createElement('br'));
+        else block.append(line);
+        return block;
+      }),
+    );
+    fireEvent.input(field());
+  };
+  const menuOn = (row: HTMLElement) => fireEvent.contextMenu(row, { clientX: 40, clientY: 40 });
+
+  it('„Text am Anfang des LV“ in „+“ opens the new text as a page; „Zur Tabelle“ writes it once; the row says „Text“ and its first line', () => {
+    draw();
+    plus();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text am Anfang des LV' }));
+    expect(texts()).toEqual([{ id: 't1', slot: 0, text: '' }]);
+    expect(page()?.getAttribute('data-lv-text-document')).toBe('text');
+    expect(page()?.textContent).toContain('am Anfang des LV');
+    expect(field().getAttribute('data-rt-placeholder')).toBe('ohne Text');
+    expect(document.querySelector('[data-lv-grid-table]')).toBeNull();
+    const steps = undoSteps();
+    type('Vorbemerkungen\n\nDie Arbeiten sind fiktiv.');
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Tabelle' }));
+    expect(page()).toBeNull();
+    expect(texts()[0]?.text).toBe('Vorbemerkungen\n\nDie Arbeiten sind fiktiv.');
+    expect(undoSteps()).toBe(steps + 1);
+    const first = document.querySelector('tbody tr') as HTMLElement;
+    expect(first.getAttribute('data-lv-grid-row')).toBe('text');
+    expect(first.querySelector('[data-lv-grid-text-word]')?.textContent).toBe('Text');
+    expect(first.querySelector('td[data-lv-grid-cell="text"]')?.textContent).toBe('Vorbemerkungen');
+    act(() => void useStore.getState().undoLv());
+    expect(textCell('t1').querySelector('[data-lv-grid-text-empty]')?.textContent).toBe('ohne Text');
+  });
+
+  it('NF5h: a text opened from the LV has „als Datei ausgeben“ and „als Vorlage sichern“, named by where it stands', () => {
+    draw();
+    plus();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text am Anfang des LV' }));
+    type('Die Arbeiten sind fiktiv.');
+    expect(document.querySelector('[data-lv-text-document] [data-rt-tool="file"]')).not.toBeNull();
+    // the outline depth has no place in an LV text yet: not offered there
+    expect(document.querySelector('[data-lv-text-document] [data-rt-depth]')).toBeNull();
+    fireEvent.click(document.querySelector('[data-lv-text-document] [data-rt-tool="template"]') as HTMLElement);
+    const name = document.querySelector('[data-rt-template-name]') as HTMLInputElement;
+    expect(name.value).toBe('Text am Anfang des LV');
+    fireEvent.submit(name.closest('form') as HTMLFormElement);
+    const saved = useStore.getState().library.eintraege.at(-1);
+    expect(saved?.titel).toBe('Text am Anfang des LV');
+    expect(saved?.inhalt.art === 'textbaustein' ? saved.inhalt.text : '').toBe('Die Arbeiten sind fiktiv.');
+  });
+
+  it('NF5i: the file of a text opened from the LV is named by its OZ or its place alone; the pattern adds „Text“', async () => {
+    const names: string[] = [];
+    // Kept after the test: the download revokes its URL half a second later, and jsdom has neither function.
+    Object.assign(URL, { createObjectURL: () => 'blob:fiktiv', revokeObjectURL: () => undefined });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    const fileOut = async (n: number) => {
+      fireEvent.click(document.querySelector('[data-lv-text-document] [data-rt-tool="file"]') as HTMLElement);
+      fireEvent.click(document.querySelector('[data-lv-text-document] [data-rt-file="txt"]') as HTMLElement);
+      await waitFor(() => expect(names).toHaveLength(n));
+      return names[n - 1] ?? '';
+    };
+    try {
+      draw();
+      plus();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Text am Anfang des LV' }));
+      type('Die Arbeiten sind fiktiv.');
+      const start = await fileOut(1);
+      expect(start).toMatch(/(^|_)am_Anfang_des_LV_Text\.txt$/);
+      expect(start).not.toContain('Text_am_Anfang');
+      // the Vorlage keeps the readable name
+      fireEvent.click(document.querySelector('[data-lv-text-document] [data-rt-tool="template"]') as HTMLElement);
+      expect((document.querySelector('[data-rt-template-name]') as HTMLInputElement).value).toBe('Text am Anfang des LV');
+      fireEvent.click(screen.getByRole('button', { name: 'Zur Tabelle' }));
+      // a text between positions: its OZ as the pattern writes an OZ, nothing before it
+      const p = positions()[1] as Position;
+      const keys = new Set(positions().map((x) => x.key));
+      menuOn(rowOf(p.key));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Text danach' }));
+      const fresh = positions().find((x) => !keys.has(x.key)) as Position;
+      type('Hinweis zur Ausführung (fiktiv).');
+      const between = await fileOut(2);
+      expect(between.endsWith(`_${fresh.oz}_Text.txt`) || between === `${fresh.oz}_Text.txt`).toBe(true);
+      expect(between).not.toContain(`Text_${fresh.oz}`);
+    } finally {
+      click.mockRestore();
+    }
+  });
+
+  it('a Gliederungspunkt’s menu puts a text before or after it; Enter and a double-click open it; Escape leaves the page', () => {
+    draw();
+    // The first Gliederungspunkt that has one after it on its level.
+    const all = useStore.getState().project?.titles ?? [];
+    const parentOf = (k: string) => (k.includes('.') ? k.slice(0, k.lastIndexOf('.')) : null);
+    const first = all.find((t, i) => all.slice(i + 1).some((x) => parentOf(x.key) === parentOf(t.key)))?.key as string;
+    const second = all.find((x, i) => i > all.findIndex((t) => t.key === first) && parentOf(x.key) === parentOf(first))?.key as string;
+    menuOn(document.querySelector(`tr[data-lv-grid-row="titel"][data-title="${first}"]`) as HTMLElement);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text danach' }));
+    expect(texts()[0]).toMatchObject({ text: '' });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(page()).toBeNull();
+    // it stands between the two Gliederungspunkte of level 1, after all below the first
+    const rows = [...document.querySelectorAll('tbody tr')];
+    const at = rows.indexOf(textRow('t1'));
+    expect(rows[at + 1]?.getAttribute('data-title')).toBe(second);
+    fireEvent.keyDown(textCell('t1'), { key: 'Enter' });
+    expect(page()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Tabelle' }));
+    fireEvent.doubleClick(textRow('t1'));
+    expect(page()).not.toBeNull();
+  });
+
+  it('a text’s row: Alt with the arrows moves it (one undo step, said), Entf deletes it, its menu says where it stands', () => {
+    draw();
+    act(() => void useStore.getState().insertOutlineText({ kind: 'start' }, 'Vorbemerkung'));
+    const steps = undoSteps();
+    fireEvent.keyDown(textCell('t1'), { key: 'ArrowDown', altKey: true });
+    expect(texts()[0]?.slot).toBe(1);
+    expect(undoSteps()).toBe(steps + 1);
+    expect(hints.at(-1)).toContain('Text „Vorbemerkung“ verschoben');
+    fireEvent.keyDown(textCell('t1'), { key: 'ArrowUp', altKey: true });
+    expect(texts()[0]?.slot).toBe(0);
+    menuOn(textRow('t1'));
+    const menu = screen.getByRole('menu');
+    expect(menu.querySelector('[data-lv-grid-menu-head]')?.textContent).toBe('Text am Anfang des LV');
+    expect(within(menu).getByRole('menuitem', { name: 'Nach oben' }).hasAttribute('data-refused')).toBe(true);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    fireEvent.keyDown(textCell('t1'), { key: 'Delete' });
+    expect(texts()).toEqual([]);
+    act(() => void useStore.getState().undoLv());
+    expect(texts().map((t) => t.text)).toEqual(['Vorbemerkung']);
+  });
+
+  it('a text dragged between positions becomes a text position there; it opens as its page and is written as one step', () => {
+    const grid = draw();
+    act(() => void useStore.getState().insertOutlineText({ kind: 'start' }, 'Hinweis zur Ausführung\nzweite Zeile'));
+    const p = positions()[1] as Position;
+    fireEvent.dragStart(textRow('t1'));
+    fireEvent.dragOver(rowOf(p.key), { clientY: 0 });
+    expect(rowOf(p.key).hasAttribute('data-drop-refused')).toBe(false);
+    expect(document.querySelector('[data-lv-grid-drop-note="ok"]')?.textContent).toContain('jetzt Text');
+    fireEvent.drop(rowOf(p.key), { clientY: 0 });
+    expect(texts()).toEqual([]);
+    const h = positions().find((x) => x.kind === 'text' && shortTextOf(x) === 'Hinweis zur Ausführung') as Position;
+    expect(h.title).toBe(p.title);
+    expect(longTextOf(h)).toBe('zweite Zeile');
+    // Enter on its row opens the whole text; written once, as the planner's value
+    act(() => grid.view.set({ cur: { r: grid.table.rows().findIndex((x) => x.key === h.key), c: 1 } }));
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(page()?.getAttribute('data-lv-text-document')).toBe('between');
+    expect(shownText()).toBe('Hinweis zur Ausführung\nzweite Zeile');
+    const steps = undoSteps();
+    type('Hinweis geändert\nzweite Zeile');
+    fireEvent.blur(field());
+    expect(shortTextOf(byKey(h.key))).toBe('Hinweis geändert');
+    expect(undoSteps()).toBe(steps + 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Tabelle' }));
+    expect(undoSteps()).toBe(steps + 1);
+    // „Text danach“ on a position: a text between positions, opened as its page at once
+    menuOn(rowOf(p.key));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text danach' }));
+    expect(page()?.getAttribute('data-lv-text-document')).toBe('between');
+  });
+});
+
+describe('NE1b.3: positions on different levels — a hint above the rows, nothing changed', () => {
+  it('an even LV shows no hint; a level under one Gliederungspunkt shows the lead and the sentence naming the others; undo takes it away', () => {
+    draw();
+    const hint = () => document.querySelector('[data-lv-grid-uneven]');
+    expect(hint()).toBeNull();
+    const st = useStore.getState;
+    const project = st().project;
+    const holding = project?.titles.find((t) => project.positions.some((p) => p.title === t.key && !p.flags.isRemoved));
+    if (!holding || !project) throw new Error('kein Gliederungspunkt mit Positionen');
+    const before = project.positions.map((p) => p.title).join(' ');
+    act(() => {
+      expect(st().insertTitle(0, 'EG', holding.key).ok).toBe(true);
+    });
+    const shown = hint();
+    expect(shown?.getAttribute('role')).toBe('note');
+    expect(shown?.textContent).toContain('Hinweis zur Gliederung:');
+    expect(shown?.textContent).toContain('Die Gliederung ist nicht überall gleich tief');
+    expect(shown?.textContent).toContain('Die Gliederungstiefe sollte überall gleich sein.');
+    // Nothing else moved: only the positions of that Gliederungspunkt went into the new one.
+    const after = st().project?.positions ?? [];
+    expect(after.filter((p) => !p.title.startsWith(`${holding.key}.`)).map((p) => p.title).join(' ')).toBe(
+      before.split(' ').filter((t) => t !== holding.key).join(' '),
+    );
+    act(() => {
+      expect(st().undoLv().ok).toBe(true);
+    });
+    expect(hint()).toBeNull();
   });
 });
 

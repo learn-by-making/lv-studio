@@ -22,7 +22,10 @@ import { useDesign } from '../controls/design.js';
 import { Field, Fields, SearchField } from '../controls/kit.js';
 import { EstimatePrice } from './estimates.js';
 import { handOut, MissingQuantityWarning } from './results.js';
+import { columnLetters, TablePreview, TextPreview } from './sheet-preview.js';
 import { WindowFrame } from './window-frame.js';
+
+export { columnLetters, TablePreview, TextPreview };
 
 /* ---------- which previews are open ---------- */
 
@@ -48,6 +51,18 @@ export function closeFilePreview(name: string): void {
   tell();
 }
 
+/** Close every preview (the project whose files they show was closed, „zurück zur Startseite“). */
+export function closeAllFilePreviews(): void {
+  if (open.length === 0) return;
+  open = [];
+  tell();
+}
+
+/** The open previews now, outside React. */
+export function openPreviewsNow(): readonly ResultFile[] {
+  return open;
+}
+
 /** The open previews, in the order they were opened. */
 export function useOpenPreviews(): readonly ResultFile[] {
   return useSyncExternalStore(subscribe, () => open, () => open);
@@ -57,99 +72,6 @@ export function useOpenPreviews(): readonly ResultFile[] {
 
 // Quantities and prices as the LV grid writes them (`fmt`: two decimals, 1.125,50).
 const figure = (n: number | null) => (n === null ? '' : fmt(n));
-
-/** The letters of a sheet's column, as a spreadsheet names them: A … Z, AA, AB … */
-export function columnLetters(index: number): string {
-  let n = index + 1;
-  let out = '';
-  while (n > 0) {
-    const r = (n - 1) % 26;
-    out = String.fromCharCode(65 + r) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
-
-/** A cell that holds a number as a spreadsheet shows it („42,60“, „-3“, „1.125,50“): drawn at the right. */
-const NUMBER = /^-?[\d.]+(,\d+)?$|^-?\d+(\.\d+)?$/;
-
-/**
- * A table as a spreadsheet shows it: the column letters over it, the row numbers before it, the
- * file's first row (its heads) as row 1 in bold, numbers at the right. `at`: where each row stood in
- * the file when a search kept only some (its number stays).
- */
-export function TablePreview({ preview, at }: { preview: Extract<Preview, { kind: 'table' }>; at?: readonly number[] }) {
-  const { texts, classes } = useDesign();
-  const t = texts.results;
-  const width = Math.max(preview.header.length, ...preview.rows.map((r) => r.length));
-  const columns = Array.from({ length: width }, (_, i) => i);
-  return (
-    <div data-preview-table="">
-      <table data-preview-sheet="">
-        <thead>
-          <tr>
-            <th data-preview-corner="" />
-            {columns.map((c) => (
-              <th key={c} data-preview-column="" scope="col">
-                {columnLetters(c)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr data-preview-sheet-head="">
-            <th data-preview-row="" scope="row">
-              1
-            </th>
-            {columns.map((c) => (
-              <td key={c}>{preview.header[c] ?? ''}</td>
-            ))}
-          </tr>
-          {preview.rows.map((r, i) => (
-            <tr key={at?.[i] ?? i}>
-              <th data-preview-row="" scope="row">
-                {(at?.[i] ?? i) + 2}
-              </th>
-              {columns.map((c) => {
-                const v = r[c] ?? '';
-                return (
-                  <td key={c} data-preview-number={NUMBER.test(v.trim()) ? '' : undefined}>
-                    {v}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {preview.more > 0 ? <p className={classes.quiet}>{t.moreRows(preview.more)}</p> : null}
-    </div>
-  );
-}
-
-/**
- * A text as an editor shows it: each line with its number before it, in the monospace of a text
- * preview. `at`: where each line stood when a search kept only some (its number stays).
- */
-export function TextPreview({ preview, at }: { preview: Extract<Preview, { kind: 'text' }>; at?: readonly number[] }) {
-  const { texts, classes } = useDesign();
-  const lines = preview.text.split('\n');
-  return (
-    <div data-preview-text="">
-      <ol data-preview-lines="">
-        {lines.map((l, i) => (
-          <li key={at?.[i] ?? i} data-preview-line="">
-            <span data-preview-line-number="" aria-hidden="true">
-              {(at?.[i] ?? i) + 1}
-            </span>
-            <span data-preview-line-text="">{l}</span>
-          </li>
-        ))}
-      </ol>
-      {preview.more > 0 ? <p className={classes.quiet}>{texts.results.moreText(preview.more)}</p> : null}
-    </div>
-  );
-}
 
 /** An LV as the app's own table shows it: OZ, Kurztext, Menge, Einheit, EP, GP, a title as a bold row across. */
 export function LvPreview({ preview, estimates }: { preview: Extract<Preview, { kind: 'lv' }>; estimates?: ReadonlyMap<string, EstimateMark> }) {

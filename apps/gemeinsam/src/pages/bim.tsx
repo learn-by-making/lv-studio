@@ -3,10 +3,10 @@
  * compare) against a rule set — an example set, an IDS or a rule-set file —, rules switched on
  * and off, the report with „nicht geprüft" apart from „nichts gefunden", a decision per finding
  * that stays in the project (never in the model), BCF out and its status back in, and an
- * evaluation handed to „Listen → LV".
+ * evaluation handed to „Listen → Positionen".
  *
  * `@lv-studio/bim-pruefung` checks; nothing here does. Handing a list to the LV is the layout's
- * (`onList`): it knows how a workflow gets its „Listen → LV" block.
+ * (`onList`): it knows how a workflow gets its „Listen → Positionen" block.
  */
 import { downloadBytes, useStack } from '@lv-studio/app-state';
 import {
@@ -59,7 +59,7 @@ export interface BimList {
 
 /**
  * `beispiele`: the layout's example files matching a pattern (Stapel: its demo folder);
- * `onList`: hand an evaluation to „Listen → LV" (the layout adds the block and recalculates).
+ * `onList`: hand an evaluation to „Listen → Positionen" (the layout adds the block and recalculates).
  */
 export function BimCheck({ examples, onList }: { examples?: (pattern: RegExp) => File[]; onList?: (list: BimList) => Promise<void> }) {
   const { ui, texts, services, classes } = useDesign();
@@ -131,7 +131,8 @@ export function BimCheck({ examples, onList }: { examples?: (pattern: RegExp) =>
     ));
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-bimpruefung': '' }}>
+    // No title of its own (NF8b): „BIM-Prüfung“ stands in the window's head already.
+    <div data-bimpruefung="">
       <ui.Row kind="aktionen">
         <ui.Button kind="haupt" onClick={() => services.chooseFile('.ifc', (f) => void ifc(f, 'jetzt'))}>
           {t.chooseModel}
@@ -194,10 +195,9 @@ export function BimCheck({ examples, onList }: { examples?: (pattern: RegExp) =>
         }))}
       />
       <ui.Row kind="aktionen">
-        <ui.Button kind="haupt" disabled={!model} onClick={() => model && setReport(checkValue(sentence, model, before ? { vorher: before } : {}))}>
+        <ui.Button tip={model ? undefined : t.firstModel} kind="haupt" disabled={!model} onClick={() => model && setReport(checkValue(sentence, model, before ? { vorher: before } : {}))}>
           {t.check}
         </ui.Button>
-        {!model ? <span className={classes.quiet}>{t.firstModel}</span> : null}
         {report && comparison ? (
           <>
             <span className={classes.small}>
@@ -285,11 +285,19 @@ export function BimCheck({ examples, onList }: { examples?: (pattern: RegExp) =>
                     </ui.Row>
                   </div>
                 ))}
-                {rows.length > PER_GROUP ? <p className={`${classes.quiet} ${classes.small}`}>{t.more(rows.length - PER_GROUP)}</p> : null}
+                {rows.length > PER_GROUP ? (
+                  <p className={`${classes.quiet} ${classes.small}`} title={t.moreTip}>
+                    {t.more(rows.length - PER_GROUP)}
+                  </p>
+                ) : null}
               </div>
             );
           })}
-          {comparison.nichtMehrGefunden.length > 0 ? <p className={`${classes.quiet} ${classes.small}`}>{t.notMore(comparison.nichtMehrGefunden.length)}</p> : null}
+          {comparison.nichtMehrGefunden.length > 0 ? (
+            <p className={`${classes.quiet} ${classes.small}`} title={t.notMoreTip}>
+              {t.notMore(comparison.nichtMehrGefunden.length)}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -312,6 +320,6 @@ export function BimCheck({ examples, onList }: { examples?: (pattern: RegExp) =>
           </ui.Row>
         </>
       ) : null}
-    </ui.Section>
+    </div>
   );
 }

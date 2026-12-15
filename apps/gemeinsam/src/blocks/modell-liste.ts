@@ -1,8 +1,9 @@
 import { defineSurface } from './surface.js';
 
 export const modellListeSurface = defineSurface('modell-liste', {
-  // The model is loaded and its spaces mapped on the page Quellen, as for „BIM / IFC-Raumdaten“ before.
-  page: 'quellen',
+  // NE8.2: its own page by the rule (Zeilen, Spalten; the Liste right, `ModelListPage`).
+  page: 'modell-liste',
   stations: ['quellen'],
-  fileLoad: { accept: '.ifc', source: 'bim' },
+  // The model is loaded at IN (into the Ablage, on a plug wired into the block's model port).
+  fileLoad: { accept: '.ifc', replace: true },
 });

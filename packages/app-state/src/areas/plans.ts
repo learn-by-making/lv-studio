@@ -19,7 +19,6 @@
  *   to `adoptList`, and only that table travels on the wire.
  */
 import { appendLog } from '@lv-studio/core';
-import { listColumns } from '@lv-studio/list-lv';
 import type { SourceTable } from '@lv-studio/lv-model';
 import {
   type MeasurementTable,
@@ -62,8 +61,8 @@ import {
   noteCheck,
 } from '@lv-studio/plaene';
 import { withLog } from '@lv-studio/stapel';
-import { type Message, tableToXlsx } from '@lv-studio/wandler';
-import { blockOf, blockWithId, changeWorkflowAtPath, isKindGraph, type Workflow } from '@lv-studio/workflow';
+import { type Message, tableToXlsx, unitFromHeading } from '@lv-studio/wandler';
+import { blockOf, blockWithId, changeBlock, changeWorkflowAtPath, isKindGraph, type Workflow } from '@lv-studio/workflow';
 import type { ExampleSource } from '../examples-sources.js';
 import { blockInsert, blockInsertIn, connectBlocks } from '../kette.js';
 import type { LvResult } from '../lv-actions.js';
@@ -723,42 +722,34 @@ export function plansActions(set: SetState, get: Read): PlansState {
         };
       }
       stateSet(id, { ...z, einheit: unit });
-      // The one path into an LV for a list: „Listen → LV" (adoptList), wired after this block.
-      const fileName = `${file.name} (${unit})`;
-      get().adoptList(t.table as SourceTable, fileName);
-      const s = get();
-      const kind = s.listKind;
-      if (kind) {
-        const free = listColumns(t.table.header, s.listMapping, kind);
-        const key = (column: string): string | undefined =>
-          s.listMapping.find((m) => m.column === column && m.field !== '')?.field ??
-          free.find((f) => f.column === column)?.key;
-        const quantity = t.table.header[4] as string;
-        const quantityKey = key(quantity);
-        const designationKey = key('Bezeichnung');
-        if (quantityKey) s.setListQuantity(quantityKey, unit === 'Stk' ? 'St' : unit);
-        // Same Bezeichnung = one position, summed; differing rooms are reported, not written.
-        if (designationKey) s.setListGroupBy([designationKey]);
-      }
+      // The one path into an LV for a list: „Listen → Positionen“, wired after this block; the table
+      // travels on the wire (KA6). Same Bezeichnung = one position, the measured column summed;
+      // differing rooms are reported, not written.
+      const quantity = unitFromHeading((t.table as SourceTable).header[4] ?? '').label;
+      const choice = { uses: { Bezeichnung: 'trennt' }, quantityBy: quantity, unit: unit === 'Stk' ? 'St' : unit };
       let wf: Workflow = get().workflow;
+      let list: string;
       if (isKindGraph(wf)) {
-        // The LV track's graph: „Listen → LV“ beside the block in its Workflow node, whose
+        // The LV track's graph: „Listen → Positionen“ beside the block in its Workflow node, whose
         // Ausgang carries the positions on to „LV zusammenstellen“.
         const at = blockWithId(wf, id)?.path ?? [];
-        const list = blockInsertIn(wf, 'list2lv', at[0] ? { node: at[0] } : {});
-        wf = changeWorkflowAtPath(list.workflow, at, (w) => connectBlocks(w, id, list.instanceId));
+        const inserted = blockInsertIn(wf, 'list2lv', at[0] ? { node: at[0] } : {});
+        list = inserted.instanceId;
+        wf = changeWorkflowAtPath(inserted.workflow, at, (w) => connectBlocks(w, id, list));
       } else {
-        const list = blockInsert(wf, 'list2lv');
-        wf = connectBlocks(list.workflow, id, list.instanceId);
+        const inserted = blockInsert(wf, 'list2lv');
+        list = inserted.instanceId;
+        wf = connectBlocks(inserted.workflow, id, list);
         const lv = blockInsert(wf, 'lv');
-        wf = connectBlocks(lv.workflow, list.instanceId, lv.instanceId);
+        wf = connectBlocks(lv.workflow, list, lv.instanceId);
       }
+      wf = changeBlock(wf, list, (b) => ({ ...b, config: { ...b.config, ...choice } }));
       set({ workflow: wf });
       await get().generateLv();
       return {
         ok: true,
         keys: [],
-        text: `${t.count} Zeile(n) in ${unit} an „Listen → LV“ übergeben`,
+        text: `${t.count} Zeile(n) in ${unit} an „Listen → Positionen“ übergeben`,
         meldungen: payload.bericht,
       };
     },
@@ -850,7 +841,7 @@ export async function exampleKranhafenPlans(h: ExampleHelp): Promise<void> {
   h.loaded('Trockenbau', plan.name);
   h.hint(
     r.ok
-      ? `Mengen aus PDF-Plan (Trockenbau): ${plan.name} — ${k.ok ? k.text : 'nicht kalibriert'}; ${e?.raeume.length ?? 0} Räume gemessen, Bodenablauf ${e?.zeilen.filter((x) => x.einheit === 'Stk').reduce((n, x) => n + x.menge, 0) ?? 0} × gezählt; m²-Tabelle über Listen → LV; ${e?.abgleich.befunde.length ?? 0} Abweichung(en) Stempel ↔ Umriss.`
+      ? `Mengen aus PDF-Plan (Trockenbau): ${plan.name} — ${k.ok ? k.text : 'nicht kalibriert'}; ${e?.raeume.length ?? 0} Räume gemessen, Bodenablauf ${e?.zeilen.filter((x) => x.einheit === 'Stk').reduce((n, x) => n + x.menge, 0) ?? 0} × gezählt; m²-Tabelle über „Listen → Positionen“; ${e?.abgleich.befunde.length ?? 0} Abweichung(en) Stempel ↔ Umriss.`
       : `Mengen aus PDF-Plan (Trockenbau): ${r.grund}`,
   );
   if (!r.ok) h.notLoaded('Trockenbau', r.grund);

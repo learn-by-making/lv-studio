@@ -104,7 +104,11 @@ Das vollständige JSON-Schema (2020-12) gibt `--schema` aus. Im Code steht es al
     Jede gelesene Datei steht deshalb mit „Gelesen mit dem eigenen GAEB-Leser; an Dateien aus
     einem AVA-Programm geprüft, an anderen nicht — Ergebnis prüfen." in den `hinweise`.
 - **Los:**
-  - Das Los der Position kommt aus der OZ. Eine importierte X83 trägt ihr Los.
+  - Das Los der Position kommt aus der OZ: ihr erster Teil, wenn die OZ mehr als eine
+    Gliederungsebene hat (`1.01.0010` → `1`), sonst `null` (`01.0010`). `titel.key` ist der Schlüssel
+    des Gliederungspunkts ohne diesen Teil (`01`; bei vier Ebenen `01.02.03`). Für LVs mit zwei Ebenen
+    ist das dieselbe Bedeutung wie vor der Gliederung in vier Ebenen (Entscheidung 0070, GL.6).
+  - Eine importierte X83 trägt ihr Los.
   - Das Los des LV ist die Losnummer des Gewerks im Projekt.
   - Weichen beide voneinander ab, steht das in den `hinweise`.
 

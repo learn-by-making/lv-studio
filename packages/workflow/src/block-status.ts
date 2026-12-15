@@ -30,7 +30,11 @@ export function inPreparation(def: WithStatus): boolean {
   return !inBeta(def);
 }
 
-/** Is this block offered (in the Übersicht, the add dialog, the palettes, the create dialog)? */
-export function blockOffered(def: WithStatus): boolean {
-  return def.status !== 'retired';
+/**
+ * Is this block offered (in the Übersicht, the add dialog, the palettes, the create dialog)? Not when it is
+ * retired, nor when it is an old entry another block or a Werkzeug took over (`replacedBy`: „LV umformatieren“,
+ * „Qualitätsprüfung“, retired in the grilling of 7 Dec 2026; NE16.9) — such an entry has no code and never runs.
+ */
+export function blockOffered(def: WithStatus & { replacedBy?: string | undefined }): boolean {
+  return def.status !== 'retired' && def.replacedBy === undefined;
 }

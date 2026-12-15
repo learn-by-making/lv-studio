@@ -11,7 +11,8 @@ import {
   ROOM_FIELDS,
 } from '@lv-studio/flaechen';
 import { detect, pickSheet, readCsv, readXlsx, toTable } from '@lv-studio/import';
-import type { ColumnMapping, Contribution, Position } from '@lv-studio/lv-model';
+import { type FanList, unitFromHeading } from '@lv-studio/list-lv';
+import type { ColumnMapping, Contribution, Position, SourceTable } from '@lv-studio/lv-model';
 
 /**
  * Shared plumbing for the tests that run the files in `beispiele/` through the
@@ -54,6 +55,26 @@ export function importRooms(name: string, mapping?: ColumnMapping[]) {
 export function tableOf(name: string) {
   const rows = rowsOf(name);
   return toTable(rows, detect(rows).headerRow);
+}
+
+/**
+ * A table as the Positionsfächer reads it (KA6): a column named by its heading without the unit, a
+ * column whose heading names a unit is a number. In the app the block „Liste“ does this
+ * (`fanListOf` in app-state); here the table of a file goes straight in.
+ */
+export function fanListOfTable(table: SourceTable, subject: string, idColumn?: string): FanList {
+  const columns = table.header.map((heading, i) => {
+    const unit = unitFromHeading(heading);
+    const name = unit === null ? heading.trim() : heading.replace(/\s*[[(][^\])]*[\])]\s*$/, '').trim();
+    return { name, key: String(i), type: unit === null ? ('text' as const) : ('zahl' as const), ...(unit ? { unit } : {}) };
+  });
+  return {
+    name: subject,
+    subject,
+    columns,
+    rows: table.rows.map((row) => Object.fromEntries(columns.map((c, i) => [c.key, row[i] ?? '']))),
+    ...(idColumn ? { idColumn } : {}),
+  };
 }
 
 export function settings() {

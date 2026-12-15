@@ -7,21 +7,32 @@ export const TEXTS_FILING = {
   stillNothing: 'noch nichts abgelegt',
   processes: (n: number) => `${n} Vorgänge`,
   columns: { kind: 'Vorgang', path: 'Pfad', reason: 'Grund' },
-  kind: { anlegen: 'anlegen', ersetzen: 'ersetzen', anhaengen: 'anhängen', kopieren: 'Sicherung', ueberspringen: 'überspringen' } as Record<string, string>,
+  kind: {
+    anlegen: 'anlegen',
+    ersetzen: 'ersetzen',
+    anhaengen: 'anhängen',
+    kopieren: 'Sicherung',
+    verschieben: 'verschieben',
+    'ordner-entfernen': 'leeren Ordner entfernen',
+    ueberspringen: 'überspringen',
+  } as Record<string, string>,
   written: (n: number) => `${n} Dateien in den Ordner geschrieben.`,
   asZip: 'Als ZIP herunterladen',
   discard: 'verwerfen',
   backups: 'Sicherungen',
-  rule: (source: string, hours: number, max: number, days: number, weeks: number, keep: number, removable: number) =>
-    `Regel ${source}: ${hours} h alle (höchstens ${max}), dann je Tag ${days} Tage, je Woche ${weeks} Wochen. ${keep} behalten, ${removable} entfernbar (Vorschlag).`,
+  /** The state of the backups by the rule: the counts on the surface, the rule itself its tooltip (NF8b). */
+  rule: (keep: number, removable: number) => `${keep} behalten · ${removable} entfernbar (Vorschlag)`,
+  ruleTip: (source: string, hours: number, max: number, days: number, weeks: number) =>
+    `Regel ${source}: ${hours} h alle (höchstens ${max}), dann je Tag ${days} Tage, je Woche ${weeks} Wochen.`,
   remove: 'entfernbare Sicherungen als entfernt vermerken …',
   removeQuestion: (n: number) => `${n} Sicherungen als entfernt vermerken? Die Dateien selbst löscht LV-Studio nicht.`,
   removeReason: 'Sicherungsregel, vom Planer bestätigt',
   yes: 'ja, vermerken',
   no: 'nein',
-  deleteNo: 'Gelöscht wird nichts. Das Entfernen einer Sicherung wird nur vermerkt; die Datei im Ordner löscht nur ein Mensch.',
   /** Writing a plan into the connected project folder (replaces the folder picked each time). */
   inProjectFolder: 'in den Projektordner schreiben',
+  inProjectFolderTip: 'Gelöscht wird nur das Original einer verschobenen Datei, wenn ihre Kopie geprüft ist.',
+  removeTip: 'Wird nur vermerkt: die Dateien im Ordner löscht nur ein Mensch.',
   /** The linked project folder. */
   folder: {
     title: 'Projektordner',
@@ -31,7 +42,9 @@ export const TEXTS_FILING = {
     /** No folder connected: said by the folder sign and „…“, these words its name (KB5). */
     none: 'Kein Projektordner verbunden',
     connected: (name: string) => `Verbunden mit dem Ordner „${name}“.`,
-    again: 'Der Projektordner dieses Projekts ist bekannt. Nach dem Öffnen gibt der Browser ihn erst nach einem Klick wieder frei.',
+    /** The project's folder is known but not released by the browser yet: the state; why, its tooltip. */
+    again: 'Projektordner nicht freigegeben',
+    againTip: 'Der Projektordner dieses Projekts ist bekannt. Nach dem Öffnen gibt der Browser ihn erst nach einem Klick wieder frei.',
     check: 'erneut prüfen',
     checked: (at: string) => `geprüft ${at}`,
     /** The time of the last check, to the second: a check that did not run is visible. */
@@ -74,7 +87,7 @@ export const TEXTS_FILING = {
     loadNewLabel: (path: string) => `neue Version laden statt ${path}`,
     filesHead: 'Dateien im Projektordner',
     columns: { path: 'Pfad', kind: 'Art', version: 'Version', state: 'Zustand', actions: 'Aktion' },
-    noFiles: 'Noch keine Dateien im Projektordner.',
+    noFiles: 'keine Dateien',
     notChecked: 'nicht geprüft',
     version: (n: number, source: string) => `Version ${n} (${source})`,
     noVersion: '—',
@@ -98,9 +111,9 @@ export const TEXTS_FILING = {
       nachtrag: 'Nachtrag',
       abrechnung: 'Abrechnung',
     } as Record<string, string>,
-    /** A sub-folder name of the Ablage (ASCII on disk) as a word. */
+    /** A sub-folder name of the Ablage (ASCII on disk) as a word; `Buero-LV`, the older name of `Eigene-LV`, as the same. */
     subKind: (sub: string) =>
-      ({ Plaene: 'Pläne', Ruecklaeufe: 'Rückläufe', Aufmass: 'Aufmaß', 'Buero-LV': 'Büro-LV', Raumlisten: 'Raumliste' })[sub] ?? sub,
+      ({ Plaene: 'Pläne', Ruecklaeufe: 'Rückläufe', Aufmass: 'Aufmaß', 'Eigene-LV': 'Eigene LV', 'Buero-LV': 'Eigene LV', Raumlisten: 'Raumliste' })[sub] ?? sub,
     unknownKind: 'nicht abgelegt',
     /** The marks of a file and of a version: each a sign and a word, never a colour alone. */
     markSign: { vorhanden: '✓', fehlt: '!', geaendert: '≠', 'nicht-im-ordner': '○', unbekannt: '?' } as Record<string, string>,
@@ -111,8 +124,9 @@ export const TEXTS_FILING = {
     loadAsNewLabel: (path: string) => `${path} als neue Version laden`,
     forgetSign: '✕',
     forgetLabel: 'Verknüpfung vergessen',
-    changedNote: 'Die Datei wurde außerhalb von LV-Studio geändert. Sie wird nicht von selbst geladen.',
-    missingNote: 'Die Datei ist nicht mehr im Projektordner.',
+    /** The rest of the marks „geändert“ and „fehlt“ of a version, as their tooltips. */
+    changedTip: 'Außerhalb von LV-Studio geändert; wird nicht von selbst geladen.',
+    missingTip: 'Nicht mehr im Projektordner.',
   },
   /** Where the project file went (the one save). */
   save: {

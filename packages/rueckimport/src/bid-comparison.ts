@@ -168,6 +168,8 @@ export interface ComparisonSum {
 
 export interface BidComparison {
   bieter: string[];
+  /** The file each bidder's prices came from, in bidder order (NE14), where the block knows it. */
+  dateien?: string[];
   zeilen: ComparisonRow[];
   /**
    * Per bidder: Σ (own quantity × EP) over positions with a price and a quantity; how many lack a
@@ -268,6 +270,8 @@ export function bidComparison(
     const to = assign(sorted, simple, bid.zuordnungen ?? []);
     for (const m of to.mehrdeutig) report.push({ art: 'unklar', text: `${bid.bieter}: ${m}` });
     let proposed = 0;
+    // The rows of the own LV this offer names at all (NE14): a position it does not hold is said, never skipped.
+    const named = new Set<ComparisonRow>();
     simple.forEach((dp, i) => {
       const found = to.paare.get(i);
       const hits = found ? (rowOf.get(found.position.key) ?? null) : null;
@@ -275,6 +279,7 @@ export function bidComparison(
         unassigned += 1;
         return;
       }
+      named.add(hits);
       if (!found.zuordnung.bestaetigt) {
         // Shown, not counted: a price on a position nobody confirmed is not compared.
         proposed += 1;
@@ -315,6 +320,14 @@ export function bidComparison(
       report.push({
         art: 'unklar',
         text: `${bid.bieter}: ${unassigned} Position(en) des Angebots nicht im eigenen LV — nicht im Spiegel.`,
+      });
+    }
+    const absent = lines.filter((z) => !named.has(z));
+    for (const z of absent) z.hinweise.push(`${bid.bieter}: Position nicht im Angebot — ohne Preis, nicht als 0.`);
+    if (absent.length > 0) {
+      report.push({
+        art: 'unklar',
+        text: `${bid.bieter}: ${absent.length} Position(en) des eigenen LV nicht im Angebot (${absent.map((z) => z.oz).join(', ')}) — ohne Preis, nicht als 0.`,
       });
     }
     sums.push({ bieter: bid.bieter, ...sumOf(lines, (z) => z.eps[b] ?? null) });

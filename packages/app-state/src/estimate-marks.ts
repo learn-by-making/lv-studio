@@ -195,6 +195,83 @@ export function estimateRows(
   });
 }
 
+/**
+ * What „Schätzpreise übernehmen“ does with the proposals of one SCH block in the open LV: only a
+ * confirmed proposal goes in, as an EP by hand with its reason (the source it names). A position
+ * whose EP is already by hand — the planner's own, or an earlier adoption with another price — is
+ * left as it is and counted, never overwritten; a position without a proposal is not touched.
+ */
+export interface EstimateAdoption {
+  /**
+   * Confirmed proposals whose position takes the price now; `replaces` another EP the position had
+   * from its source (kept as the manual value's original), `null` when it had none or the same.
+   */
+  take: { positionKey: string; oz: string; unitPrice: number; reason: string; replaces: number | null }[];
+  /** Confirmed, but the position has an EP by hand or a price conflict: left as it is (OZ). */
+  ownPrice: string[];
+  /** Confirmed and already in the LV as this EP by hand: nothing to do (OZ). */
+  done: string[];
+  /** Confirmed, but the position is no longer in the LV (OZ). */
+  gone: string[];
+  /** Proposals with a price that are not confirmed (for their price): not taken. */
+  open: number;
+}
+
+/** The adoption of `payload`'s confirmed proposals into `positions`; `keys` narrows to those positions. */
+export function estimateAdoption(
+  workflow: Workflow,
+  payload: EstimatedPricesPayload | undefined,
+  positions: readonly Position[],
+  keys?: readonly string[],
+): EstimateAdoption {
+  const out: EstimateAdoption = { take: [], ownPrice: [], done: [], gone: [], open: 0 };
+  if (!payload) return out;
+  const wanted = keys ? new Set(keys) : null;
+  const byKey = new Map(positions.map((p) => [p.key, p]));
+  for (const v of payload.vorschlaege) {
+    if (v.vorschlag === null || (wanted && !wanted.has(v.positionKey))) continue;
+    if (!payload.block || !confirmationOf(workflow, payload.block, v.positionKey, v.vorschlag)) {
+      out.open += 1;
+      continue;
+    }
+    const p = byKey.get(v.positionKey);
+    if (!p || p.flags.isRemoved) out.gone.push(v.oz);
+    else if (p.manualPrice?.value === v.vorschlag && p.manualPrice.reason === v.grund) out.done.push(p.oz);
+    else if (p.manualPrice || p.priceConflict) out.ownPrice.push(p.oz);
+    else {
+      const replaces = p.unitPrice !== null && p.unitPrice !== v.vorschlag ? p.unitPrice : null;
+      out.take.push({ positionKey: p.key, oz: p.oz, unitPrice: v.vorschlag, reason: v.grund, replaces });
+    }
+  }
+  return out;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The one sentence after „Schätzpreise übernehmen“: how many prices went into how many positions,
+ * and what was left and why. `taken` is how many were written (a position may still refuse a price).
+ */
+export function adoptionSentence(a: EstimateAdoption, taken: number): string {
+  const head =
+    taken > 0
+      ? `${count(taken, 'Schätzpreis', 'Schätzpreise')} als EP in ${count(taken, 'Position', 'Positionen')} übernommen`
+      : 'Kein Schätzpreis übernommen';
+  const replaced = taken > 0 ? a.take.filter((t) => t.replaces !== null).length : 0;
+  const rest = [
+    replaced > 0
+      ? `${replaced} davon ${replaced === 1 ? 'ersetzt einen EP' : 'ersetzen einen EP'} aus der Quelle, der als Ursprung vermerkt bleibt`
+      : '',
+    a.ownPrice.length > 0
+      ? `${count(a.ownPrice.length, 'Position hat', 'Positionen haben')} schon einen EP von Hand und ${a.ownPrice.length === 1 ? 'bleibt' : 'bleiben'}, wie ${a.ownPrice.length === 1 ? 'sie ist' : 'sie sind'} (${a.ownPrice.join(', ')})`
+      : '',
+    a.done.length > 0 ? `${count(a.done.length, 'war', 'waren')} schon übernommen` : '',
+    a.gone.length > 0 ? `${count(a.gone.length, 'Position ist', 'Positionen sind')} nicht mehr im LV` : '',
+    a.open > 0 ? `${count(a.open, 'Vorschlag ist', 'Vorschläge sind')} noch nicht bestätigt` : '',
+  ].filter(Boolean);
+  return `${head}${rest.length > 0 ? `; ${rest.join('; ')}` : ''}.`;
+}
+
 /** The Schätzpreise payload a block gave in the run (report id), else the last one that ran. */
 export function estimatedPricesOf(
   s: {

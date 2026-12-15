@@ -157,6 +157,7 @@ export function m3Load(a: M3WorkState | undefined): Partial<StoreState> {
 }
 
 export * from './ifc-view.js';
+export * from './ifc-view-page.js';
 export * from './plans.js';
 export * from './post.js';
 export * from './product-matrix.js';

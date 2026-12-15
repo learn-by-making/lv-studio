@@ -146,3 +146,19 @@ describe('placeholders for text blocks', () => {
     expect('Vergabeart' in placeholders).toBe(false);
   });
 });
+
+describe('the fields of a text (NE12)', () => {
+  it('offers the project name and every one-line value, dates as German dates, a missing value empty', async () => {
+    const { textFieldChoices, textFieldsOf, PROJECT_NAME_FIELD } = await import('./fields.js');
+    const keys = textFieldChoices().map((c) => c.key);
+    expect(keys[0]).toBe(PROJECT_NAME_FIELD);
+    expect(keys).toContain('auftraggeber');
+    expect(keys).toContain('angebotsfrist');
+    expect(keys).not.toContain('auftraggeberAnschrift');
+    const fields = textFieldsOf({ angebotsfrist: '2027-02-01' }, 'Kita (fiktiv)');
+    expect(fields[PROJECT_NAME_FIELD]).toEqual({ label: 'Projektname', value: 'Kita (fiktiv)' });
+    expect(fields.angebotsfrist?.value).toBe('01.02.2027');
+    expect(fields.auftraggeber).toEqual({ label: 'Auftraggeber', value: '' });
+    expect(textFieldsOf({ bauvorhaben: 'Neubau (fiktiv)' }, 'Datei')[PROJECT_NAME_FIELD]?.value).toBe('Neubau (fiktiv)');
+  });
+});

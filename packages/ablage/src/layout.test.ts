@@ -197,9 +197,12 @@ describe('Gewerk zuerst, vier Phasen', () => {
     expect(at({ art: 'preisermittlung', name: 'Preisspiegel 2025', endung: 'xlsx' })).toBe(
       '12_Bodenbelaege/1_Ausschreibung/Preisermittlung/2026-10-14_Preisspiegel_2025.xlsx',
     );
-    expect(at({ art: 'vorlage', unterart: 'Buero-LV', name: 'Muster', endung: 'x83' })).toBe(
-      '12_Bodenbelaege/1_Ausschreibung/Vorlagen/Buero-LV/2026-10-14_Muster.x83',
+    expect(at({ art: 'vorlage', unterart: 'Eigene-LV', name: 'Muster', endung: 'x83' })).toBe(
+      '12_Bodenbelaege/1_Ausschreibung/Vorlagen/Eigene-LV/2026-10-14_Muster.x83',
     );
+    // The older name of the same sub-kind: a new file goes to Eigene-LV, without a hint, never to Fremd-LV.
+    const old = filingPathWithHints(trade({ art: 'vorlage', unterart: 'Buero-LV', name: 'Muster', endung: 'x83' }));
+    expect(old).toEqual({ pfad: '12_Bodenbelaege/1_Ausschreibung/Vorlagen/Eigene-LV/2026-10-14_Muster.x83', hinweise: [] });
     expect(at({ art: 'vorlage', name: 'Fremd', endung: 'x83' })).toBe(
       '12_Bodenbelaege/1_Ausschreibung/Vorlagen/Fremd-LV/2026-10-14_Fremd.x83',
     );

@@ -6,10 +6,9 @@
  * own, 732); a block without a page of its own opens its node window, where its settings are, and
  * says so. Since F a double-click opens the page of every block the same way (`openBlock`).
  *
- * Shared by every graph (Stapel, Reiter and the shared `KitGraph`). Like every shared part it writes
- * no class and no colour: `data-work-bar`, `data-work-sign` and `data-work-open`, the layout's CSS
- * draws them. The marks on the node's border (↻ ❄ ◆ „ungeprüft“ top left, ⤓ top right, the state
- * sign) stay where they are; the bar sits below them.
+ * Used by the shared `KitGraph`. Like every shared part it writes no class and no colour:
+ * `data-work-foot` and `data-work-open`, the layout's CSS draws them. The marks on the node's border
+ * (↻ or the pin, ◆ „ungeprüft“ top left, ⤓ top right, the state sign) stay where they are.
  */
 import { useStore } from '@lv-studio/app-state';
 import { definitionOf, instanceLabel, isWorkBlock, WORKFLOW_NODE_ID, workflowAtPath } from '@lv-studio/workflow';
@@ -53,35 +52,9 @@ export function openWorkBlock(id: string, inKit: () => void, say: (text: string)
   return true;
 }
 
-/** The title bar of an Arbeitsbaustein; nothing for any other block. `onKit` opens the node's window. */
-export function WorkBlockBar({ id, onKit }: { id: string; onKit: () => void }) {
-  const { texts, services } = useDesign();
-  const t = texts.node;
-  const block = useStore((s) => workflowAtPath(s.workflow, s.kitPath).blocks.find((b) => b.id === id));
-  const def = block ? definitionOf(block) : undefined;
-  if (!block || !def || !isWorkBlock(def.id)) return null;
-  const name = instanceLabel(block);
-  return (
-    <div data-work-bar="" onPointerDown={stop} onDoubleClick={stop}>
-      <span data-work-sign="" role="img" title={t.workBlock} aria-label={t.workBlock}>
-        {t.workSign}
-      </span>
-      <span data-work-title="">{t.workBar}</span>
-      <button
-        type="button"
-        data-work-open={id}
-        title={t.openSurfaceTitle(name)}
-        onClick={(e) => openWorkBlock(id, onKit, services.reportMessage, t, e.shiftKey)}
-      >
-        {t.openSurface}
-      </button>
-    </div>
-  );
-}
-
 /**
  * „Oberfläche öffnen“ alone, at the foot of an Arbeitsbaustein (the shared `KitGraph`, as the design's
- * Baustein has it); nothing for any other block. The kind of the block is said by its sign (□ Arbeit)
+ * Baustein has it); nothing for any other block. The kind of the block is said by the sign of its Art
  * in the node's head, so it needs no title bar. `onKit` opens the node's window.
  */
 export function WorkBlockOpen({ id, onKit }: { id: string; onKit: () => void }) {

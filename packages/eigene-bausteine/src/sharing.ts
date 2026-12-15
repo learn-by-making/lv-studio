@@ -32,7 +32,7 @@ export const VISIBILITY_TEXT: Readonly<Record<Visibility, string>> = {
 /** What a level means, in one line. */
 export const VISIBILITY_EXPLANATION: Readonly<Record<Visibility, string>> = {
   privat: 'nur für mich, nur in diesem Browser',
-  team: 'für das eigene Team oder Büro, über einen gemeinsamen Ordner (12_Bausteine)',
+  team: 'für das eigene Team, über einen gemeinsamen Ordner (12_Bausteine)',
   oeffentlich:
     'für alle; wird über GitHub geteilt (öffentliches Repository für LV-Studio-Bausteine, Einreichen per Pull Request, eine zweite Person prüft) — LV-Studio sendet nichts selbst',
 };

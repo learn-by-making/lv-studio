@@ -3,39 +3,52 @@
  * in every layout:
  *
  * - `NodeRefresh`: ↻ on a node („erzeugen“ before its first run) — it and what is stale before it
- *   on every level; ❄ instead when it is frozen; ◆ for its Prüfpunkt; „ungeprüft“ behind an open
- *   one; a progress bar while a run reaches it.
+ *   on every level; the pin instead when its result is held („festgehalten“); ◆ for its Prüfpunkt;
+ *   „ungeprüft“ behind an open one; a progress bar while a run reaches it.
  * - `RefreshAllButton` and `RunProgressBar`: „alle aktualisieren“ with the bar beside it.
- * - `NodeRefreshSettings`: in the node's window and in „Eigenschaften“, „einfrieren“, the Prüfpunkt
- *   on/off (in „Eigenschaften“ read only) and „bestätigen“ with who and when; in „Eigenschaften“ ↻.
+ * - `NodeRefreshSettings`: in the node's window and in „Eigenschaften“, two areas: „Aktualisieren“ (↻ and
+ *   beside it the pin toggle „Ergebnis festhalten“) and „Prüfpunkt“ (on/off, its state, „bestätigen“ with who
+ *   and when). Both switches act in every view; only the graph's lock stops them.
+ * - `switchCheckpoint`, `switchHeld`, `useSwitchProblem`, `ConfirmCheckpointButton`: the one way to set a
+ *   Prüfpunkt, to hold a result and to confirm, for „Eigenschaften“, the Baukasten's menu and the block's head.
  *
  * What is stale, unchecked or confirmed comes from `@lv-studio/app-state` (`runMarksOf`,
  * `refreshNode`, `setBlockFrozen` …) — never derived here. No class, no colour: the layout's CSS
  * reads the `data-node-*` and `data-run-progress` attributes.
  */
 import {
+  blockTextsMoved,
   confirmBlockCheckpoint,
+  graphLockProblem,
   type RunMarks,
   refreshAll,
   refreshNode,
   runMarksOf,
   setBlockCheckpoint,
   setBlockFrozen,
+  useGraphLock,
   useRunProgress,
   useStore,
   fingerprintFilesNow,
 } from '@lv-studio/app-state';
 import { definitionOf, INPUT_NODE_ID, innerWorkflow, instanceLabel, isBuilt, OUTPUT_NODE_ID, reportId, workflowAtPath } from '@lv-studio/workflow';
 import { type SyntheticEvent, useMemo } from 'react';
-import { useDesign } from '../controls/design.js';
-import { SettingGroup, type SettingsView } from './setting-lock.js';
+import { type Data, useDesign } from '../controls/design.js';
+import { PinSign } from './pin-sign.js';
 
-/** Changed, unchecked and Prüfpunkte over every level, for the open track. */
+/** Changed, unchecked and Prüfpunkte over every level, for the open track; and the texts by hand whose source moved. */
 export function useRunMarks(): RunMarks {
   const workflow = useStore((s) => s.workflow);
   const run = useStore((s) => s.runFingerprints);
   const files = useStore(fingerprintFilesNow);
-  return useMemo(() => runMarksOf(workflow, run, files), [workflow, run, files]);
+  const project = useStore((s) => s.project);
+  const notes = useStore((s) => s.notes);
+  // A text by hand whose source moved (NE16.6): the store's answer, beside the run's marks.
+  const moved = useMemo(() => blockTextsMoved({ project, workflow, notes }), [project, workflow, notes]);
+  return useMemo(() => {
+    const marks = runMarksOf(workflow, run, files);
+    return moved.size > 0 ? { ...marks, textMoved: moved } : marks;
+  }, [workflow, run, files, moved]);
 }
 
 const when = (iso: string): string => {
@@ -71,7 +84,7 @@ export function RunProgressBar({ rid }: { rid?: string }) {
   );
 }
 
-/** ↻ (or ❄), ◆ and „ungeprüft“ on a node of the Baukasten's level. */
+/** ↻ (or the pin), ◆ and „ungeprüft“ on a node of the Baukasten's level. */
 export function NodeRefresh({ id }: { id: string }) {
   const { texts, services } = useDesign();
   const t = texts.refresh;
@@ -92,7 +105,7 @@ export function NodeRefresh({ id }: { id: string }) {
     <span data-node-marks="" onPointerDown={stop} onDoubleClick={stop}>
       {planned ? null : block.frozen ? (
         <span data-node-frozen="" role="img" title={t.frozen} aria-label={t.frozen}>
-          {t.frozenSign}
+          <PinSign />
         </span>
       ) : (
         <button
@@ -164,27 +177,6 @@ export function StaleRefresh({ rid }: { rid: string }) {
   );
 }
 
-/**
- * At the head of a page that shows one block (a module page, a part LV, the station view): while the
- * block is not current, the sign with „nicht aktuell“ and ↻ beside it. Nothing
- * while it is current. `data-block-stale` for the layout.
- */
-export function StaleLine({ rid }: { rid: string }) {
-  const { texts, classes } = useDesign();
-  const t = texts.refresh;
-  const marks = useRunMarks();
-  if (!staleIn(marks, rid)) return null;
-  return (
-    <p data-block-stale={rid} role="status">
-      <span className={classes.strong} data-block-stale-mark="" title={t.staleTitle}>
-        {`${t.refreshSign} ${t.stale}`}
-      </span>{' '}
-      <StaleRefresh rid={rid} />
-      <RunProgressBar rid={rid} />
-    </p>
-  );
-}
-
 /** Is anything in the open track (the Gewerk's graph) „nicht aktuell“ now. */
 export function useAnyStale(): boolean {
   return useRunMarks().changed.size > 0;
@@ -220,21 +212,73 @@ export function RefreshAllButton() {
 }
 
 /**
- * In the window „Eigenschaften“: ↻ updates this Baustein now — the same action as ↻ on the node
- * (`refreshNode`, with what is stale before it), not a second path. The sign alone on the button, its
- * word (`refreshNow`, one key) as accessible name and tooltip. An action, not a setting: no lock hides
- * it. Disabled while a run goes, when the Baustein is frozen, or when it cannot run (`cannotRun`, the
- * node's own reason) — the reason then stands as words under it.
+ * Why the Prüfpunkt or „Ergebnis festhalten“ of a Baustein cannot be switched now: the graph's lock (its own
+ * reason), or null. One answer for „Eigenschaften“ and the Baukasten's menu.
  */
-function RefreshNow({ id, rid, frozen, cannotRun }: { id: string; rid: string; frozen: boolean; cannotRun: string | null }) {
+export function useSwitchProblem(): string | null {
+  return useGraphLock((g) => g.locked) ? graphLockProblem() : null;
+}
+
+/**
+ * The one way to set or remove the Prüfpunkt of the block at `rid`, for „Eigenschaften“ and the Baukasten's menu
+ * (`setBlockCheckpoint`); nothing while the graph is locked.
+ */
+export function switchCheckpoint(rid: string, on: boolean): void {
+  if (graphLockProblem()) return;
+  setBlockCheckpoint(rid, on);
+}
+
+/**
+ * The one way to hold or release the result of the block at `rid` („Ergebnis festhalten“ / „Festhalten lösen“),
+ * for „Eigenschaften“ and the Baukasten's menu (`setBlockFrozen`): a refusal (no result to hold yet) or the
+ * outputs that could not be held are said through `say`; nothing while the graph is locked.
+ */
+export function switchHeld(
+  rid: string,
+  on: boolean,
+  words: { freezeRefused: string; freezeLost: (ports: string) => string },
+  say: (text: string) => void,
+): void {
+  if (graphLockProblem()) return;
+  const r = setBlockFrozen(rid, on);
+  if (r.refused) say(words.freezeRefused);
+  else if (r.lost) say(words.freezeLost(r.lost.join(', ')));
+}
+
+/**
+ * „bestätigen“ of an open Prüfpunkt: the same button, words and action (`confirmBlockCheckpoint`) in „Eigenschaften“
+ * and in the head of the block's page. Confirming is the review the Prüfpunkt was set for, not a change of the
+ * graph: the graph's lock does not stop it.
+ */
+export function ConfirmCheckpointButton({ rid, data }: { rid: string; data: Data }) {
+  const { ui, texts } = useDesign();
+  const t = texts.refresh;
+  return (
+    <ui.Button kind="haupt" label={t.confirmCheckpoint} data={data} onClick={() => confirmBlockCheckpoint(rid)}>
+      {t.confirm}
+    </ui.Button>
+  );
+}
+
+/**
+ * The area „Aktualisieren“: one row of ↻ — this Baustein updated now, the same action as ↻ on the node
+ * (`refreshNode`, with what is stale before it), not a second path; the sign alone, its word (`refreshNow`) as
+ * accessible name and tooltip — and directly beside it the pin toggle „Ergebnis festhalten“ (pressed =
+ * festgehalten, said by its word, not by its look alone; what it does in its tooltip). ↻ is disabled while a run
+ * goes, while the result is held, or when the block cannot run (`cannotRun`, the node's own reason): the reason
+ * then stands as words under the row. The toggle is disabled only by the graph's lock, with the lock's reason.
+ */
+function RefreshRow({ id, rid, frozen, since, cannotRun }: { id: string; rid: string; frozen: boolean; since: string | null; cannotRun: string | null }) {
   const { ui, texts, classes, services } = useDesign();
   const t = texts.refresh;
   const running = useRunProgress((s) => s.progress !== null);
+  const locked = useSwitchProblem();
   const reason = frozen ? t.frozen : cannotRun;
   return (
     <div data-node-refresh-now={id}>
-      <span title={reason ?? t.refreshNow}>
+      <ui.Row kind="aktionen" data={{ 'data-node-refresh-row': id }}>
         <ui.Button
+          tip={reason ?? undefined}
           label={t.refreshNow}
           disabled={running || reason !== null}
           data={{ 'data-node-refresh-now-button': id }}
@@ -245,10 +289,25 @@ function RefreshNow({ id, rid, frozen, cannotRun }: { id: string; rid: string; f
         >
           {t.refreshSign}
         </ui.Button>
-      </span>
+        <ui.Button
+          label={t.freeze}
+          pressed={frozen}
+          tip={locked ?? (frozen ? t.freezeHintOn : t.freezeHint)}
+          disabled={locked !== null}
+          data={{ 'data-node-hold': frozen ? 'on' : 'off' }}
+          onClick={() => switchHeld(rid, !frozen, t, services.reportMessage)}
+        >
+          <PinSign /> {frozen ? t.frozenWord : t.freeze}
+        </ui.Button>
+      </ui.Row>
       {reason ? (
         <p className={classes.quiet} data-node-refresh-now-reason="">
           {reason}
+        </p>
+      ) : null}
+      {frozen && since ? (
+        <p className={classes.quiet} data-node-frozen-since="" title={t.frozenSinceTip}>
+          {t.frozenSince(when(since))}
         </p>
       ) : null}
       <RunProgressBar rid={rid} />
@@ -257,87 +316,79 @@ function RefreshNow({ id, rid, frozen, cannotRun }: { id: string; rid: string; f
 }
 
 /**
- * In the node's window and in „Eigenschaften“: „einfrieren“, the Prüfpunkt and „bestätigen“. Not for
- * Workflow nodes. „einfrieren“ is a lockable group: locked in the normal view it is shown as
- * words. The Prüfpunkt is set in the Baukasten only: in the normal view it is
- * always read only, pale, with the sentence where it is set — lock or not. „bestätigen“ stays in both,
- * because confirming a Prüfpunkt is the review it was set for, not a change of the setting. The normal
- * view also has ↻ (`RefreshNow`); `cannotRun` is the node's reason it cannot run, or null.
+ * In the node's window and in „Eigenschaften“ (in every view the same, 14 Dec 2026): two areas. „Aktualisieren“
+ * — ↻ and beside it „Ergebnis festhalten“ (`RefreshRow`), since when it is held. „Prüfpunkt“ — the switch, its
+ * state in words as the head of the block's page says it (from `useRunMarks()`), „ungeprüft“ when this block ran
+ * behind an open one, and „bestätigen“. Both switches act wherever the block is chosen; only the graph's lock
+ * stops them (`useSwitchProblem`). Not for Workflow nodes, IN or OUT. `cannotRun` is the node's reason it cannot
+ * run, or null; `never`: a planned block, which never runs — no ↻ and nothing to hold, only `cannotRun` in words.
+ *
+ * Until 14 Dec 2026 „einfrieren“ was a lockable setting group (`refresh`) and the Prüfpunkt was set in the
+ * Baukasten alone. A lock of that group kept in a file stays in `lockedSettings` as it came; nothing reads it.
  */
 export function NodeRefreshSettings({
   id,
-  view = 'normal',
   cannotRun = null,
   never = false,
 }: {
   id: string;
-  view?: SettingsView;
   cannotRun?: string | null;
   /** The block can never run (a planned one): no ↻, only `cannotRun` in words. */
   never?: boolean;
 }) {
-  const { ui, texts, classes, services } = useDesign();
+  const { ui, texts, classes } = useDesign();
   const t = texts.refresh;
-  const yesNo = (on: boolean) => (on ? texts.properties.yes : texts.properties.no);
   const path = useStore((s) => s.kitPath);
   const block = useStore((s) => workflowAtPath(s.workflow, s.kitPath).blocks.find((b) => b.id === id));
   const marks = useRunMarks();
+  const locked = useSwitchProblem();
   if (!block || innerWorkflow(block) || block.definition === INPUT_NODE_ID || block.definition === OUTPUT_NODE_ID) return null;
   const rid = reportId(path, id);
   const cp = marks.checkpoints.get(rid);
   const confirmed = block.checkpoint?.confirmed;
   return (
-    <section data-node-refresh-settings="" aria-label={t.settingsTitle}>
-      <ui.Subheading>{t.settingsTitle}</ui.Subheading>
-      {view === 'normal' && never && cannotRun ? (
-        <p className={classes.quiet} data-node-refresh-now-reason="">
-          {cannotRun}
-        </p>
-      ) : view === 'normal' ? (
-        <RefreshNow id={id} rid={rid} frozen={!!block.frozen} cannotRun={cannotRun} />
-      ) : null}
-      <SettingGroup id={id} setting="refresh" view={view}>
-        {(editable) => (
-          <>
-            {editable ? (
-              <ui.Switch
-                on={!!block.frozen}
-                label={t.freeze}
-                field="frozen"
-                onSwitch={() => {
-                  const r = setBlockFrozen(rid, !block.frozen);
-                  if (r.refused) services.reportMessage(t.freezeRefused);
-                  else if (r.lost) services.reportMessage(t.freezeLost(r.lost.join(', ')));
-                }}
-              />
-            ) : (
-              <p data-setting-value="frozen">{`${t.freeze}: ${yesNo(!!block.frozen)}`}</p>
-            )}
-            <p className={classes.quiet} data-node-freeze-hint="">
-              {t.freezeHint}
-            </p>
-            {block.frozen && block.frozenOutput ? <p className={classes.quiet}>{t.frozenSince(when(block.frozenOutput.at))}</p> : null}
-          </>
+    <>
+      <section data-node-refresh-settings="" aria-label={t.settingsTitle}>
+        <ui.Subheading>{t.settingsTitle}</ui.Subheading>
+        {never && cannotRun ? (
+          <p className={classes.quiet} data-node-refresh-now-reason="">
+            {cannotRun}
+          </p>
+        ) : (
+          <RefreshRow id={id} rid={rid} frozen={!!block.frozen} since={block.frozenOutput?.at ?? null} cannotRun={cannotRun} />
         )}
-      </SettingGroup>
-      {view === 'kit' ? (
-        <ui.Switch on={!!block.checkpoint} label={t.checkpoint} field="checkpoint" onSwitch={() => setBlockCheckpoint(rid, !block.checkpoint)} />
-      ) : (
-        <p data-setting-value="checkpoint" data-setting-readonly="checkpoint">
-          {`${t.checkpoint}: ${yesNo(!!block.checkpoint)}`} <span className={classes.quiet}>{t.checkpointInKit}</span>
-        </p>
-      )}
-      {cp ? (
-        <p className={cp === 'open' ? classes.warning : classes.quiet} data-node-checkpoint-state={cp}>
-          {cp === 'confirmed' && confirmed ? t.confirmedBy(confirmed.by, when(confirmed.at)) : t.checkpointOpen}
-        </p>
-      ) : null}
-      {cp === 'open' ? (
-        <ui.Button kind="haupt" data={{ 'data-node-confirm': id }} onClick={() => confirmBlockCheckpoint(rid)}>
-          {t.confirm}
-        </ui.Button>
-      ) : null}
-      {block.checkpoint ? <p className={classes.quiet}>{t.checkpointHint}</p> : null}
-    </section>
+      </section>
+      <section data-node-checkpoint-settings="" aria-label={t.checkpointTitle}>
+        <ui.Subheading>{t.checkpointTitle}</ui.Subheading>
+        <ui.Switch
+          on={!!block.checkpoint}
+          label={t.checkpoint}
+          field="checkpoint"
+          tip={locked ?? t.checkpointHint}
+          disabled={locked !== null}
+          onSwitch={() => switchCheckpoint(rid, !block.checkpoint)}
+        />
+        {cp ? (
+          <p
+            className={cp === 'open' ? classes.strong : classes.quiet}
+            data-node-checkpoint-state={cp}
+            title={cp === 'confirmed' && confirmed ? t.confirmedBy(confirmed.by, when(confirmed.at)) : cp === 'open' ? t.checkpointOpen : t.checkpointConfirmed}
+          >
+            {cp === 'open' ? `${t.checkpointSign} ${t.checkpointOpenWord}` : `${t.checkpointConfirmedSign} ${t.checkpointConfirmedWord}`}
+          </p>
+        ) : null}
+        {cp === 'confirmed' && confirmed ? (
+          <p className={classes.quiet} data-node-checkpoint-by="">
+            {t.confirmedBy(confirmed.by, when(confirmed.at))}
+          </p>
+        ) : null}
+        {marks.unchecked.has(rid) ? (
+          <p data-node-checkpoint-unchecked="" title={t.uncheckedTitle}>
+            {t.unchecked}
+          </p>
+        ) : null}
+        {cp === 'open' ? <ConfirmCheckpointButton rid={rid} data={{ 'data-node-confirm': id }} /> : null}
+      </section>
+    </>
   );
 }

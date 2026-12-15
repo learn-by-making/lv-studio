@@ -9,12 +9,12 @@ export const geruestBlock = defineBlock({
   role: 'uebersetzer',
   code: 'GER',
   help: {
-    short: 'Wird nicht mehr angeboten: das Gerüst im Leistungsfächer eintragen',
-    long: 'Wird nicht mehr angeboten: das Gerüst ist meist eine Nebenleistung und wird im Leistungsfächer eingetragen, mit der Menge des Planers. Ein Projekt, das den Baustein hat, behält ihn; er rechnet weiter Gerüstflächen aus Modell oder Liste. Zuschläge starten leer.',
+    short: 'Wird nicht mehr angeboten: das Gerüst als Position von Hand oder aus einer Positionsdatei',
+    long: 'Wird nicht mehr angeboten: das Gerüst ist meist eine Nebenleistung; wo es eine Position ist, kommt es von Hand ins LV oder aus einer Positionsdatei an IN, mit der Menge des Planers. Ein Projekt, das den Baustein hat, behält ihn; er rechnet weiter Gerüstflächen aus Modell oder Liste. Zuschläge starten leer.',
   },
   status: 'retired', // ausgemustert: nicht angeboten, läuft in alten Projekten
   retiredReason:
-    'Das Gerüst ist meist eine Nebenleistung und wird jetzt im Leistungsfächer eingetragen: als Nebenleistung, Besondere Leistung oder Standardposition, mit der Menge, die der Planer einträgt.',
+    'Das Gerüst ist meist eine Nebenleistung. Wo es eine Position ist, kommt es wie jede andere ins LV: von Hand oder aus einer Positionsdatei an IN, mit der Menge, die der Planer einträgt.',
   phase: 'uebergeordnet',
   inputs: ['list'],
   outputs: ['positions'],

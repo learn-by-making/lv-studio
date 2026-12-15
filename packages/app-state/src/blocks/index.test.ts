@@ -44,13 +44,12 @@ describe('the answers the behaviour records give', () => {
     expect(behaviourOf('liste')?.wireTo).toBeUndefined();
   });
 
-  it('names the three slots, the three Fahrplan steps and the two flags', () => {
-    // The Liste (KA2) has no slot: it reads its own file or the project's loaded list.
+  it('names the one slot, the three Fahrplan steps and the two flags', () => {
+    // The Liste (KA2) has no slot: it reads its own file or the project's loaded list. Nor has
+    // „Listen → Positionen“ since KA6, nor the Mengenfächer since B5.24: they read the Liste on their wire.
     // „Modell → Liste“ (KA2.3) reads the model loaded into the project, as the BIM block did.
     expect(withField('slot')).toEqual({
       'modell-liste': 'ifc',
-      list2lv: 'liste',
-      mengenfaecher: 'mengenfaecher',
     });
     expect(withField('step')).toEqual({
       lv: 'mengen',
@@ -121,6 +120,8 @@ describe('the runners in the behaviour records', () => {
         'herstellertexte-neutralisieren',
         'produktcheck',
         'lv-vergleich',
+        // NE11.3: proposes Bezugspositionen as Befunde.
+        'bezugspositionen',
         'uebernehmen-bewerten',
         'positionen-aus-datei',
         'schaetzpreise',

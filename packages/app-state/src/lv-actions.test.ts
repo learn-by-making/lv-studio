@@ -3,8 +3,7 @@ import { hasBlock } from '@lv-studio/workflow';
 import 'fake-indexeddb/auto';
 import { DEMO_IFC, DEMO_IFC_FILE } from '@lv-studio/bim';
 import { parseProject, serializeProject } from '@lv-studio/core';
-import { demoDoorList } from '@lv-studio/list-lv';
-import { emptyProject, type Position } from '@lv-studio/lv-model';
+import { DEFAULT_OZ_MASK, emptyProject, type Position } from '@lv-studio/lv-model';
 import { trackById } from '@lv-studio/stapel';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { workStateFrom, projectWithWorkState } from './work-state.js';
@@ -32,6 +31,11 @@ const s = () => useStore.getState();
 const st = () => useStack.getState();
 const live = () => (s().project?.positions ?? []).filter((p) => !p.flags.isRemoved);
 const byKey = (key: string) => s().project?.positions.find((p) => p.key === key) as Position;
+/** The Gliederungspunkte that take positions: none below them (gbn/23; the level-1 one above holds Gliederungspunkte). */
+const leaves = () => {
+  const titles = s().project?.titles ?? [];
+  return titles.filter((t) => !titles.some((c) => c.key.startsWith(`${t.key}.`)));
+};
 
 describe('LV editing actions on the demo', () => {
   it('delete stays „entfernt" through a regeneration; undo and redo are logged', async () => {
@@ -58,7 +62,7 @@ describe('LV editing actions on the demo', () => {
 
   it('a moved generated position keeps its key, rooms and new OZ through a regeneration', async () => {
     await s().startDemo();
-    const titles = s().project?.titles ?? [];
+    const titles = leaves();
     expect(titles.length).toBeGreaterThan(1);
     const from = live().find((p) => p.title === titles[1]?.key) as Position;
     const r = s().movePositions([from.key], { title: titles[0]?.key as string, index: 0 });
@@ -76,7 +80,7 @@ describe('LV editing actions on the demo', () => {
   it('inserts, duplicates, sets the Positionsart, renumbers by mask, and says GAEB does not carry the art', async () => {
     await s().startDemo();
     const first = live()[0] as Position;
-    const t = s().insertTitle(99, 'Zulagen');
+    const t = s().insertTitle(99, 'Zulagen', '1');
     expect(t.ok).toBe(true);
     const titleKey = (t.ok && t.keys[0]) as string;
     const h = s().insertHinweistext({ title: titleKey }, 'Hinweis\nNur nach Abstimmung.');
@@ -85,7 +89,7 @@ describe('LV editing actions on the demo', () => {
     expect(d.ok && byKey(d.keys[0] as string).manual).toBe(true);
     expect(s().setPositionKind([first.key], 'bedarf').ok).toBe(true);
     expect(positionKindNotExportiert(s().project?.positions ?? [])).toContain('nicht in GAEB');
-    s().setLvOptions({ mask: { lot: 1, title: 2, position: 4, step: 100 } });
+    s().setLvOptions({ mask: { ...DEFAULT_OZ_MASK, step: 100 } });
     expect(s().renumberLv().ok).toBe(true);
     expect(live().every((p) => /\.\d\d\.\d{4}$/.test(p.oz))).toBe(true);
     expect(byKey(first.key).oz.endsWith('0100')).toBe(true);
@@ -96,7 +100,7 @@ describe('LV editing actions on the demo', () => {
 
   it('cut and paste in the same LV moves the same position; copy pastes hand copies', async () => {
     await s().startDemo();
-    const titles = s().project?.titles ?? [];
+    const titles = leaves();
     const p = live()[0] as Position;
     const z = s().cutPositions([p.key]);
     expect(z?.tsv.split('\n')[0]).toContain('Kurztext');
@@ -181,12 +185,12 @@ describe('per-Spur working state', () => {
     // Nothing of Bodenbelag leaks into Türen.
     expect(s().notes).toEqual([]);
     expect(s().canUndoLv()).toBe(false);
-    s().adoptList(demoDoorList, 'Tuerliste.csv');
-    expect(s().listTable).not.toBeNull();
+    // The list of a project from before KA6 travels with its Spur as it came (nothing reads it).
+    useStore.setState({ workStateList: { file: 'Tuerliste.csv' } });
 
     expect(st().openTrack('bodenbelag/lv-erstellung')).toBe(true);
     expect(s().notes).toHaveLength(1);
-    expect(s().listTable).toBeNull();
+    expect(s().workStateList).toBeNull();
     expect(Object.values(s().checkRules)[0]?.value).toBe(1.23);
     expect(s().canUndoLv()).toBe(true);
     expect(s().project?.positions.find((p) => p.key === key)?.flags.isRemoved).toBe(true);
@@ -195,7 +199,7 @@ describe('per-Spur working state', () => {
     useStore.getState().newProject();
     expect(st().loadStack(text).ok).toBe(true);
     st().openTrack('tueren/lv-erstellung');
-    expect(s().listFile).toBe('Tuerliste.csv');
+    expect(s().workStateList).toEqual({ file: 'Tuerliste.csv' });
     st().openTrack('bodenbelag/lv-erstellung');
     expect(s().notes).toHaveLength(1);
     expect(s().undoLv().ok).toBe(true);

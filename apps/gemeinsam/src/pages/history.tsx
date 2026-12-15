@@ -7,7 +7,6 @@
  * record; this list is only the way back.
  */
 import { useStore } from '@lv-studio/app-state';
-import { HISTORY_LIMIT } from '@lv-studio/core';
 import { useDesign } from '../controls/design.js';
 
 function time(at: string): string {
@@ -50,7 +49,7 @@ export function UndoHistory() {
   ] as const;
 
   return (
-    <ui.Section title={t.title} lead={t.lead(HISTORY_LIMIT)} data={{ 'data-verlauf': '' }}>
+    <ui.Section title={t.title} data={{ 'data-verlauf': '' }}>
       {back.length === 0 && before.length === 0 ? <p className={classes.quiet}>{t.empty}</p> : null}
       {before.length > 0 ? (
         <>
@@ -94,7 +93,6 @@ export function UndoHistory() {
           />
         </>
       ) : null}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.hint}</p>
     </ui.Section>
   );
 }

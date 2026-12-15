@@ -7,6 +7,7 @@
  */
 import type { SourceRef } from '@lv-studio/lv-model';
 import { blockAt, confirmCheckpoint, type FingerprintFile, setCheckpoint, setFrozen } from '@lv-studio/workflow';
+import { blockTextsMoved } from './block-texts.js';
 import { bundleToJson } from './frozen-output.js';
 import { type RunMarks, runMarksOf } from './node-state.js';
 import { type LvCreation, lvCreationOf, type LvStaleness, lvStaleOf, mainLvRid, type OpenRun, runOnOpenWith, type SourceLoaded } from './source-loaded.js';
@@ -18,7 +19,9 @@ import { useStore } from './store.js';
 /** The marks of the open track now. */
 export function runMarksNow(): RunMarks {
   const s = useStore.getState();
-  return runMarksOf(s.workflow, s.runFingerprints, fingerprintFilesNow(s));
+  const moved = blockTextsMoved(s);
+  const marks = runMarksOf(s.workflow, s.runFingerprints, fingerprintFilesNow(s));
+  return moved.size > 0 ? { ...marks, textMoved: moved } : marks;
 }
 
 /**

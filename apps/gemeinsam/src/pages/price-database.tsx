@@ -7,7 +7,7 @@
  */
 import { downloadBytes, projectIndexFrom, useStack, useStore } from '@lv-studio/app-state';
 import { asBlockFile } from '../block-file.js';
-import { blockOf } from '@lv-studio/workflow';
+import { blockAt, blockOf } from '@lv-studio/workflow';
 import { fmt } from '@lv-studio/lv-model';
 import {
   asSeries,
@@ -63,8 +63,14 @@ export function PriceDatabaseStock() {
       <p className={classes.strong} data-pdb-zahlen>
         {t.numbers(z.quellen, z.preise, z.projekte, z.beauftragt)}
       </p>
-      {z.preise === 0 ? <p className={`${classes.quiet} ${classes.small}`}>{t.empty}</p> : null}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.local}</p>
+      {z.preise === 0 ? (
+        <p className={`${classes.quiet} ${classes.small}`} title={t.emptyTip}>
+          {t.empty}
+        </p>
+      ) : null}
+      <p className={`${classes.quiet} ${classes.small}`} title={t.localTip}>
+        {t.local}
+      </p>
       <ui.Row kind="aktionen">
         {!example ? (
           <ui.Button onClick={() => void st().priceDatabaseExampleShow(true, services.exampleFiles()).then((r) => services.reportMessage(r.text))}>
@@ -76,12 +82,11 @@ export function PriceDatabaseStock() {
           {t.readFile}
         </ui.Button>
         {!example && z.preise > 0 ? (
-          <ConfirmButton question={t.clearYes} onYes={() => services.reportMessage(st().priceDatabaseClear().text)}>
+          <ConfirmButton question={t.clearYes} tip={t.clearTip} onYes={() => services.reportMessage(st().priceDatabaseClear().text)}>
             {t.clear}
           </ConfirmButton>
         ) : null}
       </ui.Row>
-      {!example && z.preise > 0 ? <p className={`${classes.quiet} ${classes.small}`}>{t.clearReally}</p> : null}
     </div>
   );
 }
@@ -181,7 +186,6 @@ export function PriceDatabaseSearch() {
   const [unit, setUnit] = useState('');
   const [trade, setTrade] = useState('');
   const [fromYear, setFromYear] = useState('');
-  const [onlyCommissioned, setOnlyCommissioned] = useState(false);
   const trades = useMemo(() => [...new Set(db.quellen.map((q) => q.gewerk).filter((g): g is string => !!g))].sort(), [db]);
   const projectIndex = useProjectIndex().choice;
   // Searched as typed: every word must occur, so a half-typed word only narrows.
@@ -195,18 +199,17 @@ export function PriceDatabaseSearch() {
               einheit: unit.trim() || null,
               gewerk: trade || null,
               seitJahr: /^\d{4}$/.test(fromYear.trim()) ? Number(fromYear.trim()) : null,
-              nurBeauftragt: onlyCommissioned,
               projektIndex: projectIndex,
             },
             { jetzt: new Date().toISOString() },
           )
         : null,
-    [db, text, unit, trade, fromYear, onlyCommissioned, projectIndex],
+    [db, text, unit, trade, fromYear, projectIndex],
   );
   return (
-    <ui.Section title={t.searchTitle} lead={t.searchLead} data={{ 'data-pdb-suche': '' }}>
+    <ui.Section title={t.searchTitle} data={{ 'data-pdb-suche': '' }}>
       <ui.Row kind="aktionen">
-        <SearchField label={t.searchText} value={text} onChange={setText} onEscape={() => setText('')} />
+        <SearchField label={t.searchText} value={text} onChange={setText} onEscape={() => setText('')} inputData={{ title: t.searchTip }} />
         <ui.Input label={t.unit} value={unit} onChange={setUnit} />
         <ui.Choice
           label={t.trade}
@@ -217,7 +220,6 @@ export function PriceDatabaseSearch() {
           onChoice={setTrade}
         />
         <ui.Input label={t.fromYear} value={fromYear} onChange={(v) => setFromYear(v.replace(/\D/g, '').slice(0, 4))} />
-        <ui.Tick label={t.onlyCommissioned} on={onlyCommissioned} onSwitch={() => setOnlyCommissioned(!onlyCommissioned)} />
       </ui.Row>
       {result ? <Result r={result} /> : null}
     </ui.Section>
@@ -254,10 +256,10 @@ export function IngestPriceDatabase() {
     if (r.ok) setFile(null);
   };
   return (
-    <ui.Section title={t.ingestTitle} lead={t.ingestLead} data={{ 'data-pdb-aufnehmen': '' }}>
+    <ui.Section title={t.ingestTitle} data={{ 'data-pdb-aufnehmen': '' }}>
       <ui.Row kind="aktionen">
-        <ui.Button onClick={() => services.chooseFile('.x84,.X84,.x86,.X86,.xlsx,.csv', setFile)}>{file ? file.name : t.chooseFile}</ui.Button>
-        <ui.Button onClick={() => services.chooseFile('.x81,.X81,.x83,.X83,.x84,.X84,.xlsx,.csv', setLv)}>{lv ? t.lvChosen(lv.name) : t.chooseLv}</ui.Button>
+        <ui.Button tip={t.chooseFileTip} onClick={() => services.chooseFile('.x84,.X84,.x86,.X86,.xlsx,.csv', setFile)}>{file ? file.name : t.chooseFile}</ui.Button>
+        <ui.Button tip={t.chooseLvTip} onClick={() => services.chooseFile('.x81,.X81,.x83,.X83,.x84,.X84,.xlsx,.csv', setLv)}>{lv ? t.lvChosen(lv.name) : t.chooseLv}</ui.Button>
         <ui.Input label={t.project} value={project} onChange={setProject} />
         <ui.Input label={t.trade} value={trade} onChange={setTrade} />
         <ui.Input label={t.bidder} value={bidder} onChange={setBidder} />
@@ -286,7 +288,9 @@ function PriceLevel({ q }: { q: PriceSource }) {
   if (q.preisstand === null) {
     return (
       <div data-pdb-preisstand-fehlt={q.datei}>
-        <span className={classes.warning}>{t.priceLevelMissing}</span>
+        <span className={classes.warning} title={t.priceLevelMissingTip}>
+          {t.priceLevelMissing}
+        </span>
         <ui.Row kind="auswahl">
           <ui.Input label={`${t.priceLevelYear} ${q.datei}`} value={year} onChange={setYear} placeholder="2024" />
           <ui.Choice
@@ -369,7 +373,7 @@ export function PriceDatabaseSources() {
           }))}
         />
       </ui.Section>
-      <ui.Section title={t.surchargeTitle} lead={t.surchargeLead} data={{ 'data-pdb-zuschlaege': '' }}>
+      <ui.Section title={t.surchargeTitle} data={{ 'data-pdb-zuschlaege': '' }}>
         {awards.map((v) => {
           const z = db.zuschlaege.find((x) => sameAward(x, v));
           const label = `${v.projekt}${v.gewerk ? ` · ${v.gewerk}` : ''}`;
@@ -377,6 +381,7 @@ export function PriceDatabaseSources() {
             <ui.Row key={label} kind="aktionen" data={{ 'data-pdb-vergabe': label }}>
               <span>{label}</span>
               <ui.Choice
+                tip={t.surchargeTip}
                 label={`${t.surchargeTitle}: ${label}`}
                 name={`pdb-zuschlag-${label}`}
                 list
@@ -401,8 +406,8 @@ export function PriceDatabaseSynonyms() {
   const t = texts.priceDatabase;
   const [text, setText] = useState(() => db.synonyme.map((g) => g.join(', ')).join('\n'));
   return (
-    <ui.Section title={t.synonymsTitle} lead={t.synonymsLead} data={{ 'data-pdb-synonyme': '' }}>
-      <ui.TextField label={t.synonymsTitle} value={text} onChange={setText} rows={3} />
+    <ui.Section title={t.synonymsTitle} data={{ 'data-pdb-synonyme': '' }}>
+      <ui.TextField tip={t.synonymsTip} label={t.synonymsTitle} value={text} onChange={setText} rows={3} />
       <ui.Button onClick={() => services.reportMessage(st().priceSynonymsSet(text.split('\n').map((z) => z.split(','))).text)}>{t.save}</ui.Button>
     </ui.Section>
   );
@@ -482,9 +487,8 @@ function DestatisImport() {
   return (
     <div data-pdb-destatis="">
       <ui.Row kind="aktionen">
-        <ui.Button onClick={() => services.chooseFile('.csv', readFile)}>{t.readDestatis}</ui.Button>
+        <ui.Button tip={t.destatisTip} onClick={() => services.chooseFile('.csv', readFile)}>{t.readDestatis}</ui.Button>
       </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.destatisLead}</p>
       {read ? (
         <>
           <ui.Button kind="haupt" onClick={() => all(false)}>
@@ -522,11 +526,26 @@ function DestatisImport() {
 }
 
 /** A choice of one series of the own settings, or none. */
-function RowsChoice({ label, name, value, rows, onChoice }: { label: string; name: string; value: string | null; rows: readonly IndexSeries[]; onChoice: (k: string | null) => void }) {
+function RowsChoice({
+  label,
+  name,
+  value,
+  rows,
+  onChoice,
+  tip,
+}: {
+  label: string;
+  name: string;
+  value: string | null;
+  rows: readonly IndexSeries[];
+  onChoice: (k: string | null) => void;
+  tip?: string;
+}) {
   const { ui, texts } = useDesign();
   return (
     <ui.Choice
       label={label}
+      tip={tip}
       name={name}
       list
       value={value ?? ''}
@@ -566,8 +585,8 @@ export function PriceDatabaseIndex() {
   const assigned = (z: Readonly<Record<string, string>>, g: string) => Object.entries(z).find(([n]) => tradeKey(n) === tradeKey(g))?.[1] ?? null;
   const sp = t.rowsColumns;
   return (
-    <ui.Section title={t.indexTitle} lead={t.indexLead} data={{ 'data-pdb-index': '' }}>
-      <p className={classes.small} data-pdb-index-stand="">
+    <ui.Section title={t.indexTitle} data={{ 'data-pdb-index': '' }}>
+      <p className={classes.small} title={t.indexTip} data-pdb-index-stand="">
         {indexState(indices, project.choice)}
       </p>
       {indices.reihen.length > 0 ? (
@@ -605,7 +624,6 @@ export function PriceDatabaseIndex() {
         <div data-pdb-index-eigene="">
           <ui.Subheading>{t.ownTitle}</ui.Subheading>
           <RowsChoice label={t.standardChoice} name="pdb-index-standard" value={indices.standard} rows={indices.reihen} onChoice={(k) => services.reportMessage(st().priceIndexStandardSet(k).text)} />
-          <p className={`${classes.quiet} ${classes.small}`}>{t.tradeLead}</p>
           {trades.map((g) => (
             <RowsChoice
               key={g}
@@ -614,6 +632,7 @@ export function PriceDatabaseIndex() {
               value={assigned(indices.gewerke, g)}
               rows={indices.reihen}
               onChoice={(k) => services.reportMessage(st().priceIndexTradeSet(g, k).text)}
+              tip={t.tradeTip}
             />
           ))}
         </div>
@@ -623,13 +642,13 @@ export function PriceDatabaseIndex() {
           <ui.Subheading>{t.projectTitle}</ui.Subheading>
           {project.choice ? (
             <>
-              <p className={`${classes.quiet} ${classes.small}`}>{t.projectLead}</p>
               <RowsChoice
                 label={t.buildingType}
                 name="pdb-index-bauwerksart"
                 value={project.choice.bauwerksart}
                 rows={indices.reihen}
                 onChoice={(k) => services.reportMessage(st().projectIndexSet({ bauwerksart: k }).text)}
+                tip={t.projectTip}
               />
               {project.trades.map((g) => (
                 <RowsChoice
@@ -639,6 +658,7 @@ export function PriceDatabaseIndex() {
                   value={assigned(project.choice?.gewerke ?? {}, g)}
                   rows={indices.reihen}
                   onChoice={(k) => services.reportMessage(st().projectIndexSet({ trade: { name: g, key: k } }).text)}
+                  tip={t.projectTip}
                 />
               ))}
             </>
@@ -670,12 +690,13 @@ export function PriceDatabase() {
 /* ---------------- Schätzpreise: die Preisdatenbank als Preisbasis ---------------- */
 
 /**
- * On the Schätzpreise page: the Preisdatenbank as a price basis of the `schaetzpreise` block, only
- * awarded prices, and how old a price may be or whether it is indexed (the same settings as in the
- * Preisspiegel).
+ * On the Schätzpreise page (NB4.6): the price basis of the `schaetzpreise` block at report id `block`
+ * (else the first one) — the Preisdatenbank as a price basis, how old a price may
+ * be or whether it is indexed (the same settings as in the Preisspiegel) — and whether positions that
+ * already have a price get a proposal too. A setting recalculates at once.
  */
-export function EstimatedPricesBase() {
-  const block = useStore((s) => blockOf(s.workflow, 'schaetzpreise') ?? null);
+export function EstimatedPricesBase({ block: rid }: { block?: string } = {}) {
+  const block = useStore((s) => (rid ? blockAt(s.workflow, rid) : undefined) ?? blockOf(s.workflow, 'schaetzpreise') ?? null);
   const n = useStore((s) => s.priceDatabase.eintraege.length);
   const { ui, texts, services, classes } = useDesign();
   if (!block) return null;
@@ -685,15 +706,17 @@ export function EstimatedPricesBase() {
     void services.recalculate();
   };
   const fromDb = block.config.preisdatenbank !== false;
-  const onlyCommissioned = block.config.nurBeauftragt === true;
+  const withPrice = block.config.auchMitPreis === true;
   return (
-    <div data-schaetz-db>
+    <ui.Section title={texts.estimates.baseTitle} data={{ 'data-schaetz-db': '' }}>
       <ui.Row kind="aktionen">
         <ui.Switch on={fromDb} label={t.asBase} field="preisdatenbank" onSwitch={() => set({ preisdatenbank: !fromDb })} />
-        {fromDb ? <ui.Switch on={onlyCommissioned} label={t.onlyCommissionedBase} field="nurBeauftragt" onSwitch={() => set({ nurBeauftragt: !onlyCommissioned })} /> : null}
+        <ui.Switch on={withPrice} label={texts.estimates.withPrice} field="auchMitPreis" onSwitch={() => set({ auchMitPreis: !withPrice })} />
       </ui.Row>
       {fromDb ? <PriceOld config={block.config} set={set} /> : null}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.baseLead(n)}</p>
-    </div>
+      <p className={`${classes.quiet} ${classes.small}`} title={t.baseTip}>
+        {t.baseCount(n)}
+      </p>
+    </ui.Section>
   );
 }

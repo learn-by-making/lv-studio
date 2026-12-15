@@ -37,8 +37,8 @@ import {
 /* ---------------------------------------------------------------- helpers */
 
 const T: Title[] = [
-  { key: '01', name: 'Wände' },
-  { key: '02', name: 'Decken' },
+  { key: '1.01', name: 'Wände' },
+  { key: '1.02', name: 'Decken' },
 ];
 
 function lv(): Position[] {
@@ -61,12 +61,12 @@ function lv(): Position[] {
     }),
     pos('1.02.0010', {
       unit: 'm²',
-      title: '02',
+      title: '1.02',
       source: { shortText: 'Unterdecke Fahrzeughalle', longText: 'Zementgebunden.', quantity: 600 },
     }),
     pos('1.02.0020', {
       unit: 'St',
-      title: '02',
+      title: '1.02',
       source: { shortText: 'Revisionsöffnung', longText: 'In Unterdecke.', quantity: 24 },
     }),
   ];
@@ -294,7 +294,7 @@ describe('Drei-Wege-Abgleich: Felder', () => {
 describe('Drei-Wege-Abgleich: Struktur', () => {
   it('a position new in the AVA becomes an insert proposal with the AVA’s OZ, title and a kind', async () => {
     const fresh = pos('1.02.0030', {
-      title: '02',
+      title: '1.02',
       unit: 'm',
       source: { shortText: 'Deckenschott F30', longText: 'Bis Rohdecke.', quantity: 46.5 },
     });
@@ -303,7 +303,7 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
     expect(v).toMatchObject({ art: 'einfuegen', vorauswahl: true, ausgang: 'nurAva' });
     expect(v?.neu).toMatchObject({
       oz: '1.02.0030',
-      titel: '02',
+      titel: '1.02',
       menge: 46.5,
       einheit: 'm',
       art: 'normal',
@@ -342,14 +342,14 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
 
   it('a position in a new AVA title needs the title proposal; without it the plan refuses it', async () => {
     const fresh = pos('1.03.0010', {
-      title: '03',
+      title: '1.03',
       source: { shortText: 'Deckensegel', longText: '', quantity: 32 },
     });
-    const titleValue = [...T, { key: '03', name: 'Aufenthaltsbereich' }];
+    const titleValue = [...T, { key: '1.03', name: 'Aufenthaltsbereich' }];
     const a = await caseEntry({ ava: [...lv(), fresh], avaTitel: titleValue, mine: lv() });
     const t = a.vorschlaege.find((v) => v.art === 'titelEinfuegen');
     const p = proposal(a, '1.03.0010');
-    expect(t?.titel).toEqual({ key: '03', name: 'Aufenthaltsbereich' });
+    expect(t?.titel).toEqual({ key: '1.03', name: 'Aufenthaltsbereich' });
     expect(p?.braucht).toEqual([t?.id]);
     const withoutTitle = comparisonPlan(a, [p?.id as string]);
     expect(withoutTitle.operationen).toHaveLength(0);
@@ -438,18 +438,6 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
     expect(line(c, '1.02.0020')?.zuordnung?.wie).toBe('ozSchwach');
   });
 
-  it('a fixed OZ is not renumbered', async () => {
-    const mine = setValue(lv(), '1.01.0020', (p) => ({ ...p, ozFixed: true }));
-    const a = await caseEntry({
-      ava: setValue(lv(), '1.01.0020', (p) => ({ ...p, oz: '1.01.0030' })),
-      mine,
-    });
-    expect(proposal(a, '1.01.0030', 'OZ')).toMatchObject({
-      uebernehmbar: false,
-      vorauswahl: false,
-    });
-  });
-
   it('renumbered in LV-Studio only: the position is still the same (by key) and keeps its OZ', async () => {
     const mine = setValue(lv(), '1.01.0020', (p) => ({ ...p, oz: '1.01.0015' }));
     const a = await caseEntry({ ava: lv(), mine });
@@ -509,7 +497,7 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
 
   it('a position new in LV-Studio is LV-Studio’s and only reported', async () => {
     const extra = pos('1.02.0030', {
-      title: '02',
+      title: '1.02',
       source: { shortText: 'Deckenschott', longText: '', quantity: 5 },
     });
     const a = await caseEntry({ ava: lv(), mine: [...lv(), extra] });
@@ -520,7 +508,7 @@ describe('Drei-Wege-Abgleich: Struktur', () => {
   it('the same position added on both sides is paired, its differences have no base', async () => {
     const fresh = (q: number) =>
       pos('1.02.0030', {
-        title: '02',
+        title: '1.02',
         unit: 'm',
         source: { shortText: 'Deckenschott F30', longText: '', quantity: q },
       });
@@ -542,18 +530,18 @@ describe('Drei-Wege-Abgleich: Titel', () => {
     const a = await caseEntry({
       ava: lv(),
       avaTitel: [
-        { key: '01', name: 'Trennwände' },
-        { key: '02', name: 'Unterdecken' },
+        { key: '1.01', name: 'Trennwände' },
+        { key: '1.02', name: 'Unterdecken' },
       ],
       mine: lv(),
       mineTitel: [
-        { key: '01', name: 'Wände' },
-        { key: '02', name: 'Deckensysteme' },
+        { key: '1.01', name: 'Wände' },
+        { key: '1.02', name: 'Deckensysteme' },
       ],
       fuehrend: 'lvstudio',
     });
-    const t1 = a.titel.find((t) => t.key === '01');
-    const t2 = a.titel.find((t) => t.key === '02');
+    const t1 = a.titel.find((t) => t.key === '1.01');
+    const t2 = a.titel.find((t) => t.key === '1.02');
     expect(t1?.name.ausgang).toBe('nurAva');
     expect(a.vorschlaege.find((v) => v.id === t1?.vorschlag)).toMatchObject({
       art: 'titelUmbenennen',
@@ -565,11 +553,11 @@ describe('Drei-Wege-Abgleich: Titel', () => {
 
   it('a title gone from the AVA is reported, not removed — no core path, and the reader cannot see empty titles', async () => {
     const a = await caseEntry({
-      ava: lv().filter((p) => p.title !== '02'),
+      ava: lv().filter((p) => p.title !== '1.02'),
       avaTitel: [T[0] as Title],
       mine: lv(),
     });
-    const t = a.titel.find((x) => x.key === '02');
+    const t = a.titel.find((x) => x.key === '1.02');
     expect(t?.art).toBe('entferntInAva');
     expect(t?.vorschlag).toBeUndefined();
     expect(t?.hinweise.join(' ')).toContain('keinen Weg');
@@ -582,7 +570,7 @@ describe('Drei-Wege-Abgleich: Titel', () => {
 describe('Drei-Wege-Abgleich: Basis', () => {
   it('without a base: two-way, every difference „Basis unbekannt“, nothing proposed for LV-only rows', async () => {
     const extra = pos('1.02.0030', {
-      title: '02',
+      title: '1.02',
       source: { shortText: 'Deckenschott', longText: '', quantity: 5 },
     });
     const a = await caseEntry({
@@ -709,15 +697,15 @@ describe('Abgleich-Plan', () => {
   });
 
   it('a proposal that is not applicable is refused with its reason, even when ticked', async () => {
-    const mine = setValue(lv(), '1.01.0020', (p) => ({ ...p, ozFixed: true }));
+    // Renumbered in the AVA into a Gliederungspunkt LV-Studio does not have (no fixed OZ since gbn/23).
     const a = await caseEntry({
-      ava: setValue(lv(), '1.01.0020', (p) => ({ ...p, oz: '1.01.0030' })),
-      mine,
+      ava: setValue(lv(), '1.01.0020', (p) => ({ ...p, oz: '1.09.0010', title: '1.09' })),
+      mine: lv(),
     });
-    const v = proposal(a, '1.01.0030', 'OZ');
+    const v = proposal(a, '1.09.0010', 'OZ');
     const plan = comparisonPlan(a, [v?.id as string]);
     expect(plan.operationen).toHaveLength(0);
-    expect(plan.abgelehnt[0]?.grund).toContain('feste OZ');
+    expect(plan.abgelehnt[0]?.grund).toContain('gibt es in LV-Studio nicht');
   });
 });
 
@@ -863,7 +851,7 @@ describe('Feuerwache Nordtor — 08 X83 aus der AVA (fiktiv, unvalidiertes GAEB)
     expect(field(a, '1.01.0040', 'Menge')?.ava?.anzeige).toBe('81,6');
     expect(field(a, '1.01.0040', 'Menge')?.lv?.anzeige).toBe('78');
     expect(proposal(a, '1.02.0030')).toMatchObject({ art: 'entfernen', vorauswahl: false });
-    expect(a.titel.find((t) => t.key === '05')).toMatchObject({ art: 'neuInAva' });
+    expect(a.titel.find((t) => t.key === '1.05')).toMatchObject({ art: 'neuInAva' });
     expect(proposal(a, '1.05.0010')?.braucht).toHaveLength(1);
     const from = proposal(a, '1.01.0005')?.neu;
     expect(['ausfuehrungsbeschreibung', 'text']).toContain(from?.art);

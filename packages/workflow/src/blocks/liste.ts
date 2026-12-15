@@ -25,6 +25,7 @@ export const listeBlock = defineBlock({
   inputs: [],
   outputs: ['list'],
   files: { inputs: [{ label: 'xlsx/csv', format: 'liste', kind: 'list' }], outputs: [] },
-  steps: ['Datei', 'Spalten'],
+  // NE7: the file comes at IN (said under „Was ankommt“); its page by the rule has the columns left, the Liste right.
+  steps: ['Spalten'],
   contains: ['Listenart', 'Eine oder zwei Kopfzeilen', 'Spalten mit Art und Einheit'],
 });

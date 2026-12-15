@@ -49,6 +49,21 @@ describe('Navigationsmodell', () => {
     }
   });
 
+  it('outside (NB1.2): the top-level blocks beside the Workflow nodes, none while every block stands in one', () => {
+    expect(nav.outside).toEqual([]);
+    const loose = { id: 'mengencheck-9', definition: 'mengencheck', config: {} };
+    const withLoose = {
+      ...stack,
+      tracks: stack.tracks.map((t) => (t.id === quantities.id ? { ...t, workflow: { ...t.workflow, blocks: [...t.workflow.blocks, loose] } } : t)),
+    };
+    const n = navigationModel(withLoose, quantities.id);
+    expect(n.outside.map((s) => s.id)).toEqual(['mengencheck-9']);
+    expect(n.outside[0]).toMatchObject({ definition: 'mengencheck', state: 'wartet', needsWork: false });
+    expect(n.outside[0]?.target).toEqual({ kind: 'workflow', phase: quantities.phase, track: quantities.id, trade: quantities.trade, station: 'mengencheck-9', node: null, kit: true });
+    // It is in no Workflow node's stations.
+    for (const w of n.workflows) expect(w.stations.map((s) => s.id)).not.toContain('mengencheck-9');
+  });
+
   it('stations of another workflow come from its Fahrplan, with work', () => {
     const wf = nav.workflows.find((w) => w.phase === 'vergabe' && w.track);
     const track = stack.tracks.find((t) => t.id === wf?.track);
@@ -146,21 +161,27 @@ describe('the top bar of the frame: one tab per Workflow, the LV switch keeps th
   const floorVergabe = stack.tracks.find((t) => t.trade === floor.id && t.phase === 'vergabe');
   if (!floorLv || !paintLv || !floorVergabe) throw new Error('Spuren fehlen');
 
-  it('one tab per created track: the LV-Erstellung is one tab, its nodes inside; not created ones are no tabs but in the plus', () => {
+  it('one tab per Workflow: each Workflow node of the LV-Erstellung by its own name, every other created track one tab; not created ones are no tabs but in the plus', () => {
     const nav = navigationModel(stack, floorLv.id);
     const tabs = workflowTabsOf(nav, stack);
-    expect(new Set(tabs.map((t) => t.track)).size).toBe(tabs.length);
-    const lv = tabs.find((t) => t.track === floorLv.id);
-    expect(lv?.label).toBe('LV-Erstellung');
-    expect(lv?.workflows.length).toBe(workflowNodesOf(floorLv).length);
-    expect(lv?.workflows.length).toBeGreaterThan(1);
-    expect(lv?.active).toBe(true);
+    expect(new Set(tabs.map((t) => t.key)).size).toBe(tabs.length);
+    const lv = tabs.filter((t) => t.track === floorLv.id);
+    const nodes = workflowNodesOf(floorLv);
+    expect(nodes.length).toBeGreaterThan(1);
+    // NF1: the tab says the Workflow's name, never the kind „LV-Erstellung“.
+    expect(lv.map((t) => [t.node, t.label])).toEqual(nodes.map((n) => [n.id, n.label]));
+    expect(lv.map((t) => t.label)).not.toContain('LV-Erstellung');
+    expect(lv.every((t) => t.trackLabel === 'LV-Erstellung' && t.workflows.length === 1)).toBe(true);
+    expect(lv.map((t) => t.target)).toEqual(nodes.map((n) => expect.objectContaining({ kind: 'workflow', track: floorLv.id, node: n.id })));
+    // The first node is open: its tab, and only its.
+    expect(lv.map((t) => t.active)).toEqual(nodes.map((_, i) => i === 0));
     expect(tabs.filter((t) => t.active)).toHaveLength(1);
     expect(tabs.map((t) => t.track)).toContain(floorVergabe.id);
+    expect(tabs.find((t) => t.track === floorVergabe.id)).toMatchObject({ node: null, key: floorVergabe.id, label: 'Vergabe' });
     expect(tabs.every((t) => nav.workflows.find((w) => w.track === t.track)?.angelegt)).toBe(true);
     // In the model's order; the gap where the phase changes between two shown tabs.
-    const order = nav.workflows.filter((w) => w.angelegt).map((w) => w.track);
-    expect(tabs.map((t) => t.track)).toEqual([...new Set(order)]);
+    const order = nav.workflows.filter((w) => w.angelegt).map((w) => (w.node ? `${w.track}#${w.node}` : w.track));
+    expect(tabs.map((t) => t.key)).toEqual([...new Set(order)]);
     expect(tabs.map((t) => t.groupStart)).toEqual(tabs.map((t, i) => i > 0 && t.ablaufphaseId !== tabs[i - 1]?.ablaufphaseId));
     // The plus: what this LV does not have yet — the Abrechnung, never a created one.
     const missing = missingWorkflowsOf(nav);
@@ -171,17 +192,29 @@ describe('the top bar of the frame: one tab per Workflow, the LV switch keeps th
     expect(missingWorkflowsOf(navigationModel(stack, paintLv.id)).map((w) => w.phase)).toContain('vergabe');
   });
 
-  it('a tab needs work when one of its workflows does, by the model; a click leads to the open node, else the first', () => {
+  it('a tab needs work when its Workflow does, by the model; each tab leads to its own node, the open one is marked', () => {
     const first = workflowNodesOf(floorLv)[0];
     const second = workflowNodesOf(floorLv)[1];
     if (!first || !second) throw new Error('zwei Knoten erwartet');
     const tabs = workflowTabsOf(navigationModel(stack, floorLv.id, null, second.id), stack);
-    const lv = tabs.find((t) => t.track === floorLv.id);
-    expect(lv?.target).toMatchObject({ kind: 'workflow', track: floorLv.id, node: second.id });
-    expect(lv?.needsWork).toBe(lv?.workflows.some((w) => w.needsWork));
-    const other = workflowTabsOf(navigationModel(stack, floorVergabe.id), stack).find((t) => t.track === floorLv.id);
-    expect(other?.target).toMatchObject({ track: floorLv.id, node: first.id });
-    expect(other?.active).toBe(false);
+    const open = tabs.find((t) => t.active);
+    expect(open).toMatchObject({ track: floorLv.id, node: second.id, label: second.label });
+    expect(open?.target).toMatchObject({ kind: 'workflow', track: floorLv.id, node: second.id });
+    for (const t of tabs) expect(t.needsWork).toBe(t.workflows.some((w) => w.needsWork));
+    const others = workflowTabsOf(navigationModel(stack, floorVergabe.id), stack).filter((t) => t.track === floorLv.id);
+    expect(others.find((t) => t.node === first.id)?.target).toMatchObject({ track: floorLv.id, node: first.id });
+    expect(others.some((t) => t.active)).toBe(false);
+  });
+
+  it('a Workflow put in by „+“ gets a tab of its own, named by its name; a name twice gets its number', () => {
+    const nodes = workflowNodesOf(floorLv);
+    const copy = nodes[0]?.block;
+    if (!copy) throw new Error('Knoten fehlt');
+    const added = { ...copy, id: 'wf-neu', label: copy.label ?? copy.id };
+    const more = { ...stack, tracks: stack.tracks.map((t) => (t.id === floorLv.id ? { ...t, workflow: { ...t.workflow, blocks: [...t.workflow.blocks, added] } } : t)) };
+    const tabs = workflowTabsOf(navigationModel(more, floorLv.id, null, 'wf-neu'), more).filter((t) => t.track === floorLv.id);
+    expect(tabs).toHaveLength(nodes.length + 1);
+    expect(tabs.at(-1)).toMatchObject({ node: 'wf-neu', active: true, label: `${added.label} 2` });
   });
 
   it('changing the LV keeps the Workflow: same kind, the same node by kind; without it „missing“ and nothing opened', () => {
@@ -252,18 +285,23 @@ describe('the open Workflow’s steps, the other Workflows’ work', () => {
     expect(stepsOfOpen(nav).every((s) => s.target.kind === 'workflow' && s.target.track === offen.id)).toBe(true);
   });
 
-  it('otherWorkOf: one line per tab that is not open and needs work, counting its Stationen with work', () => {
+  it('otherWorkOf: one line per Workflow (track) that is not open and needs work, counting its Stationen with work', () => {
     const nav = navigationModel(stack, offen.id, lv.trade);
     const tabs = workflowTabsOf(nav, stack);
     const others = otherWorkOf(tabs);
     expect(others.some((o) => o.track === offen.id)).toBe(false);
+    expect(new Set(others.map((o) => o.track)).size).toBe(others.length);
     for (const o of others) {
-      const t = tabs.find((x) => x.track === o.track);
-      expect(t?.active).toBe(false);
-      expect(t?.needsWork).toBe(true);
+      const group = tabs.filter((x) => x.track === o.track);
+      expect(group.some((t) => t.active)).toBe(false);
+      const t = group.find((x) => x.needsWork);
+      expect(t).toBeDefined();
+      expect(o.label).toBe(t?.trackLabel);
       expect(o.count).toBeGreaterThan(0);
       expect(o.target).toEqual(t?.target);
     }
+    // The LV-Erstellung's Workflows are one line under its name, not one per tab.
+    if (others.some((o) => o.track === lv.id)) expect(others.find((o) => o.track === lv.id)?.label).toBe(lv.name);
     expect(otherWorkOf(tabs.map((t) => ({ ...t, active: false, needsWork: false, workflows: t.workflows.map((w) => ({ ...w, needsWork: false, stations: [] })) })))).toEqual([]);
   });
 });

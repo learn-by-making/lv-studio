@@ -5,7 +5,7 @@ export const TEXTS_LV_TABLE = {
   searchTo: 'Suche schließen',
   hit: (n: number) => (n === 1 ? '1 Treffer' : `${n} Treffer`),
   trade: 'Gewerk',
-  allTrades: 'Alle Titel',
+  allTrades: 'Alle Gliederungspunkte',
   filter: 'Zeigen',
   filterKind: {
     alle: 'Alle Positionen',
@@ -22,10 +22,13 @@ export const TEXTS_LV_TABLE = {
     calculationPath: 'Rechenweg',
     columns: { subject: 'Bezug', storey: 'Geschoss', base: 'Basis', deduction: 'Abzug', quantity: 'Menge' },
     skipped: (n: number) => (n === 1 ? '1 Zeile übersprungen' : `${n} Zeilen übersprungen`),
-    noRows: 'Keine Zeilen: die Menge hat keine Aufschlüsselung.',
+    noRows: 'keine Aufschlüsselung',
     source: 'Quelle',
     fromModule: (module: string) => `Erzeugt von ${module}`,
     fromManualCreated: 'Von Hand angelegt, ohne Quelle.',
+    // NE10: a position of the main LV that came from a Teil-LV, under its Gliederungspunkt.
+    fromTeilLv: (name: string, key: string) => `aus dem Teil-LV „${name}“ (Gliederungspunkt ${key})`,
+    fromTeilLvTip: 'Was dort von Hand geändert ist, steht hier als Quellwert.',
     manualValues: 'Werte von Hand',
     fields: { shortText: 'Kurztext', longText: 'Langtext', quantity: 'Menge' } as Record<string, string>,
     manualValue: (field: string, before: string, now: string, reason: string) => `${field}: ${before} → ${now} · Grund: ${reason || '—'}`,
@@ -51,7 +54,8 @@ export const TEXTS_LV_TABLE = {
     sign: '⊘',
     word: 'entfallen',
     count: (n: number) => (n === 1 ? '1 Position entfallen' : `${n} Positionen entfallen`),
-    lead: 'Die Quellzeile fehlt im neuen Lauf. Die Werte von Hand bleiben; die Position steht in keiner Summe und in keinem Export. Kommt die Zeile wieder, wird sie wieder normal gerechnet.',
+    /** The tooltip of „⊘ entfallen“: what it means. */
+    wordTip: 'Die Quellzeile fehlt im neuen Lauf. Die Werte von Hand bleiben; die Position steht in keiner Summe und in keinem Export. Kommt die Zeile wieder, wird sie wieder normal gerechnet.',
     quantity: (value: string, reason: string) => `Menge von Hand: ${value}${reason ? ` · Grund: ${reason}` : ''}`,
     noQuantity: 'keine Menge',
   },

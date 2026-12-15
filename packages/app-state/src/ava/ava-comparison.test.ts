@@ -64,7 +64,7 @@ async function nordtor(generated?: string): Promise<void> {
   const v = await s().avaVersenden({
     profilId: 'orca-ava',
     gaebVersion: '3.3',
-    anlass: 'an das AVA-Programm des Büros',
+    anlass: 'an das eigene AVA-Programm',
     am: '2026-10-12T09:00:00.000Z',
     pdf: false,
     excel: false,
@@ -135,7 +135,7 @@ describe('LV aus der AVA zurückholen (0048)', () => {
       oz: '1.02.0030',
       vorauswahl: false,
     });
-    expect(a.titel.find((t) => t.key === '05')?.art).toBe('neuInAva');
+    expect(a.titel.find((t) => t.key === '1.05')?.art).toBe('neuInAva');
   });
 
   it('with LV-Studio leading, the conflict is not pre-selected', async () => {
@@ -170,7 +170,7 @@ describe('LV aus der AVA zurückholen (0048)', () => {
     expect(pos('1.01.0070')?.source.shortText).toBe('Türöffnung herstellen');
     expect(pos('1.01.0060')).toBeUndefined();
     expect(pos('1.05.0010')?.source.shortText).toContain('Deckensegel');
-    expect(s().project?.titles.find((t) => t.key === '05')?.name).toBe('Aufenthaltsbereich');
+    expect(s().project?.titles.find((t) => t.key === '1.05')?.name).toBe('Aufenthaltsbereich');
     expect(pos('1.01.0005')?.source.shortText).toContain('Ausführungsbeschreibung');
     // Konflikt kept (LV-Studio leads), deletion not applied without being named.
     expect(pos('1.01.0040')?.overrides.quantity?.value).toBe(78);

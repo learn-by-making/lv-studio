@@ -42,7 +42,7 @@ import {
   merge,
 } from '@lv-studio/palette';
 import { withLog } from '@lv-studio/stapel';
-import { workflowAtPath, changeWorkflowAtPath } from '@lv-studio/workflow';
+import { workflowAtPath, changeWorkflowAtPath, WORKFLOW_NODE_ID, workflowInWorkflowProblem } from '@lv-studio/workflow';
 import { create } from 'zustand';
 import { ownRegisterFrom } from './own-blocks/own-blocks.js';
 import { graphLockProblem } from './graph-lock.js';
@@ -231,12 +231,18 @@ export const usePalette = create<PaletteState>((set, get) => {
       const e = entryFrom(get().palette, id);
       if (!e) return no('Dieser Eintrag ist nicht in der Palette.');
       if (e.art === 'workflow') {
-        const messages = blocksIntoTheProject(e.bausteine);
         const s = useStore.getState();
+        // Q40: the palette's workflow becomes a Workflow node: never inside a Workflow (NE16.7).
+        // An entry of only Workflows (a whole level of Workflows) puts them beside the others (`insertWorkflow`).
+        const inside = e.inhalt.workflow.blocks;
+        const onlyWorkflows = inside.length > 0 && inside.every((b) => b.definition === WORKFLOW_NODE_ID);
+        const nested = workflowInWorkflowProblem(s.kitPath, onlyWorkflows ? [] : inside);
+        if (nested) return no(nested);
+        const messages = blocksIntoTheProject(e.bausteine);
         // Ids free in the whole graph of the track, not only on the open level.
         const r = insertWorkflow(workflowAtPath(s.workflow, s.kitPath), e, undefined, undefined, s.workflow);
         messages.push(...r.meldungen);
-        const text = `Aus der Palette eingesetzt: Workflow „${e.name}“ als Workflow-Knoten${messages.length > 0 ? ` (${messages.length} Hinweis${messages.length === 1 ? '' : 'e'})` : ''}`;
+        const text = `Aus der Palette eingesetzt: Workflow „${e.name}“ als Workflow${messages.length > 0 ? ` (${messages.length} Hinweis${messages.length === 1 ? '' : 'e'})` : ''}`;
         const project = s.project;
         useStore.setState({
           workflow: changeWorkflowAtPath(s.workflow, s.kitPath, () => r.workflow),

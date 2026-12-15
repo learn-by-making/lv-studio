@@ -108,7 +108,11 @@ const STEADY_RENDERING = ['--disable-gpu', '--force-color-profile=srgb', '--disa
 const QUIET ='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
 
 const GRID = '[data-dock-middle] [data-lv-grid]';
-const LINDENHOF = 'beispiel=lindenhof';
+/**
+ * The example behind „Beispiel laden“ (Kita Lerchenbühl). Lindenhof and the others are cut from the Beta
+ * (`beta: false` in packages/app-state/src/examples.ts), so `?beispiel=lindenhof` opens nothing in this build.
+ */
+const EXAMPLE = 'beispiel=lerchenbuehl';
 
 /** Wait until the page stops changing (at most 6 s): a click's result may arrive in several renders. */
 async function settle(page) {
@@ -138,16 +142,16 @@ async function settle(page) {
 const click = (page, sel) => page.click(sel, { timeout: 5000 });
 const waitFor = (page, sel) => page.waitForSelector(sel, { timeout: 15000 });
 
-/** The example loaded and its LV drawn in the middle. */
-async function lindenhof(page) {
-  await waitFor(page, '[data-dock-frame] [data-workflow-tab]');
+/** The example loaded, its Workflows listed in the window „Workflow“ and its LV drawn in the middle. */
+async function example(page) {
+  await waitFor(page, '[data-window="stationen"] [data-workflow-tab]');
   await page.waitForSelector(`${GRID} tr[data-lv-grid-row="position"]`, { timeout: 30000 });
 }
 
 /** A Workflow node of the example's LV-Erstellung, by its id in the window „Stationen“. */
 function workflow(id) {
   return async (page) => {
-    await lindenhof(page);
+    await example(page);
     await click(page, `[data-workflow-tab="${id}"]`);
   };
 }
@@ -162,12 +166,12 @@ const PLACES = [
     query: '',
     go: (page) => waitFor(page, '[data-frame-empty]'),
   },
-  { name: 'lv-tabelle', query: LINDENHOF, tokens: true, go: lindenhof },
+  { name: 'lv-tabelle', query: EXAMPLE, tokens: true, go: example },
   {
     name: 'lv-baum-positionsfenster',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-dock-middle-head] [data-lv-grid-view-button="baum"]');
       await page.dblclick(`${GRID} tr[data-lv-grid-row="position"] td[data-lv-grid-cell="short"]`, { timeout: 5000 });
       await waitFor(page, `${GRID} [data-lv-grid-window]`);
@@ -176,18 +180,20 @@ const PLACES = [
   {
     // The view „Stationen“ at the left is in lv-tabelle; here docked at the top, as two rows.
     name: 'gliederung-rechts',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      // Open from the start, below Eigenschaften.
-      await lindenhof(page);
+      // Open from the start, below Eigenschaften; below 1100 px the side windows lie over the middle, one at a
+      // time, and „Gliederung“ is opened from its rail entry.
+      await example(page);
+      if (!(await page.$('[data-window="gliederung"] [data-lv-outline-title]'))) await click(page, '[data-rail="right"] [data-dock-toggle="gliederung"]');
       await waitFor(page, '[data-window="gliederung"] [data-lv-outline-title]');
     },
   },
   {
     name: 'stationen-kategorie',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-window="stationen"] [data-frame-stations-view-button="kategorie"]');
       await waitFor(page, '[data-window="stationen"] [data-tab-view="kategorie"]');
     },
@@ -195,26 +201,26 @@ const PLACES = [
   {
     // The Fahrplan is docked at the bottom in lv-tabelle; large, its whole drawing is seen.
     name: 'fahrplan-gross',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-window="fahrplan"] [data-dock-large]');
     },
   },
   {
     name: 'baukasten',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-dock-toggle="baukasten"]');
       await waitFor(page, '[data-frame-kit] [data-node]');
     },
   },
   {
     name: 'eigenschaften-knoten',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-dock-toggle="baukasten"]');
       await waitFor(page, '[data-frame-kit] [data-node]');
       await click(page, '[data-frame-kit] [data-node] [data-node-code]');
@@ -223,62 +229,63 @@ const PLACES = [
   },
   {
     name: 'projektmenue',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-frame-menu] > button');
       await waitFor(page, '[data-frame-menu] [role="menu"]');
     },
   },
   {
     name: 'lv-liste',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
-      await click(page, '[data-frame-menu] > button');
-      await click(page, '[data-frame-menu-item="lv"]');
+      // The LV list opens from the lens in the head of the Projekt-Browser (no longer from ☰).
+      await example(page);
+      if (!(await page.$('[data-frame-lv-search-open]'))) await click(page, '[data-rail="left"] [data-dock-toggle="projekt"]');
+      await click(page, '[data-frame-lv-search-open]');
       await waitFor(page, '[data-frame-lv-list]');
     },
   },
   {
     name: 'einstellungen',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-rail-item="einstellungen"]');
       await waitFor(page, '[data-window="einstellungen"] [data-settings-skin]');
     },
   },
   {
     name: 'befehlspalette',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-rail-item="suche"]');
       await waitFor(page, '[data-frame-palette]');
     },
   },
   {
     name: 'hinweise',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       await click(page, '[data-notices-button]');
       await waitFor(page, '[data-notices-list]');
     },
   },
   {
     name: 'leisten-offen',
-    query: LINDENHOF,
+    query: EXAMPLE,
     go: async (page) => {
-      await lindenhof(page);
+      await example(page);
       // Below 1100 px the rails cannot open (no such button): the picture shows them closed.
       for (const sel of ['[data-rail="left"] [data-rail-expand]', '[data-rail="right"] [data-rail-expand]']) if (await page.$(sel)) await click(page, sel);
     },
   },
-  { name: 'workflow-planung', query: LINDENHOF, go: workflow('wf-planning') },
-  { name: 'workflow-mengen', query: LINDENHOF, go: workflow('wf-quantities') },
-  { name: 'workflow-ausgabe', query: LINDENHOF, go: workflow('wf-output') },
+  { name: 'workflow-planung', query: EXAMPLE, go: workflow('wf-planning') },
+  { name: 'workflow-mengen', query: EXAMPLE, go: workflow('wf-quantities') },
+  { name: 'workflow-ausgabe', query: EXAMPLE, go: workflow('wf-output') },
 ].filter((p) => p.name.includes(opt.only));
 
 /**

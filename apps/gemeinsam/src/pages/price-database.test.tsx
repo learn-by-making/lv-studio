@@ -40,6 +40,29 @@ describe('Preisdatenbank as shared parts (0051, 0055)', () => {
     expect(input.value).toBe('Innentür');
     await user.keyboard('{Escape}');
     expect(input.value).toBe('');
+    // No filter „nur beauftragt“ (NF6): Einheit, Gewerk and „ab Jahr“ stand beside the search.
+    expect(screen.queryByRole('checkbox', { name: /beauftragt/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /beauftragt/ })).toBeNull();
+    expect(document.querySelector('[data-pdb-suche]')?.textContent).not.toMatch(/beauftragt/);
+  });
+
+  it('finds the prices of a fictional price list typed as a word, and an empty database says it is empty (NB4.1)', async () => {
+    const user = userEvent.setup();
+    render(
+      <DesignFrame value={BARE}>
+        <PriceDatabaseSearch />
+      </DesignFrame>,
+    );
+    const input = screen.getByRole('searchbox', { name: t.searchText });
+    await user.type(input, 'Innentür');
+    expect(document.querySelector('[data-pdb-ergebnis]')?.textContent).toMatch(/enthält noch keine Preise/);
+    const list = 'OZ;Kurztext;Einheit;EP Muster Bau GmbH;EP Beispiel Ausbau KG\n01.0010;Innentür T30, 1-flügelig;Stk;1.250,00;1.310,50\n01.0020;Gipskarton-Ständerwand, 100 mm;m2;48,50;52,00\n';
+    const r = await useStore.getState().pricesTake({ datei: { name: 'Preisspiegel_erfunden.csv', inhalt: list }, projekt: 'Erfundenes Projekt', gewerk: 'Türen' });
+    expect(r.ok).toBe(true);
+    await screen.findByText(t.hit(2));
+    expect(screen.getAllByText('Innentür T30, 1-flügelig')).toHaveLength(2);
+    expect(document.querySelector('[data-pdb-ergebnis]')?.textContent).toContain('Muster Bau GmbH');
+    expect(document.querySelector('[data-pdb-ergebnis]')?.textContent).not.toMatch(/enthält noch keine Preise/);
   });
 
   it('an empty database says so, shows no sources, and a series typed by hand becomes the Standard', async () => {
@@ -93,7 +116,7 @@ describe('Preisdatenbank as shared parts (0051, 0055)', () => {
     expect(document.querySelector('[data-pdb-reihen]')?.textContent).toContain(`${t.tag.ownTrade} Malerarbeiten`);
   });
 
-  it('Schätzpreise: the database as a price basis, only awarded prices, and the age of a price go into the block config', async () => {
+  it('Schätzpreise: the database as a price basis and the age of a price go into the block config; no switch „nur beauftragte Preise“ (NF6)', async () => {
     const user = userEvent.setup();
     const st = useStore.getState;
     if (!st().workflow.blocks.some((b) => b.definition === 'schaetzpreise')) st().addBlockToWorkflow('schaetzpreise');
@@ -105,14 +128,40 @@ describe('Preisdatenbank as shared parts (0051, 0055)', () => {
     );
     // On by default: the switch says so without a config value.
     expect(screen.getByRole('switch', { name: t.asBase }).getAttribute('aria-checked')).toBe('true');
-    await user.click(screen.getByRole('switch', { name: t.onlyCommissionedBase }));
-    expect(block()?.config.nurBeauftragt).toBe(true);
+    expect(screen.queryByRole('switch', { name: /beauftragt/ })).toBeNull();
     await user.type(screen.getByRole('textbox', { name: TEXTS.bidComparison.sinceYear }), '2020');
     expect(block()?.config.seitJahr).toBe(2020);
     await user.click(screen.getByRole('switch', { name: t.asBase }));
     expect(block()?.config.preisdatenbank).toBe(false);
     // Off: the filters below it are gone, their values stay in the config.
-    expect(screen.queryByRole('switch', { name: t.onlyCommissionedBase })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: TEXTS.bidComparison.sinceYear })).toBeNull();
+    expect(block()?.config.seitJahr).toBe(2020);
+    // Positions with a price get a proposal only when the planner says so (NB4.6).
+    expect(screen.getByRole('switch', { name: TEXTS.estimates.withPrice }).getAttribute('aria-checked')).toBe('false');
+    await user.click(screen.getByRole('switch', { name: TEXTS.estimates.withPrice }));
+    expect(block()?.config.auchMitPreis).toBe(true);
+  });
+
+  it('on the block\'s page it sets the block of its report id, not the first Schätzpreise (NB4.6)', async () => {
+    const user = userEvent.setup();
+    const st = useStore.getState;
+    st().addBlockToWorkflow('schaetzpreise');
+    st().addBlockToWorkflow('schaetzpreise');
+    const blocks = st().workflow.blocks.filter((b) => b.definition === 'schaetzpreise');
+    const last = blocks.at(-1);
+    if (!last || blocks.length < 2) throw new Error('zwei Schätzpreise erwartet');
+    render(
+      <DesignFrame value={BARE}>
+        <EstimatedPricesBase block={last.id} />
+      </DesignFrame>,
+    );
+    expect(document.querySelector('[data-schaetz-db]')?.textContent).toContain(TEXTS.estimates.baseTitle);
+    const first = () => st().workflow.blocks.find((b) => b.id === blocks[0]?.id)?.config;
+    const before = first();
+    await user.click(screen.getByRole('switch', { name: TEXTS.estimates.withPrice }));
+    expect(st().workflow.blocks.find((b) => b.id === last.id)?.config.auchMitPreis).toBe(true);
+    expect(blocks[0]?.id).not.toBe(last.id);
+    expect(first()).toEqual(before);
   });
 });
 

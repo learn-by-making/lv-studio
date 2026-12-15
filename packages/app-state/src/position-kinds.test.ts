@@ -39,17 +39,17 @@ describe('store: Ausführungsbeschreibung, Dokument, Zulage zu', () => {
     expect(byKey(a.key).executionAs).toBeUndefined();
   });
 
-  it('inserts a Dokument and sets a Zulage with its base; the GAEB report lists them by kind', async () => {
+  it('inserts a text and sets a Zulage with its base; the GAEB report lists the Zulage, not the text (a `Remark`)', async () => {
     await s().startDemo();
     const [a, b] = live() as [Position, Position];
-    ok(s().insertDoc({ title: a.title, index: 0 }, 'Vortext\nIm Bestand.'));
+    ok(s().insertHinweistext({ title: a.title, index: 0 }, 'Text\nIm Bestand.'));
     ok(s().setPositionKind([b.key], 'zulage'));
     ok(s().setAddOnTo([b.key], a.key));
     expect(byKey(b.key).addOnTo).toBe(a.key);
     const report = positionKindNotExportiert(s().project?.positions ?? []);
     expect(report).toContain('nicht in GAEB geschrieben');
     expect(report).toContain(`Zulageposition: ${b.oz}`);
-    expect(report).toMatch(/Dokument \(Vortext\): \d\.\d\d\.\d{4}/);
+    expect(report).not.toMatch(/Text/);
   });
 });
 

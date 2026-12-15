@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEmptyWorkflow, addWorkflowKind, EMPTY_WORKFLOW_NAME_MISSING, isKindGraph } from './kit-graph.js';
+import { addEmptyWorkflow, addWorkflowKind, EMPTY_WORKFLOW_NAME_MISSING, freeWorkflowName, isKindGraph } from './kit-graph.js';
 import { allBlocks } from './nesting.js';
 import { INPUT_NODE_ID, OUTPUT_NODE_ID, WORKFLOW_NODE_ID } from './nodes.js';
 import { readPlugs } from './plug.js';
@@ -21,6 +21,22 @@ function added(root: Workflow, name: string) {
   if (!r.ok) throw new Error(r.reason);
   return r;
 }
+
+describe('freeWorkflowName (NF2: „Workflow“ from „Baustein einfügen“)', () => {
+  it('takes the word itself, else the next number no Workflow node of the top level has', () => {
+    let root = kindGraph();
+    expect(freeWorkflowName(root, 'Eigener Workflow')).toBe('Eigener Workflow');
+    root = added(root, 'Eigener Workflow').workflow;
+    expect(freeWorkflowName(root, ' Eigener Workflow ')).toBe('Eigener Workflow 2');
+    root = added(root, 'Eigener Workflow 2').workflow;
+    root = added(root, 'Eigener Workflow 4').workflow;
+    expect(freeWorkflowName(root, 'Eigener Workflow')).toBe('Eigener Workflow 3');
+    // A kind node is named by its kind's label: that name is taken too.
+    const kindName = root.blocks.find((b) => workflowKindOf(b) === 'positions')?.label ?? '';
+    expect(kindName).not.toBe('');
+    expect(freeWorkflowName(root, kindName)).toBe(`${kindName} 2`);
+  });
+});
 
 describe('addEmptyWorkflow', () => {
   it('adds a Workflow node with the name, no kind, and only Eingang and Ausgang inside', () => {

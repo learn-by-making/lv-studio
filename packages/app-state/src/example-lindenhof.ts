@@ -3,18 +3,20 @@
  * a gap filler, built from the demo files 01 and 08–12 of `beispiele/lindenhof/`.
  *
  * ```
- * Planung auswerten   RAU (01) · TUE (11)
- * Positionen          VLB (12) · LVL (09) → UEB → LVZ „Positionsliste“
+ * Planung auswerten   IN (01, 11) → Liste Räume · Liste Türen
+ * Positionen          VLB (12) · IN (09) → UEB → LVZ „Positionsliste“
  * Mengen              FLG (Räume, Türen) → MZU ← Positionsliste · LTL (11)
  * Teil-LV Böden       LVZ ← MZU → SCH (Preisliste 08)
  * Teil-LV Türen       LVZ ← LTL → PRL (Preisliste 08)
  * Texte               VBM · PBS
- * LV zusammenstellen  LVZ (Haupt-LV) ← LV-Teile, ← SCH (Kalkulationsansätze 06) füllt Lücken
+ * LV zusammenstellen  LVZ (Haupt-LV) ← die zwei Teil-LVs, je unter einem eigenen Gliederungspunkt
+ *                     der obersten Ebene (NE10), ← SCH (Kalkulationsansätze 06) füllt Lücken
  * Ausgabe             GAEB X83 · PDF · AVA-Datenaustausch (Versand, Rundreise, Rücklauf)
  * ```
  *
  * The graph is built as the planner would wire it; every wire passes `connectionProblem()`. The
- * data comes in through the store's own actions, the LV out of `generateLv` — the one path.
+ * data comes in through the store's own actions — every file a block takes on a wire at IN
+ * (`inFileLoad`, KA3.1) — the LV out of `generateLv`, the one path.
  */
 import type { PhaseKey } from '@lv-studio/stapel';
 import { importGaeb } from '@lv-studio/gaeb';
@@ -35,9 +37,8 @@ import {
   type WorkflowKind,
   workflowKind,
 } from '@lv-studio/workflow';
-import { type ExampleSource, inBlock, roomListLoad, tableFrom, textFrom } from './examples-sources.js';
+import { type ExampleSource, inBlock, plugRoleSet, textFrom } from './examples-sources.js';
 import type { LvWithFills } from './price-fill.js';
-import { standLoadOf } from './stands.js';
 import { useStore } from './store.js';
 
 const st = () => useStore.getState();
@@ -48,7 +49,7 @@ export const LINDENHOF_FILES = {
   priceList: /^08_Preisliste_Bodenbelag.*\.xlsx$/i,
   reference: /^09_Referenz-LV_Bodenbelag.*\.x8[123]$/i,
   doors: /^11_Tuerliste_Lindenhof.*\.xlsx$/i,
-  officeTemplate: /^12_Buero-Vorlage_Bodenbelag.*\.x8[123]$/i,
+  officeTemplate: /^12_Eigene-Vorlage_Bodenbelag.*\.x8[123]$/i,
   rates: /^06_Preisansaetze.*\.xlsx$/i,
 } as const;
 
@@ -132,6 +133,8 @@ export function lindenhofWorkflow(id: string): Workflow {
       level(
         'Planung auswerten',
         [
+          // KA3.1: the room list and the door list are loaded at IN (its plugs are set by the loading).
+          boundary('eingang-6', INPUT_NODE_ID, []),
           block('liste-raeume', 'liste', 'Raumliste', { listType: 'raeume' }),
           block('liste-tueren', 'liste', 'Türliste', { listType: 'tueren' }),
           boundary('ausgang', OUTPUT_NODE_ID, ['list']),
@@ -148,13 +151,13 @@ export function lindenhofWorkflow(id: string): Workflow {
       level(
         'Positionen',
         [
-          block('gaeb-tabelle', 'gaeb-tabelle'),
+          // KA3.1: the reference LV is loaded at IN, which reads it as an LV (no retired „LV lesen“).
+          boundary('eingang-7', INPUT_NODE_ID, []),
           block('uebernehmen-bewerten', 'uebernehmen-bewerten'),
           block(I.positionList, 'lv', 'Positionsliste'),
           boundary('ausgang-2', OUTPUT_NODE_ID, ['lv']),
         ],
         [
-          ['gaeb-tabelle', 'uebernehmen-bewerten', 'lv'],
           ['uebernehmen-bewerten', I.positionList, 'positions'],
           [I.positionList, 'ausgang-2', 'lv'],
         ],
@@ -174,6 +177,7 @@ export function lindenhofWorkflow(id: string): Workflow {
         ],
         [
           ['eingang', 'flaechengewerke', 'list'],
+          ['eingang', 'list2lv', 'list'],
           ['eingang', I.assign, 'lv'],
           ['flaechengewerke', I.assign, 'positions'],
           [I.assign, 'ausgang-3', 'lv'],
@@ -326,33 +330,39 @@ export async function exampleLindenhof(h: LindenhofHelp): Promise<string | null>
     return f;
   };
 
+  // KA3.1: every file a block can take from IN is loaded at IN (into the Ablage, on a plug wired into
+  // the block); NE14: Übernehmen's template with the Rolle Vorlage at its plug. The price lists (08, 06)
+  // stay in their blocks: they are Listen, and neither Schätzpreise nor „Preise lesen“ takes a Liste on a
+  // wire yet.
+  const atIn = async (definition: string, instanceId: string, source: ExampleSource): Promise<boolean> => {
+    const r = await st().inFileLoad(definition, { name: source.name, inhalt: source.bytes }, { instanceId });
+    if (r.refused || !r.atIn) h.notLoaded(trade, r.refused ?? `${source.name}: nicht an IN geladen.`);
+    else h.loaded(trade, source.name);
+    return !r.refused && r.atIn;
+  };
+
   // Planung auswerten: the room list (Stand 01.10.) and the door list read from the same model.
   const rooms = take(F.rooms, '01_Raumliste Stand 01.10.');
-  if (rooms) {
-    const reason = await roomListLoad(rooms);
-    if (reason) h.notLoaded(trade, reason);
-    else h.loaded(trade, rooms.name);
-  }
+  if (rooms) await atIn('liste', 'liste-raeume', rooms);
   const doors = take(F.doors, '11_Türliste');
-  if (doors) {
-    const r = await st().adoptDoorList(tableFrom(doors), doors.name, undefined, await standLoadOf(doors.bytes));
-    if (!r.ok) h.notLoaded(trade, r.grund);
-    else h.loaded(trade, doors.name);
-    // Loading does not run the chain; the example runs it here.
-    await st().generateLv();
-  }
+  if (doors) await atIn('liste', 'liste-tueren', doors);
+  // Loading does not run the chain; the example runs it here.
+  if (rooms || doors) await st().generateLv();
 
-  // Positionen: the reference LV read and adopted whole, the office's template from the library.
+  // Positionen: the reference LV read at IN as the template (Rolle Vorlage, NE14) and adopted whole, the
+  // office's template from the library.
   const reference = take(F.reference, '09_Referenz-LV Bodenbelag');
   if (reference) {
-    await inBlock('gaeb-tabelle', reference, { instanceId: 'gaeb-tabelle' });
-    await inBlock('uebernehmen-bewerten', reference, { instanceId: 'uebernehmen-bewerten', rolle: 'vorlage' });
-    st().templateAllMark('uebernehmen-bewerten', reference.name, 'uebernehmen');
-    h.loaded(trade, reference.name);
+    if (await atIn('uebernehmen-bewerten', 'uebernehmen-bewerten', reference)) {
+      const refused = plugRoleSet(reference.name, 'vorlage');
+      if (refused) h.notLoaded(trade, refused);
+    }
+    const marked = st().templateAllMark('uebernehmen-bewerten', reference.name, 'uebernehmen');
+    if (!marked.ok) h.notLoaded(trade, marked.grund);
   }
-  const template = take(F.officeTemplate, '12_Büro-Vorlage Bodenbelag');
+  const template = take(F.officeTemplate, '12_Eigene Vorlage Bodenbelag');
   if (template) {
-    const r = st().libraryImportGaeb({ name: template.name, inhalt: textFrom(template) }, { trade, tags: ['Büro-Vorlage'] });
+    const r = st().libraryImportGaeb({ name: template.name, inhalt: textFrom(template) }, { trade, tags: ['Eigene Vorlage'] });
     const entries = currentEntries(st().library).filter((e) => e.quelle.datei === template.name);
     if (r.ok && entries.length > 0) {
       // KA2.7: the library is in the Eigene Einstellungen; Übernehmen chooses the template from it.
@@ -361,19 +371,10 @@ export async function exampleLindenhof(h: LindenhofHelp): Promise<string | null>
     } else h.notLoaded(trade, `${template.name}: ${r.ok ? 'kein Eintrag in der Bibliothek' : r.grund}`);
   }
 
-  // Mengen: the door list once more, now as a list of thresholds (a free list): the profile is the
-  // position's name, one position per profile, counted.
-  if (doors) {
-    await st().loadList(new File([doors.bytes.slice().buffer as ArrayBuffer], doors.name));
-    const column = st().listTable?.header.find((c) => /^übergangsprofil$/i.test(c.trim()));
-    if (column) {
-      st().setListKind('frei');
-      st().setListColumn(column, 'bezeichnung');
-      st().setListGroupBy(['bezeichnung']);
-      // One flat title named for what the positions are, not the free list's „Positionen“.
-      useStore.setState({ listSettings: { ...st().listSettings, titleName: 'Übergangsprofile' } });
-    } else h.notLoaded(trade, `${doors.name}: Spalte „Übergangsprofil“ nicht gefunden — Türanschlüsse nicht als Liste gelesen.`);
-  }
+  // Mengen: the door list (loaded once, at IN of Planung auswerten) read a second time by
+  // „Listen → Positionen“ (KA6): the profile separates the positions, the rows are counted, one flat
+  // title named for what the positions are.
+  if (doors) st().setBlockConfig('list2lv', { liste: doors.name, uses: { Übergangsprofil: 'trennt' }, title: 'Übergangsprofile' });
 
   // Preise: the floor layer's list (08) for both parts, the office's Kalkulationsansätze (06) for the gaps.
   const priceList = take(F.priceList, '08_Preisliste Bodenbelag');
@@ -422,9 +423,13 @@ export async function exampleLindenhof(h: LindenhofHelp): Promise<string | null>
   }
   st().setBlockConfig(I.assign, { assignments, open });
   // The steps above ran the chain with half the sources (a room list, a door list); that LV is no
-  // planner's layer, and its titles would hold the parts' places. The LV is made once, from all.
+  // planner's layer, and its titles would hold the parts' places — nor are the Teil-LVs' layers of that
+  // run (NE10). The LV is made once, from all.
   const project = st().project;
-  if (project) useStore.setState({ project: { ...project, positions: [], titles: [] } });
+  if (project) {
+    const { lvLayers: _halfRun, ...rest } = project;
+    useStore.setState({ project: { ...rest, positions: [], titles: [] } });
+  }
   await st().generateLv();
 
   const prices = lindenhofPrices();

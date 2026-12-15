@@ -1,9 +1,10 @@
 /**
  * The create dialog of the Baukasten (compact like TouchDesigner's OP Create)
- * as a shared part: opened from a block's output (or input, or from nowhere), it shows the catalogue
- * and a sentence about the block under the pointer or the focus at the foot. Typing searches name,
+ * as a shared part: opened from a block's output (or input, or from nowhere), it shows the catalogue;
+ * what a block does, what it takes and gives is its tooltip (NF8b). Typing searches name,
  * Kürzel, family and description. Only the blocks that fit the wire's end are choosable — the others
- * stay in their column, dimmed, with their reason in the foot and in their label, never hidden (what
+ * stay in their column, dimmed, with their reason in their tooltip and label, never hidden; a click on one
+ * shows the reason as a hint at it (`showHint`, `baustein-einfuegen.passt-nicht`) (what
  * fits is `candidates()`, which asks the catalogue; wiring is `attachBlock`). Arrow keys move through
  * the columns, Enter places, Escape closes.
  *
@@ -13,12 +14,17 @@
  *   places (`CATEGORY_GROUPS`: the family groups, then the Strukturbausteine, then „KI (geplant)“ at
  *   the end) with a heading per place („LIS · Listen“, in its colour; a place without a family by its
  *   name) and its blocks below, each with its Kürzel on a plaque in the family's colour (no sign of
- *   its kind, maintainer 07.12.2026); at the foot the explanation and the
- *   note on blocks in Vorbereitung, unless the layout switches them off (`services.createExplanation`;
- *   the frame: Einstellungen). Without them a block's reason stays in its tooltip and accessible name. Esc closes, as does „+ Baustein“ again.
+ *   its kind, maintainer 07.12.2026); inside a family the blocks stand as the catalogue orders them
+ *   (`compareInFamily`); no sentence at the foot (NF8b): a block „in Vorbereitung“ is italic and grey and says so
+ *   in its tooltip and accessible name. Esc closes, as does „Baustein“ again.
  * - otherwise (`CreateButton`): every place (`CATEGORIES`) as a column in its own tone.
+ *
+ * A block that fits is put in by a click or Enter, or dragged out of the box and let go on the plane, where it is set
+ * (`BLOCK_DRAG`, the graph's drop; NF2: „um selbst zu bauen“). On the level of the Workflows of an LV-Erstellung the
+ * Strukturbausteine offer „Workflow“: an own, empty Workflow that gets its tab (`addOwnWorkflow`, NF2).
  */
-import { useStore } from '@lv-studio/app-state';
+import { useStack, useStore } from '@lv-studio/app-state';
+import { isLvTrack } from '@lv-studio/stapel';
 import {
   outputKinds,
   BLOCKS,
@@ -36,7 +42,10 @@ import {
   blockCode,
   names,
   type PortKind,
+  WORKFLOW_NODE_ID,
   workflowAtPath,
+  workflowInWorkflowProblem,
+  workflowNode,
 } from '@lv-studio/workflow';
 import {
   type KeyboardEvent,
@@ -47,9 +56,34 @@ import {
   useState,
 } from 'react';
 import { useDesign } from '../controls/design.js';
+import { showHint } from '../controls/hint.js';
 import { SearchField } from '../controls/kit.js';
 import { wasPanned } from './graph-zoom.js';
-import { attachBlock } from '../motor.js';
+import { addOwnWorkflow, attachBlock } from '../motor.js';
+
+/** The kind of data a block carries while it is dragged out of „Baustein hinzufügen“ onto the plane: its catalogue id. */
+export const BLOCK_DRAG = 'application/x-lvstudio-baustein';
+
+/**
+ * Put block `id` in from the dialog: on the level shown, wired to the dialog's end (`port`), set at `at` when it was
+ * let go on the plane; „Workflow“ is an own Workflow (`addOwnWorkflow`). The reason when refused, else null.
+ */
+export function insertFromDialog(id: string, port: Port, at?: { x: number; y: number }): Promise<string | null> {
+  return id === WORKFLOW_NODE_ID ? addOwnWorkflow(at) : attachBlock(id, port, at);
+}
+
+/**
+ * Whether „Workflow“ is offered here: on the level of the Workflows of an LV-Erstellung, where a Workflow node stands
+ * beside the others (`workflowInWorkflowProblem`, the one rule that a Workflow contains no Workflows).
+ */
+function useWorkflowsHere(): boolean {
+  const path = useStore((s) => s.kitPath);
+  const lv = useStack((s) => {
+    const track = s.stack?.tracks.find((t) => t.id === s.activeTrack);
+    return track ? isLvTrack(track) : false;
+  });
+  return lv && workflowInWorkflowProblem(path) === null;
+}
 
 export interface Port {
   /** Instance id of the block whose output the new block hangs on. */
@@ -105,7 +139,7 @@ export function CreateDialog({
   onClose: () => void;
   /**
    * The box „Baustein einfügen“: the kit's search, a column per group of families with the families'
-   * headings, the explanation (unless switched off) and, when the dialog was opened from a port, the switch „nur
+   * headings and, when the dialog was opened from a port, the switch „nur
    * passende zeigen“. Without it (the older layouts): one column per family.
    */
   flow?: boolean;
@@ -115,10 +149,9 @@ export function CreateDialog({
   // The level the Baukasten shows: the wire's end is a block there, as `attachBlock` places it.
   const workflow = useStore((s) => workflowAtPath(s.workflow, s.kitPath));
   const [search, setSearch] = useState('');
-  const [shown, setShown] = useState<string | null>(null);
   const [onlyFitting, setOnlyFitting] = useState(false);
-  // The frame's switch in Einstellungen (a hook of the layout's, called on every render); shown without one.
-  const explained = services.createExplanation?.useShown() ?? true;
+  // While a block is dragged out of the box, the box lets the plane under it take the drop (NF2).
+  const [dragging, setDragging] = useState(false);
   const header = useRef<HTMLDivElement>(null);
   const inst = (id?: string) => (id ? workflow.blocks.find((b) => b.id === id) : undefined);
   const from = inst(port.from);
@@ -127,7 +160,8 @@ export function CreateDialog({
   const byDef = to ? blockById(to.definition) : undefined;
   const fromKinds = fromDef ? (port.port ? [port.port] : outputKinds(fromDef)) : [];
   const byKinds = byDef ? (port.port ? [port.port] : inputKinds(byDef)) : [];
-  const all = candidates(BLOCKS, {
+  const own = useWorkflowsHere() ? workflowNode(WORKFLOW_NODE_ID) : undefined;
+  const all = candidates(own ? [...BLOCKS, own] : BLOCKS, {
     ...(from && fromDef ? { from: { name: instanceLabel(from), outputs: fromKinds } } : {}),
     ...(to && byDef ? { to: { name: instanceLabel(to), inputs: byKinds } } : {}),
   });
@@ -148,14 +182,27 @@ export function CreateDialog({
   /** The colour's attribute: only a family has one. */
   const fam = (f: CategoryInfo) => (isFamily(f.code) ? f.code : undefined);
   const insert = async (id: string, name: string) => {
-    const problem = await attachBlock(id, port);
+    const problem = await insertFromDialog(id, port);
     if (problem) return services.reportMessage(problem);
     services.reportMessage(t.inserted(name));
     onClose();
   };
   const title = from ? t.titleOf(instanceLabel(from)) : to ? t.titleTo(instanceLabel(to)) : t.title;
-  const footer = all.find((k) => k.id === shown);
-  const footerDef = footer ? blockById(footer.id) : undefined;
+  /** A block's tooltip: its Kürzel, name, what it does (or why it does not fit), what it takes and gives (NF8b). */
+  const tipOf = (k: Candidate) => {
+    const def = blockById(k.id);
+    const said = t.sentence(
+      blockCode(k.id, k.name),
+      k.name,
+      k.fits || k.preparing ? k.description : (k.reason ?? ''),
+      def ? names(inputKinds(def)) : '',
+      def ? names(outputKinds(def)) : '',
+    );
+    return k.preparing ? `${said} · ${t.preparing}` : said;
+  };
+  /** A click on a block that cannot go in: why, as a hint at it (an action that could not do what was asked). */
+  const refused = (k: Candidate, at: Element) =>
+    showHint('baustein-einfuegen.passt-nicht', at, k.preparing ? t.inPreparationOf(k.name) : t.doesNotFit(k.name, k.reason ?? ''));
   const first = () => columns.flatMap((s) => s.ks).find((k) => k.fits);
   const family = ({ f, ks }: (typeof columns)[number]) => (
     <section key={f.code} data-create-column={f.code} data-bk-family={fam(f)} aria-label={t.family(letters(f), f.name, ks.filter((k) => k.fits).length)}>
@@ -171,10 +218,10 @@ export function CreateDialog({
           aria-disabled={k.fits ? undefined : 'true'}
           tabIndex={k.fits ? 0 : -1}
           aria-label={k.fits ? t.insertOf(k.name) : k.preparing ? t.inPreparationOf(k.name) : t.doesNotFit(k.name, k.reason ?? '')}
-          title={k.fits || k.preparing ? k.description : (k.reason ?? undefined)}
-          onClick={() => {
+          title={tipOf(k)}
+          onClick={(e) => {
             if (k.fits) void insert(k.id, k.name);
-            else setShown(k.id);
+            else refused(k, e.currentTarget);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && k.fits) {
@@ -189,11 +236,6 @@ export function CreateDialog({
       ))}
     </section>
   );
-  const shownOf = (e: { target: EventTarget }) => {
-    const k = (e.target as HTMLElement).closest('[data-kandidat]')?.getAttribute('data-kandidat');
-    if (!k) return;
-    setShown(k);
-  };
   if (flow) {
     const byGroup = CATEGORY_GROUPS.map((g) => {
       const families = g.categories
@@ -209,12 +251,12 @@ export function CreateDialog({
         aria-label={from || to ? title : t.window}
         data-erstelldialog=""
         data-create-flow=""
+        data-create-dragging={dragging ? '' : undefined}
+        onDragEnd={() => setDragging(false)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
           else moveWithArrows(e, header.current?.querySelector('input') ?? null);
         }}
-        onMouseOver={shownOf}
-        onFocus={shownOf}
       >
         <div data-create-search="" ref={header}>
           <SearchField
@@ -230,6 +272,10 @@ export function CreateDialog({
             }}
             {...(hits !== null ? { count: hits > 0 ? t.hits(hits) : t.noHit } : {})}
           />
+          {/* ✕ beside the search, as the wide window has it in its head: Escape is not the only way out */}
+          <button type="button" data-create-close="" aria-label={t.close} title={t.close} onClick={onClose}>
+            {texts.window.closeSign}
+          </button>
           {filter ? <span data-create-filter="">{filter}</span> : null}
           {filter ? (
             <span data-create-only-fitting="">
@@ -262,10 +308,19 @@ export function CreateDialog({
                         aria-disabled={k.fits ? undefined : 'true'}
                         tabIndex={k.fits ? 0 : -1}
                         aria-label={k.fits ? t.insertOf(k.name) : k.preparing ? t.inPreparationOf(k.name) : t.doesNotFit(k.name, k.reason ?? '')}
-                        title={`${blockCode(k.id, k.name)} · ${k.fits || k.preparing ? k.description : (k.reason ?? '')}`}
-                        onClick={() => {
+                        title={tipOf(k)}
+                        // A block that fits is also dragged onto the plane and set where it is let go (NF2).
+                        draggable={k.fits}
+                        onDragStart={(e) => {
+                          if (!k.fits) return;
+                          e.dataTransfer.setData(BLOCK_DRAG, k.id);
+                          e.dataTransfer.effectAllowed = 'copy';
+                          // After the browser took the drag: a change of the box within dragstart would end it.
+                          setTimeout(() => setDragging(true), 0);
+                        }}
+                        onClick={(e) => {
                           if (k.fits) void insert(k.id, k.name);
-                          else setShown(k.id);
+                          else refused(k, e.currentTarget);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && k.fits) {
@@ -285,24 +340,6 @@ export function CreateDialog({
               </section>
             ))}
         </div>
-        {explained && byGroup.some((x) => x.ks.some((k) => k.preparing)) ? (
-          <p data-vorbereitung-zeile="" className={`${classes.small} ${classes.quiet}`}>
-            {t.preparingLine}
-          </p>
-        ) : null}
-        {explained ? (
-          <p data-create-sentence="" aria-live="polite" className={footer ? undefined : classes.quiet}>
-            {footer
-              ? t.sentence(
-                  blockCode(footer.id, footer.name),
-                  footer.name,
-                  footer.fits || footer.preparing ? footer.description : (footer.reason ?? ''),
-                  footerDef ? names(inputKinds(footerDef)) : '',
-                  footerDef ? names(outputKinds(footerDef)) : '',
-                )
-              : t.sentenceEmpty}
-          </p>
-        ) : null}
       </div>
     );
   }
@@ -315,8 +352,6 @@ export function CreateDialog({
         if (e.key === 'Escape') onClose();
         else moveWithArrows(e, header.current?.querySelector('input') ?? null);
       }}
-      onMouseOver={shownOf}
-      onFocus={shownOf}
     >
       <div data-create-head="" ref={header}>
         <span className={classes.strong}>{title}</span>
@@ -337,23 +372,7 @@ export function CreateDialog({
         </button>
       </div>
       {columns.length === 0 ? <p className={classes.quiet}>{t.noHit}</p> : null}
-      {columns.some((s) => s.ks.some((k) => k.preparing)) ? (
-        <p data-vorbereitung-zeile="" className={`${classes.small} ${classes.quiet}`}>
-          {t.preparingLine}
-        </p>
-      ) : null}
       <div data-create-columns="">{columns.map(family)}</div>
-      <p data-create-sentence="" aria-live="polite" className={footer ? undefined : classes.quiet}>
-        {footer
-          ? t.sentence(
-              blockCode(footer.id, footer.name),
-              footer.name,
-              footer.fits || footer.preparing ? footer.description : (footer.reason ?? ''),
-              footerDef ? names(inputKinds(footerDef)) : '',
-              footerDef ? names(outputKinds(footerDef)) : '',
-            )
-          : t.sentenceEmpty}
-      </p>
     </div>
   );
 }

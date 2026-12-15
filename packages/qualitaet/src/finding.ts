@@ -29,6 +29,7 @@ export const textCheckIds = [
   'bedarfWahlOhneKennung',
   'wahlGruppeGrund',
   'ausfuehrungWieOhneAb',
+  'bezugOhneZiel',
   'bedarfOhneGp',
   'nebenleistungFehlt',
 ] as const;
@@ -90,6 +91,7 @@ export const QUALITY_LABEL: Record<QualityCheckId, string> = {
   bedarfWahlOhneKennung: 'Bedarfs-/Wahlposition ohne Gruppe oder Kennung',
   wahlGruppeGrund: 'Wahlgruppe ohne oder mit zwei Grundpositionen',
   ausfuehrungWieOhneAb: '„Ausführung wie" ohne Ausführungsbeschreibung',
+  bezugOhneZiel: 'Verweis auf eine Bezugsposition, die nicht mehr im LV steht',
   bedarfOhneGp: 'Bedarfsposition ohne GP (nicht in der Summe)',
   nebenleistungFehlt: 'Thema der Nebenleistungsliste nicht erwähnt',
   normAusgabeAelter: 'Normverweis mit älterer Ausgabe',

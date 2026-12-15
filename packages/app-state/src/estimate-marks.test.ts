@@ -2,7 +2,9 @@ import type { Position } from '@lv-studio/lv-model';
 import { blockFingerprints, blockWithId, type Workflow } from '@lv-studio/workflow';
 import { describe, expect, it } from 'vitest';
 import {
+  adoptionSentence,
   confirmPrices,
+  estimateAdoption,
   estimateFillsOf,
   estimateMarks,
   estimateRows,
@@ -257,5 +259,36 @@ describe('the main LV keeps its Schätzpreise', () => {
     expect([...mainLvEstimates({ workflow: w, runReport, project }).keys()]).toEqual(['b']);
     expect([...lvEstimates({ workflow: w, runReport }, 'wf-lv/lv').keys()]).toEqual(['b']);
     expect(estimateFillsOf(undefined)).toEqual([]);
+  });
+});
+
+describe('Schätzpreise übernehmen (NB4.5)', () => {
+  it('takes only confirmed proposals, leaves an EP by hand and a position without a proposal alone', () => {
+    const w = confirmPrices(workflow(), 'sch', [{ positionKey: 'a', unitPrice: 12.5 }], who);
+    const positions = [pos('a', null), pos('b', null), pos('c', null)];
+    const a = estimateAdoption(w, payload, positions);
+    expect(a.take).toEqual([{ positionKey: 'a', oz: '01.a', unitPrice: 12.5, reason: 'Median', replaces: null }]);
+    // b has a proposal nobody confirmed; c has none and is not counted at all.
+    expect(a.open).toBe(1);
+    expect(adoptionSentence(a, 1)).toBe('1 Schätzpreis als EP in 1 Position übernommen; 1 Vorschlag ist noch nicht bestätigt.');
+  });
+
+  it('a confirmation for another price does not hold; an EP by hand stays and is named; one already in is not doubled', () => {
+    let w = confirmPrices(workflow(), 'sch', [{ positionKey: 'a', unitPrice: 11 }], who);
+    expect(estimateAdoption(w, payload, [pos('a', null)]).take).toEqual([]);
+    w = confirmPrices(w, 'sch', [{ positionKey: 'a', unitPrice: 12.5 }, { positionKey: 'b', unitPrice: 4 }], who);
+    const hand = { value: 9, original: null, date: who.at, reason: 'eigener Preis' };
+    const taken = { value: 12.5, original: null, date: who.at, reason: 'Median' };
+    const a = estimateAdoption(w, payload, [pos('a', 12.5, { manualPrice: taken }), pos('b', 9, { manualPrice: hand })]);
+    expect(a.take).toEqual([]);
+    expect(a.done).toEqual(['01.a']);
+    expect(a.ownPrice).toEqual(['01.b']);
+    expect(adoptionSentence(a, 0)).toBe(
+      'Kein Schätzpreis übernommen; 1 Position hat schon einen EP von Hand und bleibt, wie sie ist (01.b); 1 war schon übernommen.',
+    );
+    // Narrowed to one position, and a removed one is gone.
+    const gone = estimateAdoption(w, payload, [pos('a', null, { flags: { isRemoved: true } } as Partial<Position>)], ['a']);
+    expect(gone.gone).toEqual(['01.a']);
+    expect(gone.open).toBe(0);
   });
 });

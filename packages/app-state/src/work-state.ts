@@ -20,7 +20,7 @@
  */
 import type { Agreement } from '@lv-studio/abrechnung';
 import { defaultCheckRules } from '@lv-studio/check';
-import { EMPTY_SOURCE_VALUES, type SourceValuesState } from '@lv-studio/core';
+import { EMPTY_SOURCE_VALUES, releaseLvLayer, type SourceValuesState } from '@lv-studio/core';
 import { normalizeOzMask, type OzMask, type Project, type SourceRef, type SumRule } from '@lv-studio/lv-model';
 import { asBlockDefinition } from '@lv-studio/eigene-bausteine';
 import { blockById, type Workflow, readWorkflow } from '@lv-studio/workflow';
@@ -133,21 +133,17 @@ export interface WorkState {
   services?: StoreState['services'];
   catalogue?: StoreState['catalogue'];
   checkRules?: StoreState['checkRules'];
-  list?: {
-    table: StoreState['listTable'];
-    file: StoreState['listFile'];
-    kind: StoreState['listKind'];
-    mapping: StoreState['listMapping'];
-    settings: StoreState['listSettings'];
-    note: StoreState['listNote'];
-  };
-  fans?: {
-    table: StoreState['fansTable'];
-    file: StoreState['fansFile'];
-    mapping: StoreState['fansMapping'];
-    derived: StoreState['fansDerived'];
-    note: StoreState['fansNote'];
-  };
+  /**
+   * The one list per project of „Listen → LV“ before KA6 (table, file, kind, mapping, settings, note):
+   * read and written back as it came (`workStateList`), never made anew. The migration to Stände reads it.
+   */
+  list?: Readonly<Record<string, unknown>>;
+  /**
+   * The Mengenfächer's one component list per project before B5.24 (table, file, mapping, derived
+   * columns): read and written back as it came (`workStateFans`), never made anew. The migration to
+   * Stände reads it.
+   */
+  fans?: Readonly<Record<string, unknown>>;
   doors?: { file: StoreState['doorFile']; warnings: StoreState['doorWarnings'] };
   fixtures?: { file: StoreState['fixtureFile']; warnings: StoreState['fixtureWarnings'] };
   /** The takeoff picks on the model. The model itself is not here. */
@@ -222,25 +218,8 @@ export function workStateFrom(s: StoreState): WorkState {
   if (s.catalogue.length > 0) out.catalogue = s.catalogue;
   if (JSON.stringify(s.checkRules) !== JSON.stringify(defaultCheckRules()))
     out.checkRules = s.checkRules;
-  if (s.listTable || s.listFile) {
-    out.list = {
-      table: s.listTable,
-      file: s.listFile,
-      kind: s.listKind,
-      mapping: s.listMapping,
-      settings: s.listSettings,
-      note: s.listNote,
-    };
-  }
-  if (s.fansTable || s.fansFile) {
-    out.fans = {
-      table: s.fansTable,
-      file: s.fansFile,
-      mapping: s.fansMapping,
-      derived: s.fansDerived,
-      note: s.fansNote,
-    };
-  }
+  if (s.workStateList) out.list = s.workStateList;
+  if (s.workStateFans) out.fans = s.workStateFans;
   if (s.doorFile) out.doors = { file: s.doorFile, warnings: s.doorWarnings };
   if (s.fixtureFile) out.fixtures = { file: s.fixtureFile, warnings: s.fixtureWarnings };
   const bimFile = s.bim.fileName ?? s.workStateBim?.fileName ?? null;
@@ -295,7 +274,8 @@ export function workStateFrom(s: StoreState): WorkState {
 /** The project with the store's working state folded in — what a Spur or a `.gbn` keeps. */
 export function projectWithWorkState(s: StoreState): Project | null {
   if (!s.project) return null;
-  return { ...s.project, workState: workStateFrom(s) as Record<string, unknown> };
+  // As it is kept: never with a Teil-LV held in the LV fields (NE10).
+  return { ...releaseLvLayer(s.project), workState: workStateFrom(s) as Record<string, unknown> };
 }
 
 /**
@@ -320,17 +300,8 @@ export function workStateFields(
     services: a.services ?? [],
     catalogue: a.catalogue ?? [],
     checkRules: a.checkRules ?? empty.checkRules,
-    listTable: a.list?.table ?? null,
-    listFile: a.list?.file ?? null,
-    listKind: a.list?.kind ?? null,
-    listMapping: a.list?.mapping ?? [],
-    listSettings: a.list?.settings ?? {},
-    listNote: a.list?.note ?? '',
-    fansTable: a.fans?.table ?? null,
-    fansFile: a.fans?.file ?? null,
-    fansMapping: a.fans?.mapping ?? null,
-    fansDerived: a.fans?.derived ?? [],
-    fansNote: a.fans?.note ?? '',
+    workStateList: a.list ?? null,
+    workStateFans: a.fans ?? null,
     openings: project.openings,
     doorFile: a.doors?.file ?? null,
     doorWarnings: a.doors?.warnings ?? [],

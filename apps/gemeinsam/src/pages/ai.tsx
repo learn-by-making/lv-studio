@@ -8,8 +8,6 @@
  * `data-vorschlag`) for the layout's CSS, never a class of their own.
  */
 import {
-  type Befehl,
-  befehleFuer,
   type AiChatEntry,
   aiAdapter,
   aiAddressProblem,
@@ -18,7 +16,6 @@ import {
   aiLiveSeparate,
   aiLiveConnect,
   aiLocalConfig,
-  aiHuman,
   aiSend,
   openProposals,
   useAiChat,
@@ -142,17 +139,17 @@ export function ProposalList({ onToRow }: { onToRow?: (v: Vorschlag) => void }) 
   const liveText = !live ? '' : live.state === 'fehler' ? t.liveError(live.error ?? '') : t.liveState[live.state];
 
   return (
-    <ui.Section title={t.proposals} lead={t.proposalsLead} data={{ 'data-vorschlaege': '' }}>
+    <ui.Section title={t.proposals} data={{ 'data-vorschlaege': '' }}>
       <ui.Row kind="aktionen">
         <span className={classes.strong}>{t.openN(open.length)}</span>
         <ui.Tick label={t.onlyOpen} on={onlyOpen} onSwitch={() => setOnlyOpen(!onlyOpen)} />
-        <ui.Button onClick={() => services.chooseFile('.json', (f) => void aiFileRead(f).then(report))}>{t.chooseFile}</ui.Button>
+        <ui.Button tip={t.chooseFileTip} onClick={() => services.chooseFile('.json', (f) => void aiFileRead(f).then(report))}>{t.chooseFile}</ui.Button>
         {file ? <ui.Button onClick={() => void aiFileNewRead().then(report)}>{t.readNew(file.name)}</ui.Button> : null}
       </ui.Row>
       <ui.Expand title={t.live}>
-        <p className={`${classes.quiet} ${classes.small}`}>{t.liveLead}</p>
         <ui.Row kind="aktionen">
           <ui.Button
+            tip={t.connectionFileTip}
             onClick={() =>
               services.chooseFile('.json', (f) =>
                 void f.text().then((text) => {
@@ -171,7 +168,7 @@ export function ProposalList({ onToRow }: { onToRow?: (v: Vorschlag) => void }) 
         <ui.Row kind="aktionen">
           <ui.Input label={t.address} value={address} onChange={setAddress} wide />
           <ui.Input label={t.token} value={token} onChange={setToken} kind="passwort" />
-          <ui.Button onClick={() => void connect(address, token)}>{t.connect}</ui.Button>
+          <ui.Button tip={t.connectTip} onClick={() => void connect(address, token)}>{t.connect}</ui.Button>
           {live ? (
             <>
               <span className={live.state === 'verbunden' ? classes.strong : classes.quiet} data-ki-live={live.state}>
@@ -202,7 +199,7 @@ export function ProposalList({ onToRow }: { onToRow?: (v: Vorschlag) => void }) 
 
 /** Address and model of the KI-lokal block — the only place Ollama is configured. */
 function AiLocalSetting() {
-  const { ui, texts, services, classes } = useDesign();
+  const { ui, texts, services } = useDesign();
   const t = texts.ai;
   const k = aiLocalConfig();
   const [url, setUrl] = useState(k.url);
@@ -220,9 +217,8 @@ function AiLocalSetting() {
   };
   return (
     <ui.Expand title={t.adjust}>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.adjustLead}</p>
       <ui.Row kind="aktionen">
-        <ui.Input label={t.address} value={url} onChange={setUrl} wide />
+        <ui.Input tip={t.adjustTip} label={t.address} value={url} onChange={setUrl} wide />
         <ui.Input label={t.modelName} value={model} onChange={setModel} />
         <ui.Button onClick={() => void adopt()}>{t.save}</ui.Button>
       </ui.Row>
@@ -266,14 +262,13 @@ export function AiChat() {
   };
   return (
     <div data-ki-chat="">
-      <p className={`${classes.quiet} ${classes.small}`}>
+      <p className={`${classes.quiet} ${classes.small}`} title={a.name === 'mock' && !k.url ? t.mockTip : undefined}>
         {z.text}
         <br />
         {place}
       </p>
       <AiLocalSetting />
       <div data-ki-chatlog="" aria-live="polite">
-        {entries.length === 0 ? <p className={`${classes.quiet} ${classes.small}`}>{t.chatEmpty}</p> : null}
         {entries.map((e, i) => (
           <div key={`${i}-${e.text.slice(0, 20)}`} data-ki-wer={e.who} data-ki-art={e.kind}>
             <span className={`${classes.small} ${e.who === 'planer' || e.kind === 'abgewiesen' ? classes.strong : classes.quiet}`} data-ki-wer-label="">
@@ -290,56 +285,77 @@ export function AiChat() {
         <div ref={bottom} />
       </div>
       <ui.Row kind="aktionen" data={{ 'data-ki-eingabe': '' }}>
-        <ui.Input label={t.input} value={text} onChange={setText} onEnter={send} wide />
-        <ui.Button kind="haupt" onClick={send} disabled={running}>
+        <ui.Input label={t.input} value={text} onChange={setText} onEnter={send} placeholder={t.chatExample} wide />
+        <ui.Button tip={t.guardrailsTip} kind="haupt" onClick={send} disabled={running}>
           {t.send}
         </ui.Button>
       </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.guardrails}</p>
     </div>
   );
 }
 
+
 /* ---------------------------------------------------------------- Strg+K: the command palette */
 
-type Field = { name: string; title: string; required: boolean };
-
-function fields(b: Befehl): Field[] {
-  const s = b.eingaben as { properties?: Record<string, { description?: string; title?: string }>; required?: string[] };
-  return Object.entries(s.properties ?? {}).map(([name, p]) => ({ name, title: p.title ?? p.description ?? name, required: (s.required ?? []).includes(name) }));
+/**
+ * One command as the palette shows it (NE17): its name „Gegenstand: Tätigkeit“, the key that runs it too
+ * (in the layout's words, from the place that binds it), why it cannot run now (a word; null: it can),
+ * and the one input it asks for first. The layout gives the list, in its order and its words; the palette
+ * only searches and runs.
+ */
+export interface PaletteCommand {
+  id: string;
+  name: string;
+  key?: string;
+  why: string | null;
+  ask?: string;
+  run(input: string): void | Promise<void>;
 }
 
-/** A typed value: a number where it looks like one (decimal comma too), else the text. */
-function valueFrom(v: string): unknown {
-  const n = Number(v.replace(',', '.'));
-  return /^-?\d+([.,]\d+)?$/.test(v.trim()) && !Number.isNaN(n) ? n : v;
+/** Every word typed is in the command's name or key (case ignored): so a Gegenstand finds its Tätigkeiten and the other way round. */
+export function paletteMatches(c: Pick<PaletteCommand, 'name' | 'key'>, query: string): boolean {
+  const s = `${c.name} ${c.key ?? ''}`.toLocaleLowerCase('de');
+  return query
+    .trim()
+    .toLocaleLowerCase('de')
+    .split(/\s+/)
+    .filter((w) => w !== '')
+    .every((w) => s.includes(w));
 }
 
 /**
- * Every command a person may run, searchable; a command with inputs asks for them first. Runs
- * through the one door (`aufrufer: 'mensch'`), as the models do. The layout draws the dialog
- * around it and closes it with `onClose` (also on Esc inside).
+ * Every command of the layout, searchable, in the layout's order. A command that cannot run now stays in
+ * its place with its reason in a word; chosen, it says the reason in the status line and runs nothing. A
+ * command with an input asks for it first. Enter runs the first command found that can run. The palette
+ * closes before a command runs, so what the command opens gets the focus.
  */
-export function CommandPalette({ onClose }: { onClose: () => void }) {
-  const { ui, texts, classes } = useDesign();
+export function CommandPalette({ commands, onClose }: { commands: readonly PaletteCommand[]; onClose: () => void }) {
+  const { ui, texts, classes, services } = useDesign();
   const t = texts.ai;
-  const execute = useExecute();
   const [q, setQ] = useState('');
-  const [choice, setChoice] = useState<Befehl | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const list = befehleFuer('mensch').filter((b) => {
-    const s = `${b.titel} ${b.beschreibung} ${b.stichwoerter.join(' ')}`.toLowerCase();
-    return q.trim() === '' || q.toLowerCase().split(/\s+/).every((w) => s.includes(w));
-  });
-  const start = async (b: Befehl) => {
-    const args: Record<string, unknown> = {};
-    for (const f of fields(b)) {
-      const v = values[f.name];
-      if (v !== undefined && v !== '') args[f.name] = valueFrom(v);
-    }
-    if (await execute(aiHuman(b.id, args))) onClose();
+  const [asking, setAsking] = useState<PaletteCommand | null>(null);
+  const [value, setValue] = useState('');
+  const list = commands.filter((c) => paletteMatches(c, q));
+  const run = (c: PaletteCommand, input: string) => {
+    setAsking(null);
+    onClose();
+    void c.run(input);
   };
-  const choose = (b: Befehl) => (fields(b).length === 0 ? void start(b) : setChoice(b));
+  const choose = (c: PaletteCommand) => {
+    if (c.why) {
+      services.reportMessage(t.cannotNow(c.name, c.why));
+      return;
+    }
+    if (c.ask) {
+      setAsking(c);
+      setValue('');
+      return;
+    }
+    run(c, '');
+  };
+  const answer = () => {
+    if (asking && value.trim() !== '') run(asking, value.trim());
+  };
   return (
     <div
       data-befehlspalette=""
@@ -356,43 +372,49 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         value={q}
         onChange={(s) => {
           setQ(s);
-          setChoice(null);
+          setAsking(null);
         }}
         onEnter={() => {
-          if (!choice && list[0]) choose(list[0]);
+          const first = list.find((c) => c.why === null) ?? list[0];
+          if (!asking && first) choose(first);
         }}
         wide
         fokus
       />
-      {choice ? (
+      {asking ? (
         <div data-befehlspalette-form="">
-          <div className={classes.strong}>{choice.titel}</div>
-          <div className={`${classes.quiet} ${classes.small}`}>{choice.beschreibung}</div>
-          {fields(choice).map((f) => (
-            <ui.Input
-              key={f.name}
-              label={`${f.title}${f.required ? ' *' : ''}`}
-              value={values[f.name] ?? ''}
-              onChange={(s) => setValues((w) => ({ ...w, [f.name]: s }))}
-              onEnter={() => void start(choice)}
-              wide
-            />
-          ))}
+          <div className={classes.strong}>{asking.name}</div>
+          <ui.Input label={asking.ask ?? ''} value={value} onChange={setValue} onEnter={answer} wide fokus />
           <ui.Row kind="aktionen">
-            <ui.Button kind="haupt" onClick={() => void start(choice)}>
+            <ui.Button kind="haupt" disabled={value.trim() === ''} onClick={answer}>
               {t.execute}
             </ui.Button>
-            <ui.Button onClick={() => setChoice(null)}>{t.back}</ui.Button>
+            <ui.Button onClick={() => setAsking(null)}>{t.back}</ui.Button>
           </ui.Row>
         </div>
       ) : (
         <div data-befehlspalette-liste="">
           {list.length === 0 ? <p className={classes.quiet}>{t.noCommand}</p> : null}
-          {list.slice(0, 40).map((b) => (
-            <ui.Button key={b.id} label={b.titel} onClick={() => choose(b)} data={{ 'data-befehl': b.id }}>
-              <span className={classes.strong}>{b.titel}</span> <span className={`${classes.quiet} ${classes.small}`}>· {t.classes[b.klasse] ?? b.klasse}</span>
-              <br />
-              <span className={`${classes.quiet} ${classes.small}`}>{b.beschreibung}</span>
+          {list.map((c) => (
+            <ui.Button
+              key={c.id}
+              label={c.why ? `${c.name}, ${c.why}` : c.name}
+              onClick={() => choose(c)}
+              data={{ 'data-befehl': c.id, 'data-befehl-kann': c.why ? 'nein' : 'ja' }}
+            >
+              <span data-befehl-name="" className={c.why ? classes.quiet : classes.strong}>
+                {c.name}
+              </span>
+              {c.why ? (
+                <span data-befehl-grund="" className={`${classes.quiet} ${classes.small}`}>
+                  {c.why}
+                </span>
+              ) : null}
+              {c.key ? (
+                <kbd data-befehl-taste="" className={classes.small}>
+                  {c.key}
+                </kbd>
+              ) : null}
             </ui.Button>
           ))}
         </div>

@@ -52,12 +52,13 @@ import {
 } from '@lv-studio/core';
 import {
   compareOz,
-  composeOz,
+  compareDotted,
+  joinOz,
+  parentTitleKey,
   type ManualChange,
   type OverridableField,
   type Position,
   type PositionKind,
-  parseOz,
 } from '@lv-studio/lv-model';
 import { readEditedLv, compare } from '@lv-studio/rueckimport';
 import { withLog } from '@lv-studio/stapel';
@@ -293,13 +294,15 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
       };
       const finde = (key: string) => lv.positions.find((x) => x.key === key);
       const titleFrom = (key: string) => titleAlias.get(key) ?? key;
-      const ozWithTitle = (oz: string, lot?: string): string | null => {
-        const t = parseOz(oz);
+      // An OZ is the key of its Gliederungspunkt and the position part (gbn/23: what was the lot is in the key).
+      const splitParts = (oz: string): { title: string; position: string } | null => {
+        const p = oz.trim().split('.');
+        return p.length >= 2 && p.every((x) => /^[0-9]+$/.test(x)) ? { title: p.slice(0, -1).join('.'), position: p.at(-1) as string } : null;
+      };
+      const ozWithTitle = (oz: string): string | null => {
+        const t = splitParts(oz);
         if (!t) return null;
-        return composeOz(
-          { lot: lot ?? t.lot, title: titleFrom(t.title), position: t.position },
-          mask,
-        );
+        return joinOz({ title: titleFrom(t.title), position: t.position }, mask);
       };
       const row = (kind: string, subject: string, before: string, after: string) => {
         adopted.push({ kind, subject, before, after });
@@ -321,10 +324,10 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
             not(o, `${o.oz}: Position nicht mehr im LV.`);
             continue;
           }
-          const target = ozWithTitle(o.ozNeu, parseOz(q.oz)?.lot);
-          const title = target ? parseOz(target)?.title : undefined;
+          const target = ozWithTitle(o.ozNeu);
+          const title = target ? splitParts(target)?.title : undefined;
           if (!target || !title || !lv.titles.some((t) => t.key === title)) {
-            not(o, `${o.oz} → ${o.ozNeu}: Titel gibt es in LV-Studio nicht.`);
+            not(o, `${o.oz} → ${o.ozNeu}: den Gliederungspunkt gibt es in LV-Studio nicht.`);
             continue;
           }
           const taken = lv.positions.find(
@@ -341,7 +344,7 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
         }
         for (const [key, target] of targets) {
           const q = finde(key) as Position;
-          const title = parseOz(target)?.title ?? q.title;
+          const title = splitParts(target)?.title ?? q.title;
           // As lvedit does: a generated position keeps its source link and gets `ozGesetzt`.
           replace({ ...q, oz: target, title, ...(q.manual ? {} : { ozSet: true }) });
           keys.add(key);
@@ -354,11 +357,13 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
           case 'titelEinfuegen': {
             if (lv.titles.some((t) => t.key === op.key)) {
               titleAlias.set(op.key, op.key);
-              messages.push(`Titel ${op.key} gibt es schon — nicht doppelt eingefügt.`);
+              messages.push(`Gliederungspunkt ${op.key} gibt es schon — nicht doppelt eingefügt.`);
               break;
             }
-            const index = lv.titles.filter((t) => Number(t.key) < Number(op.key)).length;
-            const r = insertTitle(lv, index, op.name, { mask });
+            // Among the Gliederungspunkte of its parent, at the place of its number (gbn/23).
+            const parent = parentTitleKey(op.key);
+            const index = lv.titles.filter((t) => parentTitleKey(t.key) === parent && compareDotted(t.key, op.key) < 0).length;
+            const r = insertTitle(lv, index, op.name, { mask }, parent);
             if (!r.ok) {
               not(op, r.grund);
               break;
@@ -367,14 +372,14 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
             const key = r.titleKey ?? op.key;
             titleAlias.set(op.key, key);
             if (key !== op.key)
-              messages.push(`Titel ${op.key} der AVA als ${key} eingefügt (keine freie Nummer).`);
+              messages.push(`Titel ${op.key} der AVA als Gliederungspunkt ${key} eingefügt (keine freie Nummer).`);
             row('Titel', key, '—', op.name);
             break;
           }
           case 'titelUmbenennen': {
             const t = lv.titles.find((x) => x.key === op.key);
             if (!t) {
-              not(op, `Titel ${op.key} gibt es in LV-Studio nicht.`);
+              not(op, `Gliederungspunkt ${op.key} gibt es in LV-Studio nicht.`);
               break;
             }
             // A renamed generated title is marked as the planner's, so a regeneration keeps the name.
@@ -463,7 +468,7 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
             const n = op.neu;
             const title = titleFrom(n.titel);
             if (!lv.titles.some((t) => t.key === title)) {
-              not(op, `${n.oz}: Titel ${n.titel} gibt es in LV-Studio nicht.`);
+              not(op, `${n.oz}: Gliederungspunkt ${n.titel} gibt es in LV-Studio nicht.`);
               break;
             }
             const r = insertPosition(
@@ -486,7 +491,7 @@ export function avaComparisonActions(set: SetState, get: Read): AvaComparisonSta
             const key = r.keys[0] as string;
             const q = finde(key) as Position;
             // The AVA's OZ where it is free in LV-Studio; otherwise the one lvedit gave, and said so.
-            const target = ozWithTitle(n.oz, parseOz(q.oz)?.lot);
+            const target = ozWithTitle(n.oz);
             const free =
               target &&
               !lv.positions.some((x) => x.key !== key && x.oz === target && !x.flags.isRemoved);

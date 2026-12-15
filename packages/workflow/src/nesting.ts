@@ -51,7 +51,7 @@ function sameSources(
     const sourceGroups = new Set([...m.values()].map(groupKey));
     if (sourceGroups.size > 1) {
       const destinations = [...m.keys()].map(name).map((n) => `„${n}“`);
-      return `${destinations.join(' und ')} bekommen ${PORT_NAME[role]} aus verschiedenen Bausteinen; als ein Workflow-Knoten bekämen sie alle beides. Bitte die Auswahl ändern.`;
+      return `${destinations.join(' und ')} bekommen ${PORT_NAME[role]} aus verschiedenen Bausteinen; als ein Workflow bekämen sie alle beides. Bitte die Auswahl ändern.`;
     }
   }
   return null;
@@ -171,7 +171,7 @@ export function collapse(workflow: Workflow, ids: readonly string[], name = 'Wor
 export function expand(workflow: Workflow, nodeId: string): Nested {
   const node = workflow.blocks.find((b) => b.id === nodeId);
   if (!node) return { ok: false, reason: `Baustein „${nodeId}“ ist nicht im Workflow.` };
-  if (node.definition !== WORKFLOW_NODE_ID) return { ok: false, reason: `„${instanceLabel(node)}“ ist kein Workflow-Knoten.` };
+  if (node.definition !== WORKFLOW_NODE_ID) return { ok: false, reason: `„${instanceLabel(node)}“ ist kein Workflow.` };
   const inside = innerWorkflow(node);
   if (!inside) return { ok: false, reason: `„${instanceLabel(node)}“ enthält keinen lesbaren Workflow.` };
 
@@ -404,4 +404,30 @@ export function addPorts(
     workflow: { ...inside, blocks: inside.blocks.map((b) => (b.id === holder.id ? { ...b, config: { ...config, plugs: next } } : b)) },
     id: holder.id,
   };
+}
+
+/* ---------- Q40: a Workflow contains no Workflows ---------- */
+
+/** The German reason a Workflow node is refused inside a Workflow (grilling 7 Dec 2026, Q40; NE16.7). */
+export const WORKFLOW_IN_WORKFLOW =
+  'Ein Workflow enthält keine Workflows: Workflows stehen nebeneinander auf der Ebene der Vergabeeinheit.';
+
+/**
+ * Whether Workflow nodes may be put on the level `path` (a Baukasten path, `[]` the top level), together with
+ * the blocks `bringing` that go there with them (a selection to collapse, a palette workflow's inside): refused
+ * inside a Workflow node, and anywhere a Workflow node would end up inside another. `null`: allowed.
+ * The one rule every place that inserts a node asks (`addBlockToWorkflow`, `kitCollapse`, the palette).
+ */
+export function workflowInWorkflowProblem(path: readonly string[], bringing: readonly BlockInstance[] = []): string | null {
+  if (path.length > 0) return WORKFLOW_IN_WORKFLOW;
+  return bringing.some((b) => b.definition === WORKFLOW_NODE_ID) ? WORKFLOW_IN_WORKFLOW : null;
+}
+
+/**
+ * Every Workflow node that stands inside another Workflow node, on every level (a project from before the rule,
+ * or a file written elsewhere). Such a project opens as it is and is never changed: this only names them, so
+ * the node can say it (`nodeState()`, warning `workflowImWorkflow`).
+ */
+export function workflowsInWorkflows(root: Workflow): FoundBlock[] {
+  return allBlocks(root).filter((f) => f.path.length > 0 && f.block.definition === WORKFLOW_NODE_ID);
 }

@@ -1,4 +1,6 @@
 import type { SlotSourceKind } from '@lv-studio/lv-model';
+import type { ProjectInfo } from '@lv-studio/projekt';
+import type { TextBlock as NoteBlock } from '@lv-studio/vorbemerkungen';
 import type { BlockId, BlockRunner, WorkflowKind } from '@lv-studio/workflow';
 import type { RunnerContext } from '../runners.js';
 
@@ -31,8 +33,8 @@ export interface BlockBehaviour {
   readonly wireTo?: readonly BlockId[];
   /**
    * The slot of the project the block reads (`sourcesLoaded` in stack-store.ts, the runners): the
-   * room list, the door list, the fixtures, the IFC model, the free list of „Listen → LV“ and the
-   * Mengenfächer's component list. Every other block reads no slot.
+   * room list, the door list, the fixtures and the IFC model (the free list of „Listen → LV“ until
+   * KA6, the Mengenfächer's component list until B5.24). Every other block reads no slot.
    */
   readonly slot?: SlotSourceKind;
   /**
@@ -59,6 +61,19 @@ export interface BlockBehaviour {
    * without a runner here can be drawn and wired, not run (only own blocks run without a record).
    */
   readonly runner?: (context: RunnerContext) => BlockRunner;
+  /**
+   * The source of a Hauptbaustein of texts (NE12.5: Vorbemerkungen, Projektbeschreibung): the text it holds
+   * until the planner writes there, from the project (the Vorbemerkungen's blocks, the Projektangaben). Its
+   * page shows the text in the text editor; what she writes is kept by report id and a run never overwrites
+   * it (`carryBlockText` in core). Absent: the block holds no text of its own.
+   */
+  readonly textSource?: (input: { notes: readonly NoteBlock[]; info: ProjectInfo }) => string;
+  /**
+   * The Gewerke the block calculates by (grilling 7 Dec 2026, Q18: a Gewerk is a property of the Übersetzer),
+   * by name, as „Eigenschaften“ offers them for its property „Gewerk“ (config `gewerk`; NE16.10). The delivered
+   * ones only; own Gewerke are not built yet. Absent: the block has no Gewerk.
+   */
+  readonly gewerke?: () => readonly string[];
 }
 
 /** A behaviour record with the id of the block it belongs to, so the index can check its key. */

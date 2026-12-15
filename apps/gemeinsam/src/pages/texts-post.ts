@@ -1,15 +1,16 @@
 /** The Post tool, plain German. */
 export const TEXTS_POST = {
   title: 'Post',
-  lead: 'E-Mails lesen (.eml, .msg) und auswerten. Übernommen wird nur, was hier einzeln bestätigt wird; Antworten, die einer vorhandenen widersprechen, und nicht zugeordnete Mails sind von Hand einzutragen. Die Mails selbst bleiben nur in dieser Sitzung.',
-  withoutProject: 'Erst ein Projekt öffnen.',
+  withoutProject: 'Kein Projekt geöffnet.',
   read: 'Mails lesen …',
+  /** What „Mails lesen …“ does, as its tooltip (NF8b). */
+  readTip: 'E-Mails lesen (.eml, .msg) und auswerten. Übernommen wird nur, was einzeln bestätigt wird. Die Mails selbst bleiben nur in dieser Sitzung.',
   evaluate: 'neu auswerten',
   report: 'Bericht (Absender verdeckt)',
   reportOpen: 'Bericht mit Absendern',
   filter: 'Vorschläge',
   filterChoice: { open: 'nur offene', all: 'alle' },
-  empty: 'Noch keine Mail gelesen.',
+  empty: 'keine Mails',
   noOpen: 'Keine offenen Vorschläge.',
   group: { punkte: 'Offene Punkte', hinweise: 'Hinweise', grundlagen: 'Grundlagen', unsortiert: 'Nicht zugeordnet' },
   openOf: (o: number, n: number) => `${o} offen von ${n}`,

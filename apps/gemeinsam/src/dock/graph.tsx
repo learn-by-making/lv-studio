@@ -8,17 +8,23 @@
  * `detachWire` — `connectionProblem()` decides), placing from a wire's end (`CreateDialog`),
  * moving (`knotenVerschieben`, saved with the workflow), levels (`WorkflowLevel`, `bkHinein`).
  * A node's state comes from `knotenZustand()`; colours from the layout's CSS through
- * `data-bk-farbe` (`familieFarbe`), `data-group` (the station group: input, data, work, output; the frame colours
- * its nodes by it) and `data-zustand`. No class names, no colours, no words here.
+ * `data-bk-farbe` (`familieFarbe`) and `data-zustand`; the sign of a node's Art (`ArtSign`, `roleOf`) is named by the Art's
+ * word from the catalogue (`ROLE_NAME`, the GLOSSARY's). No class names, no colours, no other words here.
  *
  * Pointer: a press on a node and letting go without moving opens its parameters; dragging moves
- * it; Shift-click picks several for a Workflow node. A port: click arms it (then the other side),
- * dragging draws a wire (`dragWire`). Keyboard: the node's name is a button, Tab on the empty
+ * it; Shift-click picks several (shown in „Eigenschaften“ as such, `ChosenBlocksProperties`). A port: click arms it
+ * (then the other side), dragging draws a wire (`dragWire`). Keyboard: the node's name is a button, Tab on the empty
  * plane opens „Baustein hinzufügen".
+ *
+ * The right-click menu (14 Dec 2026, `KitMenu`): on a node — on one not chosen, it is chosen first — or on the
+ * chosen ones; the menu key or Umschalt+F10 opens it on the node with the focus or the chosen one; on a cable
+ * „Verbindung lösen“. Entf deletes the chosen Bausteine after a question (`KitAsk`), not while the focus is in a text
+ * field and not while the graph is locked. The row of the choice at the foot of the plane went.
  */
-import { nodeBalance, useStack, useStore } from '@lv-studio/app-state';
+import { graphLockProblem, nodeBalance, useStack, useStore } from '@lv-studio/app-state';
 import {
   outputKinds,
+  blockById,
   type Connection,
   connectionKinds,
   definitionOf,
@@ -28,41 +34,53 @@ import {
   classificationOf,
   familyColour,
   familyInfo,
+  INPUT_NODE_ID,
   instanceLabel,
   isBuilt,
   isWorkBlock,
+  levelView,
+  PLUG_ROLE_NAME,
+  plugLabel,
   PORT_NAME,
   type PortKind,
   portFamily,
+  readPlugs,
   reportId,
+  ROLE_NAME,
+  roleOf,
   WORKFLOW_NODE_ID,
-  stationGroupOf,
   workflowAtPath,
+  workflowNode,
 } from '@lv-studio/workflow';
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../controls/kit.js';
-import { WorkflowLevel } from './level.js';
+import { ContextMenu, MenuHead, MenuItem } from '../controls/menu.js';
+import { BlockPageWays, surfaceTarget, WorkflowLevel } from './level.js';
+import { askToRemove, KitAsk, type KitAsking, KitMenu, type KitPoint } from './kit-menu.js';
 import { type Pos, startPositions } from './graph-layout.js';
 import { planeScale, useGraphZoom } from './graph-zoom.js';
-import { type Port, CreateDialog, CreateButton, useCreateDialogOpeners } from './create.js';
+import { BLOCK_DRAG, type Port, CreateDialog, CreateButton, insertFromDialog, useCreateDialogOpeners } from './create.js';
 import { useDesign } from '../controls/design.js';
+import { showHint } from '../controls/hint.js';
 import { type WireStart, wireWasDragged, dragWire } from './wire.js';
 import { NodeParameter, NodeRetired, openWorkflowNode, NodeSign, useRunBase, useNodeState, showNodeView } from './node.js';
 import { NodeFileLines } from './result-tile.js';
 import { ArtSign } from './art-sign.js';
-import { stationGroupWord } from '../texts.js';
 import { NodeRefresh } from './refresh.js';
 import { NodeDownload } from './results.js';
 import { WithProjectLevel } from './project-graph.js';
 import { openBlock, WorkBlockOpen } from './work-block.js';
 import { detachWire, connectWire } from '../motor.js';
-import { select } from './selection.js';
+import { select, selectionNow, useSelection } from './selection.js';
 import { BlockPropertiesOf, type BlockSelection } from './properties.js';
 import { showKitSidebar, useKitSidebar } from './kit-sidebar.js';
 
 /** A node's width, as the design's Baustein (a long name is cut, the whole in its tooltip). */
 const WIDTH = 180;
+
+/** How far (screen pixels) the pointer must travel with the button down before a node is dragged; less is a click. */
+export const DRAG_START = 6;
 
 function sameHeights(a: Record<string, number>, b: Record<string, number>): boolean {
   const ka = Object.keys(a);
@@ -86,6 +104,26 @@ interface Ready {
   page: 'aus' | 'ein';
 }
 
+/**
+ * NE14: the Rolle of each plug of IN that has one, in words under its ports — „13_Angebot….X84: Angebot“;
+ * a word, never colour alone. Nothing for an IN whose plugs have none.
+ */
+function PlugRoles({ config, name }: { config: Record<string, unknown>; name: string }) {
+  const { texts, classes } = useDesign();
+  const t = texts.node;
+  const roles = readPlugs(config).flatMap((p, i) => (p.role ? [{ i, line: t.plugRoleLine(plugLabel(p) ?? t.plugFree, PLUG_ROLE_NAME[p.role]), role: p.role }] : []));
+  if (roles.length === 0) return null;
+  return (
+    <div data-kn-rollen="" className={classes.small} role="group" aria-label={t.plugRolesLabel(name)}>
+      {roles.map((r) => (
+        <div key={r.i} data-kn-rolle={r.role} title={r.line}>
+          {r.line}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function GraphNode({
   id,
   pos,
@@ -97,6 +135,7 @@ function GraphNode({
   onPort,
   drag,
   onDialog,
+  onMenu,
 }: {
   id: string;
   pos: Pos;
@@ -104,6 +143,8 @@ function GraphNode({
   inSelection: boolean;
   ready: Ready | null;
   onPrint: (e: ReactPointerEvent<HTMLDivElement>, id: string, pos: Pos) => void;
+  /** A right-click on the node: its menu (`KitMenu`) at the pointer. */
+  onMenu: (e: ReactMouseEvent<HTMLDivElement>, id: string) => void;
   /** `offen`: keep it open (the ⊗ opens, never closes). */
   onChoose: (id: string, open?: boolean) => void;
   onPort: (id: string, port: PortKind, page: 'aus' | 'ein') => void;
@@ -121,7 +162,7 @@ function GraphNode({
   const family = classificationOf(def.id)?.family ?? null;
   const used = (k: PortKind) => level.connections.some((c) => c.to === id && c.toPort === k);
   const state = [t.tier[z.stage] ?? z.stage, ...z.results.map((e) => t.result(PORT_NAME[e.port] ?? e.port, e.count))].join(' · ');
-  const group = stationGroupOf(def);
+  const role = roleOf(def);
   // The plaque of the state line: the data the block gives (or, giving nothing on, the data it takes).
   const dataKind = outputKinds(def)[0] ?? inputKinds(def)[0];
   const dataFamily = dataKind ? portFamily(dataKind) : null;
@@ -133,13 +174,13 @@ function GraphNode({
       data-gewaehlt={chosen || inSelection ? '' : undefined}
       data-bk-farbe={family ? familyColour(family) : undefined}
       data-bk-family={family ?? undefined}
-      data-group={group ?? undefined}
       data-workflow-knoten={block.definition === WORKFLOW_NODE_ID ? '' : undefined}
       data-work-block={isWorkBlock(def.id) ? '' : undefined}
       data-geplant={!isBuilt(def) ? '' : undefined}
       data-retired={!blockOffered(def) ? '' : undefined}
       style={{ left: pos.x, top: pos.y, width: WIDTH }}
       onPointerDown={(e) => onPrint(e, id, pos)}
+      onContextMenu={(e) => onMenu(e, id)}
       onDoubleClick={(e) => {
         if ((e.target as HTMLElement).closest('[data-port-in], [data-port-out]')) return;
         if (block.definition === WORKFLOW_NODE_ID) openWorkflowNode(id);
@@ -165,8 +206,8 @@ function GraphNode({
         >
           {name}
         </button>
-        {/* Workflows (and IN, OUT) have no sign: they are no station. */}
-        {group ? <ArtSign group={group} label={stationGroupWord(texts, group)} /> : null}
+        {/* The sign of its Art (NB5.2): every block has one, IN, OUT and a Workflow node the Strukturbaustein's. */}
+        {role ? <ArtSign role={role} label={ROLE_NAME[role]} /> : null}
         <NodeSign id={id} onOpen={() => onChoose(id, true)} />
         <NodeRetired id={id} />
         <NodeDownload id={id} />
@@ -220,6 +261,7 @@ function GraphNode({
           ))}
         </div>
       </div>
+      {block.definition === INPUT_NODE_ID ? <PlugRoles config={block.config} name={name} /> : null}
       {/* The files the block made (a click: the preview), then its state with the plaque of its data. */}
       <NodeFileLines id={id} />
       <div data-kn-stand={z.stage} className={classes.small}>
@@ -261,7 +303,7 @@ export interface KitGraphProps {
    * anhängen“). Wiring is by dragging only; without it a click arms the port.
    */
   portOpensDialog?: boolean;
-  /** A visible „+ Baustein“ in the Baukasten's bar, the dialog unfiltered. */
+  /** A visible „Baustein hinzufügen“ at the top right of the Baukasten's own area (the end of the level's row), the dialog unfiltered. */
   addButton?: boolean;
   /**
    * The bar „Eigenschaften im Baukasten“, docked at the right and switched in the
@@ -272,7 +314,7 @@ export interface KitGraphProps {
   /** How a wire runs: a curve (`rund`, the default) or at right angles (`eckig`). */
   cable?: CableShape;
   /**
-   * Where the Baukasten's tools stand („+ Baustein“ and `headTools`): an element in the layout's head of
+   * Where the Baukasten's tools stand (`headTools` and the switch of the docked bar): an element in the layout's head of
    * the window (the frame: the middle's head). Without it they stand in a row above the graph.
    */
   headTarget?: HTMLElement | null;
@@ -332,6 +374,9 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
   const [row, setRow] = useState<string | null>(null);
   const [lots, setLots] = useState<{ x1: number; y1: number; x2: number; y2: number; colour: string; fam: string | undefined } | null>(null);
   const [paths, setPaths] = useState<WirePath[]>([]);
+  // The right-click menu: on Bausteine (one, or the chosen ones) or on a cable; and what an entry or Entf asks then.
+  const [menu, setMenu] = useState<{ at: KitPoint; ids: readonly string[] } | { at: KitPoint; wire: Connection } | null>(null);
+  const [asking, setAsking] = useState<{ asking: KitAsking; at: KitPoint } | null>(null);
   const area = useRef<HTMLDivElement>(null);
   useGraphZoom(area);
 
@@ -365,7 +410,25 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
     return b ? instanceLabel(b) : id;
   };
   const visible = chosen && level.blocks.some((b) => b.id === chosen) ? chosen : null;
+  // What is chosen on the level shown: the Bausteine picked with Umschalt, else the one chosen.
+  const several = selection.filter((id) => level.blocks.some((b) => b.id === id));
+  const chosenNow = several.length > 0 ? several : visible ? [visible] : [];
+  // „Eigenschaften“ took another choice (a Baustein, a Workflow, nothing): the Bausteine picked here give way.
+  const global = useSelection();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows only the choice of „Eigenschaften“
+  useEffect(() => {
+    if (onSelect && !side && global?.kind !== 'blocks' && selection.length > 0) setSelection([]);
+  }, [global]);
+  // An insert or a connection answers later: by then the plane may be gone, and its row with it.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const reportMessage = (text: string) => {
+    if (!alive.current) return;
     setRow(text);
     services.reportMessage(text);
   };
@@ -396,6 +459,22 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
     setChosen(visible === id && !open ? null : id);
   };
 
+  // Two or more chosen with Umschalt (none: nothing chosen): a layout with „Eigenschaften“ shows them there as such.
+  const chooseSeveral = (ids: readonly string[]) => {
+    setSelection([...ids]);
+    setChosen(null);
+    setWire(null);
+    setReady(null);
+    const track = useStack.getState().activeTrack;
+    if (ids.length === 0) {
+      if (selectionNow()?.kind === 'blocks') select(null);
+      return;
+    }
+    if (!onSelect || side || !track) return;
+    select({ kind: 'blocks', track, node: path[0] ?? null, ids });
+    onSelect(ids[0] as string);
+  };
+
   const print = (e: ReactPointerEvent<HTMLDivElement>, id: string, p: Pos) => {
     if (e.button !== undefined && e.button !== 0) return;
     if ((e.target as HTMLElement).closest('[data-port-in], [data-port-out], [data-knoten-zeichen], [data-kn-anhaengen]')) return;
@@ -409,9 +488,10 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
     let moved = false;
     let last = p;
     const move = (ev: PointerEvent) => {
+      // A hand that shakes while it clicks moves nothing: only a pull beyond DRAG_START on the screen does.
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < DRAG_START) return;
       const dx = (ev.clientX - sx) / scale;
       const dy = (ev.clientY - sy) / scale;
-      if (!moved && Math.abs(dx) + Math.abs(dy) <= 3) return;
       moved = true;
       last = { x: Math.max(0, p.x + dx), y: Math.max(0, p.y + dy) };
       setDragged((g) => ({ ...g, [id]: last }));
@@ -426,9 +506,10 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
           return rest;
         });
       } else if (add) {
-        const soFar = selection.length > 0 ? selection : visible ? [visible] : [];
-        setSelection(soFar.includes(id) ? soFar.filter((x) => x !== id) : [...soFar, id]);
-        setChosen(null);
+        const soFar = chosenNow;
+        const next = soFar.includes(id) ? soFar.filter((x) => x !== id) : [...soFar, id];
+        if (next.length === 1) choose(next[0] as string, true);
+        else chooseSeveral(next);
       } else choose(id);
     };
     view.addEventListener('pointermove', move);
@@ -472,6 +553,8 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
       },
       end: () => setLots(null),
       connect: (from, to, p) => void connect(from, to, p),
+      // Both ends free plugs: why, in a hint where the wire was let go (an action that could not do what was asked).
+      refuse: (at) => void showHint('baukasten.freie-stecker', at, t.bothFree),
       dialog: (a) => {
         setReady(null);
         setDialog(a);
@@ -518,24 +601,62 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
   const tp = texts.properties;
   const wireChosen = wire && level.connections.some((c) => c.from === wire.from && c.to === wire.to && c.fromPort === wire.fromPort) ? wire : null;
 
-  // „+ Baustein“ (the dialog unfiltered), the switch of the docked bar and the layout's own tools: in the
-  // layout's head of the window when it gives one, else in a row above the graph.
+  // Where a node's menu opens from the keyboard: under the head of the node.
+  const pointOf = (id: string): KitPoint => {
+    const r = area.current?.querySelector(`:scope > [data-node="${id}"]`)?.getBoundingClientRect();
+    return { x: Math.round((r?.left ?? 0) + 24), y: Math.round((r?.top ?? 0) + 28) };
+  };
+  // The menu of node `id`: on the chosen ones when it is one of two or more, else on it alone, chosen first.
+  const openMenu = (id: string, at: KitPoint) => {
+    const many = chosenNow.length > 1 && chosenNow.includes(id);
+    if (!many && (visible !== id || selection.length > 0)) choose(id, true);
+    setAsking(null);
+    setMenu({ at, ids: many ? chosenNow : [id] });
+  };
+  const onMenu = (e: ReactMouseEvent<HTMLDivElement>, id: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // The menu key in a browser that fires `contextmenu` for it: at the node, not at the screen's corner.
+    openMenu(id, e.clientX === 0 && e.clientY === 0 ? pointOf(id) : { x: e.clientX, y: e.clientY });
+  };
+  // Back to the node the menu or the question was about (Escape, „Abbrechen“): the keyboard goes on from there.
+  const focusNode = (id: string | undefined) => {
+    const el = id ? area.current?.querySelector<HTMLElement>(`:scope > [data-node="${id}"] [data-kn-oeffnen]`) : null;
+    (el ?? area.current?.parentElement)?.focus();
+  };
+  const ask = (a: KitAsking, at: KitPoint) => {
+    setMenu(null);
+    setAsking({ asking: a, at });
+  };
+  // A question answered: what it made is chosen (the new Workflow), what went is no longer chosen.
+  const asked = (made: string | null) => {
+    setSelection([]);
+    setChosen(null);
+    if (made) choose(made, true);
+  };
+
+  // „Baustein hinzufügen“ (the dialog unfiltered, NF2): the primary action of the Baukasten, at the top right of its
+  // own area, at the end of the level's row (NE1.2, 09.12.2026); never in the window's head.
+  const add = addButton ? (
+    <Button
+      kind="primary"
+      small
+      label={texts.create.addLabel}
+      data={{ 'data-bk-hinzufuegen': '' }}
+      pressed={dialog !== null && !dialog.from && !dialog.to}
+      onClick={() => {
+        setReady(null);
+        setDialog(dialog ? null : {});
+      }}
+    >
+      {texts.create.add}
+    </Button>
+  ) : null;
+  // The switch of the docked bar and the layout's own tools: in the layout's head of the window when it
+  // gives one, else in a row above the graph.
   const tools =
-    addButton || sidebar || headTools ? (
+    sidebar || headTools ? (
       <div data-bk-werkzeuge="">
-        {addButton ? (
-          <Button
-            small
-            data={{ 'data-bk-hinzufuegen': '' }}
-            pressed={dialog !== null && !dialog.from && !dialog.to}
-            onClick={() => {
-              setReady(null);
-              setDialog(dialog ? null : {});
-            }}
-          >
-            {texts.create.add}
-          </Button>
-        ) : null}
         {sidebar ? (
           <ui.Button data={{ 'data-bk-leiste-schalter': '' }} label={tp.kitSide} pressed={sideOpen} onClick={() => showKitSidebar(!sideOpen)}>
             {tp.kitSideSwitch}
@@ -546,13 +667,7 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
     ) : null;
   return (
     <div data-bk-graph="">
-      <WorkflowLevel
-        selection={selection.length > 0 ? selection : visible ? [visible] : []}
-        onSelectionClear={() => {
-          setSelection([]);
-          setChosen(null);
-        }}
-      />
+      <WorkflowLevel action={add} />
       {headTarget ? createPortal(tools, headTarget) : tools}
       {balance.fehler + balance.warnung > 0 ? (
         <p data-bk-bilanz="" className={`${classes.small} ${balance.fehler > 0 ? classes.warning : ''}`}>
@@ -576,10 +691,43 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
             setWire(null);
           }}
           {...opener.props}
+          // A block dragged out of „Baustein hinzufügen“ is set where it is let go (NF2); the box stays open for the next.
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes(BLOCK_DRAG)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            const id = e.dataTransfer.getData(BLOCK_DRAG);
+            const el = area.current;
+            if (!id || !el) return;
+            e.preventDefault();
+            const r = el.getBoundingClientRect();
+            const sc = planeScale(el);
+            const at = { x: Math.max(0, Math.round((e.clientX - r.left) / sc - 24)), y: Math.max(0, Math.round((e.clientY - r.top) / sc - 12)) };
+            void insertFromDialog(id, {}, Number.isFinite(at.x) && Number.isFinite(at.y) ? at : undefined).then((problem) => reportMessage(problem ?? texts.create.inserted(blockById(id)?.name ?? workflowNode(id)?.name ?? id)));
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               setReady(null);
               setWire(null);
+              return;
+            }
+            const typing = (e.target as Element).closest('input, textarea, select, [contenteditable="true"]');
+            // The menu key or Umschalt+F10: the menu of the node with the focus, else of the chosen one.
+            if (!typing && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+              const id = (e.target as Element).closest('[data-node]')?.getAttribute('data-node') ?? chosenNow[0];
+              if (!id) return;
+              e.preventDefault();
+              openMenu(id, pointOf(id));
+              return;
+            }
+            // Entf: the chosen Bausteine go, after a question; not while the graph is locked (its reason is said).
+            if (!typing && e.key === 'Delete' && chosenNow.length > 0) {
+              e.preventDefault();
+              const locked = graphLockProblem();
+              if (locked) return reportMessage(locked);
+              ask(askToRemove(chosenNow), pointOf(chosenNow[0] as string));
               return;
             }
             opener.onPlaneKey(e);
@@ -601,12 +749,22 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
                         setChosen(null);
                         setReady(null);
                       }}
+                      onContextMenu={(e) => {
+                        // A cable's menu: „Verbindung lösen“, the cable chosen first (its row says which).
+                        e.preventDefault();
+                        setWire(p.c);
+                        setChosen(null);
+                        setReady(null);
+                        setAsking(null);
+                        setMenu({ at: { x: e.clientX, y: e.clientY }, wire: p.c });
+                      }}
                     />
                   </g>
                 );
               })}
             </svg>
-            {level.blocks.map((b) => (
+            {/* In the order of the run (`levelView`): the order the Fahrplan and the window „Workflow“ have (NE3). */}
+            {levelView(workflow, path).blocks.map((b) => (
               <GraphNode
                 key={b.id}
                 id={b.id}
@@ -622,11 +780,14 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
                   setReady(null);
                   setDialog(a);
                 }}
+                onMenu={onMenu}
               />
             ))}
           </div>
         </div>
-        {visible && !onSelect && !side ? <NodeParameter id={visible} onClose={() => setChosen(null)} {...(onPage ? { onPage } : {})} /> : null}
+        {visible && !onSelect && !side ? (
+          <NodeParameter id={visible} onClose={() => setChosen(null)} {...(onPage ? { onPage } : {})} {...(surfaceTarget(visible) ? { pageWays: <BlockPageWays id={visible} /> } : {})} />
+        ) : null}
         {side ? (
           <aside data-bk-leiste="" aria-label={tp.kitSide}>
             <ui.Subheading>{tp.kitSide}</ui.Subheading>
@@ -634,7 +795,11 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
           </aside>
         ) : null}
       </div>
-      {level.blocks.length === 0 ? <p className={classes.quiet}>{t.empty}</p> : null}
+      {level.blocks.length === 0 ? (
+        <p className={classes.quiet} title={t.emptyTip}>
+          {t.empty}
+        </p>
+      ) : null}
       <div data-bk-zeile-graph="" className={classes.small}>
         {wireChosen ? (
           <ui.Row kind="aktionen">
@@ -651,10 +816,54 @@ function TrackGraph({ onPage, onSelect, columns = false, portOpensDialog = false
             </ui.Button>
           </ui.Row>
         ) : (
-          <span className={row ? '' : classes.quiet}>{row ?? t.hint}</span>
+          row ? <span>{row}</span> : null
         )}
       </div>
       {dialog ? <CreateDialog port={dialog} flow={columns} onClose={() => setDialog(null)} /> : null}
+      {menu && 'ids' in menu ? (
+        <KitMenu
+          key={`${menu.at.x},${menu.at.y},${menu.ids.join(' ')}`}
+          at={menu.at}
+          ids={menu.ids}
+          onClose={(how) => {
+            setMenu(null);
+            if (how === 'escape') focusNode(menu.ids[0]);
+          }}
+          onAsk={(a) => ask(a, menu.at)}
+        />
+      ) : null}
+      {menu && 'wire' in menu ? (
+        <ContextMenu key={`${menu.at.x},${menu.at.y}`} at={menu.at} label={t.wire(name(menu.wire.from), name(menu.wire.to), PORT_NAME[menu.wire.fromPort] ?? menu.wire.fromPort)} data={{ 'data-kit-menu': 'kabel' }} onClose={() => setMenu(null)}>
+          <MenuHead>{t.wire(name(menu.wire.from), name(menu.wire.to), PORT_NAME[menu.wire.fromPort] ?? menu.wire.fromPort)}</MenuHead>
+          <MenuItem
+            id="detach"
+            label={t.detach}
+            refused={graphLockProblem()}
+            onClick={() => {
+              const locked = graphLockProblem();
+              if (locked) return reportMessage(locked);
+              const c = menu.wire;
+              setMenu(null);
+              setWire(null);
+              void detachWire(c.from, c.to, c.fromPort);
+            }}
+          />
+        </ContextMenu>
+      ) : null}
+      {asking ? (
+        <KitAsk
+          key={`${asking.asking.kind},${asking.at.x},${asking.at.y}`}
+          asking={asking.asking}
+          at={asking.at}
+          onClose={() => {
+            const first = 'ids' in asking.asking ? asking.asking.ids[0] : 'id' in asking.asking ? asking.asking.id : asking.asking.node;
+            setAsking(null);
+            // After the answer acted: a node that went gives the focus to the plane.
+            setTimeout(() => alive.current && focusNode(first), 0);
+          }}
+          onDone={asked}
+        />
+      ) : null}
     </div>
   );
 }

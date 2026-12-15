@@ -104,7 +104,7 @@ describe('refresh by hand in the app', () => {
     expect((bundleFromJson(json)?.pdf?.[0] as { bytes: Uint8Array } | undefined)?.bytes).toEqual(new Uint8Array([37, 80, 68, 70]));
   });
 
-  it('an open Prüfpunkt says ! prüfen; what follows runs and is „ungeprüft“ until confirmed', async () => {
+  it('an open Prüfpunkt is a mark and a task, not the node’s state (NF3); what follows runs and is „ungeprüft“ until confirmed', async () => {
     await loadExample('lindenhof', FILES);
     setBlockCheckpoint(FLOORS, true);
     const marks = runMarksNow();
@@ -115,6 +115,9 @@ describe('refresh by hand in the app', () => {
     const z = nodeState({ workflow: inner, report: useStore.getState().runReport, path: ['wf-part-floors'], marks }, LINDENHOF_IDS.floors);
     expect(z.checkpoint).toBe('open');
     expect(z.warnings.some((w) => w.kind === 'checkpoint')).toBe(true);
+    // The node keeps the state it has without the Prüfpunkt: no „prüfen“ from the Prüfpunkt alone.
+    const without = nodeState({ workflow: inner, report: useStore.getState().runReport, path: ['wf-part-floors'], marks: { ...marks, checkpoints: new Map() } }, LINDENHOF_IDS.floors);
+    expect(z.stage).toBe(without.stage);
     confirmBlockCheckpoint(FLOORS);
     expect(runMarksNow().checkpoints.get(FLOORS)).toBe('confirmed');
     expect(runMarksNow().unchecked.size).toBe(0);

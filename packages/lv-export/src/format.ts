@@ -199,7 +199,6 @@ export const LV_JSON_SCHEMA = {
                     'zulage',
                     'ausfuehrungsbeschreibung',
                     'text',
-                    'dokument',
                   ],
                 },
                 kurztext: TEXT,

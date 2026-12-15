@@ -3,22 +3,22 @@
  * project. Plain German; Reiter lowers the buttons and headings and keeps the sentences.
  */
 export const TEXTS_PALETTE = {
-  title: 'Palette',
-  lead: 'Workflows und Phasen, die sich wiederholen: einmal bauen, in die Palette legen, in jedem Projekt wieder einsetzen. Die Palette gehört zu diesem Browser, nicht zum Projekt; als Datei geht sie an Kolleginnen und Kollegen.',
   // Laying in
   intoTitle: 'In die Palette legen',
   workflowQuestion: 'Name des Workflows',
-  workflowLead: 'Der Workflow, den der Baukasten gerade zeigt (in einem Workflow-Knoten: dessen Inneres). Was er nach außen gibt, bestimmt sein OUT; ohne OUT wird er ohne äußere Anschlüsse eingesetzt.',
+  /** The tooltips of the two „In die Palette legen“ (NF8b: what a button does is its tooltip). */
+  workflowTip: 'Der Workflow, den der Baukasten gerade zeigt (in einem Workflow: dessen Inneres). Was er nach außen gibt, bestimmt sein OUT; ohne OUT wird er ohne äußere Anschlüsse eingesetzt.',
   phaseQuestion: 'Phase',
-  phaseLead: 'Eine Phase mit ihren Workflows für das offene Gewerk.',
+  phaseTip: 'Eine Phase mit ihren Workflows für das offene Gewerk.',
   description: 'Beschreibung (freiwillig)',
   putIn: 'In die Palette legen',
-  noProject: 'Kein Projekt geöffnet: eine Phase lässt sich erst aus einem Projekt in die Palette legen.',
+  /** Without a project no phase can be laid in: the state; why, its tooltip. */
+  noProject: 'Kein Projekt geöffnet',
+  noProjectTip: 'Eine Phase lässt sich erst aus einem Projekt in die Palette legen.',
   // The folders
   own: 'eigene',
-  ownEmpty: 'Noch nichts in der Palette. Einen Workflow oder eine Phase hineinlegen, oder eine Palette-Datei laden.',
+  ownEmpty: 'leer',
   examples: 'Beispiele',
-  examplesLead: 'Mitgeliefert, nur zum Einsetzen: sie lassen sich nicht ändern oder entfernen.',
   columns: { name: 'Name', kind: 'Art', date: 'Datum', content: 'Inhalt', action: 'Aktion' },
   kind: { workflow: 'Workflow', phase: 'Phase' },
   blocks: (n: number) => `${n} Baustein${n === 1 ? '' : 'e'}`,

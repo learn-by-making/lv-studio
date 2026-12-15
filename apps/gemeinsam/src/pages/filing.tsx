@@ -3,8 +3,9 @@
  * folder: connecting it (`FolderConnect`), its files
  * with kind, version and state (`FolderFiles`), the names of loaded files; then planning the folder
  * — fixed folders, versions instead of overwriting, an index and the log —, written into the
- * connected folder or downloaded as a ZIP, and the backups by the rule. Nothing is ever deleted:
- * removing a backup is only noted, the files stay.
+ * connected folder or downloaded as a ZIP, and the backups by the rule. Nothing is deleted but the
+ * original of a renamed VE's file once its copy is verified: removing a backup is only noted, the
+ * files stay.
  *
  * The plan is `@lv-studio/ablage`'s and is made with the paths that lie in the connected folder
  * (`vorhandenePfade`), so a file nobody filed („unbekannt“) is never written over; carrying it out
@@ -12,7 +13,7 @@
  * sources with their Stand) comes in as `further` — only without a connected folder: with one, every
  * loaded file is filed and linked when it is loaded.
  */
-import { carryOutFiling, downloadBytes, folderPaths, useProjectFolder, useStack } from '@lv-studio/app-state';
+import { carryOutFiling, downloadBytes, folderPaths, tradeRenamesNow, useProjectFolder, useStack } from '@lv-studio/app-state';
 import { FILE_EXTENSION } from '@lv-studio/stapel';
 import {
   type FilingEntry,
@@ -49,7 +50,8 @@ export function FilingTool({ further }: { further?: (now: string) => FilingEntry
     // With a connected folder the loaded files are filed already (at loading); without one Stapel adds its sources.
     const entries: FilingEntry[] = [{ art: 'projekt', name: 'Projekt', endung: FILE_EXTENSION.slice(1), eingang: now, quelle: 'erzeugt', text: sp.saveStack() }, ...(connected ? [] : (further?.(now) ?? []))];
     const vorhandenePfade = connected ? await folderPaths() : [];
-    setPlan(await planFiling(manifest, entries, { projekt: sp.stack.name, jetzt: now, protokoll: sp.stack.log, vorhandenePfade }));
+    // A renamed VE's files move with it, only in the connected folder (the listing says what lies there).
+    setPlan(await planFiling(manifest, entries, { projekt: sp.stack.name, jetzt: now, protokoll: sp.stack.log, vorhandenePfade, umbenannt: connected ? tradeRenamesNow() : [] }));
   };
   const done = (p: FilingPlan) => {
     // The manifest is the connected folder's record: a ZIP downloaded beside it does not change it.
@@ -98,6 +100,7 @@ export function FilingTool({ further }: { further?: (now: string) => FilingEntry
           <ui.Row kind="aktionen">
             {connected ? (
               <ui.Button
+                tip={t.inProjectFolderTip}
                 kind="haupt"
                 onClick={async () => {
                   const r = await carryOutFiling(plan);
@@ -127,7 +130,9 @@ export function FilingTool({ further }: { further?: (now: string) => FilingEntry
       {safe ? (
         <div data-sicherungen="">
           <ui.Subheading>{t.backups}</ui.Subheading>
-          <p className={`${classes.quiet} ${classes.small}`}>{t.rule(safe.regel.quelle, safe.regel.stunden, safe.regel.maxInStunden, safe.regel.tage, safe.regel.wochen, safe.behalten.length, safe.entfernbar.length)}</p>
+          <p className={`${classes.quiet} ${classes.small}`} title={t.ruleTip(safe.regel.quelle, safe.regel.stunden, safe.regel.maxInStunden, safe.regel.tage, safe.regel.wochen)}>
+            {t.rule(safe.behalten.length, safe.entfernbar.length)}
+          </p>
           {safe.entfernbar.map((e) => (
             <div key={e.index} className={classes.small}>
               {safePaths[e.index]?.pfad} · {e.grund}
@@ -152,12 +157,11 @@ export function FilingTool({ further }: { further?: (now: string) => FilingEntry
                 <ui.Button onClick={() => setQuestion(null)}>{t.no}</ui.Button>
               </ui.Row>
             ) : (
-              <ui.Button onClick={() => setQuestion(safe.entfernbar.map((e) => safePaths[e.index]?.pfad ?? '').filter(Boolean))}>{t.remove}</ui.Button>
+              <ui.Button tip={t.removeTip} onClick={() => setQuestion(safe.entfernbar.map((e) => safePaths[e.index]?.pfad ?? '').filter(Boolean))}>{t.remove}</ui.Button>
             )
           ) : null}
         </div>
       ) : null}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.deleteNo}</p>
     </ui.Section>
   );
 }

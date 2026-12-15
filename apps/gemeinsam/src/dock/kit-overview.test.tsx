@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { KitOverview, type OwnWays } from './kit-overview.js';
 import { DesignFrame } from '../controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from '../controls/hint.js';
 import { setMotor } from '../motor.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
@@ -25,6 +26,7 @@ beforeEach(() => {
   useStore.setState({ workflow: addBlock(emptyWorkflow('Test'), 'liste').workflow, kitPath: [] });
 });
 afterEach(() => {
+  act(() => closeHint());
   cleanup();
 });
 
@@ -32,12 +34,13 @@ const show = (own?: OwnWays) =>
   render(
     <DesignFrame value={{ ...BARE, services: { ...BARE.services, reportMessage: (x) => said.push(x) } }}>
       <KitOverview own={own} />
+      <FloatingHint words={{ label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' }} />
     </DesignFrame>,
   );
 const tiles = () => [...document.querySelectorAll('[data-bk-kachel]')].map((x) => x.getAttribute('data-bk-kachel'));
 const tile = (id: string) => document.querySelector(`[data-bk-kachel="${id}"]`) as HTMLElement;
 const tab = (k: string) => document.querySelector(`[data-bk-tab="${k}"]`) as HTMLElement;
-const row = () => document.querySelector('[data-bk-zeile]')?.textContent ?? '';
+const hint = () => document.querySelector('[data-hint="baukasten-uebersicht.gesperrt"] [data-hint-text]')?.textContent ?? null;
 
 describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', () => {
   it('a tab per family in its colour with its code, then the Strukturbausteine and „KI (geplant)“, „eigene" last; LIS open, names only', () => {
@@ -90,18 +93,16 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
     expect(input.type).toBe('search');
   });
 
-  it('the line below shows the first sentence of the block under the mouse or the focus', () => {
+  it('the first sentence of a block and why it cannot be placed are its tooltip; no line below (NF8b)', () => {
     show();
-    expect(row()).toBe(t.legend);
-    fireEvent.mouseEnter(tile('mengen-aus-pdf'));
+    expect(document.querySelector('[data-bk-zeile]')).toBeNull();
     const plan = BLOCKS.find((b) => b.id === 'mengen-aus-pdf');
-    expect(row()).toBe(t.row('Mengen aus PDF-Plan', firstSentence(plan?.description ?? '')));
-    fireEvent.focus(tile('liste'));
-    expect(row()).toContain(t.reason.imWorkflow);
-    expect(tile('liste').getAttribute('aria-describedby')).toBe(document.querySelector('[data-bk-zeile]')?.id);
+    expect(tile('mengen-aus-pdf').getAttribute('title')).toBe(t.row('Mengen aus PDF-Plan', firstSentence(plan?.description ?? '')));
+    expect(tile('liste').getAttribute('title')).toContain(t.reason.imWorkflow);
   });
 
-  it('click places the block through the one path; a block already in the workflow says so', async () => {
+  it('click places the block through the one path; a block already in the workflow says so in a hint at it', async () => {
+    act(() => setHintsOn(true));
     show();
     fireEvent.click(tab('POS'));
     await act(async () => {
@@ -116,6 +117,17 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
       fireEvent.click(tile('flaechengewerke'));
     });
     expect(useStore.getState().workflow.blocks.length).toBe(n);
+    expect(hint()).toContain(t.reason.imWorkflow);
+    // Hints off: the click stays silent.
+    act(() => {
+      closeHint();
+      setHintsOn(false);
+    });
+    await act(async () => {
+      fireEvent.click(tile('flaechengewerke'));
+    });
+    expect(document.querySelector('[data-hint]')).toBeNull();
+    act(() => setHintsOn(true));
   });
 
   it('keyboard: arrows walk the grid, Enter places the block', async () => {
@@ -141,17 +153,18 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
     expect(useStore.getState().workflow.blocks.some((b) => b.definition === id)).toBe(true);
   });
 
-  it('a planned block is „in Vorbereitung“: greyed but visible, sign, aria-disabled, one line above, never placed', async () => {
+  it('a planned block is „in Vorbereitung“: greyed but visible, sign, aria-disabled, the word in its name and tooltip, never placed', async () => {
     show();
     fireEvent.click(tab('ki'));
     const k = tile('ki-winzig');
     expect(k).toBeTruthy();
     expect(k.getAttribute('aria-disabled')).toBe('true');
     expect(k.hasAttribute('data-vorbereitung')).toBe(true);
-    // No reason per block: the word, and the one line above the tiles.
+    // No reason per block: the word, in its name and its tooltip; no line above the tiles (NF8b).
     expect(k.getAttribute('aria-label')).toContain(t.preparingWord);
     expect(k.getAttribute('aria-label')).not.toContain(t.reason.geplant);
-    expect(document.querySelector('[data-vorbereitung-zeile]')?.textContent).toBe(t.preparingLine);
+    expect(k.getAttribute('title')).toContain(t.preparingWord);
+    expect(document.querySelector('[data-vorbereitung-zeile]')).toBeNull();
     expect(k.querySelector('[data-bk-zeichen]')?.textContent).toBe(t.sign.geplant);
     await act(async () => {
       fireEvent.click(k);
@@ -159,7 +172,8 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
     expect(useStore.getState().workflow.blocks.some((b) => b.definition === 'ki-winzig')).toBe(false);
   });
 
-  it('a block that runs but is not in the Beta: italic grey, never placed, and its description in the line', async () => {
+  it('a block that runs but is not in the Beta: italic grey, never placed; a click says so in a hint at it', async () => {
+    act(() => setHintsOn(true));
     show();
     fireEvent.click(tab('LV'));
     const k = tile('lv-morph');
@@ -169,10 +183,10 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
       fireEvent.click(k);
     });
     expect(useStore.getState().workflow.blocks.some((b) => b.definition === 'lv-morph')).toBe(false);
-    expect(row()).toContain('LV-Morph');
+    expect(hint()).toBe(t.row('LV-Morph', t.preparingWord));
   });
 
-  it('one build (0065): a former Plus block is available, without a sign, and the legend names no Plus', () => {
+  it('one build (0065): a former Plus block is available, without a sign, and names no Plus', () => {
     show();
     // The Preisspiegel stands for the blocks that carried Plus: the BIM-Prüfung, one of them, is „in Vorbereitung“ while IFC is not ready.
     fireEvent.change(screen.getByLabelText(t.search), { target: { value: 'Preisspiegel' } });
@@ -180,7 +194,7 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
     expect(k.getAttribute('data-status')).toBe('verfuegbar');
     expect(k.getAttribute('aria-disabled')).not.toBe('true');
     expect(k.getAttribute('aria-label')).not.toContain('Plus');
-    expect(t.legend).not.toContain('Plus');
+    expect(k.getAttribute('title')).not.toContain('Plus');
   });
 
   it('„eigene": „Eigenen Baustein bauen" first, it opens the layout\'s editor', () => {
@@ -192,17 +206,15 @@ describe('Baukasten-Übersicht, knapp wie der OP Create Dialog (shared part)', (
     expect(document.querySelector('[data-bk-eigene]')?.compareDocumentPosition(document.querySelector('[data-bk-raster]') as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(row()).toBe(t.buildSentence);
     fireEvent.click(button);
     expect(opened).toBe(1);
   });
 
-  it('a layout without an editor says where it is, and still loads a block file', () => {
+  it('a layout without an editor says so in a message, and still loads a block file', () => {
     show();
     fireEvent.click(tab('eigene'));
     expect(document.querySelector('[data-bk-raster]')?.textContent).toContain(t.noOwn);
     fireEvent.click(document.querySelector('[data-bk-bauen]') as HTMLElement);
-    expect(row()).toBe(t.buildHere);
     expect(said).toContain(t.buildHere);
     expect(document.querySelector('[data-bk-laden]')?.textContent).toBe(t.load);
   });

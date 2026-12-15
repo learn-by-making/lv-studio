@@ -30,11 +30,11 @@ import {
   kindNodeOf,
   mainLvBlock,
   removeBlock,
+  WORKFLOW_NODE_ID,
   type WorkflowKind,
 } from '@lv-studio/workflow';
 import {
   type ExampleSource,
-  asFile,
   blockEnsure,
   fixturesLoad,
   gaebLoad,
@@ -43,6 +43,8 @@ import {
   listLoad,
   modelRoomsLoad,
   modelDoorsLoad,
+  cablePlugRoleSet,
+  plugRoleSet,
   positionsNow,
   sourcesClear,
   roomListLoad,
@@ -51,8 +53,15 @@ import {
   rowsFrom,
 } from './examples-sources.js';
 import { inOfBlock } from './ablage.js';
+import {
+  KIEBITZHANG_AREAS_AT,
+  KIEBITZHANG_FANS,
+  KIEBITZHANG_GEWERK,
+  KIEBITZHANG_STAIR_LEGEND,
+  KIEBITZHANG_TRADE,
+} from './example-kiebitzhang.js';
 import { exampleLindenhof, LINDENHOF_PROJECT_INFO } from './example-lindenhof.js';
-import { base64ToBytes } from './kette.js';
+import { base64ToBytes, blockInsertIn } from './kette.js';
 import {
   type ExampleHelp,
   exampleGlashuetteMatrix,
@@ -71,6 +80,7 @@ import { useStore } from './store.js';
 
 export type ExampleId =
   | 'lerchenbuehl'
+  | 'kiebitzhang'
   | 'lindenhof'
   | 'sonnenhof'
   | 'kranhafen'
@@ -101,7 +111,16 @@ export const EXAMPLE_PROJECTS: readonly ExampleProject[] = [
     template: '2d',
     folder: 'kita-lerchenbuehl',
     shows:
-      'Ein LV Bodenbelag aus einem Workflow: Raumliste, Türliste und Grundriss an IN geladen, über „Liste“, „Flächengewerke“ und „Listen → LV“ zum LV und „LV ausgeben“; das gedruckte LV liegt in der Ablage',
+      'Ein LV Bodenbelag aus einem Workflow: Raumliste, Türliste und Grundriss an IN geladen, über „Liste“, „Flächengewerke“ und „Listen → Positionen“ zum LV und „LV ausgeben“; das gedruckte LV liegt in der Ablage',
+  },
+  {
+    // NE4: one Vergabeeinheit with a larger LV; in the Beta beside Kita Lerchenbühl.
+    id: 'kiebitzhang',
+    name: 'Realschule Am Kiebitzhang',
+    template: '2d',
+    folder: 'realschule-kiebitzhang',
+    shows:
+      'Ein größeres LV Bodenbelagsarbeiten einer Schule mit Linoleum, Kautschuk und Teppich: Raumliste, Türliste und Treppenläufe an IN, Flächen über „Flächengewerke“ mit dem Gewerk als Eigenschaft, Vorarbeiten, Sockel, Fugen, Treppen und Pflege über „Listen → Positionen“ mit Zulagen',
   },
   {
     id: 'lindenhof',
@@ -110,7 +129,7 @@ export const EXAMPLE_PROJECTS: readonly ExampleProject[] = [
     folder: 'lindenhof',
     beta: false,
     shows:
-      'Ein LV Bodenbelag aus Workflows: Positionen aus dem Referenz-LV, Mengen aus Raum- und Türliste zugeordnet, zwei LV-Teile mit Preisen aus der Preisliste, Lücken gefüllt oder gemeldet',
+      'Ein LV Bodenbelag aus Workflows: Positionen aus dem Referenz-LV, Mengen aus Raum- und Türliste zugeordnet, zwei Teil-LVs mit Preisen aus der Preisliste, je unter einem eigenen Gliederungspunkt, Lücken gefüllt oder gemeldet',
   },
   {
     id: 'sonnenhof',
@@ -135,7 +154,7 @@ export const EXAMPLE_PROJECTS: readonly ExampleProject[] = [
     folder: 'grundschule-weidengrund',
     beta: false,
     shows:
-      '15 Lose aus der Kostenberechnung, Raum- und Türliste, Leistungsfächer im Rohbau, Kostenabgleich je Flächengewerk, Vergabeterminplan',
+      '15 Lose aus der Kostenberechnung, Raum- und Türliste, Leistungsfächer im Rohbau (in Vorbereitung), Kostenabgleich je Flächengewerk, Vergabeterminplan',
   },
   {
     id: 'glashuette',
@@ -144,7 +163,7 @@ export const EXAMPLE_PROJECTS: readonly ExampleProject[] = [
     folder: 'atelierhaus-glashuette',
     beta: false,
     shows:
-      'Herstellertexte und Leitfabrikate neutralisieren, Büro-LV gegen Fremd-LV, Gliederung aus der Vorlage, Raumliste, Vorbemerkungen',
+      'Herstellertexte und Leitfabrikate neutralisieren, eigenes Standard-LV gegen Fremd-LV, Gliederung aus der Vorlage, Raumliste, Vorbemerkungen',
   },
   {
     id: 'nordtor',
@@ -238,6 +257,8 @@ class Run {
   constructor(
     readonly folder: string,
     readonly files: Readonly<Record<string, Uint8Array | string>>,
+    /** `false`: build the project and put the files at IN, run nothing (`loadExample(…, { run: false })`). */
+    readonly runs = true,
   ) {}
 
   /** The first file of the folder whose name matches, or null (recorded as missing). */
@@ -339,7 +360,7 @@ function nodesRemove(kinds: readonly WorkflowKind[]): void {
 }
 
 /**
- * A Gewerk tendered from a list (windows, doors): „Listen → LV“ in Mengen; no room list, door list,
+ * A Gewerk tendered from a list (windows, doors): „Listen → Positionen“ in Mengen; no room list, door list,
  * model and surface trades in its LV-Erstellung (Planung would report them missing and hold Mengen
  * back), no room list from the Grundlagen.
  */
@@ -485,11 +506,32 @@ const AREAS_HINT =
 
 /* ---------- the demos ---------- */
 
+/** The choices of „Listen → Positionen“ in Kita Lerchenbühl (KA6.6), for the door list `liste`. */
+export function lerchenbuehlDoors(liste: string): Record<string, unknown> {
+  return {
+    liste,
+    uses: { Typ: 'text', Material: 'trennt', Breite: 'trennt', Höhe: 'text', Türschließer: 'zulage' },
+    base: { Türschließer: 'nein' },
+    template: [
+      { field: 'Typ' },
+      ', liefern und einbauen.\nMaterial: ',
+      { field: 'Material' },
+      '.\nRohbaumaß ',
+      { field: 'Breite' },
+      ' × ',
+      { field: 'Höhe' },
+      ' ',
+      { unit: 'Breite' },
+      '.',
+    ],
+  };
+}
+
 /**
  * Kita Lerchenbühl (KA3): one Vergabeeinheit, one LV. Every file is loaded at IN (into the Ablage,
  * on a plug wired into the block that reads it): the room list into a „Liste“ of Räume, the door
  * list into a „Liste“ of Türen, the ground-floor plan into the Plan-Ansicht; the printed LV lies in
- * the Ablage on a plug of its own. Flächengewerke and „Listen → LV“ make the positions, the
+ * the Ablage on a plug of its own. Flächengewerke and „Listen → Positionen“ make the positions, the
  * LV takes them, „LV ausgeben“ writes it. It runs through `runWorkflow()` like every chain.
  */
 async function lerchenbuehl(run: Run): Promise<void> {
@@ -498,7 +540,7 @@ async function lerchenbuehl(run: Run): Promise<void> {
   const b = run.bericht(trade);
   const track = open('lv-erstellung', trade);
   if (!track) {
-    b.notLoaded.push(`Kein Workflow „LV-Erstellung“ für ${trade} im Projekt.`);
+    b.notLoaded.push(`Keine LV-Erstellung für ${trade} im Projekt.`);
     return;
   }
   // One Workflow from IN to the LV: the example has no texts and no prices; those nodes go.
@@ -516,9 +558,11 @@ async function lerchenbuehl(run: Run): Promise<void> {
   if (rooms) await atIn('liste', roomList, rooms);
   if (doors) {
     await atIn('liste', listEnsure('tueren'), doors);
-    // „Listen → LV“ makes the door positions; its column mapping belongs to the door list.
-    await st().loadList(asFile(doors));
-    blockEnsure('list2lv');
+    // „Listen → Positionen“ makes the door positions from the door list on its wire (KA6): loaded
+    // once, at IN. Room list and door list both arrive in Mengen, so the block names the one it reads.
+    // The Positionsfächer: material and width separate the positions (NE1.4), the door closer is a Zulage to the
+    // position of its width (base execution „nein“), the text comes from one Positionsvorlage.
+    st().setBlockConfig(blockEnsure('list2lv'), lerchenbuehlDoors(doors.name));
   }
   if (plan) await atIn('plan-ansicht-pdf', blockEnsure('plan-ansicht-pdf'), plan);
   if (printed) {
@@ -529,9 +573,68 @@ async function lerchenbuehl(run: Run): Promise<void> {
     else b.loaded.push(printed.name);
   }
   blockEnsure('lv-ausgeben');
-  await calculate();
+  if (run.runs) await calculate();
   run.hinweise.push(
     'Alle Dateien sind an IN geladen und liegen in der Ablage; das gedruckte LV liest der Baustein „LV aus PDF lesen“, sobald er an seinen Stecker angeschlossen ist.',
+  );
+  finish(run, trade, track);
+}
+
+/**
+ * Realschule Am Kiebitzhang (NE4, `example-kiebitzhang.ts`): one Vergabeeinheit „Bodenbelagsarbeiten“.
+ * The room list, the door list and the stair flights are loaded at IN; „Flächengewerke“ calculates for
+ * the Gewerk „Bodenbeläge“ only; one „Listen → Positionen“ per Gliederungspunkt; „LV ausgeben“ writes
+ * the LV. (Until B5.24 the Leistungsfächer gave what follows from no measurement; it is postponed, so
+ * the example has no Gliederungspunkt „Allgemeine Leistungen“.) Through `runWorkflow()` like
+ * every chain.
+ */
+async function kiebitzhang(run: Run): Promise<void> {
+  const trade = KIEBITZHANG_TRADE;
+  sp().newProject('2d', 'Realschule Am Kiebitzhang', [trade]);
+  const b = run.bericht(trade);
+  const track = open('lv-erstellung', trade);
+  if (!track) {
+    b.notLoaded.push(`Keine LV-Erstellung für ${trade} im Projekt.`);
+    return;
+  }
+  // One Workflow from IN to the LV: the example has no texts and no prices; those nodes go.
+  nodesRemove(['texts', 'prices']);
+  const atIn = async (instanceId: string, q: ExampleSource): Promise<void> => {
+    const r = await st().inFileLoad('liste', { name: q.name, inhalt: q.bytes }, { instanceId });
+    if (r.refused) b.notLoaded.push(r.refused);
+    else b.loaded.push(q.name);
+  };
+  const files = {
+    rooms: run.datei(/^01_Raumliste.*\.csv$/i, '01_Raumliste'),
+    doors: run.datei(/^02_Tuerliste.*\.csv$/i, '02_Tuerliste'),
+    stairs: run.datei(/^03_Treppenlaeufe.*\.csv$/i, '03_Treppenlaeufe'),
+  };
+  if (files.rooms) await atIn(listEnsure('raeume'), files.rooms);
+  if (files.doors) await atIn(listEnsure('tueren'), files.doors);
+  if (files.stairs) {
+    const stairs = listEnsure('andere');
+    await atIn(stairs, files.stairs);
+    // NE13: the stair list writes its coverings abbreviated; the block „Liste“ keeps what they mean.
+    st().setBlockConfig(stairs, { legenden: KIEBITZHANG_STAIR_LEGEND });
+  }
+  // One „Listen → Positionen“ per Gliederungspunkt, each naming the Liste it reads, and „Flächengewerke“
+  // with the Gewerk as its property after the preparing works: the LV takes the Gliederungspunkte in the
+  // order the blocks are put in, so the one the template brought is taken out and put in there.
+  blocksRemove(['flaechengewerke']);
+  for (const [i, fan] of KIEBITZHANG_FANS.entries()) {
+    if (i === KIEBITZHANG_AREAS_AT) st().setBlockConfig(blockEnsure('flaechengewerke'), { gewerk: KIEBITZHANG_GEWERK });
+    const file = files[fan.list];
+    if (!file) continue;
+    const r = blockInsertIn(st().workflow, 'list2lv', { match: (x) => x.definition === 'list2lv' && x.config.title === fan.title });
+    useStore.setState({ workflow: r.workflow });
+    st().setBlockConfig(r.instanceId, { ...fan.config, title: fan.title, liste: file.name });
+  }
+  // B5.24: the Leistungsfächer is postponed („in Vorbereitung“, it does not run): the services that
+  // follow from no measurement (`kiebitzhangServices`) are not in this example until it comes back.
+  blockEnsure('lv-ausgeben');
+  if (run.runs) await calculate();
+  run.hinweise.push(
+    'Alle Dateien sind an IN geladen und liegen in der Ablage. Bedarfspositionen und Positionen ohne Menge sind nicht im LV: kein Baustein des Katalogs macht sie aus einer Liste.',
   );
   finish(run, trade, track);
 }
@@ -686,7 +789,7 @@ const SHELL_LOT = /^rohbau$/i;
 
 /**
  * Weidengrund, Rohbau: the services of the Los as a planner configures them in the Leistungsfächer
- * (fictional). The Baustelleneinrichtung and the Gerüst are retired as Bausteine, so
+ * (fictional; postponed since B5.24, so they give no position now). The Baustelleneinrichtung and the Gerüst are retired as Bausteine, so
  * they are entered here, each as Nebenleistung, Besondere Leistung or Standardposition, with the
  * quantity the planner types; Stundenlohn is a normal position. A quantity nobody typed stays empty,
  * and the Leistungsfächer says that it made no position for it.
@@ -764,12 +867,16 @@ const SHELL_SERVICES: readonly Service[] = [
   },
 ];
 
-/** Rohbau of Weidengrund: the Leistungsfächer in its LV-Erstellung, with the services above. */
+/**
+ * Rohbau of Weidengrund: the Leistungsfächer in its LV-Erstellung, with the services above. Since B5.24
+ * the Leistungsfächer is postponed („in Vorbereitung“): it stays visible and planned, runs not, and the
+ * Los has no position; the services stay entered for its return.
+ */
 async function shellServices(run: Run, lot: TradeInput): Promise<void> {
   const b = run.bericht(lot.name);
   const track = open('lv-erstellung', lot.name);
   if (!track) {
-    b.notLoaded.push(`Kein Workflow „LV-Erstellung“ für ${lot.name} im Projekt.`);
+    b.notLoaded.push(`Keine LV-Erstellung für ${lot.name} im Projekt.`);
     return;
   }
   // Into „Vorlagen“, the node of its kind; what that node also holds and Rohbau does not use goes.
@@ -778,7 +885,7 @@ async function shellServices(run: Run, lot: TradeInput): Promise<void> {
   useStore.setState({ services: SHELL_SERVICES.map((s) => ({ ...s, options: [...s.options] })), dirty: true, saved: false });
   await calculate();
   b.notLoaded.push(
-    `Keine Planungsdatei für Los ${lot.lotNr ?? ''} ${lot.name}: die Positionen kommen aus dem Leistungsfächer (fiktive Leistungen, Mengen wie vom Planer eingetragen).`,
+    `Keine Planungsdatei für Los ${lot.lotNr ?? ''} ${lot.name}: der Leistungsfächer ist in Vorbereitung und läuft nicht, das Los hat keine Positionen (fiktive Leistungen eingetragen).`,
   );
   finish(run, lot.name, track);
 }
@@ -869,13 +976,13 @@ async function glashuette(run: Run): Promise<void> {
     await calculate();
     const e = st().moduleResults;
     run.hinweise.push(
-      `Produkte Maler: ${e.herstellertexte.length} Herstellertext(e), ${e.leitfabrikate[0]?.liste.length ?? 0} Leitfabrikat(e), ${e.neutralisierungen.length} Text(e) neutralisiert — kein Name angehakt, die Gleichwertigkeitsformulierung des Büros ist nicht gesetzt (gemeldet).`,
+      `Produkte Maler: ${e.herstellertexte.length} Herstellertext(e), ${e.leitfabrikate[0]?.liste.length ?? 0} Leitfabrikat(e), ${e.neutralisierungen.length} Text(e) neutralisiert — kein Name angehakt, die eigene Gleichwertigkeitsformulierung ist nicht gesetzt (gemeldet).`,
     );
     pagesTrackFinish(products);
   }
 
   // Vorlagen: the office's template and the foreign LV, compared and adopted.
-  const office = run.datei(/Buero-Standard-LV_Maler.*\.x8[123]$/i, 'Büro-Standard-LV Maler');
+  const office = run.datei(/Eigenes-Standard-LV_Maler.*\.x8[123]$/i, 'Eigenes Standard-LV Maler');
   const foreign = run.datei(/Fremd-LV_Bodenbelag.*\.x8[123]$/i, 'Fremd-LV Bodenbelag');
   const templates: [string, ExampleSource | null][] = [
     ['Maler', office],
@@ -896,7 +1003,7 @@ async function glashuette(run: Run): Promise<void> {
       continue;
     }
     if (trade === 'Maler' && foreign) {
-      // Büro-LV against Fremd-LV: with the Gliederung there are three LVs, so the pair is named.
+      // The own standard LV against the Fremd-LV: with the Gliederung there are three LVs, so the pair is named.
       await gaebLoad(foreign, 'fremd');
       const comparison = blockOf(st().workflow, 'lv-vergleich');
       if (comparison) st().setBlockConfig(comparison.id, { links: template.name, rechts: foreign.name });
@@ -925,7 +1032,7 @@ async function glashuette(run: Run): Promise<void> {
         text: textFrom(preliminaryNotes),
         scope: '',
       });
-      run.hinweise.push(`Texte Maler: ${preliminaryNotes.name} als Vorbemerkung des Büros.`);
+      run.hinweise.push(`Texte Maler: ${preliminaryNotes.name} als eigene Vorbemerkung.`);
     }
   }
   // Produktmatrix from the research file, library and LV-Morph.
@@ -960,20 +1067,31 @@ async function nordtor(run: Run): Promise<void> {
   if (exportTrack && lv && bid) {
     // lvprojekt/4: Export is a workflow of the LV-Erstellung, the same Spur that holds the LV already.
     await inBlock('ava-rueckimport', bid);
-    // The bidder's name is the planner's entry; the demo enters the one in the file name.
-    const mirror = await inBlock('preisspiegel', bid, { rolle: 'Hanseklar Trockenbau' });
-    // Three more fictional offers: the cheapest lacks a price, one has a discount typed by hand.
-    const further: [RegExp, string][] = [
+    // NE14: the offers come in at IN, each on a plug with the Rolle Angebot; the bidder's name is the planner's
+    // entry per file (the demo enters the one in the file name). Three more fictional offers: the cheapest
+    // lacks a price, one has a discount typed by hand.
+    const offers: [ExampleSource, string][] = [[bid, 'Hanseklar Trockenbau']];
+    for (const [pattern, bidder] of [
       [/^09_Angebot.*\.x84$/i, 'Brandschutzbau Nord'],
       [/^10_Angebot.*\.x84$/i, 'Kaiser Innenausbau'],
       [/^11_Angebot.*\.x84$/i, 'Deckenbau Elbe'],
-    ];
-    for (const [pattern, role] of further) {
-      const d = run.datei(pattern, `Angebot ${role} X84`);
-      if (d) await inBlock('preisspiegel', d, { rolle: role, ersetzen: false });
+    ] as [RegExp, string][]) {
+      const d = run.datei(pattern, `Angebot ${bidder} X84`);
+      if (d) offers.push([d, bidder]);
     }
+    const mirror = blockEnsure('preisspiegel');
+    const names: Record<string, string> = {};
+    for (const [file, bidder] of offers) {
+      const r = await st().inFileLoad('preisspiegel', { name: file.name, inhalt: file.bytes }, { instanceId: mirror });
+      const refused = r.refused ?? (r.atIn ? plugRoleSet(file.name, 'angebot') : `${file.name}: nicht an IN geladen.`);
+      if (refused) b.notLoaded.push(refused);
+      names[file.name] = bidder;
+    }
+    // The LV that comes in from „LV zusammenstellen“ is the tendered one: its plug gets the Rolle Ausschreibung.
+    const tendered = cablePlugRoleSet(bid.name, 'ausschreibung');
+    if (tendered) b.notLoaded.push(tendered);
     // Fictional offers never go into the office's Preisdatenbank.
-    st().setBlockConfig(mirror, { preisdatenbank: false, nachlaesse: { 'Deckenbau Elbe': { prozent: 3 } } });
+    st().setBlockConfig(mirror, { bieter: names, preisdatenbank: false, nachlaesse: { 'Deckenbau Elbe': { prozent: 3 } } });
     await calculate();
     const r = await st().reimportApply();
     run.hinweise.push(
@@ -1020,6 +1138,7 @@ async function nordtor(run: Run): Promise<void> {
 
 const LOADER: Record<ExampleId, (run: Run) => Promise<void>> = {
   lerchenbuehl,
+  kiebitzhang,
   lindenhof,
   sonnenhof,
   kranhafen,
@@ -1043,6 +1162,32 @@ function toStart(report: ExampleTradeReport[]): void {
 }
 
 /**
+ * Where a demo starts (NE5.1): the Vergabeeinheit's LV-Erstellung open at its first Workflow, the one
+ * whose IN holds the files; nothing has run, so there is no LV to land in.
+ */
+function toDemoStart(report: ExampleTradeReport[]): void {
+  const first = report.find((b) => b.track)?.track;
+  if (first) {
+    sp().openTrack(first);
+    const node = st().workflow.blocks.find((b) => b.definition === WORKFLOW_NODE_ID)?.id;
+    if (node) sp().openTrack(first, [node]);
+  }
+  sp().zurueckschreiben();
+}
+
+/** The examples that can be opened without a run, for a guided demo („Demo starten“, NE5.1). */
+export const EXAMPLES_WITHOUT_RUN: readonly ExampleId[] = ['lerchenbuehl', 'kiebitzhang'];
+
+export interface LoadExampleOptions {
+  /**
+   * `false` (NE5.1, „Demo starten“): build the project with its Vergabeeinheit and Workflows and put the
+   * example's files at IN into the Ablage, but run nothing: no list read at IN, no LV. Only for
+   * `EXAMPLES_WITHOUT_RUN`. Default `true`: the finished example („Fertiges Beispiel ansehen“).
+   */
+  run?: boolean;
+}
+
+/**
  * Build a demo project as a full stack. Replaces whatever stack is open.
  *
  * `dateien`: `ordner/datei` → bytes (or text), as the bundler writes them.
@@ -1051,7 +1196,9 @@ function toStart(report: ExampleTradeReport[]): void {
 export async function loadExample(
   id: ExampleId,
   files: Readonly<Record<string, Uint8Array | string>>,
+  options: LoadExampleOptions = {},
 ): Promise<ExampleReport> {
+  const runs = options.run !== false;
   const project = EXAMPLE_PROJECTS.find((b) => b.id === id);
   if (!project) {
     return {
@@ -1063,7 +1210,17 @@ export async function loadExample(
       missingFiles: [],
     };
   }
-  const run = new Run(project.folder, files);
+  if (!runs && !EXAMPLES_WITHOUT_RUN.includes(id)) {
+    return {
+      ok: false,
+      id,
+      name: project.name,
+      trades: [],
+      hints: [`„${project.name}“ gibt es nur als fertiges Beispiel, nicht als Demo.`],
+      missingFiles: [],
+    };
+  }
+  const run = new Run(project.folder, files, runs);
   if (!exampleExisting(id, files)) {
     return {
       ok: false,
@@ -1081,7 +1238,8 @@ export async function loadExample(
     priceDatabasePause(false);
   }
   const trades = [...run.gewerke.values()];
-  toStart(trades);
+  if (runs) toStart(trades);
+  else toDemoStart(trades);
   useStore.setState({ toasts: [], dirty: false });
   return {
     ok: true,

@@ -40,7 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1600 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
-  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'stationen' });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', stationsView: 'ablauf' });
 });
 
 afterEach(() => {

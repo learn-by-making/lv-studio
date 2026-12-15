@@ -57,7 +57,7 @@ describe('Planungs- und Stundenlohnleistungen', () => {
 
   it('material without a Zuschlag drops the line and says so', () => {
     const r = proposeHourlyRate({ gewerk: 'Maler', material: {} });
-    expect(r.proposals[0]?.longText).toBe('[Text vom Büro]');
+    expect(r.proposals[0]?.longText).toBe('[eigener Text]');
     expect(r.warnings[0]?.kind).toBe('stundenlohn-zeile-weggelassen');
   });
 

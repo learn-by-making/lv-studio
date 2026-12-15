@@ -9,8 +9,7 @@
  * renumbered with a step or keep their numbers.
  *
  * Nothing is resolved behind the planner's back: a title without a rule, a
- * position two rules claim, two positions on one new OZ, a fixed OZ that would
- * change, a number that does not fit the mask — each is a `MorphBefund` that
+ * position two rules claim, two positions on one new OZ, a number that does not fit the mask — each is a `MorphBefund` that
  * **blocks** the apply. The planner changes the plan; the morph never picks.
  *
  * `vorschau()` shows the result first, as an lv-vergleich comparison of old and
@@ -30,12 +29,15 @@ import {
   kindOf,
   compareOz,
   composeOz,
+  headingKeyOf,
   type OzMask,
   POSITION_KIND_LABEL,
   type Position,
-  parseOz,
+  readOz,
+  positionNumber,
   shortTextOf,
   type Title,
+  TOP_LEVEL_DEFAULT_NAME,
   type HistoryEntry,
 } from '@lv-studio/lv-model';
 import {
@@ -87,7 +89,6 @@ export type MorphFindingKind =
   | 'titelName'
   | 'titelNummer'
   | 'ozKollision'
-  | 'ozFest'
   | 'nummerierung'
   | 'alteOzDoppelt'
   | 'regelOhneTitel'
@@ -131,14 +132,19 @@ export interface MorphPlanning {
 /* ---------- planning ---------- */
 
 const n = (s: string) => ozKey(s);
+/**
+ * The title part of a Gliederungspunkt's key (`1.02` → `02`): LV-Morph reads and writes
+ * Los.Titel.Position, and since gbn/23 the lot is the level-1 Gliederungspunkt in the key.
+ */
+const own = (key: string) => key.split('.').at(-1) ?? key;
 
 function previousOz(p: Position, sourceMask: ParsedOzMask | null): string {
-  const parts = parseOz(p.oz);
+  const parts = readOz(p.oz);
   if (!parts || !sourceMask) return p.oz;
-  const all = [Number(parts.lot), Number(parts.title), Number(parts.position)];
+  const all = [...parts.title.split('.'), parts.position].map(Number);
   const levels = sourceMask.levels.length;
-  if (levels > 3) return p.oz;
-  return formatOz(all.slice(3 - levels), sourceMask) ?? p.oz;
+  if (levels > all.length) return p.oz;
+  return formatOz(all.slice(all.length - levels), sourceMask) ?? p.oz;
 }
 
 function titleText(key: string, name: string | undefined): string {
@@ -190,24 +196,26 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     else target = { ...target, step: s };
   }
   const lot = plan.los ?? plan.zielMaske.split('.')[0] ?? '1';
-  if (target && (!/^\d+$/.test(lot) || String(Number(lot)).length > target.lot)) {
-    blocked('maske', `Los „${lot}" passt nicht in die Zielmaske (${target.lot} Stelle(n)).`);
+  if (target && (!/^\d+$/.test(lot) || String(Number(lot)).length > (target.headings[0] ?? 1))) {
+    blocked('maske', `Los „${lot}" passt nicht in die Zielmaske (${target.headings[0] ?? 1} Stelle(n)).`);
   }
 
-  const titleName = new Map(lv.titles.map((t) => [n(t.key), t.name]));
+  // The titles that hold positions, by their title part; the level-1 Gliederungspunkt above is the lot.
+  const held = new Set(lv.positions.map((p) => p.title));
+  const titleName = new Map(lv.titles.filter((t) => held.has(t.key) || !lv.titles.some((c) => c.key.startsWith(`${t.key}.`))).map((t) => [n(own(t.key)), t.name]));
 
   // Rules: target names and numbers.
   for (const r of plan.titel) {
     if (
-      !lv.titles.some((t) => n(t.key) === n(r.von)) &&
-      !lv.positions.some((p) => n(p.title) === n(r.von))
+      !lv.titles.some((t) => n(own(t.key)) === n(r.von)) &&
+      !lv.positions.some((p) => n(own(p.title)) === n(r.von))
     ) {
-      hint('regelOhneTitel', `Regel für Titel ${r.von}: diesen Titel gibt es im LV nicht.`);
+      hint('regelOhneTitel', `Regel für Titel ${r.von}: diesen Gliederungspunkt gibt es im LV nicht.`);
     }
-    if (target && (!/^\d+$/.test(r.nach) || String(Number(r.nach)).length > target.title)) {
+    if (target && (!/^\d+$/.test(r.nach) || String(Number(r.nach)).length > (target.headings[1] ?? 2))) {
       blocked(
         'titelNummer',
-        `Zieltitel „${r.nach}" passt nicht in die Zielmaske (${target.title} Stellen).`,
+        `Zieltitel „${r.nach}" passt nicht in die Zielmaske (${target.headings[1] ?? 2} Stellen).`,
       );
     }
   }
@@ -240,7 +248,7 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     const old = previousOz(p, sourceMask);
     const fitting = plan.titel
       .map((r, i) => ({ r, i }))
-      .filter(({ r }) => n(r.von) === n(p.title) && ruleFits(r, p, old));
+      .filter(({ r }) => n(r.von) === n(own(p.title)) && ruleFits(r, p, old));
     const filtered = fitting.filter(({ r }) => r.nur);
     const candidates = filtered.length > 0 ? filtered : fitting;
     if (candidates.length === 0) {
@@ -262,17 +270,17 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     assignment.set(p.key, { regel: k.i, alt: old });
   }
   for (const [title, list] of withoutRule) {
-    const isShared = plan.titel.some((r) => n(r.von) === n(title));
+    const isShared = plan.titel.some((r) => n(r.von) === n(own(title)));
     blocked(
       'ohneRegel',
       isShared
-        ? `Titel ${titleText(title, titleName.get(n(title)))}: ${list.length} Position(en) von keiner Regel erfasst (${list.map((p) => previousOz(p, sourceMask)).join(', ')}).`
-        : `Titel ${titleText(title, titleName.get(n(title)))} hat keine Regel (${list.length} Position(en)).`,
+        ? `Gliederungspunkt ${titleText(own(title), titleName.get(n(own(title))))}: ${list.length} Position(en) von keiner Regel erfasst (${list.map((p) => previousOz(p, sourceMask)).join(', ')}).`
+        : `Gliederungspunkt ${titleText(own(title), titleName.get(n(own(title))))} hat keine Regel (${list.length} Position(en)).`,
       list.map((p) => p.key),
     );
   }
   plan.titel.forEach((r, i) => {
-    if (!ruleUsed.has(i) && lv.positions.some((p) => n(p.title) === n(r.von))) {
+    if (!ruleUsed.has(i) && lv.positions.some((p) => n(own(p.title)) === n(r.von))) {
       hint(
         'regelOhnePosition',
         `Regel ${r.von} → ${r.nach}${r.nur ? ' (mit Filter)' : ''} erfasst keine Position.`,
@@ -306,6 +314,8 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
   });
   if (findings.some((b) => b.blockiert) || !target) return empty();
   const mask = target;
+  const lotKey = String(Number(lot)).padStart(mask.headings[0] ?? 1, '0');
+  const fullKey = (title: string) => headingKeyOf(lotKey, title, mask);
 
   // Target titles and the order of positions in them: rule order, then source OZ.
   const targetTitle: Title[] = [...targetName.entries()]
@@ -313,20 +323,22 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
       [...assignment.values()].some((z) => n((plan.titel[z.regel] as TitleRule).nach) === key),
     )
     .map(([key, name]) => {
-      const newKey = String(Number(key)).padStart(mask.title, '0');
+      const newKey = fullKey(String(Number(key)).padStart(mask.headings[1] ?? 2, '0'));
       // A generated title keeps its generator key, so new positions of it still land here (as lvedit does).
       const sources = [
         ...new Set(plan.titel.filter((r) => n(r.nach) === key).map((r) => n(r.von))),
       ];
       const source =
-        sources.length === 1 ? lv.titles.find((t) => n(t.key) === sources[0]) : undefined;
+        sources.length === 1 ? lv.titles.find((t) => held.has(t.key) && n(own(t.key)) === sources[0]) : undefined;
       const provenance =
         source && !source.manual && source.key !== newKey
           ? (source.origin ?? source.key)
           : source?.origin;
       return { key: newKey, name, ...(provenance ? { origin: provenance } : {}) };
     })
-    .sort((a, b) => Number(a.key) - Number(b.key));
+    .sort((a, b) => compareOz(a.key, b.key));
+  // The lot of the target mask is its level-1 Gliederungspunkt, named as in the source when it had it.
+  targetTitle.unshift({ key: lotKey, name: lv.titles.find((t) => t.key === lotKey)?.name ?? TOP_LEVEL_DEFAULT_NAME });
   const row = new Map<string, Position[]>();
   const sorted = [...lv.positions]
     .filter((p) => assignment.has(p.key))
@@ -337,7 +349,7 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     );
   for (const p of sorted) {
     const r = plan.titel[(assignment.get(p.key) as { regel: number }).regel] as TitleRule;
-    const key = String(Number(r.nach)).padStart(mask.title, '0');
+    const key = String(Number(r.nach)).padStart(mask.headings[1] ?? 2, '0');
     row.set(key, [...(row.get(key) ?? []), p]);
   }
 
@@ -352,7 +364,7 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
       ...list.filter((p) => p.flags.isRemoved),
     ];
     ordered.forEach((p, i) => {
-      const number = keep ? Number(parseOz(p.oz)?.position ?? Number.NaN) : i + 1;
+      const number = keep ? positionNumber(p.oz) : i + 1;
       if (keep && String(number).length > mask.position) {
         blocked(
           'ozKollision',
@@ -366,13 +378,13 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
       if (already) {
         blocked(
           'ozKollision',
-          `${previousOz(already, sourceMask)} und ${previousOz(p, sourceMask)} bekämen beide ${oz} — anders nummerieren oder die Titel nicht zusammenlegen.`,
+          `${previousOz(already, sourceMask)} und ${previousOz(p, sourceMask)} bekämen beide ${oz} — anders nummerieren oder die Gliederungspunkte nicht zusammenlegen.`,
           [already.key, p.key],
         );
         return;
       }
       taken.set(oz, p);
-      provisional.push({ ...p, oz, title });
+      provisional.push({ ...p, oz, title: fullKey(title) });
     });
   }
   if (findings.some((b) => b.blockiert)) return empty();
@@ -382,7 +394,6 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     positions: provisional.sort((a, b) => compareOz(a.oz, b.oz)),
   };
   if (!keep) {
-    // A fixed OZ must come out unchanged; check before handing over to core.
     const r = renumber(result, { mask: mask });
     if (!r.ok) {
       blocked('nummerierung', `Neu nummerieren nicht möglich: ${r.grund}`);
@@ -391,17 +402,6 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
     result = r.lv;
   }
   const old = new Map(lv.positions.map((p) => [p.key, p]));
-  for (const p of result.positions) {
-    const before = old.get(p.key) as Position;
-    if (before.ozFixed && p.oz !== before.oz) {
-      blocked(
-        'ozFest',
-        `${before.oz} ist fest vergeben und würde ${p.oz} — erst die feste OZ lösen.`,
-        [p.key],
-      );
-    }
-  }
-  if (findings.some((b) => b.blockiert)) return empty();
 
   // Generated positions whose OZ changed keep it on the next regeneration (as lvedit does).
   result = {
@@ -425,8 +425,8 @@ export function planMorph(lv: Lv, plan: MorphPlan): MorphPlanning {
         ozAlt: previousOz(before, sourceMask),
         ozAltIntern: before.oz,
         ozNeu: p.oz,
-        titelAlt: titleText(before.title, titleName.get(n(before.title))),
-        titelNeu: titleText(p.title, newName.get(p.title)),
+        titelAlt: titleText(own(before.title), titleName.get(n(own(before.title)))),
+        titelNeu: titleText(own(p.title), newName.get(p.title)),
         kurztext: shortTextOf(p),
         positionsart: POSITION_KIND_LABEL[kindOf(p)],
         entfernt: p.flags.isRemoved === true,

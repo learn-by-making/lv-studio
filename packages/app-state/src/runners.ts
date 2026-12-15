@@ -3,17 +3,17 @@ import type { CheckReport } from '@lv-studio/bim-pruefung';
 import type { CheckResult, CheckRules } from '@lv-studio/check';
 import type { AssignmentFinding, GenerationResult } from '@lv-studio/core';
 import type { Service } from '@lv-studio/leistungsfaecher';
-import type { ListKind, ListSettings } from '@lv-studio/list-lv';
 import type {
+  BlockText,
   BuildingOpening,
-  ColumnMapping,
   Fixture,
+  LvLayer,
+  OutlineText,
   Position,
   Room,
   SourceTable,
   Title,
 } from '@lv-studio/lv-model';
-import type { QuantityFanSettings } from '@lv-studio/mengenfaecher';
 import type { ProposalResult } from '@lv-studio/module-api';
 import type { ProjectInfo } from '@lv-studio/projekt';
 import type { TextBlock } from '@lv-studio/vorbemerkungen';
@@ -84,6 +84,8 @@ export interface ReadLv extends GenerationResult {
   kind: 'gaeb-lv';
   /** The file it was read from. */
   datei: string;
+  /** The texts beside Gliederungspunkte the file has (`Remark` beside `BoQCtgy`, GL.6). */
+  outlineTexts?: OutlineText[];
   bericht: string[];
   /**
    * The reader's messages with their kind, step and line („LV aus PDF lesen“): what its page shows
@@ -159,21 +161,12 @@ export interface RunnerContext extends Omit<ModuleContext, 'existing' | 'existin
   fixtures: readonly Fixture[];
   /** The element list picked from the loaded model (its IFC type), once a type and columns were picked. */
   bimTable: { table: SourceTable; note: string; type?: string } | null;
-  /** What the „Listen → LV" block was configured with, in its own screen. */
-  list: {
-    table: SourceTable | null;
-    kind: ListKind | null;
-    mapping: readonly ColumnMapping[];
-    settings: ListSettings;
-  };
   /** The project's master data, as the Projektbeschreibung block holds it. */
   info: ProjectInfo;
   /** The preliminary notes: the own blocks plus the generated ones. */
   notes: readonly TextBlock[];
   /** The service catalogue the Leistungsfächer block holds. */
   services: readonly Service[];
-  /** What the Mengenfächer block was configured with, in its own screen. */
-  fans: { table: SourceTable | null; settings: QuantityFanSettings | null };
   /** The thresholds the Mengencheck block was configured with. */
   checkRules: CheckRules;
   /**
@@ -212,6 +205,20 @@ export interface RunnerContext extends Omit<ModuleContext, 'existing' | 'existin
    * carries the manual layer. Missing: every LV block does.
    */
   mainLv?: string;
+  /**
+   * The manual layer of an LV block that is not the main LV, by its instance id (NE10: every LV
+   * block carries its own). Missing, or none yet: the block starts without one.
+   */
+  lvLayerOf?: (instanceId: string) => LvLayer | undefined;
+  /** The report id (`wf-x/id`) of a block by its instance id: ids are unique in a Gewerk's graph. */
+  reportIdOf?: (instanceId: string) => string | undefined;
+  /**
+   * The text the planner wrote in a Hauptbaustein of texts (NE12.5), by its instance id (kept by report id
+   * in `Project.blockTexts`). Missing, or none: the block's text is its source.
+   */
+  blockTextOf?: (instanceId: string) => BlockText | undefined;
+  /** The project's name, for the field „Projektname“ of a text when the Bauvorhaben is not given. */
+  projectName?: string;
   /** Where a block that writes a file (Tabelle → GAEB) puts it. */
   ablegen?: (instanceId: string, file: FiledFile) => void;
 }
@@ -361,6 +368,10 @@ export interface PricesReadPayload {
   art: 'angebot' | 'preisdatenbank' | 'preisliste';
   preise: ReadPrice[];
   bericht: string[];
+  /** NE14: the Rolle of the plug the offer came from at IN (an offer read from the wire: `angebot`). */
+  plugRole?: 'angebot';
+  /** NE14: the offer's file, so a Preisspiegel behind reads the offer whole (an offer read from the wire). */
+  file?: BlockFile;
 }
 
 /** What „Modell lesen“ reported; the model itself goes on the `model` wire. */

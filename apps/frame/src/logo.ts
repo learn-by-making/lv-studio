@@ -9,7 +9,10 @@
  * - The picture is only ever drawn as an `<img>`: an SVG shown so runs no script and loads nothing,
  *   and its markup never enters the page. A stored value that is not a data address of an accepted
  *   type is ignored on reading (`readLogo`).
- * - Beside it an optional text of the planner's, shown only while the rail is open.
+ * - Beside it the planner's text, shown only while the rail is open. Picture and text are set apart
+ *   (Einstellungen → „Eigenes Logo“): an own text may stand beside the learnbymaking mark, an own
+ *   picture beside „learnbymaking“ or no word. Without either (`null`) the rail shows the standard,
+ *   the mark with „learnbymaking“. The same key in LV-Studio, the Wandler and the PDF-Werkzeug.
  */
 import { T } from './strings.js';
 
@@ -28,9 +31,12 @@ export const LOGO_TEXT_MAX = 40;
 /** Where the logo is remembered in this browser. */
 export const LOGO_KEY = 'lvs.frame.logo';
 
-/** The planner's logo: the picture as a data address, the file's name (said in Einstellungen) and the optional text. */
+/**
+ * The planner's logo: the picture as a data address (null: the learnbymaking mark), the file's name
+ * (said in Einstellungen; empty without a picture) and the text beside it ('' : no word).
+ */
 export interface FrameLogo {
-  src: string;
+  src: string | null;
   name: string;
   text: string;
 }
@@ -52,8 +58,11 @@ export function readLogo(text: string | null): FrameLogo | null {
   if (!text) return null;
   try {
     const v = JSON.parse(text) as { src?: unknown; name?: unknown; text?: unknown };
+    const words = typeof v.text === 'string' ? v.text.slice(0, LOGO_TEXT_MAX) : '';
+    // Only an own text, beside the standard mark.
+    if (v.src === null) return typeof v.text === 'string' ? { src: null, name: '', text: words } : null;
     if (!isLogoSource(v.src)) return null;
-    return { src: v.src, name: typeof v.name === 'string' ? v.name : '', text: typeof v.text === 'string' ? v.text.slice(0, LOGO_TEXT_MAX) : '' };
+    return { src: v.src, name: typeof v.name === 'string' ? v.name : '', text: words };
   } catch {
     return null;
   }

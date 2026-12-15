@@ -3,4 +3,4 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { einzeldatei } from '../../../scripts/layout-einzeldatei.mjs';
 
-await einzeldatei({ appRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..'), datei: 'lv-studio-wandler.html' });
+await einzeldatei({ appRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..'), datei: 'wandler.html' });

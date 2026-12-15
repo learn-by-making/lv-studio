@@ -45,7 +45,8 @@ export function TemplateLibrary({ block }: { block?: string }) {
   };
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-bibliothek': String(all.length) }}>
+    // No title of its own (NF8b): „Vorlagenbibliothek“ stands in the window's head already.
+    <div data-bibliothek={String(all.length)}>
       <ui.Row kind="aktionen">
         <ui.Button
           kind="haupt"
@@ -80,12 +81,18 @@ export function TemplateLibrary({ block }: { block?: string }) {
       </ui.Row>
       {message ? <ui.Hint kind="meldung">{message}</ui.Hint> : null}
       {plainId ? (
-        <p className={chosen.size > 0 ? `${classes.quiet} ${classes.small}` : classes.warning} data-bibliothek-baustein={chosen.size}>
+        <p
+          className={chosen.size > 0 ? `${classes.quiet} ${classes.small}` : classes.warning}
+          data-bibliothek-baustein={chosen.size}
+          title={chosen.size > 0 ? t.inBlockLeadTip : undefined}
+        >
           {chosen.size > 0 ? t.inBlockLead(chosen.size) : t.inBlockNone}
         </p>
       ) : null}
       {all.length === 0 ? (
-        <p className={classes.quiet}>{t.empty}</p>
+        <p className={classes.quiet} title={t.emptyTip}>
+          {t.empty}
+        </p>
       ) : (
         <>
           <SearchField label={t.search} placeholder={t.searchPlaceholder} value={query} onChange={setQuery} onEscape={() => setQuery('')} />
@@ -141,6 +148,6 @@ export function TemplateLibrary({ block }: { block?: string }) {
           />
         </>
       )}
-    </ui.Section>
+    </div>
   );
 }

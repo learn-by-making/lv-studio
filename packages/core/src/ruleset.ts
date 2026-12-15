@@ -32,7 +32,7 @@ export const LEGACY_RULESET_MARKER = 'growbyneed-Regelsatz';
 export interface RuleSetMeta {
   marker: typeof RULESET_MARKER;
   version: typeof RULESET_VERSION;
-  /** Free name, e.g. „Bürostandard Büro Muster 2026". */
+  /** Free name, e.g. „Eigener Standard 2026". */
   name: string;
   /** When the file was written. Not a claim about when anything was checked. */
   createdAt: string;

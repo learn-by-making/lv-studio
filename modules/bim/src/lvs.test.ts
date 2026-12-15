@@ -64,7 +64,7 @@ describe('LVS_ property sets (bauablauf-4d)', () => {
 
   it('names a malformed OZ instead of dropping it silently', () => {
     expect(z.problems).toEqual([
-      'Steigleitung DN 50: OZ „Rohr DN 50“ in LVS_Zuordnung.OZ ist keine OZ (Los.Titel.Position) — nicht zugeordnet.',
+      'Steigleitung DN 50: OZ „Rohr DN 50“ in LVS_Zuordnung.OZ ist keine OZ (ein bis vier Gliederungsebenen und die Position) — nicht zugeordnet.',
     ]);
     expect(z.byOz.has('Rohr DN 50')).toBe(false);
   });

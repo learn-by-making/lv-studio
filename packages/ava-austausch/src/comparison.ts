@@ -4,7 +4,6 @@ import {
   longTextOf,
   quantityOrNull,
   type Position,
-  parseOz,
   positionKinds,
   round2,
   shortTextOf,
@@ -306,10 +305,10 @@ export function returnReason(file: string): string {
 
 /** What our GAEB reader cannot see — said with every result. */
 export const READER_LIMITS: readonly string[] = [
-  'Positionsart: der GAEB-Leser liest keine Art (Bedarf, Wahl, Zulage, Text, Ausführungsbeschreibung …). Eine in der AVA geänderte Art wird nicht erkannt; neue Positionen bekommen eine vorgeschlagene Art nach Inhalt.',
-  'Titelebenen und Los: der Leser liest nur die Ebene mit Positionen (`BoQCtgy` mit `Itemlist`) und verwirft das Los. Verschachtelte Titel, Unterabschnitte und leere Titel der AVA sind unsichtbar.',
+  'Positionsart: der GAEB-Leser liest keine Art (Bedarf, Wahl, Zulage, Ausführungsbeschreibung …); nur ein Text (`Remark`) kommt als Text zurück. Eine in der AVA geänderte Art wird nicht erkannt; neue Positionen bekommen eine vorgeschlagene Art nach Inhalt.',
+  'Gliederung: der Leser liest bis zu vier Ebenen (ein Los ist Ebene 1) und die Texte neben Gliederungspunkten (`Remark`); ein leerer Bereich der AVA ist unsichtbar, eine Datei mit fünf Ebenen lehnt er ab.',
   'Wahlgruppen, Zulage-Bezüge, „Ausführung wie AB“, Stoppstellen und Textergänzungen werden nicht gelesen.',
-  'Ein Hinweistext geht als Position mit Menge 0,000 und ohne Einheit hinaus; ohne Menge und Einheit gelesen wird er nur so erkannt.',
+  'Ein Text geht als `Remark` ohne OZ hinaus; seine OZ vergibt der Leser neu, wie beim Einfügen zwischen den Positionen davor und danach.',
 ];
 
 /* ------------------------------------------------------------- the sides */
@@ -328,13 +327,14 @@ interface Side {
   ep?: number | null;
   erzeugt?: boolean;
   entfernt?: boolean;
-  ozFest?: boolean;
   /** Open source conflicts on these fields (LV side). */
   offen?: ComparisonField[];
 }
 
+/** The key of the Gliederungspunkt an OZ stands in (gbn/23: the OZ without its position part). */
 function titleOf(oz: string): string {
-  return parseOz(oz)?.title ?? '';
+  const parts = oz.trim().split('.');
+  return parts.length >= 2 && parts.every((x) => /^[0-9]+$/.test(x)) ? parts.slice(0, -1).join('.') : '';
 }
 
 function fromContent(content: LvContent): Side[] {
@@ -385,7 +385,6 @@ function fromLv(p: Position): Side {
     ep: p.unitPrice,
     erzeugt: p.manual !== true,
     ...(p.flags.isRemoved ? { entfernt: true } : {}),
-    ...(p.ozFixed ? { ozFest: true } : {}),
     ...(open.length > 0 ? { offen: open } : {}),
   };
 }
@@ -522,13 +521,13 @@ export function kindForNew(s: {
       : {
           art: 'text',
           hinweis:
-            'Ohne Menge und Einheit, Kurztext „Ausführungsbeschreibung …“ — diese Positionsart gibt es in diesem Stand nicht; als Hinweistext vorgeschlagen.',
+            'Ohne Menge und Einheit, Kurztext „Ausführungsbeschreibung …“ — diese Positionsart gibt es in diesem Stand nicht; als Text vorgeschlagen.',
         };
   }
   return {
     art: 'text',
     hinweis:
-      'Ohne Menge und Einheit — als Hinweistext vorgeschlagen (Art aus der Datei nicht lesbar).',
+      'Ohne Menge und Einheit — als Text vorgeschlagen (Art aus der Datei nicht lesbar).',
   };
 }
 
@@ -825,11 +824,7 @@ export function threeWayComparison(e: ComparisonInput): AvaComparison {
         if (field === 'OZ') {
           const targetTitle = t.titel;
           const tb = needsTitle(targetTitle);
-          const notMatching = m.ozFest
-            ? `${m.oz} hat eine feste OZ — erst lösen.`
-            : tb.fehlt
-              ? `Titel ${targetTitle} gibt es in LV-Studio nicht.`
-              : undefined;
+          const notMatching = tb.fehlt ? `Gliederungspunkt ${targetTitle} gibt es in LV-Studio nicht.` : undefined;
           const vs = newProposal({
             art: 'umnummerieren',
             zeile: id,
@@ -944,7 +939,7 @@ export function threeWayComparison(e: ComparisonInput): AvaComparison {
         ...(tb.fehlt
           ? {
               uebernehmbar: false,
-              nichtUebernehmbar: `Titel ${t.titel} gibt es weder in LV-Studio noch in der Datei.`,
+              nichtUebernehmbar: `Gliederungspunkt ${t.titel} gibt es weder in LV-Studio noch in der Datei.`,
             }
           : {}),
       });

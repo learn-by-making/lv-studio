@@ -7,7 +7,7 @@
  * The system font is named, never shipped: on a Mac the frame takes the system's own font; elsewhere
  * the list falls through to Inter, which the app brings along. The same for the monospace.
  *
- * Its evening (june, 08.12.2026) has the colours june accepted in the prototype; the variables the
+ * Its evening (08.12.2026) has the colours accepted in the prototype; the variables the
  * prototype did not name are derived in their character.
  *
  * Contrast (WCAG AA for text), by day: ink on the window 16.8 : 1, quiet on the window 6.5, on the
@@ -90,6 +90,8 @@
   --fr-pop-schatten: 0 0 0 1px #c7c7cc, 0 10px 28px rgba(0, 0, 0, 0.22);
   --fr-schwebe-kante: transparent;
   --fr-schleier: color-mix(in srgb, var(--fr-tinte) 18%, transparent);
+  /* the ground of the demo's text and of a hint: the frame's ground, as `--fr-grund` (ink 13.8 : 1, quiet 5.3; evening 15.3 and 7.7) */
+  --fr-hinweis-grund: #e8e8ea;
   /* the Baukasten: grey wires that curve, white Bausteine */
   --fr-kabel: #8e8e93;
   --fr-knoten-grund: #ffffff;
@@ -104,6 +106,13 @@
   --fr-dokument-leise: #636366;
   --fr-dokument-linie: #e5e5ea;
   --fr-dokument-kopf: #f2f2f7;
+  /* the comment view on the page: the highlighter, a note's ground, a comment open and done */
+  --fr-dokument-markierung: #fde68a;
+  --fr-dokument-notiz: #fff9d9;
+  --fr-dokument-offen: #c4281c;
+  --fr-dokument-erledigt: #0a64d6;
+  --fr-dokument-vergleich-alt: #c4281c;
+  --fr-dokument-vergleich-neu: #0a64d6;
   --fr-plakette: #ffffff;
   --pop-shadow: var(--fr-pop-schatten);
   --kn-fg: var(--fr-tinte);
@@ -182,6 +191,7 @@
   --fr-schwebe-schatten: 0 0 0 1px #545458, 0 14px 34px rgba(0, 0, 0, 0.55);
   --fr-pop-schatten: 0 0 0 1px #545458, 0 10px 28px rgba(0, 0, 0, 0.5);
   --fr-schleier: rgba(0, 0, 0, 0.5);
+  --fr-hinweis-grund: #1c1c1e;
   --fr-kabel: #8e8e93;
   --fr-knoten-grund: #2c2c2e;
   --fr-knoten-kante: #545458;
@@ -216,7 +226,8 @@
 /* The Workflow tabs: no hairlines; the open one a grey pill, inset from the bar's edges, bold. */
 :root[data-skin='system-os'] [data-top-tabs-list] > [data-top-tab],
 :root[data-skin='system-os'] [data-top-tabs-more-button],
-:root[data-skin='system-os'] [data-top-tabs-after] [data-frame-add-workflow-button] {
+:root[data-skin='system-os'] [data-top-tabs-after] [data-frame-add-workflow-button],
+:root[data-skin='system-os'] [data-top-tabs-after] [data-tool-tab-add] {
   border-color: transparent;
   border-radius: 9px;
 }

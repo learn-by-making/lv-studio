@@ -18,6 +18,11 @@ import type { PlanRoom } from './labels.js';
  * Groups come out **unnamed**, with their count. The planner names a symbol
  * by picking one instance („Bodenablauf"); then every instance of that group
  * is counted per room.
+ *
+ * The PDF tool's „Gleiche finden“ (PW13) does not use this grouping: it needs
+ * a symbol drawn of several paths outside a block (a door's leaf and arc), and
+ * the turn, scale and mirroring of each place with a quality, which a signature
+ * that is blind to all three cannot give. See `symbol-search.ts`.
  */
 
 export interface Signature {

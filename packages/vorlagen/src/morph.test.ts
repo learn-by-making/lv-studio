@@ -4,7 +4,6 @@ import {
   type Lv,
   rememberStep,
   undo,
-  setOzFixed,
   setPositionKind,
 } from '@lv-studio/core';
 import { readZipStored } from '@lv-studio/datei';
@@ -29,7 +28,7 @@ function lv(folder: string, file: string): Lv {
   return { titles: imp.titles, positions: imp.positions };
 }
 const floor = () => lv('atelierhaus-glashuette', '03_Fremd-LV_Bodenbelag_Glashuette.X81');
-const painter = () => lv('atelierhaus-glashuette', '02_Buero-Standard-LV_Maler.X81');
+const painter = () => lv('atelierhaus-glashuette', '02_Eigenes-Standard-LV_Maler.X81');
 const nordtor = () => lv('feuerwache-nordtor', '01_LV_Trockenbau_Nordtor.X83');
 
 /** Fremd-LV Bodenbelag (titles 01 and 03, gap, duplicate 01.0070) into the office structure. */
@@ -47,10 +46,12 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
   it('converts the two-level foreign LV into lot 2 with new title numbers and step 10', () => {
     const p = planMorph(floor(), floorPlan);
     expect(p.ok).toBe(true);
+    // The target's lot is its level-1 Gliederungspunkt (gbn/23); the source had none, so it gets the placeholder name.
     expect(p.ziel!.titles).toEqual([
-      { key: '01', name: 'Bodenbeläge Ateliers' },
+      { key: '2', name: 'Ausbau – Flächengewerke' },
       // As lvedit does for a renumbered title that is not a hand-inserted one.
-      { key: '02', name: 'Bodenbelagsarbeiten Werkstatt', origin: '03' },
+      { key: '2.01', name: 'Bodenbeläge Ateliers', origin: '01' },
+      { key: '2.02', name: 'Bodenbelagsarbeiten Werkstatt', origin: '03' },
     ]);
     expect(p.zuordnung.map((z) => `${z.ozAlt}→${z.ozNeu}`)).toEqual([
       '01.0010→2.01.0010',
@@ -87,7 +88,7 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
     expect(p.ok).toBe(false);
     expect(p.ziel).toBeNull();
     expect(p.befunde.find((b) => b.art === 'ohneRegel')?.text).toBe(
-      'Titel 03 Bodenbelagsarbeiten Werkstatt hat keine Regel (2 Position(en)).',
+      'Gliederungspunkt 03 Bodenbelagsarbeiten Werkstatt hat keine Regel (2 Position(en)).',
     );
     const r = applyMorph(floor(), plan, '2026-10-22T10:00:00');
     expect(r.ok).toBe(false);
@@ -106,7 +107,7 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
     expect(p.ok).toBe(false);
     const collisions = p.befunde.filter((b) => b.art === 'ozKollision').map((b) => b.text);
     expect(collisions).toContain(
-      '01.0010 und 03.0010 bekämen beide 2.01.0010 — anders nummerieren oder die Titel nicht zusammenlegen.',
+      '01.0010 und 03.0010 bekämen beide 2.01.0010 — anders nummerieren oder die Gliederungspunkte nicht zusammenlegen.',
     );
     // The duplicate 01.0070 collides with itself when numbers are kept.
     expect(collisions.some((t) => t.startsWith('01.0070 und 01.0070'))).toBe(true);
@@ -121,7 +122,10 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
       ],
     });
     expect(p.ok).toBe(true);
-    expect(p.ziel!.titles.map((t) => [t.key, t.name])).toEqual([['01', 'Bodenbeläge']]);
+    expect(p.ziel!.titles.map((t) => [t.key, t.name])).toEqual([
+      ['2', 'Ausbau – Flächengewerke'],
+      ['2.01', 'Bodenbeläge'],
+    ]);
     expect(p.zuordnung.find((z) => z.ozAlt === '03.0010')?.ozNeu).toBe('2.01.0010');
     expect(p.zuordnung.find((z) => z.ozAlt === '01.0010')?.ozNeu).toBe('2.01.0030');
   });
@@ -154,7 +158,7 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
     });
     expect(p.ok).toBe(false);
     expect(p.befunde.filter((b) => b.blockiert).map((b) => b.text)).toEqual([
-      'Titel 02 Wandflächen: 1 Position(en) von keiner Regel erfasst (1.02.0050).',
+      'Gliederungspunkt 02 Wandflächen: 1 Position(en) von keiner Regel erfasst (1.02.0050).',
     ]);
   });
 
@@ -203,7 +207,7 @@ describe('LV-Morph — OZ-Maske und Titel', () => {
   });
 });
 
-describe('LV-Morph — Nummerierung, Positionsart, feste OZ', () => {
+describe('LV-Morph — Nummerierung, Positionsart', () => {
   it('renumbers with step 5 and moves the Stundenlohn title to the front (Nordtor)', () => {
     const p = planMorph(nordtor(), {
       quellMaske: '01.0010',
@@ -218,15 +222,16 @@ describe('LV-Morph — Nummerierung, Positionsart, feste OZ', () => {
     });
     expect(p.ok).toBe(true);
     expect(p.ziel!.titles.map((t) => `${t.key} ${t.name}`)).toEqual([
-      '01 Stundenlohnarbeiten',
-      '02 Metallständerwände',
-      '03 Unterdecken',
-      '04 Bekleidungen',
+      '1 Trockenbauarbeiten',
+      '1.01 Stundenlohnarbeiten',
+      '1.02 Metallständerwände',
+      '1.03 Unterdecken',
+      '1.04 Bekleidungen',
     ]);
     expect(p.zuordnung.find((z) => z.ozAlt === '01.0010')?.ozNeu).toBe('1.02.0005');
     expect(p.zuordnung.find((z) => z.ozAlt === '01.0020')?.ozNeu).toBe('1.02.0010');
     expect(
-      p.ziel!.positions.filter((x) => x.title === '01').every((x) => x.oz.startsWith('1.01.')),
+      p.ziel!.positions.filter((x) => x.title === '1.01').every((x) => x.oz.startsWith('1.01.')),
     ).toBe(true);
   });
 
@@ -252,19 +257,10 @@ describe('LV-Morph — Nummerierung, Positionsart, feste OZ', () => {
     }
   });
 
-  it('a fixed OZ that would change blocks', () => {
-    const start = floor();
-    const fixed = setOzFixed(start, [start.positions[3]!.key], true);
-    if (!fixed.ok) throw new Error(fixed.grund);
-    const p = planMorph(fixed.lv, floorPlan);
-    expect(p.ok).toBe(false);
-    expect(p.befunde.some((b) => b.art === 'ozFest' || b.art === 'nummerierung')).toBe(true);
-  });
-
   it('keeping numbers keeps the gap 01.0040/0050 that renumbering closes', () => {
     const p = planMorph(floor(), { ...floorPlan, nummerierung: { art: 'behalten' } });
     expect(p.befunde.filter((b) => b.blockiert).map((b) => b.text)).toEqual([
-      '01.0070 und 01.0070 bekämen beide 2.01.0070 — anders nummerieren oder die Titel nicht zusammenlegen.',
+      '01.0070 und 01.0070 bekämen beide 2.01.0070 — anders nummerieren oder die Gliederungspunkte nicht zusammenlegen.',
     ]);
   });
 });
@@ -277,7 +273,13 @@ describe('LV-Morph — Vorschau, Anwenden, Rückgängig, Zuordnungstabelle', () 
     expect(v.vergleich!.counts.nurLinks + v.vergleich!.counts.nurRechts).toBe(0);
     expect(v.vergleich!.pairs.every((p) => p.differences.every((u) => u === 'oz'))).toBe(true);
     expect(v.ozGeaendert).toBe(8);
-    expect(v.titel.map((t) => t.kind)).toContain('umbenannt');
+    // Since gbn/23 the target's keys are whole paths (2.01): a title whose name changed has no partner by name or key.
+    expect(v.titel.map((t) => `${t.kind} ${t.left?.key ?? '-'}>${t.right?.key ?? '-'}`)).toEqual([
+      'nurLinks 01>-',
+      'umnummeriert 03>2.02',
+      'nurRechts ->2',
+      'nurRechts ->2.01',
+    ]);
   });
 
   it('applies as one LV action with a log sentence and one undo step', () => {

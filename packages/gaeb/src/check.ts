@@ -12,7 +12,9 @@ import { QU_MAX, RNO_PART, VERS_DATE } from './xml-parts.js';
  * 86); `ID` present and unique; `RNoPart` form; `Name` ≤ 20, `LblBoQ` ≤ 60 (none in 84); `LblTx`
  * per category (none in 84) and `Totals` per category (84, 86); in an `Item` the order of the
  * elements we write and which phase allows which (no price in 81/83, no `QU` and no short text in
- * 84, `QU` required in 83), the decimal forms, `QU` ≤ 4, texts only as `<p>`. It does **not** know
+ * 84, `QU` required in 83), the decimal forms, `QU` ≤ 4, texts only as `<p>`; a `BoQBody` holds
+ * `BoQCtgy` and `Remark` or one `Itemlist` alone, a `Remark` (GL.6) its `ID` and `Description` and no
+ * `RNoPart`. It does **not** know
  * the rest of the schema: an element it does not know is reported, so a writer that grows has to
  * grow this check (or be checked against the XSD).
  *
@@ -153,6 +155,13 @@ export function checkGaebStructure(xml: string): GaebStructureCheck {
 
   const walk = (body: Node | undefined, path: string) => {
     if (!body) return;
+    // `tgBoQBody`: Remark, PerfDescr and BoQCtgy in any order, or one Itemlist alone.
+    const names = body.children.map((c) => c.name);
+    if (names.includes('Itemlist') && names.length > 1) err(`BoQBody ${path || 'LV'}: Itemlist steht nicht allein`);
+    for (const c of body.children) {
+      if (c.name === 'Remark') checkRemark(c, `Remark in ${path || 'LV'}`, phase, err, seeId);
+      else if (c.name !== 'BoQCtgy' && c.name !== 'Itemlist') err(`BoQBody ${path || 'LV'}: <${c.name}> nicht geprüft`);
+    }
     for (const ctgy of children(body, 'BoQCtgy')) {
       const rno = ctgy.attrs.RNoPart ?? '';
       const here = `${path}${rno}.`;
@@ -169,6 +178,10 @@ export function checkGaebStructure(xml: string): GaebStructureCheck {
       walk(inner, here);
       for (const list of inner ? children(inner, 'Itemlist') : []) {
         for (const item of list.children) {
+          if (item.name === 'Remark') {
+            checkRemark(item, `Remark in ${here}`, phase, err, seeId);
+            continue;
+          }
           if (item.name !== 'Item') {
             err(`Itemlist ${here}: <${item.name}> nicht geprüft`);
             continue;
@@ -202,10 +215,77 @@ function checkAddress(party: Node, tag: string, err: (t: string) => void): void 
   }
 }
 
-/** `tgMLText`, `tgFTextTC`: only `<p>` paragraphs, no bare text. */
-function checkText(node: Node, where: string, err: (t: string) => void): void {
+/**
+ * `tgMLText`, `tgFTextTC`: paragraphs `<p>` (in `tgFTextTC`, the long text, also lists `<ul>` / `<ol>`), no bare
+ * text. A `<p>` holds `<span>` and `<br>`; a `<span>` is text with at most `class` and `style` (NE12: bold as
+ * `style="font-weight:bold"`); an `<li>` holds `<p>`, `<span>`, `<br>` and a nested list (XSD 3.3 `tgp`,
+ * `tgspan`, `tgul`, `tgol`, `tgli`).
+ */
+function checkText(node: Node, where: string, err: (t: string) => void, lists = false): void {
   if (node.text.trim() !== '') err(`${where}: Text ohne <p>`);
-  for (const c of node.children) if (c.name !== 'p') err(`${where}: <${c.name}> statt <p>`);
+  const paragraph = (p: Node, at: string) => {
+    if (p.text.trim() !== '') err(`${at}: Text ohne <span>`);
+    for (const c of p.children) {
+      if (c.name === 'br') continue;
+      if (c.name !== 'span') err(`${at}: <${c.name}> in <p>`);
+      else {
+        if (c.children.length > 0) err(`${at}: <span> mit Elementen`);
+        for (const k of Object.keys(c.attrs)) if (k !== 'style' && k !== 'class') err(`${at}: <span ${k}>`);
+      }
+    }
+  };
+  const list = (l: Node, at: string) => {
+    for (const li of l.children) {
+      if (li.name !== 'li') {
+        err(`${at}: <${li.name}> statt <li>`);
+        continue;
+      }
+      if (li.text.trim() !== '') err(`${at}: Text ohne <p> im <li>`);
+      for (const c of li.children) {
+        if (c.name === 'p') paragraph(c, `${at} li`);
+        else if (c.name === 'ul' || c.name === 'ol') list(c, `${at} li`);
+        else if (c.name !== 'span' && c.name !== 'br') err(`${at}: <${c.name}> im <li>`);
+      }
+    }
+  };
+  for (const c of node.children) {
+    if (c.name === 'p') paragraph(c, where);
+    else if (lists && (c.name === 'ul' || c.name === 'ol')) list(c, `${where} ${c.name}`);
+    else err(`${where}: <${c.name}> statt <p>`);
+  }
+}
+
+/** `tgRemark` (Hinweistext): `ID`, a `Description` (optional only in X84), no `RNoPart`. */
+function checkRemark(
+  remark: Node,
+  where: string,
+  phase: string,
+  err: (t: string) => void,
+  seeId: (n: Node, where: string) => void,
+): void {
+  seeId(remark, where);
+  if (remark.attrs.RNoPart !== undefined) err(`${where}: RNoPart gibt es bei Remark nicht`);
+  for (const c of remark.children) if (c.name !== 'Description') err(`${where}: <${c.name}> nicht geprüft`);
+  const description = child(remark, 'Description');
+  if (!description) {
+    if (phase !== '84') err(`${where}: Description fehlt`);
+    return;
+  }
+  checkDescription(description, where, err);
+}
+
+/** `tgDescription`: `CompleteText` or `OutlineText`, each text as `<p>`. */
+function checkDescription(description: Node, where: string, err: (t: string) => void): void {
+  const complete = child(description, 'CompleteText');
+  const outline = child(description, 'OutlineText') ?? (complete ? child(complete, 'OutlineText') : undefined);
+  if (!complete && !outline) err(`${where}: Description ohne CompleteText und OutlineText`);
+  const detail = complete ? child(complete, 'DetailTxt') : undefined;
+  const detailText = detail ? child(detail, 'Text') : undefined;
+  if (detailText) checkText(detailText, `${where} DetailTxt/Text`, err, true);
+  const outlTxt = outline ? child(outline, 'OutlTxt') : undefined;
+  const textOutl = outlTxt ? child(outlTxt, 'TextOutlTxt') : undefined;
+  if (outline && !textOutl) err(`${where}: OutlineText ohne OutlTxt/TextOutlTxt`);
+  if (textOutl) checkText(textOutl, `${where} TextOutlTxt`, err);
 }
 
 function checkItem(
@@ -245,12 +325,5 @@ function checkItem(
   const complete = child(description, 'CompleteText');
   const outline = child(description, 'OutlineText') ?? (complete ? child(complete, 'OutlineText') : undefined);
   if (phase === '84' && outline) err(`Item ${where}: Kurztext (OutlineText) gibt es in X84 nicht`);
-  if (!complete && !outline) err(`Item ${where}: Description ohne CompleteText und OutlineText`);
-  const detail = complete ? child(complete, 'DetailTxt') : undefined;
-  const detailText = detail ? child(detail, 'Text') : undefined;
-  if (detailText) checkText(detailText, `Item ${where} DetailTxt/Text`, err);
-  const outlTxt = outline ? child(outline, 'OutlTxt') : undefined;
-  const textOutl = outlTxt ? child(outlTxt, 'TextOutlTxt') : undefined;
-  if (outline && !textOutl) err(`Item ${where}: OutlineText ohne OutlTxt/TextOutlTxt`);
-  if (textOutl) checkText(textOutl, `Item ${where} TextOutlTxt`, err);
+  checkDescription(description, `Item ${where}`, err);
 }

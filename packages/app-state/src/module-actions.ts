@@ -83,11 +83,12 @@ import { changeBlock, blockWithId, holdsOneFile } from '@lv-studio/workflow';
 import type { StoreApi } from 'zustand';
 import { blockInsertIn, DOOR_WORDS, FIXTURE_WORDS, columnsProposal, connectBlocks, listInsertIn } from './kette.js';
 import { withDuplicatesSettled } from './check-marks.js';
+import { adoptionSentence, estimateAdoption, estimatedPricesOf } from './estimate-marks.js';
 import type { LvResult } from './lv-actions.js';
 import { gaebOldHint } from './areas/quality.js';
 import type { FiledFile, BlockFile } from './runners.js';
 import { EMPTY_MODULE_RESULTS, lvStateFromFile, type ModuleResults } from './module-results.js';
-import { inAt, inFileWire, plugWireFirst, takesKind } from './ablage.js';
+import { ablageFileIn, inAt, inFilesInto, inFileWire, plugWireFirst, takesKind } from './ablage.js';
 import { allBlocks, INPUT_NODE_ID, inRefusal, kindOfFile, type PortKind, plugFileSet } from '@lv-studio/workflow';
 
 /** The Datenarten IN hands on from a file (`kindOfFile`). */
@@ -233,8 +234,13 @@ export interface ModuleActionsState {
     fileName: string,
     decision: Decision,
   ) => LvResult;
-  /** Apply chosen Schätzpreise (default: all with a proposal) as manual EPs with their reason. */
-  estimatedPricesAdopt: (positionKeys?: readonly string[]) => LvResult;
+  /**
+   * „Schätzpreise übernehmen“: the confirmed proposals of the SCH block at report id `block` (else
+   * the last that ran) into the open LV as EPs by hand, their reason naming the source; `positionKeys`
+   * narrows them. An EP by hand is never overwritten; a position without a proposal stays as it is.
+   * Its text is the one sentence that says what went in and what was left (`adoptionSentence`).
+   */
+  estimatedPricesAdopt: (positionKeys?: readonly string[], block?: string) => LvResult;
   setManualPrice: (positionKey: string, unitPrice: number, reason: string) => LvResult;
   resetManualPrice: (positionKey: string) => LvResult;
   resolvePriceConflict: (positionKey: string, choice: 'source' | 'manual') => LvResult;
@@ -801,7 +807,10 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
 
     templateAllMark: (instanceId, fileName, decision) => {
       const b = blockWithId(get().workflow, instanceId)?.block;
-      const file = (get().blockFiles[instanceId] ?? []).find((d) => d.name === fileName);
+      // The template the block holds, or (NE14) the one a plug of IN hands into it (Rolle Vorlage).
+      const file =
+        (get().blockFiles[instanceId] ?? []).find((d) => d.name === fileName) ??
+        (inFilesInto(get().workflow, instanceId).includes(fileName) ? ablageFileIn(get().workflow, get().blockFiles, fileName) : undefined);
       if (!b || !file)
         return { ok: false, grund: `„${fileName}“ ist im Baustein nicht geladen.` };
       const state = lvStateFromFile(file);
@@ -815,58 +824,41 @@ export function moduleActions(set: Set, get: Get): ModuleActionsState {
       };
     },
 
-    estimatedPricesAdopt: (positionKeys) => {
+    estimatedPricesAdopt: (positionKeys, block) => {
       const project = get().project;
       if (!project) return withoutProject;
-      const proposals = get().moduleResults.schaetzpreise.flatMap((s) => s.vorschlaege);
-      if (proposals.length === 0) {
+      const payload = estimatedPricesOf(get(), block);
+      if (!payload || payload.vorschlaege.length === 0) {
         return {
           ok: false,
           grund: 'Keine Schätzpreise — den Baustein „Schätzpreise“ zuerst laufen lassen.',
         };
       }
-      const wanted = positionKeys ? new Set(positionKeys) : null;
+      // Only what the planner confirmed, never over an EP by hand (`estimateAdoption`).
+      const plan = estimateAdoption(get().workflow, payload, project.positions, positionKeys);
       const at = now();
       const messages: string[] = [];
-      const geaendert = new Map<string, Position>();
+      const changed = new Map<string, Position>();
       let determination = get().priceDetermination;
-      for (const s of proposals) {
-        if (wanted && !wanted.has(s.positionKey)) continue;
-        if (s.vorschlag === null) {
-          if (wanted) messages.push(`${s.oz}: kein Vorschlag — ${s.grund}`);
-          continue;
-        }
-        const p = project.positions.find((x) => x.key === s.positionKey);
-        if (!p) {
-          messages.push(`${s.oz}: Position nicht mehr im LV.`);
-          continue;
-        }
-        if (p.manualPrice || p.priceConflict) {
-          messages.push(`${s.oz}: hat schon einen manuellen EP — nicht überschrieben.`);
-          continue;
-        }
-        const r = setPrice(p, s.vorschlag, s.grund, at);
+      for (const t of plan.take) {
+        const p = project.positions.find((x) => x.key === t.positionKey) as Position;
+        const proposal = payload.vorschlaege.find((v) => v.positionKey === t.positionKey);
+        const r = setPrice(p, t.unitPrice, t.reason, at);
         if ('fehler' in r) messages.push(r.fehler);
         else {
-          geaendert.set(p.key, r.position);
-          determination = pricingAdded(determination, p.key, stepFromEstimatedPrice(s, at));
+          changed.set(p.key, r.position);
+          if (proposal) determination = pricingAdded(determination, p.key, stepFromEstimatedPrice(proposal, at));
         }
       }
-      if (geaendert.size === 0) {
-        return { ok: false, grund: messages[0] ?? 'Kein Schätzpreis übernommen.' };
-      }
+      const text = adoptionSentence(plan, changed.size);
+      if (changed.size === 0) return { ok: false, grund: messages.length > 0 ? `${text} ${messages.join(' · ')}` : text };
       set({ priceDetermination: determination });
       lvChange(
         'Schätzpreise übernehmen',
-        project.positions.map((p) => geaendert.get(p.key) ?? p),
-        `Schätzpreise als manuelle EP übernommen: ${geaendert.size} Position(en)${messages.length > 0 ? ` · ${messages.length} nicht` : ''}`,
+        project.positions.map((p) => changed.get(p.key) ?? p),
+        `Schätzpreise als EP von Hand übernommen: ${[...changed.values()].map((p) => p.oz).join(', ')}`,
       );
-      return {
-        ok: true,
-        keys: [...geaendert.keys()],
-        text: `${geaendert.size} Schätzpreise übernommen`,
-        meldungen: messages,
-      };
+      return { ok: true, keys: [...changed.keys()], text, meldungen: messages };
     },
 
     setManualPrice: (positionKey, unitPrice, reason) => {

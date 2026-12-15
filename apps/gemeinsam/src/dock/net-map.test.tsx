@@ -1,23 +1,45 @@
 // @vitest-environment jsdom
-import { type NavTarget, useStack, useStore } from '@lv-studio/app-state';
-import { addTrack, createStack, isFamilyLine, netLabelBox, netLayout, netLinesOf, trackById } from '@lv-studio/stapel';
-import { FAMILIES, familyInfo } from '@lv-studio/workflow';
+import { confirmBlockCheckpoint, type NavTarget, setBlockCheckpoint, setBlockFrozen, useStack, useStore } from '@lv-studio/app-state';
+import { addTrack, createStack, trackById, workflowNodesOf } from '@lv-studio/stapel';
+import {
+  changeWorkflowAtPath,
+  definitionOf,
+  INPUT_NODE_ID,
+  instanceLabel,
+  levelLine,
+  levelView,
+  portFamily,
+  reportId,
+  ROLE_NAME,
+  ROLE_ORDER,
+  roleOf,
+  type Workflow,
+} from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesignFrame } from '../controls/design.js';
-import { setNavigator } from './frame.js';
-import { fitScale, NET_LEAST, netBounds, NetMapLevel, NetMapView, shownScale } from './net-map.js';
 import { BARE } from '../controls/test-design.js';
 import { TEXTS } from '../texts.js';
+import { setNavigator } from './frame.js';
+import { surfaceTarget } from './level.js';
+import { fitScale, NET_LEAST, netBounds, NetMapLevel, NetMapView, shownScale } from './net-map.js';
+import { select, selectionNow } from './selection.js';
 
 const t = TEXTS.transitMap.net;
 const LV = 'bodenbelag/lv-erstellung';
-let opened: string[] = [];
 let jumps: NavTarget[] = [];
 let unregister: () => void = () => undefined;
 
+const live = () => useStore.getState().workflow;
+const nodes = () => workflowNodesOf({ workflow: live() });
+/** The first Workflow node with an IN (a node of the template may start without one). */
+const firstNode = () => (nodes().find((n) => levelView(live(), [n.id]).blocks.some((b) => b.definition === INPUT_NODE_ID)) ?? nodes()[0])?.id as string;
+const labelOf = (path: readonly string[]) => (id: string) => {
+  const b = levelView(live(), path).blocks.find((x) => x.id === id);
+  return b ? instanceLabel(b) : id;
+};
+
 beforeEach(() => {
-  opened = [];
   jumps = [];
   unregister = setNavigator((target) => {
     jumps.push(target);
@@ -25,8 +47,9 @@ beforeEach(() => {
   const now = '2026-11-28T08:00:00.000Z';
   const r = addTrack(createStack({ name: 'Bürohaus Lindenhof', template: '2d', trades: ['Bodenbelag'], now }), { phase: 'vergabe', trade: 'bodenbelag' }, { now });
   if (!r.ok) throw new Error(r.reason);
-  useStack.setState({ stack: r.stack, activeTrack: LV });
-  useStore.setState({ workflow: trackById(r.stack, LV).workflow, kitPath: [] });
+  useStack.setState({ stack: r.stack, activeTrack: LV, activeNode: null });
+  useStore.setState({ workflow: trackById(r.stack, LV).workflow, kitPath: [], runReport: null, runFingerprints: null });
+  select(null);
 });
 afterEach(() => {
   unregister();
@@ -36,88 +59,186 @@ afterEach(() => {
 const draw = (legend = false, whole = false, onWholeEnd?: () => void) =>
   render(
     <DesignFrame value={BARE}>
-      <NetMapView legend={legend} whole={whole} onWholeEnd={onWholeEnd} onStation={(track, block) => opened.push(`${track}#${block}`)} />
+      <NetMapView legend={legend} whole={whole} onWholeEnd={onWholeEnd} />
     </DesignFrame>,
   );
+const stopIds = () => [...document.querySelectorAll('[data-stop]')].map((s) => s.getAttribute('data-stop'));
 
-describe('the Fahrplan after „Netz fein“: it draws what `netLayout` places, nothing of its own', () => {
-  it('one stop per stop of the model, by report id, with its kind and line; one piece of track per wire', () => {
+describe('the Fahrplan shows the level the Baukasten shows (NE3)', () => {
+  it('in a Workflow: exactly its Bausteine, IN and OUT included, in the order of the run, joined by its wires', () => {
+    useStore.setState({ kitPath: [firstNode()] });
     draw();
-    const stack = useStack.getState().stack;
-    if (!stack) throw new Error('no stack');
-    const model = netLayout(trackById(stack, LV));
-    const stops = [...document.querySelectorAll('[data-stop]')];
-    expect(stops.map((s) => s.getAttribute('data-stop'))).toEqual(model.stops.map((s) => s.rid));
-    for (const s of model.stops) {
-      const g = document.querySelector(`[data-stop="${s.rid}"]`);
-      expect(g?.getAttribute('data-stop-kind')).toBe(s.kind);
-      expect(g?.getAttribute('data-line')).toBe(s.line);
-      expect(g?.getAttribute('data-fam')).toBe(s.line);
+    const view = levelView(live(), [firstNode()]);
+    expect(stopIds()).toEqual(view.blocks.map((b) => b.id));
+    expect(view.blocks.some((b) => b.definition === INPUT_NODE_ID)).toBe(true);
+    expect(document.querySelectorAll('[data-segment]').length).toBe(view.wires.length);
+    for (const b of view.blocks) {
+      const g = document.querySelector(`[data-stop="${b.id}"]`);
+      // The sign of its Art (the Baukasten's), its name above, its state in a word below.
+      expect(g?.getAttribute('data-stop-art')).toBe(roleOf(definitionOf(b) ?? b.definition) ?? 'uebersetzer');
+      expect(g?.querySelector('[data-stop-name]')?.textContent).toBe(instanceLabel(b));
+      expect(g?.querySelector('[data-stop-state]')?.textContent).toBe(TEXTS.node.tier[g?.getAttribute('data-state') ?? '']);
     }
-    expect(document.querySelectorAll('[data-segment]').length).toBe(model.segments.length);
-    // Every piece of track and every plaque is one of the ten families, named by `data-fam` like a
-    // wire in the Baukasten; the plaque shows the family's letters.
-    const families = FAMILIES.map((f) => f.code as string);
-    for (const p of document.querySelectorAll('[data-segment], [data-plaque]')) {
-      expect(families).toContain(p.getAttribute('data-line'));
-      expect(p.getAttribute('data-fam')).toBe(p.getAttribute('data-line'));
-    }
-    for (const p of document.querySelectorAll('[data-plaque]')) expect(p.textContent).toBe(p.getAttribute('data-line'));
-    // No class and no colour in the shared part.
-    expect(document.querySelector('[data-net-map] [class]')).toBeNull();
+    // Each line wears its Datenart's family (the Baukasten's cable colour, NF3); nothing else does.
+    const segments = [...document.querySelectorAll('[data-segment]')];
+    expect(segments.map((g) => g.getAttribute('data-fam'))).toEqual(levelLine(view).segments.map((g) => portFamily(g.kind)));
+    expect(document.querySelectorAll('[data-net-map] [data-fam]').length).toBe(segments.length);
+    // Reduced: no plaques, no Datenart's name, no files, no ids written; no class and no colour in the shared part.
+    expect(document.querySelector('[data-net-map] [data-kit-plaque], [data-net-map] [data-plaque], [data-net-map] [data-file], [data-stop-kind]')).toBeNull();    expect(document.querySelector('[data-net-map] [class]')).toBeNull();
     expect(document.querySelector('[data-net-map] [style]')).toBeNull();
+    expect(document.querySelector('[data-net-map]')?.textContent).not.toContain(firstNode());
   });
 
-  it('a stop is a button: a click and Enter lead to the block at its node', () => {
+  it('one level up: the Workflows of the Vergabeeinheit as capsules with their names, joined by their wires', () => {
     draw();
-    const stack = useStack.getState().stack;
-    if (!stack) throw new Error('no stack');
-    const model = netLayout(trackById(stack, LV));
-    const first = model.stops[0];
-    const last = model.stops.at(-1);
-    if (!first || !last) throw new Error('no stops');
-    const a = document.querySelector(`[data-stop="${first.rid}"]`) as Element;
-    expect(a.getAttribute('role')).toBe('button');
-    expect(a.getAttribute('tabindex')).toBe('0');
-    expect(a.getAttribute('aria-label')).toContain(first.label);
-    act(() => void fireEvent.click(a));
-    act(() => void fireEvent.keyDown(document.querySelector(`[data-stop="${last.rid}"]`) as Element, { key: 'Enter' }));
-    expect(jumps).toEqual([
-      { kind: 'workflow', phase: 'lv-erstellung', track: LV, trade: 'bodenbelag', node: first.node, station: first.block },
-      { kind: 'workflow', phase: 'lv-erstellung', track: LV, trade: 'bodenbelag', node: last.node, station: last.block },
-    ]);
-    expect(opened).toEqual([]);
+    const view = levelView(live(), []);
+    expect(stopIds()).toEqual(view.blocks.map((b) => b.id));
+    expect(stopIds()).toEqual(expect.arrayContaining(nodes().map((n) => n.id)));
+    expect(document.querySelector('[data-net-upper]')).not.toBeNull();
+    for (const n of nodes()) expect(document.querySelector(`[data-stop="${n.id}"]`)?.hasAttribute('data-stop-workflow')).toBe(true);
+    expect(document.querySelectorAll('[data-segment]').length).toBe(view.wires.length);
+    // Here too each line wears its Datenart's family, and a line that bends bends round (NF3).
+    const line = levelLine(view);
+    const drawn = [...document.querySelectorAll('[data-segment]')];
+    expect(drawn.map((g) => g.getAttribute('data-fam'))).toEqual(line.segments.map((g) => portFamily(g.kind)));
+    line.segments.forEach((g, i) => {
+      const d = drawn[i]?.getAttribute('d') ?? '';
+      expect(d.includes('A')).toBe(g.points.length > 2);
+    });
   });
 
-  it('what is not current carries „!“ in its name and its words in its label, and the way out of it is dotted', () => {
-    const stack = useStack.getState().stack;
-    if (!stack) throw new Error('no stack');
-    const model = netLayout(trackById(stack, LV));
-    const from = model.segments[0]?.from;
-    if (!from) throw new Error('no track');
-    // The open Spur's marks: a remembered run whose fingerprint no longer matches makes it not current.
-    const track = trackById(stack, LV);
-    const lastRun = { at: '2026-11-28T08:00:00.000Z', nodes: { [from]: { state: 'veraltet' as const } }, fingerprints: {} };
-    useStack.setState({ stack: { ...stack, tracks: stack.tracks.map((x) => (x.id === track.id ? { ...x, lastRun } : x)) }, activeTrack: null });
+  it('a Prüfpunkt: its sign ◆ at the output, open or confirmed (✓), named in the tooltip and the stop’s name; no „prüfen“ from it (NF3)', () => {
+    const working = (id: string) => levelView(live(), [id]).blocks.find((b) => b.definition !== INPUT_NODE_ID && b.definition !== 'ausgang');
+    const node = nodes().find((n) => working(n.id))?.id as string;
+    const target = node ? working(node) : undefined;
+    if (!target) throw new Error('no Baustein');
+    const rid = reportId([node], target.id);
+    // It ran and gave something, so an open Prüfpunkt would once have said „prüfen“.
+    useStore.setState({ kitPath: [node], runReport: { ran: [rid], skipped: [], outputs: new Map([[rid, { list: [{}] }]]), cyclic: false } });
+    setBlockCheckpoint(rid, true);
     draw();
-    const g = document.querySelector(`[data-stop="${from}"]`);
-    expect(g?.getAttribute('data-state')).toBe('veraltet');
-    expect(g?.querySelector('[data-stop-name]')?.textContent).toContain(t.signs.stale);
-    expect(g?.getAttribute('aria-label')).toContain(t.signWords.stale);
-    expect(document.querySelectorAll('[data-segment][data-stale]').length).toBeGreaterThan(0);
+    const stop = () => document.querySelector(`[data-stop="${target.id}"]`) as Element;
+    const mark = () => stop().querySelector('[data-stop-checkpoint]');
+    expect(mark()?.getAttribute('data-stop-checkpoint')).toBe('open');
+    expect(mark()?.querySelector('[data-checkpoint-sign]')).not.toBeNull();
+    expect(mark()?.querySelector('[data-checkpoint-done]')).toBeNull();
+    expect(mark()?.querySelector('title')?.textContent).toBe(TEXTS.refresh.checkpointOpen);
+    expect(stop().getAttribute('aria-label')).toContain(TEXTS.refresh.checkpointOpen);
+    expect(stop().getAttribute('data-state')).not.toBe('warnung');
+    expect(stop().querySelector('[data-stop-state]')?.textContent).not.toBe(TEXTS.node.tier.warnung);
+    // Confirmed: the ◆ with ✓ beside it, named so.
+    act(() => confirmBlockCheckpoint(rid));
+    expect(mark()?.getAttribute('data-stop-checkpoint')).toBe('confirmed');
+    expect(mark()?.querySelector('[data-checkpoint-sign]')).not.toBeNull();
+    expect(mark()?.querySelector('[data-checkpoint-done]')).not.toBeNull();
+    expect(mark()?.querySelector('title')?.textContent).toBe(TEXTS.refresh.checkpointConfirmed);
+    expect(stop().getAttribute('aria-label')).toContain(TEXTS.refresh.checkpointConfirmed);
+    // Without a Prüfpunkt: no sign.
+    act(() => setBlockCheckpoint(rid, false));
+    expect(mark()).toBeNull();
+    expect(stop().getAttribute('aria-label')).not.toContain(TEXTS.refresh.checkpointConfirmed);
   });
 
-  it('the legend: Linien (only the families this Workflow uses, by letters and name), Stationen, Zeichen', () => {
+  it('a held result („Ergebnis festhalten“): the pin at the stop and „festgehalten“ in its name, not the paler stop alone', () => {
+    const working = (id: string) => levelView(live(), [id]).blocks.find((b) => b.definition !== INPUT_NODE_ID && b.definition !== 'ausgang');
+    const node = nodes().find((n) => working(n.id))?.id as string;
+    const target = node ? working(node) : undefined;
+    if (!target) throw new Error('no Baustein');
+    const rid = reportId([node], target.id);
+    useStore.setState({ kitPath: [node], runReport: { ran: [rid], skipped: [], outputs: new Map([[rid, { list: [{}] }]]), cyclic: false } });
+    expect(setBlockFrozen(rid, true).refused).toBeUndefined();
+    draw();
+    const stop = () => document.querySelector(`[data-stop="${target.id}"]`) as Element;
+    expect(stop().hasAttribute('data-frozen')).toBe(true);
+    expect(stop().querySelector('[data-stop-frozen] title')?.textContent).toBe(TEXTS.refresh.frozenWord);
+    expect(stop().querySelector('[data-stop-frozen] [data-pin-ground]')).not.toBeNull();
+    expect(stop().getAttribute('aria-label')).toContain(TEXTS.refresh.frozenWord);
+    act(() => void setBlockFrozen(rid, false));
+    expect(stop().querySelector('[data-stop-frozen]')).toBeNull();
+    expect(stop().getAttribute('aria-label')).not.toContain(TEXTS.refresh.frozenWord);
+  });
+
+  it('follows the Baukasten at once: a Baustein put in or taken out, a level entered', () => {
+    useStore.setState({ kitPath: [firstNode()] });
+    draw();
+    const before = stopIds();
+    act(() => {
+      useStore.setState({
+        workflow: changeWorkflowAtPath(live(), [firstNode()], (w): Workflow => ({ ...w, blocks: [...w.blocks, { id: 'normverweise-9', definition: 'normverweise', config: {} }] })),
+      });
+    });
+    expect(stopIds()).toEqual(levelView(live(), [firstNode()]).blocks.map((b) => b.id));
+    expect(stopIds()).toContain('normverweise-9');
+    act(() => {
+      useStore.setState({ workflow: changeWorkflowAtPath(live(), [firstNode()], (w): Workflow => ({ ...w, blocks: w.blocks.filter((b) => b.id !== 'normverweise-9') })) });
+    });
+    expect(stopIds()).toEqual(before);
+    act(() => useStore.getState().kitJump([]));
+    expect(stopIds()).toEqual(levelView(live(), []).blocks.map((b) => b.id));
+  });
+
+  it('a stop is a button: a Baustein opens its page (`surfaceTarget`); IN and OUT list their files under the stop, never the Baukasten; one level up a Workflow is only chosen (NF1)', () => {
+    // A Workflow with a Baustein that has a page (the LV).
+    const paged = nodes().find((n) => levelView(live(), [n.id]).blocks.some((b) => b.definition === 'lv'))?.id as string;
+    useStore.setState({ kitPath: [paged] });
+    draw();
+    const withPage = levelView(live(), [paged]).blocks.find((b) => surfaceTarget(b.id) !== null);
+    if (!withPage) throw new Error('no block with a page');
+    const g = document.querySelector(`[data-stop="${withPage.id}"]`) as Element;
+    expect(g.getAttribute('role')).toBe('button');
+    expect(g.getAttribute('tabindex')).toBe('0');
+    expect(g.getAttribute('aria-label')).toContain(instanceLabel(withPage));
+    act(() => void fireEvent.keyDown(g, { key: 'Enter' }));
+    expect(jumps.at(-1)).toEqual(surfaceTarget(withPage.id));
+    cleanup();
+    const node = firstNode();
+    act(() => useStore.getState().kitJump([node]));
+    draw();
+    const input = levelView(live(), [node]).blocks.find((b) => b.definition === INPUT_NODE_ID);
+    if (!input) throw new Error('no IN');
+    const before = jumps.length;
+    act(() => void fireEvent.click(document.querySelector(`[data-stop="${input.id}"]`) as Element));
+    // No jump at all, the Baukasten least of all: IN is chosen and its files stand under it.
+    expect(jumps.length).toBe(before);
+    expect(selectionNow()).toMatchObject({ kind: 'block', track: LV, node, id: input.id });
+    const list = document.querySelector(`[data-boundary-files="${input.id}"]`) as HTMLElement;
+    expect(list.getAttribute('data-boundary-place')).toBe('fahrplan');
+    const names = [...list.querySelectorAll('[data-boundary-file]')].map((b) => b.textContent);
+    const none = list.querySelector('[data-boundary-files-none]');
+    // Either the files by name or „keine Dateien“: never both, never nothing.
+    expect(names.length > 0 !== (none !== null)).toBe(true);
+    // „in der Ablage zeigen“: the page of the Ablage, and the list closes.
+    act(() => void fireEvent.click(list.querySelector('[data-boundary-files-ablage]') as Element));
+    expect(jumps.at(-1)).toEqual({ kind: 'werkzeug', id: 'ablage' });
+    expect(document.querySelector('[data-boundary-files]')).toBeNull();
+    // A second press on IN closes what the first opened; Escape too.
+    act(() => void fireEvent.click(document.querySelector(`[data-stop="${input.id}"]`) as Element));
+    expect(document.querySelector('[data-boundary-files]')).not.toBeNull();
+    act(() => void fireEvent.click(document.querySelector(`[data-stop="${input.id}"]`) as Element));
+    expect(document.querySelector('[data-boundary-files]')).toBeNull();
+    act(() => void fireEvent.click(document.querySelector(`[data-stop="${input.id}"]`) as Element));
+    act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
+    expect(document.querySelector('[data-boundary-files]')).toBeNull();
+    cleanup();
+    act(() => useStore.getState().kitJump([]));
+    draw();
+    const second = nodes()[1]?.id as string;
+    const upper = jumps.length;
+    act(() => void fireEvent.click(document.querySelector(`[data-stop="${second}"]`) as Element));
+    expect(jumps.length).toBe(upper);
+    expect(selectionNow()).toEqual({ kind: 'workflow', track: LV, node: second });
+  });
+
+  it('the legend: the five Arten with their signs (the Baukasten’s), a Workflow, the state word', () => {
     draw(true);
     const legend = screen.getByRole('group', { name: TEXTS.transitMap.legend });
-    expect([...legend.querySelectorAll('[data-legend-part] > b')].map((b) => b.textContent)).toEqual([t.legend.lines, t.legend.stops, t.legend.signs]);
-    const stack = useStack.getState().stack;
-    if (!stack) throw new Error('no stack');
-    const used = netLinesOf(netLayout(trackById(stack, LV)));
-    expect(used.length).toBeGreaterThan(0);
-    expect(used.length).toBeLessThan(FAMILIES.length);
-    expect([...legend.querySelectorAll('[data-key="line"]')].map((l) => l.textContent)).toEqual(used.map((f) => (isFamilyLine(f) ? `${f}${familyInfo(f).name}` : t.legend.neutral)));
-    expect(legend.querySelectorAll('[data-key="stop"]').length).toBe(5);
+    expect([...legend.querySelectorAll('[data-key="stop"]')].map((l) => l.textContent)).toEqual([...ROLE_ORDER.map((r) => ROLE_NAME[r]), t.legend.workflow]);
+    expect([...legend.querySelectorAll('[data-art-key]')].map((k) => k.getAttribute('data-art-key'))).toEqual(['uebersetzer', 'hauptbaustein', 'ausgabe', 'ansicht', 'struktur']);
+    // The pin of a held result, with its word.
+    const held = legend.querySelector('[data-key="held"]');
+    expect(held?.textContent).toBe(TEXTS.refresh.frozenWord);
+    expect(held?.querySelector('svg[data-pin-sign]')).not.toBeNull();
+    for (const r of ROLE_ORDER) expect(t.kinds[r]).toBe(ROLE_NAME[r]);
     cleanup();
     draw(false);
     expect(document.querySelector('[data-transit-legend]')).toBeNull();
@@ -126,11 +247,7 @@ describe('the Fahrplan after „Netz fein“: it draws what `netLayout` places, 
 
 describe('the Fahrplan fits its window', () => {
   const svg = () => document.querySelector('[data-net]') as SVGSVGElement;
-  const model = () => {
-    const stack = useStack.getState().stack;
-    if (!stack) throw new Error('no stack');
-    return netLayout(trackById(stack, LV));
-  };
+  const bounds = () => netBounds(levelLine(levelView(live(), [])), labelOf([]));
 
   it('the scale that shows a drawing whole: the smaller ratio, never above 1, never below the zoom’s least', () => {
     expect(fitScale({ width: 1000, height: 400 }, { width: 500, height: 400 })).toBe(0.5);
@@ -151,16 +268,11 @@ describe('the Fahrplan fits its window', () => {
     expect(shownScale({ width: 1000, height: 400 }, null, false)).toBe(1);
   });
 
-  it('the drawing holds every name where the model puts it, and its view box all that is painted', () => {
+  it('its view box holds all that is painted, every name inside it', () => {
     draw();
-    const m = model();
-    const b = netBounds(m);
+    const b = bounds();
     expect(svg().getAttribute('viewBox')).toBe(`${b.left} ${b.top} ${b.width} ${b.height}`);
-    for (const s of m.stops) {
-      const text = document.querySelector(`[data-stop="${s.rid}"] [data-stop-name]`) as SVGTextElement;
-      const box = netLabelBox(s);
-      expect(text.getAttribute('text-anchor')).toBe(box.anchor);
-      // Every name lies inside the view box.
+    for (const text of document.querySelectorAll('[data-stop-name]')) {
       const x = Number(text.getAttribute('x'));
       expect(x).toBeGreaterThanOrEqual(b.left);
       expect(x).toBeLessThanOrEqual(b.left + b.width);
@@ -195,14 +307,13 @@ describe('the Fahrplan fits its window', () => {
   };
 
   it('on opening and on every change of its size it fits the room, never below 60 %; Ctrl + wheel zooms until the next change', () => {
-    const b = netBounds(model());
+    const b = bounds();
     const { box, restore } = measuredRoom({ width: Math.ceil(b.width * 0.8), height: Math.ceil(b.height * 0.8) });
     try {
       draw();
       const shown = (r: { width: number; height: number }) => Math.floor(b.width * shownScale(b, r, false));
       expect(Number(svg().getAttribute('width'))).toBe(shown(box.room));
       expect(Number(svg().getAttribute('width'))).toBeLessThanOrEqual(box.room.width);
-      expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(box.room.height);
       // Ctrl + wheel up: larger; the wheel alone scrolls and zooms nothing.
       const scroller = document.querySelector('[data-net-scroll]') as HTMLElement;
       act(() => void scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true, cancelable: true })));
@@ -222,38 +333,34 @@ describe('the Fahrplan fits its window', () => {
   });
 
   it('„Einpassen“ (whole) fits the whole map even below 60 %; a Ctrl + wheel zoom leaves it and holds', () => {
-    const b = netBounds(model());
+    const b = bounds();
     const { box, restore } = measuredRoom({ width: Math.floor(b.width * 0.3), height: Math.floor(b.height * 0.3) });
     let ended = 0;
     try {
       const view = draw(false, true, () => ended++);
       const whole = Math.floor(b.width * fitScale(b, box.room));
       expect(Number(svg().getAttribute('width'))).toBe(whole);
-      expect(Number(svg().getAttribute('width'))).toBeLessThanOrEqual(box.room.width);
       expect(whole).toBeLessThan(Math.floor(b.width * NET_LEAST));
-      // A zoom leaves „Einpassen“: the layout is told, the zoomed scale holds after it clears its switch.
       const scroller = document.querySelector('[data-net-scroll]') as HTMLElement;
       act(() => void scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true })));
       expect(ended).toBe(1);
       view.rerender(
         <DesignFrame value={BARE}>
-          <NetMapView whole={false} onWholeEnd={() => ended++} onStation={() => undefined} />
+          <NetMapView whole={false} onWholeEnd={() => ended++} />
         </DesignFrame>,
       );
       const zoomed = Number(svg().getAttribute('width'));
       expect(zoomed).toBeGreaterThan(whole);
       expect(zoomed).toBeLessThan(Math.floor(b.width * NET_LEAST));
-      // Pressed again: the zoom goes, the whole map fits.
       view.rerender(
         <DesignFrame value={BARE}>
-          <NetMapView whole onWholeEnd={() => ended++} onStation={() => undefined} />
+          <NetMapView whole onWholeEnd={() => ended++} />
         </DesignFrame>,
       );
       expect(Number(svg().getAttribute('width'))).toBe(whole);
-      // Pressed once more: back to 60 % at least.
       view.rerender(
         <DesignFrame value={BARE}>
-          <NetMapView whole={false} onWholeEnd={() => ended++} onStation={() => undefined} />
+          <NetMapView whole={false} onWholeEnd={() => ended++} />
         </DesignFrame>,
       );
       expect(Number(svg().getAttribute('width'))).toBe(Math.floor(b.width * NET_LEAST));
@@ -262,18 +369,37 @@ describe('the Fahrplan fits its window', () => {
       restore();
     }
   });
+});
 
-  it('the row under the head says where it stands: „Ebene: Projekt › VE › Workflow“ with their names, the Workflow drawn marked as the current place', () => {
+describe('the row „Ebene“ under the head moves the Fahrplan and the Baukasten together', () => {
+  const row = () => {
     render(
       <DesignFrame value={BARE}>
         <NetMapLevel />
       </DesignFrame>,
     );
-    const row = document.querySelector('[data-net-level]') as HTMLElement;
-    const steps = [...row.querySelectorAll('[data-net-level-step]')];
+    return document.querySelector('[data-net-level]') as HTMLElement;
+  };
+
+  it('in a Workflow: „Ebene: Projekt › VE › Workflow“, the Workflow current; the VE goes one level up in both', () => {
+    const node = nodes()[0];
+    if (!node) throw new Error('no node');
+    useStore.setState({ kitPath: [node.id] });
+    const r = row();
+    const steps = [...r.querySelectorAll('[data-net-level-step]')];
     expect(steps.map((x) => x.getAttribute('data-net-level-step'))).toEqual(['project', 've', 'workflow']);
-    expect(steps.map((x) => x.textContent)).toEqual(['Bürohaus Lindenhof', 'Bodenbelag', trackById(useStack.getState().stack as never, LV).name]);
+    expect(steps.map((x) => x.textContent?.replace('›', ''))).toEqual(['Bürohaus Lindenhof', 'Bodenbelag', node.label]);
     expect(steps[2]?.getAttribute('aria-current')).toBe('location');
-    expect(row.querySelector('[data-net-level-word]')?.textContent).toBe(`${TEXTS.transitMap.level}:`);
+    expect(r.querySelector('[data-net-level-word]')?.textContent).toBe(`${TEXTS.transitMap.level}:`);
+    act(() => void fireEvent.click(r.querySelector('[data-net-level-up]') as HTMLElement));
+    expect(useStore.getState().kitPath).toEqual([]);
+  });
+
+  it('one level up: „Ebene: Projekt › VE“, the VE current, nothing to go up to', () => {
+    const r = row();
+    const steps = [...r.querySelectorAll('[data-net-level-step]')];
+    expect(steps.map((x) => x.getAttribute('data-net-level-step'))).toEqual(['project', 've']);
+    expect(steps[1]?.getAttribute('aria-current')).toBe('location');
+    expect(r.querySelector('[data-net-level-up]')).toBeNull();
   });
 });

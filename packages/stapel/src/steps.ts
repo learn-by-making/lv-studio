@@ -91,13 +91,15 @@ function has(workflow: Workflow, definition: string): boolean {
   return hasBlock(workflow, definition);
 }
 
-/** Blocks that read their own file when nothing is wired into them. */
-export const SELF_READING_BLOCKS: readonly string[] = ['list2lv', 'mengenfaecher'];
+/**
+ * Blocks that read their own file when nothing is wired into them. None since B5.24: „Listen →
+ * Positionen“ (KA6) and the Mengenfächer read the Liste on their wire and hold no table.
+ */
+export const SELF_READING_BLOCKS: readonly string[] = [];
 
 /**
- * The blocks of a workflow, on every level, that bring data in: every block `istQuelle()` names, and a „Listen → LV" or Mengenfächer block with no incoming wire —
- * it reads its own file, so a list Spur has a source even though its chain
- * starts at the generator. app-state counts the same blocks for „geladen".
+ * The blocks of a workflow, on every level, that bring data in: every block `istQuelle()` names, and a
+ * block of `SELF_READING_BLOCKS` with no incoming wire. app-state counts the same blocks for „geladen".
  */
 export function sourceBlocks(workflow: Workflow): BlockInstance[] {
   return allBlocks(workflow)

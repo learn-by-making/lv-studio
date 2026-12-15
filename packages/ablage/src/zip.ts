@@ -51,6 +51,10 @@ export function filingAsZip(plan: FilingPlan): FilingZip {
       case 'kopieren':
         hints.push(`${v.von} nach ${v.nach} kopieren (im ZIP nicht enthalten).`);
         break;
+      case 'verschieben':
+        hints.push(`${v.von} nach ${v.nach} verschieben (im ZIP nicht enthalten).`);
+        break;
+      case 'ordner-entfernen':
       case 'ueberspringen':
         break;
     }

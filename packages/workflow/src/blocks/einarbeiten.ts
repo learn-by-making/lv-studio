@@ -12,11 +12,6 @@ export const einarbeitenBlock = defineBlock({
     short: 'Vom Hinweis zur Position: Ziel im LV zeigen, erledigt markieren',
     long: 'Zeigt je offenem Hinweis die Zielposition im LV. Die Änderung macht der Planer; als erledigt markieren schreibt ins Protokoll. Nichts wird von selbst eingearbeitet.',
   },
-  // A person works here, though the block is not an Arbeitsbaustein.
-  stationGroup: {
-    group: 'arbeit',
-    reason: 'The planner works through the notes and marks them done; the rule would call it computed.',
-  },
   status: 'ready',
   phase: 'leselv',
   inputs: ['notes', 'lv'],

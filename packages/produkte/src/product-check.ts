@@ -65,7 +65,7 @@ export function productCheck(
   const hasPhrase = (text: string) =>
     phrase === '' ? EQUIVALENT.test(text) : text.toLowerCase().includes(phrase.toLowerCase());
   const phraseLabel =
-    phrase === '' ? '„gleichwertig" (keine Bürofassung hinterlegt)' : `„${phrase}"`;
+    phrase === '' ? '„gleichwertig" (keine eigene Fassung hinterlegt)' : `„${phrase}"`;
 
   const texts = positions
     .filter((p) => !p.flags.isRemoved)
@@ -107,7 +107,7 @@ export function productCheck(
         check: 'nameOhneGleichwertig',
         severity: 'auffaellig',
         text: `${p.oz}: Produktname ohne Gleichwertigkeitszusatz`,
-        hint: 'Name entfernen und Kriterien beschreiben, oder bewusst nennen und den Zusatz des Büros anfügen.',
+        hint: 'Name entfernen und Kriterien beschreiben, oder bewusst nennen und den eigenen Zusatz anfügen.',
         at,
         evidence: [
           { label: 'OZ', value: p.oz },
@@ -140,7 +140,7 @@ export function productCheck(
           check: 'nameNichtInListe',
           severity: 'hinweis',
           text: `${p.oz}: Name nicht in der Leitfabrikat-Liste`,
-          hint: 'Ein Name, den das Büro nicht als Leitfabrikat geführt hat — bewusst gewählt?',
+          hint: 'Ein Name, der unter den eigenen Leitfabrikaten nicht steht — bewusst gewählt?',
           at,
           evidence: [
             { label: 'OZ', value: p.oz },

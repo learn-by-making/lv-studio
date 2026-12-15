@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { readBlock, blockIdOf } from '@lv-studio/eigene-bausteine';
 import { emptyPalette, readPalette, writePalette } from '@lv-studio/palette';
 import { phasesOf, workflowsOfPhase } from '@lv-studio/stapel';
-import { addBlock, definitionOf, innerWorkflow, isBuilt, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
+import { addBlock, changeWorkflowAtPath, definitionOf, innerWorkflow, isBuilt, WORKFLOW_NODE_ID, workflowAtPath } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ownBlocksSave, ownLibraryForget } from './own-blocks/own-blocks.js';
 import { PALETTE_KEY, paletteFromStorage, paletteForget, usePalette } from './palette-store.js';
@@ -68,7 +68,12 @@ describe('Palette im Browser', () => {
   });
 
   it('setzt einen Workflow als Workflow-Knoten in die offene Spur, mit Protokoll', () => {
+    // The Bausteine of one Workflow go in; a Workflow node stands only beside the others (Q40, NE16.7).
+    const inner = engine().workflow.blocks[0]?.id ?? '';
+    engine().kitIn(inner);
+    const size = workflowAtPath(engine().workflow, [inner]).blocks.length;
     pal().workflowHineinlegen({ name: 'Flächen' });
+    engine().kitOut(0);
     const id = pal().palette.eintraege[0]?.id ?? '';
     const before = engine().workflow.blocks.length;
     const logBefore = useStack.getState().stack?.log.length ?? 0;
@@ -80,7 +85,7 @@ describe('Palette im Browser', () => {
     const node = wf.blocks.at(-1);
     expect(node?.definition).toBe(WORKFLOW_NODE_ID);
     expect(node?.label).toBe('Flächen');
-    expect(innerWorkflow(node ?? { id: '', definition: '', config: {} })?.blocks).toHaveLength(before);
+    expect(innerWorkflow(node ?? { id: '', definition: '', config: {} })?.blocks).toHaveLength(size);
     expect(engine().project?.log.at(-1)?.text).toContain('Aus der Palette eingesetzt: Workflow „Flächen“');
     const log = useStack.getState().stack?.log ?? [];
     expect(log.length).toBe(logBefore + 1);
@@ -89,9 +94,13 @@ describe('Palette im Browser', () => {
 
   it('nimmt eigene Bausteine mit; beim Empfänger laufen sie aus der Projektkopie, die Spur trägt sie weiter', () => {
     useStore.setState({ ownBlockLibrary: [COVERING] });
-    const wf = addBlock(engine().workflow, blockIdOf(COVERING)).workflow;
+    // The own block inside one Workflow, and that Workflow's Bausteine into the palette (Q40: no Workflow in a Workflow).
+    const inner = engine().workflow.blocks[0]?.id ?? '';
+    const wf = changeWorkflowAtPath(engine().workflow, [inner], (w) => addBlock(w, blockIdOf(COVERING)).workflow);
     useStore.setState({ workflow: wf });
+    engine().kitIn(inner);
     pal().workflowHineinlegen({ name: 'Mit Prüfung' });
+    engine().kitOut(0);
     const file = pal().asFile(pal().palette.eintraege[0]?.id);
     expect(file?.name).toBe('mit-pruefung.lvpalette.json');
     expect(file?.content).toContain('"format": "lvstudio-baustein/1"');
@@ -111,7 +120,7 @@ describe('Palette im Browser', () => {
     expect(ownBlocksSave(engine())?.map((b) => b.id)).toEqual([COVERING.id]);
   });
 
-  it('eine Phase hinein und in ein anderes Gewerk wieder heraus: die LV-Erstellung bekommt einen Workflow-Knoten, Protokoll', () => {
+  it('eine Phase hinein und in ein anderes Gewerk wieder heraus: die LV-Erstellung bekommt ihre Workflows nebeneinander, Protokoll', () => {
     const r = pal().phaseHineinlegen('lv-erstellung', {});
     expect(r.ok).toBe(true);
     const e = pal().palette.eintraege[0];
@@ -124,10 +133,13 @@ describe('Palette im Browser', () => {
     const stack = useStack.getState().stack;
     // lvprojekt/4: one LV-Erstellung per Gewerk; the palette's LV workflow joins it as a node.
     expect(stack?.tracks.filter((t) => t.trade === 'maler' && t.phase === 'lv-erstellung')).toHaveLength(1);
-    expect(stack?.tracks.find((t) => t.id === 'maler/lv-erstellung')?.workflow.blocks.length).toBe(before + 1);
+    // Q40 (NE16.7): the palette's LV-Erstellung holds Workflows; they stand beside the others, never in one node.
+    const after = stack?.tracks.find((t) => t.id === 'maler/lv-erstellung')?.workflow.blocks ?? [];
+    expect(after.length).toBe(before * 2);
+    expect(after.some((b) => (innerWorkflow(b)?.blocks ?? []).some((x) => x.definition === WORKFLOW_NODE_ID))).toBe(false);
     expect(stack?.log.at(-1)?.what).toContain('Aus der Palette eingesetzt: Phase „Ausschreibung“');
     expect(phasesOf(stack ?? { phases: [] }).map((p) => p.id)).toContain('lv-erstellung');
-    expect(a.messages.some((m) => m.includes('steht als Workflow in der LV-Erstellung'))).toBe(true);
+    expect(a.messages.some((m) => m.includes('neben den anderen, nicht in einem Workflow'))).toBe(true);
   });
 
   it('eine Phase, die das Projekt nicht hat, eingesetzt: angelegt; ein Workflow der LV-Arbeit geht trotzdem in die LV-Erstellung', () => {
@@ -176,5 +188,22 @@ describe('Palette im Browser', () => {
     expect(pal().remove(id).ok).toBe(true);
     expect(paletteFromStorage().palette.eintraege).toEqual([]);
     expect(writePalette(pal().palette)).toContain('"eintraege": []');
+  });
+
+  it('ein Eintrag, der nur Workflows hält, setzt sie neben die anderen, nie in einen Workflow (Q40, NE16.7)', () => {
+    pal().workflowHineinlegen({ name: 'Alle Workflows' });
+    const id = pal().palette.eintraege[0]?.id ?? '';
+    const before = engine().workflow.blocks;
+    const r = pal().insert(id);
+    expect(r.ok).toBe(true);
+    const after = engine().workflow.blocks;
+    expect(after).toHaveLength(before.length * 2);
+    expect(after.every((b) => b.definition === WORKFLOW_NODE_ID)).toBe(true);
+    expect(after.some((b) => (innerWorkflow(b)?.blocks ?? []).some((x) => x.definition === WORKFLOW_NODE_ID))).toBe(false);
+    expect(r.messages.some((m) => m.includes('ein Workflow enthält keine Workflows'))).toBe(true);
+    // Inside a Workflow nothing goes in that would make a Workflow node there.
+    engine().kitIn(after[0]?.id ?? '');
+    const refused = pal().insert(id);
+    expect(refused.ok).toBe(false);
   });
 });

@@ -279,7 +279,7 @@ export function publicationCheck(
   if (!b.id.startsWith(`${COMMUNITY_NAMESPACE}.`)) {
     hints.push({
       place: 'Baustein › id',
-      text: `Kennung „${b.id}“ steht im Namensraum eines Büros. Für einen öffentlichen Baustein besser „${communityId(b.id)}“ (neue Kennung = neuer Baustein).`,
+      text: `Kennung „${b.id}“ steht in einem eigenen Namensraum. Für einen öffentlichen Baustein besser „${communityId(b.id)}“ (neue Kennung = neuer Baustein).`,
     });
   }
 
@@ -400,7 +400,7 @@ export function tierCheck(
   if (b.id.startsWith(`${COMMUNITY_NAMESPACE}.`)) {
     hints.push({
       place: 'Baustein › id',
-      text: `Kennung im Namensraum „${COMMUNITY_NAMESPACE}.“ — für einen internen Baustein ist der Namensraum des Teams oder Büros üblich.`,
+      text: `Kennung im Namensraum „${COMMUNITY_NAMESPACE}.“ — für einen internen Baustein ist der eigene Namensraum des Teams üblich.`,
     });
   }
   const confirmed = confirmedFactors(b);

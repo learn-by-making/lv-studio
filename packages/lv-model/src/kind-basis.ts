@@ -20,7 +20,7 @@ export const KINDS_WITH_QUANTITY_AND_PRICE: readonly PositionKind[] = [
 ];
 
 /** Text elements: placed in the LV order, no position semantics (no quantity, no price, no unit). */
-export const TEXT_ELEMENTS: readonly PositionKind[] = ['text', 'dokument'];
+export const TEXT_ELEMENTS: readonly PositionKind[] = ['text'];
 
 /**
  * Does this position carry a quantity and a price? `false` for an
@@ -31,7 +31,7 @@ export function hasQuantityAndPrice(position: Pick<Position, 'kind'>): boolean {
   return KINDS_WITH_QUANTITY_AND_PRICE.includes(kindOf(position));
 }
 
-/** Is this a text element (Hinweistext or Dokument/Vortext) rather than a position? */
+/** Is this a text between positions rather than a position? */
 export function isTextElement(position: Pick<Position, 'kind'>): boolean {
   return TEXT_ELEMENTS.includes(kindOf(position));
 }

@@ -1,6 +1,7 @@
+import { SCHEMA_VERSION } from '@lv-studio/lv-model';
 import { exampleStack, type ProjectStack, serialize, setContent } from '@lv-studio/stapel';
 
-/** A fictional position in the `.gbn` shape (gbn/8). */
+/** A fictional position in the `.gbn` shape (gbn/23). */
 function position(
   oz: string,
   short: string,
@@ -31,7 +32,7 @@ function position(
 /** The demo stack (Bürohaus Lindenhof) with a small Bodenbelag LV: two positions without long text. */
 export function demoStack(now = '2026-10-02T09:00:00.000Z'): ProjectStack {
   const lv = {
-    schemaVersion: 'gbn/8',
+    schemaVersion: SCHEMA_VERSION,
     name: 'Bürohaus Lindenhof — Bodenbelag',
     titles: [{ key: '01', name: 'Bodenbelagarbeiten' }],
     positions: [

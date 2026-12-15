@@ -26,6 +26,7 @@ import {
   tickedFormats,
 } from '../output.js';
 import type { ExportFormat, StoreState, stationsFile, ToWritingFile } from '../store.js';
+import { fieldsOfProject, lvWithFields, textNotes } from '../text-notes.js';
 
 /** What writing one block needs from the state, read by the adapter at the moment of the click. */
 export interface OutputWriteInput {
@@ -178,7 +179,10 @@ export function lvFormatFile(
       },
     };
   };
-  const lvData = { name: lv.name, titles: lv.titles, positions: lv.positions };
+  // Word and Excel carry no formatting: the texts as plain words, the fields with the project's values now (NE12.4).
+  const fields = fieldsOfProject(env.project);
+  const lvData = { name: lv.name, titles: lv.titles, positions: lvWithFields(lv, fields).positions };
+  const textSaid = textNotes(lv, fields, 'none').join(' · ');
   switch (formatId) {
     case 'x81':
     case 'x82':
@@ -193,7 +197,7 @@ export function lvFormatFile(
       if (!w) return nothing;
       return {
         ok: true,
-        file: { fileName: w.name, content: w.bytes, mime: WORD_MIME, kind: 'docx', what: `Word-LV · Baustein „${name}“` },
+        file: { fileName: w.name, content: w.bytes, mime: WORD_MIME, kind: 'docx', what: `Word-LV · Baustein „${name}“`, ...(textSaid ? { note: textSaid } : {}) },
       };
     }
     case 'excel-lv':
@@ -209,7 +213,7 @@ export function lvFormatFile(
           mime: EXCEL_MIME,
           kind: 'xlsx',
           what: `Excel-LV${priced ? ' bepreist' : ''} · Baustein „${name}“`,
-          note: x.hints[0] ?? '',
+          note: [x.hints[0] ?? '', textSaid].filter((n) => n !== '').join(' · '),
         },
       };
     }

@@ -1,0 +1,587 @@
+{
+  "format": "lvstudio-markierungen",
+  "version": 4,
+  "pdf": {
+    "name": "Grundriss_EG_Messbeispiel.pdf",
+    "pages": 1
+  },
+  "calibrations": [
+    {
+      "page": 1,
+      "kind": "massstab",
+      "metresPerUnit": 0.017638888888888888,
+      "scale": 50,
+      "source": "planer",
+      "confirmed": true,
+      "sentence": "Maßstab 1:50 (vom Planer angegeben)"
+    }
+  ],
+  "markings": [
+    {
+      "id": "m1",
+      "page": 1,
+      "kind": "flaeche",
+      "points": [
+        [
+          251.7165,
+          628.7244
+        ],
+        [
+          656.2205,
+          628.7244
+        ],
+        [
+          656.2205,
+          856.063
+        ],
+        [
+          251.7165,
+          856.063
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt",
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Linoleum",
+      "note": "Schacht abgezogen, Stütze übermessen: so von der Planerin entschieden. Netto wie im Raumstempel.",
+      "layer": "Boden",
+      "status": "offen",
+      "oz": "",
+      "room": "0.04",
+      "form": "rechteck",
+      "deductions": [
+        {
+          "id": "a1",
+          "points": [
+            [
+              614.2677,
+              814.1102
+            ],
+            [
+              656.2205,
+              814.1102
+            ],
+            [
+              656.2205,
+              856.063
+            ],
+            [
+              614.2677,
+              856.063
+            ]
+          ],
+          "snap": [
+            "endpunkt",
+            "endpunkt",
+            "endpunkt",
+            "endpunkt"
+          ],
+          "form": "rechteck",
+          "mode": "abziehen"
+        },
+        {
+          "id": "a2",
+          "points": [
+            [
+              420.6614,
+              733.8898
+            ],
+            [
+              437.6693,
+              733.8898
+            ],
+            [
+              437.6693,
+              750.8976
+            ],
+            [
+              420.6614,
+              750.8976
+            ]
+          ],
+          "snap": [
+            "endpunkt",
+            "endpunkt",
+            "endpunkt",
+            "endpunkt"
+          ],
+          "form": "rechteck",
+          "mode": "übermessen"
+        }
+      ],
+      "values": {
+        "c2": "Linoleum"
+      },
+      "colour": "blau",
+      "line": "gestrichelt",
+      "tool": {
+        "id": "w1",
+        "name": "Linoleum"
+      }
+    },
+    {
+      "id": "m2",
+      "page": 1,
+      "kind": "flaeche",
+      "points": [
+        [
+          251.7165,
+          331.0866
+        ],
+        [
+          422.3622,
+          331.0866
+        ],
+        [
+          422.3622,
+          615.1181
+        ],
+        [
+          251.7165,
+          615.1181
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt",
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Linoleum",
+      "note": "",
+      "layer": "Boden",
+      "status": "offen",
+      "oz": "",
+      "room": "0.03",
+      "form": "rechteck",
+      "values": {
+        "c2": "Linoleum"
+      },
+      "colour": "blau",
+      "line": "gestrichelt",
+      "tool": {
+        "id": "w1",
+        "name": "Linoleum"
+      }
+    },
+    {
+      "id": "m3",
+      "page": 1,
+      "kind": "strecke",
+      "points": [
+        [
+          251.7165,
+          331.0866
+        ],
+        [
+          251.7165,
+          615.1181
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Wandanstrich",
+      "note": "",
+      "layer": "Wand",
+      "status": "offen",
+      "oz": "",
+      "room": "0.03",
+      "height": 2.75,
+      "quantity": "wandflaeche",
+      "colour": "rot",
+      "line": "gepunktet",
+      "tool": {
+        "id": "w2",
+        "name": "Wandanstrich"
+      }
+    },
+    {
+      "id": "m4",
+      "page": 1,
+      "kind": "flaeche",
+      "points": [
+        [
+          251.7165,
+          331.0866
+        ],
+        [
+          422.3622,
+          331.0866
+        ],
+        [
+          422.3622,
+          615.1181
+        ],
+        [
+          251.7165,
+          615.1181
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt",
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Zementestrich",
+      "note": "",
+      "layer": "Boden",
+      "status": "offen",
+      "oz": "",
+      "room": "0.03",
+      "form": "rechteck",
+      "height": 0.065,
+      "quantity": "volumen"
+    },
+    {
+      "id": "m5",
+      "page": 1,
+      "kind": "umfang",
+      "points": [
+        [
+          251.7165,
+          331.0866
+        ],
+        [
+          422.3622,
+          331.0866
+        ],
+        [
+          422.3622,
+          615.1181
+        ],
+        [
+          251.7165,
+          615.1181
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt",
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Sockelleiste",
+      "note": "",
+      "layer": "Wand",
+      "status": "offen",
+      "oz": "",
+      "room": "0.03",
+      "form": "rechteck"
+    },
+    {
+      "id": "m6",
+      "page": 1,
+      "kind": "radius",
+      "points": [
+        [
+          890.0787,
+          479.9055
+        ],
+        [
+          890.0787,
+          537.1653
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Türflügel T 0.06",
+      "note": "",
+      "layer": "",
+      "status": "offen",
+      "oz": "",
+      "room": "0.02"
+    },
+    {
+      "id": "m7",
+      "page": 1,
+      "kind": "durchmesser",
+      "points": [
+        [
+          362.8346,
+          677.4803
+        ],
+        [
+          328.8189,
+          711.496
+        ],
+        [
+          294.8032,
+          677.4803
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Tisch rund",
+      "note": "",
+      "layer": "",
+      "status": "offen",
+      "oz": "",
+      "room": "0.04"
+    },
+    {
+      "id": "m8",
+      "page": 1,
+      "kind": "zaehlen",
+      "points": [
+        [
+          492.9449,
+          476.6457
+        ],
+        [
+          429.1654,
+          582.9449
+        ],
+        [
+          496.4882,
+          621.9213
+        ],
+        [
+          659.4803,
+          675.0709
+        ],
+        [
+          861.4488,
+          476.6457
+        ],
+        [
+          616.9606,
+          476.6457
+        ]
+      ],
+      "snap": [
+        "mitte",
+        "mitte",
+        "mitte",
+        "mitte",
+        "mitte",
+        "mitte"
+      ],
+      "subject": "Innentür",
+      "note": "",
+      "layer": "Türen",
+      "status": "offen",
+      "oz": "",
+      "room": "",
+      "symbol": "■"
+    },
+    {
+      "id": "m9",
+      "page": 1,
+      "kind": "strecke",
+      "points": [
+        [
+          1309.6063,
+          924.0945
+        ],
+        [
+          1522.2047,
+          924.0945
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Sauberlaufmatte",
+      "note": "",
+      "layer": "Boden",
+      "status": "offen",
+      "oz": "",
+      "room": "0.01"
+    },
+    {
+      "id": "m10",
+      "page": 1,
+      "kind": "strecke",
+      "points": [
+        [
+          1261.4173,
+          924.0945
+        ],
+        [
+          464.315,
+          331.0866
+        ]
+      ],
+      "snap": [
+        "endpunkt",
+        "endpunkt"
+      ],
+      "subject": "Sauberlaufmatte",
+      "note": "Absichtlich über die Grenze von Detail A gezogen: ohne Wert, mit Grund.",
+      "layer": "Boden",
+      "status": "offen",
+      "oz": "",
+      "room": "0.01"
+    },
+    {
+      "id": "m11",
+      "page": 1,
+      "kind": "legende",
+      "points": [
+        [
+          306.1417,
+          810.7087
+        ],
+        [
+          79.3701,
+          1099.8425
+        ]
+      ],
+      "snap": [
+        null,
+        null
+      ],
+      "subject": "Legende",
+      "note": "",
+      "layer": "",
+      "status": "offen",
+      "oz": "",
+      "room": "",
+      "fromTools": true
+    },
+    {
+      "id": "m12",
+      "page": 1,
+      "kind": "wolke",
+      "points": [
+        [
+          603.7795,
+          802.2047
+        ],
+        [
+          668.9764,
+          802.2047
+        ],
+        [
+          668.9764,
+          862.8661
+        ],
+        [
+          603.7795,
+          862.8661
+        ]
+      ],
+      "snap": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "subject": "Index a",
+      "note": "Schacht ergänzt (Index a vom 04.12.2026); in der Fläche von 0.04 abgezogen.",
+      "layer": "",
+      "status": "offen",
+      "oz": "",
+      "room": "",
+      "form": "rechteck"
+    },
+    {
+      "id": "m13",
+      "page": 1,
+      "kind": "stempel",
+      "points": [
+        [
+          708.6614,
+          1111.1811
+        ]
+      ],
+      "snap": [
+        null
+      ],
+      "subject": "",
+      "note": "",
+      "layer": "",
+      "status": "offen",
+      "oz": "",
+      "room": "",
+      "stamp": {
+        "word": "geprüft",
+        "initials": "MK",
+        "date": "2026-12-04"
+      }
+    }
+  ],
+  "comments": [],
+  "columns": [
+    {
+      "id": "c2",
+      "name": "Belag",
+      "kind": "auswahl",
+      "options": [
+        "Linoleum",
+        "Kautschuk",
+        "Parkett"
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "id": "r1",
+      "page": 1,
+      "name": "Detail A",
+      "rect": [
+        1145.1969,
+        759.685,
+        1655.4331,
+        1150.8661
+      ],
+      "calibration": {
+        "page": 1,
+        "kind": "massstab",
+        "metresPerUnit": 0.007055555555555555,
+        "scale": 20,
+        "source": "planer",
+        "confirmed": true,
+        "sentence": "Maßstab 1:20 (vom Planer angegeben)"
+      }
+    }
+  ],
+  "pageNames": [
+    {
+      "page": 1,
+      "name": "A-5-GR-EG-001 Grundriss Erdgeschoss · Index a",
+      "number": "A-5-GR-EG-001",
+      "title": "Grundriss Erdgeschoss",
+      "index": "a"
+    }
+  ],
+  "nameFields": {
+    "page": 1,
+    "box": [
+      0,
+      0,
+      1683.7795,
+      1190.5512
+    ],
+    "number": [
+      1146.6142,
+      31.1811,
+      1529.2913,
+      56.6929
+    ],
+    "title": [
+      1146.6142,
+      158.7402,
+      1654.0157,
+      178.5827
+    ],
+    "index": [
+      1532.126,
+      31.1811,
+      1654.0157,
+      56.6929
+    ]
+  }
+}

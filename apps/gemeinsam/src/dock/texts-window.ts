@@ -15,10 +15,4 @@ export const TEXTS_WINDOW = {
   blocked: 'Der Browser hat das Fenster blockiert. Bitte Pop-ups für diese Seite erlauben; bis dahin bleibt es hier schwebend.',
   inOwnWindow: (title: string) => `${title} ist in einem eigenen Browserfenster offen.`,
   backHere: 'zurückholen',
-  /** The toggle „Ansicht | Baukasten“ left of the fixed switch. */
-  toggleLabel: 'Ansicht oder Baukasten',
-  toggleView: 'Ansicht',
-  toggleKit: 'Baukasten',
-  toggleViewTitle: 'Seite zeigen; der Baukasten wird klein (Leiste unten)',
-  toggleKitTitle: 'Baukasten zeigen',
 };

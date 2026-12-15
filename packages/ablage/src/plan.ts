@@ -29,12 +29,15 @@ import {
   withUse,
 } from './manifest.js';
 import { normalisePath, timestampOf } from './names.js';
+import type { TradeRename } from './trade-rename.js';
 
 /**
  * Planning, not writing. `planFiling` says what to write where; the app (File
- * System Access API) or `filingAsZip` carries it out. There is no delete
- * operation in a plan, and `ersetzen` only ever targets the current project
- * file and the generated directory files.
+ * System Access API) or `filingAsZip` carries it out. `ersetzen` only ever
+ * targets the current project file and the generated directory files. Nothing
+ * is deleted but the original of a file moved after its Vergabeeinheit was
+ * renamed (`verschieben`, once the copy is verified) and a folder left empty by
+ * those moves (`ordner-entfernen`).
  */
 
 export type WriteOperation =
@@ -65,6 +68,14 @@ export type WriteOperation =
     }
   /** Copy a file already in the folder (the old project state into a backup). */
   | { art: 'kopieren'; von: string; nach: string; grund: string }
+  /**
+   * Move a file of a renamed Vergabeeinheit into its new folder: copied (never over a file that is
+   * there), read back and compared with `sha256`; the original is removed only after the manifest
+   * is written. A move that fails leaves the original where it is.
+   */
+  | { art: 'verschieben'; von: string; nach: string; sha256: string; grund: string }
+  /** Remove a folder the moves left empty; it stays when anything still lies in it. */
+  | { art: 'ordner-entfernen'; pfad: string; grund: string }
   | { art: 'ueberspringen'; pfad: string; grund: string };
 
 export interface FilingPlan {
@@ -85,6 +96,12 @@ export interface FilingOptions {
   protokoll?: readonly ProtocolEntry[];
   /** Paths found in the folder, also those not in the manifest: never overwritten. */
   vorhandenePfade?: readonly string[];
+  /**
+   * Vergabeeinheiten renamed since their folder was given (`renamedTrades`): their files are moved
+   * into the folder of the new name. Only with `vorhandenePfade`: a file is moved only when it lies
+   * there, so without a listing (a ZIP) nothing moves and the manifest keeps the old folder.
+   */
+  umbenannt?: readonly TradeRename[];
 }
 
 const encoder = new TextEncoder();
@@ -167,6 +184,62 @@ export async function planFiling(
     manifest.dateien.push(sentence);
     occupied.add(keyText(sentence.pfad));
   };
+
+  // A renamed Vergabeeinheit: its files move into the folder of the new name, planned before anything
+  // new is placed there, so the same content is found where it moves to. Only what lies in the folder
+  // moves; a name taken at the target is never replaced (the next free Fassung instead).
+  const moves: WriteOperation[] = [];
+  for (const r of options.umbenannt ?? []) {
+    const from = manifest.gewerkOrdner[r.alt];
+    if (from === undefined || r.alt === r.neu || !found) continue;
+    const why = `Vergabeeinheit „${r.alt}“ heißt jetzt „${r.neu}“.`;
+    const to = manifest.gewerkOrdner[r.neu] ?? tradeFolderName(r.neu, r.losNr);
+    const othersFolder = Object.entries(manifest.gewerkOrdner).some(
+      ([trade, folder]) => trade !== r.alt && trade !== r.neu && keyText(folder) === keyText(to),
+    );
+    delete manifest.gewerkOrdner[r.alt];
+    if (othersFolder) {
+      // The new name's folder is another VE's: the files stay, and the VE keeps writing where they are.
+      manifest.gewerkOrdner[r.neu] = from;
+      hints.push(`${why} Der Ordner ${to} gehört einer anderen Vergabeeinheit; die Dateien bleiben in ${from}.`);
+      continue;
+    }
+    manifest.gewerkOrdner[r.neu] = to;
+    if (keyText(to) === keyText(from)) continue;
+    const under = (p: string) => keyText(p).startsWith(`${keyText(from)}/`);
+    for (const d of [...manifest.dateien]) {
+      if (d.entfernt || !under(d.pfad)) continue;
+      if (!found.has(keyText(d.pfad))) {
+        hints.push(`${d.pfad} fehlt im Ordner und wurde nicht verschoben.`);
+        continue;
+      }
+      const base = `${to}${d.pfad.slice(from.length)}`;
+      let n = 1;
+      while (occupied.has(keyText(versionPath(base, n)))) n += 1;
+      const after = versionPath(base, n);
+      moves.push({
+        art: 'verschieben',
+        von: d.pfad,
+        nach: after,
+        sha256: d.sha256,
+        grund: n > 1 ? `${why} Dort liegt schon eine Datei dieses Namens: neue Fassung F${n}.` : why,
+      });
+      manifest.dateien[manifest.dateien.indexOf(d)] = { ...d, entfernt: { am: now, grund: `Verschoben nach ${after}. ${why}` } };
+      manifest.dateien.push({
+        ...d,
+        pfad: after,
+        gewerk: d.gewerk === r.alt ? r.neu : d.gewerk,
+        ablagefassung: n > 1 ? n : d.ablagefassung,
+        verwendetVon: [...d.verwendetVon],
+        abgelegt: now,
+      });
+      occupied.add(keyText(after));
+      found.add(keyText(after));
+    }
+    if ([...found].some(under)) {
+      moves.push({ art: 'ordner-entfernen', pfad: from, grund: `${why} Der alte Ordner bleibt, solange darin noch etwas liegt.` });
+    }
+  }
 
   for (const entry of newOnes) {
     const data =
@@ -343,6 +416,9 @@ export async function planFiling(
       manifest.protokollZeilen = options.protokoll.length;
     }
   }
+
+  // The moves after the new files: a caller reads its own entry's operation first.
+  processes.push(...moves);
 
   const changed = processes.some((v) => v.art !== 'ueberspringen');
   if (stock === null || changed) {

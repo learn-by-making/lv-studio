@@ -55,7 +55,10 @@ describe('Abrechnung: withdrawn Auftrag', () => {
         <ConstructionCostTracking />
       </>,
     );
-    expect(container.querySelector('[data-bau-vertrag] [data-auftrag-zurueckgenommen]')?.textContent).toMatch(/hat den Auftrag zurückgenommen/);
+    // The state in words; what the Abrechnung goes on with is its tooltip (NF8).
+    const withdrawn = container.querySelector('[data-bau-vertrag] [data-auftrag-zurueckgenommen]') as HTMLElement;
+    expect(withdrawn.textContent).toMatch(/Auftrag in der Vergabe .* zurückgenommen/);
+    expect(withdrawn.title).toBe(t.undoneTip(AGREEMENT.auftragnehmer));
     expect(container.textContent).toContain(t.undoneShort);
     expect(container.textContent).toContain(t.withoutContractDate);
   });

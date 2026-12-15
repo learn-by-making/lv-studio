@@ -245,14 +245,14 @@ describe('Produktcheck', () => {
     const { liste: list } = referenceProducts();
     const r = productCheck(foreign(), { leitfabrikate: list });
     const without = r.befunde.filter((b) => b.check === 'nameOhneGleichwertig').map((b) => b.at.oz);
-    expect(without).toEqual(['1.01.0030', '1.01.0060', '1.01.0070', '1.01.0070', '1.03.0020']);
+    expect(without).toEqual(['01.0030', '01.0060', '01.0070', '01.0070', '03.0020']);
     const foreignName = r.befunde.find((b) => b.check === 'nameNichtInListe');
     expect(foreignName?.evidence).toContainEqual({
       label: 'Nicht in der Liste',
       value: '„Weberflex Stufe Kontrast"',
     });
     expect(r.befunde.filter((b) => b.check === 'listeSagtNichtNennen').map((b) => b.at.oz)).toEqual(
-      ['1.01.0070', '1.03.0020'],
+      ['01.0070', '03.0020'],
     );
     for (const b of r.befunde) {
       expect(b.evidence.length).toBeGreaterThan(0);

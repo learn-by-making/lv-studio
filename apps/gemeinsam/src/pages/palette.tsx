@@ -103,20 +103,20 @@ export function PalettePage() {
 
   return (
     <div data-palette="">
-      <ui.Section title={t.title} lead={t.lead}>
+      <ui.Section title={t.intoTitle}>
         {saved ? (
           <ui.Hint kind="meldung">
             {t.savedProblem}: {saved}
           </ui.Hint>
         ) : null}
-        <ui.Subheading>{t.intoTitle}</ui.Subheading>
-        <p className={`${classes.quiet} ${classes.small}`}>{t.workflowLead}</p>
+        {/* What laying in does is the button's tooltip (NF8b). */}
         <ui.Row kind="aktionen" data={{ 'data-palette-hinein': 'workflow' }}>
           <ui.Input label={t.workflowQuestion} value={name} placeholder={level.name} onChange={setName} />
           <ui.Input label={t.description} value={description} onChange={setDescription} wide />
           <ui.Button
             kind="haupt"
             label={`${t.kind.workflow}: ${t.putIn}`}
+            tip={t.workflowTip}
             disabled={level.blocks.length === 0}
             onClick={() => {
               const ok = answer(usePalette.getState().workflowHineinlegen({ name: name.trim() || level.name, description: description }));
@@ -130,27 +130,27 @@ export function PalettePage() {
           </ui.Button>
         </ui.Row>
         {stack ? (
-          <>
-            <p className={`${classes.quiet} ${classes.small}`}>{t.phaseLead}</p>
-            <ui.Row kind="aktionen" data={{ 'data-palette-hinein': 'phase' }}>
-              <ui.Choice
-                label={t.phaseQuestion}
-                name="palette-phase"
-                value={chosenPhase}
-                options={phases.map((p) => ({ value: p.id, label: p.name }))}
-                onChoice={setPhase}
-              />
-              <ui.Button
-                label={`${t.kind.phase}: ${t.putIn}`}
-                disabled={chosenPhase === ''}
-                onClick={() => answer(usePalette.getState().phaseHineinlegen(chosenPhase, { ...(description ? { description: description } : {}) }))}
-              >
-                {t.putIn}
-              </ui.Button>
-            </ui.Row>
-          </>
+          <ui.Row kind="aktionen" data={{ 'data-palette-hinein': 'phase' }}>
+            <ui.Choice
+              label={t.phaseQuestion}
+              name="palette-phase"
+              value={chosenPhase}
+              options={phases.map((p) => ({ value: p.id, label: p.name }))}
+              onChoice={setPhase}
+            />
+            <ui.Button
+              label={`${t.kind.phase}: ${t.putIn}`}
+              tip={t.phaseTip}
+              disabled={chosenPhase === ''}
+              onClick={() => answer(usePalette.getState().phaseHineinlegen(chosenPhase, { ...(description ? { description: description } : {}) }))}
+            >
+              {t.putIn}
+            </ui.Button>
+          </ui.Row>
         ) : (
-          <p className={`${classes.quiet} ${classes.small}`}>{t.noProject}</p>
+          <p className={`${classes.quiet} ${classes.small}`} title={t.noProjectTip}>
+            {t.noProject}
+          </p>
         )}
         {hints.length > 0 ? (
           <ui.Hint kind="meldung" data={{ 'data-palette-hinweise': String(hints.length) }}>
@@ -173,7 +173,7 @@ export function PalettePage() {
           <ui.Table columns={columns} rows={rows(palette.eintraege, true)} />
         )}
       </ui.Section>
-      <ui.Section title={t.examples} lead={t.examplesLead} data={{ 'data-palette-ordner': 'beispiele' }}>
+      <ui.Section title={t.examples} data={{ 'data-palette-ordner': 'beispiele' }}>
         <ui.Table columns={columns} rows={rows(usePalette.getState().examples(), false)} />
       </ui.Section>
     </div>

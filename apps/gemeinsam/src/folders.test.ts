@@ -28,7 +28,6 @@ const EXCEPTIONS: readonly string[] = [
   'dock/properties.tsx -> lv/lv-table.js',
   'dock/properties.tsx -> lv/lv-table-parts.js',
   'dock/properties.tsx -> lv/position-window.js',
-  'dock/window-frame.tsx -> lv/slip.js',
   'dock/workflow-tabs.tsx -> lv/lv-table.js',
   'dock/properties.test.tsx -> lv/lv-table.js',
   'dock/setting-lock.test.tsx -> lv/lv-table.js',

@@ -1,6 +1,6 @@
 /*
  * The node marks and result parts of the Baukasten window (`data-kit-window`):
- * ⤓ and „alles herunterladen“, the result tiles, ↻ ❄ ◆ „ungeprüft“ and the bar.
+ * ⤓ and „alles herunterladen“, the result tiles, ↻ or the pin (festgehalten), ◆ „ungeprüft“ and the bar.
  * Scoped to the window with `:where()`, so every rule weighs what it weighed in the layout's stylesheet.
  * The colours come from the layout (`--kn-*`); a rule that differs per layout stays in its stylesheet.
  */
@@ -30,7 +30,7 @@
 :where([data-kit-window]) [data-result-placeholder] { color: var(--kn-leise); font-style: italic; }
 /* End of a chain: a small bar after the last block, display only (no block in the model) */
 :where([data-kit-window]) [data-chain-end]::after { content: ''; position: absolute; right: -18px; top: 50%; width: 12px; height: 26px; transform: translateY(-50%); border-right: 3px solid var(--kn-linie); background: linear-gradient(var(--kn-linie), var(--kn-linie)) 0 50% / 9px 2px no-repeat; pointer-events: none; }
-/* Refresh by hand at the node: ↻ or ❄, ◆, „ungeprüft“, the bar. */
+/* Refresh by hand at the node: ↻ or the pin of a held result, ◆, „ungeprüft“, the bar. */
 :where([data-kit-window]) [data-node-marks] { position: absolute; top: -11px; left: 56px; z-index: 4; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1; }
 :where([data-kit-window]) [data-node-refresh] { width: 22px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--kn-linie); border-radius: 50%; background: var(--kn-bg); color: var(--kn-fg); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
 :where([data-kit-window]) [data-node-refresh]:hover { border-color: var(--kn-fg); }
@@ -44,6 +44,6 @@
 :where([data-kit-window]) [data-refresh-all] { display: inline-flex; align-items: center; gap: 6px; }
 :where([data-kit-window]) [data-refresh-all] [data-run-progress] { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 :where([data-kit-window]) [data-refresh-all] progress { width: 120px; height: 8px; }
-:where([data-kit-window]) [data-node-refresh-settings] { margin-top: 12px; display: grid; gap: 6px; }
+:where([data-kit-window]) [data-node-refresh-settings], :where([data-kit-window]) [data-node-checkpoint-settings] { margin-top: 12px; display: grid; gap: 6px; }
 /* „nicht aktuell“ beside ↻ on a node: one line just above the round sign, in the node's own colours, so it never lies over ⤓ or the line. */
 :where([data-kit-window]) [data-knoten-wort] { position: absolute; right: -2px; bottom: calc(100% + 3px); padding: 1px 6px; border: 1px solid var(--kn-fg); border-radius: 9px; background: var(--kn-bg); color: var(--kn-fg); font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; pointer-events: none; }

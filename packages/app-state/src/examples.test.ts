@@ -3,10 +3,11 @@ import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
-import { isOldLvKind, LVPROJEKT3_RENAMES, OLDER_FORMAT_REFUSAL, parse, serialize, workflowNodesOf } from '@lv-studio/stapel';
+import { BETA_02_FORMAT_REFUSAL, isOldLvKind, STANDS_FORMAT_REFUSAL, LVPROJEKT3_RENAMES, OLDER_FORMAT_REFUSAL, parse, serialize, workflowNodesOf } from '@lv-studio/stapel';
 import { SCHEMA_VERSION } from '@lv-studio/lv-model';
-import { allBlocks, blockFingerprints, blockOf, mainLvBlock, reportId, type WorkflowKind } from '@lv-studio/workflow';
+import { allBlocks, blockById, blockFingerprints, blockOf, mainLvBlock, readPlugs, reportId, workflowIssues, type WorkflowKind } from '@lv-studio/workflow';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { inFilesInto } from './ablage.js';
 import { LINDENHOF_IDS } from './example-lindenhof.js';
 import { rowsFrom } from './examples-sources.js';
 import { confirmEstimatedPrices, estimatedPricesOf, estimateRows } from './estimates.js';
@@ -133,17 +134,13 @@ describe('ladeBeispiel', () => {
     expect(
       stack.inflows.some((z) => z.to.track === joiner?.track && z.from.output === 'raeume'),
     ).toBe(false);
-    // Rohbau has no planning file: its positions come from the Leistungsfächer, not
-    // from the retired Baustelleneinrichtung; a service without a quantity makes no position.
+    // Rohbau has no planning file. Its Leistungsfächer is postponed since B5.24 („in Vorbereitung“): it
+    // stays in the LV-Erstellung, planned and visible, runs not and gives no position; nothing pretends.
     const shell = report.trades.find((g) => g.trade === 'Rohbau');
-    expect(shell?.notLoaded[0]).toMatch(/Keine Planungsdatei für Los 01 Rohbau: die Positionen kommen aus dem Leistungsfächer/);
+    expect(shell?.notLoaded[0]).toMatch(/Keine Planungsdatei für Los 01 Rohbau: der Leistungsfächer ist in Vorbereitung/);
     const shellLv = projectFrom(trackContent('rohbau/lv-erstellung')).positions.filter((p) => !p.flags.isRemoved);
-    expect(shellLv.map((p) => [p.source.shortText, p.unit, p.source.quantity])).toEqual([
-      ['Baustelleneinrichtung', 'psch', 1],
-      ['Baustellencontainer für die Bauleitung des Auftraggebers vorhalten', 'Mon', 14],
-      ['Stundenlohnarbeiten, Facharbeiter', 'h', 40],
-    ]);
-    expect(shell?.positions).toBe(3);
+    expect(shellLv).toEqual([]);
+    expect(shell?.positions).toBe(0);
     const shellTrack = stack.tracks.find((t) => t.id === 'rohbau/lv-erstellung');
     const shellBlocks = shellTrack ? allBlocks(shellTrack.workflow).map((f) => f.block.definition) : [];
     expect(shellBlocks).toContain('leistungsfaecher');
@@ -159,7 +156,7 @@ describe('ladeBeispiel', () => {
     expect(painter?.steps.find((s) => s.id === 'quellen')?.state).not.toBe('fehlt');
     expect(painter?.steps.find((s) => s.id === 'abgleich-kb')?.state).not.toBe('wartet');
     // The Vergabeterminplan block: LV deadlines as a fact.
-    expect(positionsIn('rohbau/lv-erstellung')).toBe(3);
+    expect(positionsIn('rohbau/lv-erstellung')).toBe(0);
     expect(lvDateForTrack(stack, 'maler/lv-erstellung')?.text).toMatch(/LV fertig bis/);
   }, 60_000);
 
@@ -238,6 +235,26 @@ describe('ladeBeispiel', () => {
     // The issued LV is the LV: no Planung and no Mengen in this LV-Erstellung.
     const track = useStack.getState().stack?.tracks.find((s) => s.id === 'trockenbau/lv-erstellung');
     expect(track ? workflowNodesOf(track).map((n) => n.kind) : []).not.toContain('planning');
+    // NE14.4: the four offers come in at IN, each on a plug with the Rolle Angebot; the Preisspiegel holds
+    // none itself, and compares as before (the same bidders, sums and empty prices).
+    const s = useStore.getState();
+    const mirrorBlock = allBlocks(s.workflow).find((f) => f.block.definition === 'preisspiegel')?.block;
+    expect(s.blockFiles[mirrorBlock?.id ?? ''] ?? []).toEqual([]);
+    const plugs = allBlocks(s.workflow).filter((f) => f.block.definition === 'eingang').flatMap((f) => readPlugs(f.block.config));
+    expect(plugs.filter((p) => p.role === 'angebot').map((p) => p.source?.file.slice(0, 2)).sort()).toEqual(['02', '09', '10', '11']);
+    expect(plugs.filter((p) => p.role === 'ausschreibung').map((p) => [p.kind, p.source ?? null])).toEqual([['lv', null]]);
+    // Every wire fits its plug's Rolle: nothing reported.
+    expect(workflowIssues(s.workflow).filter((i) => i.text.includes('passt nicht'))).toEqual([]);
+    const mirror = s.moduleResults.preisspiegel.at(-1);
+    expect(mirror?.bieter).toEqual(['Hanseklar Trockenbau', 'Brandschutzbau Nord', 'Kaiser Innenausbau', 'Deckenbau Elbe']);
+    expect(mirror?.summen.map((x) => [x.summe, x.ohnePreis])).toEqual([
+      [174108.51, 1],
+      [123948.98, 2],
+      [188246.56, 1],
+      [177164.08, 1],
+    ]);
+    expect(mirror?.zeilen.find((z) => z.oz === '1.01.0030')?.eps).toEqual([96.8, null, 105.51, 99.7]);
+    expect(mirror?.nachlaesse[3]?.prozent).toBe(3);
   }, 60_000);
 
   it('Nordtor: the Positionsarten as an AVA knows them in the Trockenbau LV (0047)', async () => {
@@ -256,7 +273,7 @@ describe('ladeBeispiel', () => {
       '01.0020',
       '01.0030',
     ]);
-    expect(kind('dokument')).toHaveLength(0);
+    expect(kind('text')).toHaveLength(0);
     expect(
       kind('bedarf')
         .filter((p) => p.withTotal === false)
@@ -378,6 +395,29 @@ describe('ladeBeispiel', () => {
     const prices = report.hints.find((h) => h.startsWith('Preise Bodenbelag')) ?? '';
     for (const text of open) expect(prices).toContain(text);
     expect(blockOf(track.workflow, 'preise-lesen')).toBeDefined();
+    // KA3.1 (NB5.5): loaded through IN — no retired block (no „LV lesen“), and the room list, the door
+    // list and the reference LV are files of the Ablage on plugs wired into their blocks; NE14: the reference
+    // LV is Übernehmen's template by the Rolle Vorlage of its plug. A block holds only what no block takes on a
+    // wire yet (the price lists, Listen).
+    expect(allBlocks(track.workflow).filter((f) => blockById(f.block.definition)?.status === 'retired').map((f) => f.block.id)).toEqual([]);
+    const s = useStore.getState();
+    const ins = allBlocks(track.workflow).filter((f) => f.block.definition === 'eingang');
+    const ablage = ins.flatMap((f) => (s.blockFiles[f.block.id] ?? []).map((d) => d.name)).sort();
+    expect(ablage).toEqual(['01_Raumliste_Lindenhof_Stand-2026-10-01.xlsx', '09_Referenz-LV_Bodenbelag_Lindenhof.X82', '11_Tuerliste_Lindenhof_Stand-2026-10-01.xlsx']);
+    expect(inFilesInto(track.workflow, 'liste-raeume')).toEqual(['01_Raumliste_Lindenhof_Stand-2026-10-01.xlsx']);
+    expect(inFilesInto(track.workflow, 'liste-tueren')).toEqual(['11_Tuerliste_Lindenhof_Stand-2026-10-01.xlsx']);
+    expect(inFilesInto(track.workflow, 'uebernehmen-bewerten')).toEqual(['09_Referenz-LV_Bodenbelag_Lindenhof.X82']);
+    const roles = ins.flatMap((f) => readPlugs(f.block.config).flatMap((p) => (p.role ? [`${p.source?.file}: ${p.role}`] : [])));
+    expect(roles).toEqual(['09_Referenz-LV_Bodenbelag_Lindenhof.X82: vorlage']);
+    const held = Object.entries(s.blockFiles)
+      .filter(([id, files]) => files.length > 0 && !ins.some((f) => f.block.id === id))
+      .map(([id, files]) => `${id}: ${files.map((d) => `${d.name}${d.rolle ? ` (${d.rolle})` : ''}`).join(', ')}`)
+      .sort();
+    expect(held).toEqual([
+      'preise-lesen: 08_Preisliste_Bodenbelag_Lindenhof.xlsx',
+      'schaetzpreise-2: 06_Preisansaetze_Lindenhof.xlsx',
+      'schaetzpreise: 08_Preisliste_Bodenbelag_Lindenhof.xlsx',
+    ]);
   }, 60_000);
 
   it('says so when a demo’s files are missing', async () => {
@@ -388,15 +428,15 @@ describe('ladeBeispiel', () => {
 });
 
 describe('the examples save in the current formats (format step)', () => {
-  const ids: ExampleId[] = ['lindenhof', 'sonnenhof', 'kranhafen', 'weidengrund', 'glashuette', 'nordtor'];
+  const ids: ExampleId[] = ['lindenhof', 'kiebitzhang', 'sonnenhof', 'kranhafen', 'weidengrund', 'glashuette', 'nordtor'];
   const oldStackNames = Object.keys(LVPROJEKT3_RENAMES.ProjectStack);
-  it.each(ids)('%s: lvstudio/7 without an old field name, one LV-Erstellung per Gewerk, every content in the current gbn version, and it reads back', async (id) => {
+  it.each(ids)('%s: lvstudio/8 without an old field name, one LV-Erstellung per Gewerk, every content in the current gbn version, and it reads back', async (id) => {
     await loadExample(id, FILES);
     const stack = useStack.getState().stack;
     if (!stack) throw new Error(`${id}: kein Stapel`);
     const text = serialize(stack);
     const raw = JSON.parse(text) as Record<string, unknown> & { tracks: { content?: { schemaVersion?: string } }[] };
-    expect(raw.format).toBe('lvstudio/7');
+    expect(raw.format).toBe('lvstudio/9');
     // Since lvprojekt/4: no Gewerk has a workflow of an old LV kind, and none has two LV-Erstellungen.
     expect(stack.tracks.filter((t) => isOldLvKind(t.phase))).toEqual([]);
     for (const g of stack.trades) expect(stack.tracks.filter((t) => t.trade === g.id && t.phase === 'lv-erstellung').length, g.id).toBeLessThanOrEqual(1);
@@ -406,26 +446,28 @@ describe('the examples save in the current formats (format step)', () => {
     expect(serialize(parse(text))).toBe(text);
   });
 
-  it('gbn/22: Lindenhof stored with every content as gbn/21 opens, and is written again as gbn/22 with the same LV', async () => {
+  it('Lindenhof as Beta 0.2 wrote it (lvstudio/7, contents gbn/22) does not open, and says why in one sentence (decision 0070)', async () => {
     await loadExample('lindenhof', FILES);
     const current = useStack.getState().stack;
     if (!current) throw new Error('kein Stapel');
-    const raw = JSON.parse(serialize(current)) as { tracks: { id: string; content?: { schemaVersion?: string } }[] };
-    const stored = raw.tracks.filter((t) => t.content !== undefined);
-    expect(stored.length).toBeGreaterThan(0);
-    for (const t of stored) (t.content as { schemaVersion: string }).schemaVersion = 'gbn/21';
-    const gbn21 = JSON.stringify(raw);
+    const raw = JSON.parse(serialize(current)) as { format: string; tracks: { id: string; content?: { schemaVersion?: string } }[] };
+    raw.format = 'lvstudio/7';
+    for (const t of raw.tracks) if (t.content) t.content.schemaVersion = 'gbn/22';
     useStore.getState().newProject();
-    expect(useStack.getState().loadStack(gbn21, 'Lindenhof.lvstudio').ok).toBe(true);
-    const project = useStore.getState().project;
-    expect(project?.schemaVersion).toBe('gbn/22');
-    const open = stored.find((t) => t.id === useStack.getState().activeTrack);
-    const before = open?.content as { positions?: unknown[] } | undefined;
-    expect(project?.positions).toEqual(before?.positions);
-    // A change writes the open content again, now as gbn/22.
-    useStore.getState().addManualPosition();
-    const again = JSON.parse(useStack.getState().saveStack()) as { tracks: { id: string; content?: { schemaVersion?: string } }[] };
-    expect(again.tracks.find((t) => t.id === open?.id)?.content?.schemaVersion).toBe('gbn/22');
+    const r = useStack.getState().loadStack(JSON.stringify(raw), 'Lindenhof.lvstudio');
+    expect(r).toEqual({ ok: false, reason: BETA_02_FORMAT_REFUSAL });
+  });
+
+  it('Lindenhof as the version before the Stände wrote it (lvstudio/8, contents gbn/23) does not open, and says why (decision 0071)', async () => {
+    await loadExample('lindenhof', FILES);
+    const current = useStack.getState().stack;
+    if (!current) throw new Error('kein Stapel');
+    const raw = JSON.parse(serialize(current)) as { format: string; tracks: { id: string; content?: { schemaVersion?: string } }[] };
+    raw.format = 'lvstudio/8';
+    for (const t of raw.tracks) if (t.content) t.content.schemaVersion = 'gbn/23';
+    useStore.getState().newProject();
+    const r = useStack.getState().loadStack(JSON.stringify(raw), 'Lindenhof.lvstudio');
+    expect(r).toEqual({ ok: false, reason: STANDS_FORMAT_REFUSAL });
   });
 });
 
@@ -446,7 +488,7 @@ describe('a Lindenhof file whose Eingänge and Ausgänge hold kinds, not plugs, 
     return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, asKinds(x, widen)]));
   };
 
-  it('keeps the kinds with a cable, names them from their source, drops the rest, keeps the fingerprints; saves as lvstudio/7', async () => {
+  it('keeps the kinds with a cable, names them from their source, drops the rest, keeps the fingerprints; saves as lvstudio/8', async () => {
     await loadExample('lindenhof', FILES);
     const stack = useStack.getState().stack;
     if (!stack) throw new Error('kein Stapel');
@@ -461,10 +503,10 @@ describe('a Lindenhof file whose Eingänge and Ausgänge hold kinds, not plugs, 
     // A file of lvprojekt/4 itself is refused since lvstudio/7 (KA2) …
     expect(() => parse(JSON.stringify(before))).toThrow(OLDER_FORMAT_REFUSAL);
     // … the plugs still come from kinds on reading every file (`plugsFromKinds` in `validate`).
-    const text = JSON.stringify({ ...before, format: 'lvstudio/7' });
+    const text = JSON.stringify({ ...before, format: 'lvstudio/9' });
     expect(text).not.toContain('"plugs"');
     const read = parse(text);
-    expect(read.format).toBe('lvstudio/7');
+    expect(read.format).toBe('lvstudio/9');
     const lv = read.tracks.find((t) => t.phase === 'lv-erstellung');
     if (!lv) throw new Error('keine LV-Erstellung');
     const at = (node: string, id: string) => {
@@ -482,8 +524,8 @@ describe('a Lindenhof file whose Eingänge and Ausgänge hold kinds, not plugs, 
     const original = stack.tracks.find((t) => t.phase === 'lv-erstellung');
     if (!original) throw new Error('keine LV-Erstellung');
     expect(blockFingerprints(lv.workflow)).toEqual(blockFingerprints(original.workflow));
-    // Saved again it is a .lvstudio of lvstudio/7, and reads back the same.
-    expect(JSON.parse(serialize(read)).format).toBe('lvstudio/7');
+    // Saved again it is a .lvstudio of lvstudio/8, and reads back the same.
+    expect(JSON.parse(serialize(read)).format).toBe('lvstudio/9');
     expect(parse(serialize(read))).toEqual(read);
   });
 });
@@ -527,7 +569,8 @@ describe('the examples have Stände, and their checksums make no block „veralt
     const stands = stack.tracks.flatMap((t) => (t.content === undefined ? [] : projectFrom(t.content).stands));
     expect(stands.length).toBeGreaterThan(0);
     expect(stands.filter((x) => x.checksum).length).toBeGreaterThan(0);
-    expect(stands.some((x) => x.source.kind === 'raumliste' && x.table && x.checksum)).toBe(true);
+    // KA3.1: the room list is loaded at IN, so its Stand is the IN's file.
+    expect(stands.some((x) => x.source.kind === 'bausteindatei' && x.source.block === 'eingang-6' && x.source.file?.startsWith('01_Raumliste') && x.checksum)).toBe(true);
     // Saved and opened again: the Stände come back, and nothing is stale.
     const text = useStack.getState().saveStack();
     expect(useStack.getState().loadStack(text, 'lindenhof.lvstudio').ok).toBe(true);

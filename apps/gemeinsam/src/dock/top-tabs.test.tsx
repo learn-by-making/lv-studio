@@ -10,8 +10,10 @@ function tab(label: string, extra: Partial<NavTab> = {}): NavTab {
   return {
     key: label,
     track: label,
+    node: null,
     phase: 'grundlagen',
     label,
+    trackLabel: label,
     projektweit: false,
     ablaufphaseId: 'p',
     groupStart: false,
@@ -103,6 +105,128 @@ describe('TopTabs: the shared row of Workflow tabs', () => {
       expect(chosen).toEqual(['B']);
     } finally {
       if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+      // jsdom keeps clientWidth on Element: without an own one before, take ours away again.
+      else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
     }
+  });
+});
+
+describe('TopTabs: a cross right of the name, as a browser tab', () => {
+  const words: TopTabsWords = { ...WORDS, close: (label) => `${label} weg` };
+  const nodeTab = (label: string, extra: Partial<NavTab> = {}) => tab(label, { node: `wf-${label}`, ...extra });
+
+  function draw(tabs: NavTab[], problems: Record<string, string> = {}) {
+    const chosen: string[] = [];
+    const closed: string[] = [];
+    const view = render(
+      <TopTabs
+        tabs={tabs}
+        words={words}
+        onTab={(t) => chosen.push(t.label)}
+        close={{
+          sign: <svg data-sign="" />,
+          crossOf: (t) => (t.node ? { problem: problems[t.label] ?? null } : null),
+          onClose: (t) => closed.push(t.label),
+        }}
+      />,
+    );
+    const tabOf = (label: string) => [...view.container.querySelectorAll<HTMLElement>('[data-top-tabs-list] [data-top-tab]')].find((t) => t.querySelector('[data-top-tab-label]')?.textContent === label) as HTMLElement;
+    const crossOf = (label: string) => tabOf(label).querySelector<HTMLButtonElement>('[data-top-tab-close]');
+    return { ...view, chosen, closed, tabOf, crossOf };
+  }
+
+  it('a tab of a Workflow node has a cross after its name and the sign of work; a tab without a node has none; no class of its own', () => {
+    const { container, tabOf, crossOf } = draw([tab('Grundlagen'), nodeTab('Mengen', { needsWork: true }), nodeTab('LV', { active: true })]);
+    expect(container.querySelectorAll('[class]')).toHaveLength(0);
+    expect(crossOf('Grundlagen')).toBeNull();
+    const cross = crossOf('Mengen') as HTMLButtonElement;
+    // right of the name, after the sign of work; the layout's sign inside
+    expect([...tabOf('Mengen').children].map((c) => [...c.attributes].map((a) => a.name).find((n) => n.startsWith('data-top-tab')))).toEqual([
+      'data-top-tab-label',
+      'data-top-tab-work',
+      'data-top-tab-close',
+    ]);
+    expect(cross.querySelector('[data-sign]')).not.toBeNull();
+    // its name and tooltip are the layout's words; it is no tab stop
+    expect(cross.getAttribute('aria-label')).toBe('Mengen weg');
+    expect(cross.title).toBe('Mengen weg');
+    expect(cross.tabIndex).toBe(-1);
+    expect(cross.disabled).toBe(false);
+    expect(cross.hasAttribute('aria-description')).toBe(false);
+    // a tab is no button (a button may not hold a button), and still a tab
+    expect(tabOf('Mengen').tagName).toBe('DIV');
+    expect(tabOf('Mengen').getAttribute('role')).toBe('tab');
+    // the tab's name stays its label: the cross adds no word to it
+    expect(tabOf('LV').textContent).toBe('LV');
+  });
+
+  it('a press on the cross asks the layout and does not choose the tab; a press on the tab chooses it', () => {
+    const { chosen, closed, tabOf, crossOf } = draw([nodeTab('A', { active: true }), nodeTab('B')]);
+    act(() => void fireEvent.click(crossOf('B') as HTMLElement));
+    expect(closed).toEqual(['B']);
+    expect(chosen).toEqual([]);
+    act(() => void fireEvent.click(tabOf('B')));
+    expect(chosen).toEqual(['B']);
+    expect(closed).toEqual(['B']);
+  });
+
+  it('a cross that may not act is disabled with the reason as its tooltip and description, and does nothing', () => {
+    const why = '„LV“ stellt das einzige LV dieses Gewerks zusammen.';
+    const { chosen, closed, tabOf, crossOf } = draw([nodeTab('LV', { active: true }), nodeTab('B')], { LV: why });
+    const cross = crossOf('LV') as HTMLButtonElement;
+    expect(cross.disabled).toBe(true);
+    expect(cross.title).toBe(why);
+    expect(cross.getAttribute('aria-description')).toBe(why);
+    expect(cross.getAttribute('aria-label')).toBe('LV weg');
+    act(() => void fireEvent.click(cross));
+    tabOf('LV').focus();
+    act(() => void fireEvent.keyDown(tabOf('LV'), { key: 'Delete' }));
+    expect(closed).toEqual([]);
+    expect(chosen).toEqual([]);
+  });
+
+  it('keys: Delete on a focused tab does what its cross does, Enter and Space choose, the arrows still move', () => {
+    const { chosen, closed, tabOf } = draw([tab('Grundlagen', { active: true }), nodeTab('A'), nodeTab('B')]);
+    tabOf('A').focus();
+    act(() => void fireEvent.keyDown(tabOf('A'), { key: 'Delete' }));
+    expect(closed).toEqual(['A']);
+    // a tab without a cross: Delete does nothing
+    act(() => void fireEvent.keyDown(tabOf('Grundlagen'), { key: 'Delete' }));
+    expect(closed).toEqual(['A']);
+    act(() => void fireEvent.keyDown(tabOf('A'), { key: 'Enter' }));
+    act(() => void fireEvent.keyDown(tabOf('B'), { key: ' ' }));
+    expect(chosen).toEqual(['A', 'B']);
+    act(() => void fireEvent.keyDown(tabOf('A'), { key: 'ArrowRight' }));
+    expect(document.activeElement).toBe(tabOf('B'));
+  });
+
+  it('the rows of the list behind the last tab have no cross', () => {
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 200 });
+    try {
+      const { container } = draw(['A', 'B', 'C', 'D', 'E'].map((l) => nodeTab(l, { active: l === 'A' })));
+      act(() => void fireEvent.click(container.querySelector('[data-top-tabs-more-button]') as HTMLElement));
+      const rows = [...container.querySelectorAll('[data-top-tabs-more-list] [role="menuitem"]')];
+      expect(rows.length).toBeGreaterThan(0);
+      expect(container.querySelector('[data-top-tabs-more-list] [data-top-tab-close]')).toBeNull();
+      expect(container.querySelectorAll('[data-top-tabs-list] [data-top-tab-close]').length).toBe(container.querySelectorAll('[data-top-tabs-list] [data-top-tab]').length);
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width);
+      // jsdom keeps clientWidth on Element: without an own one before, take ours away again.
+      else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+    }
+  });
+});
+
+describe('fitTabs: a tab with a cross is wider by it', () => {
+  const room = { width: 400, min: 70, gap: 2, after: 30, more: 40, close: 16 };
+  it('counts the cross only for the tabs that have one', () => {
+    // 400 − 32 (plus) − 40 (list) − 2 = 326: four tabs of 70 (286); with a cross on each 86 + 2: three (262), not four (350).
+    expect(fitTabs(8, 0, room)).toEqual([0, 1, 2, 3]);
+    expect(fitTabs(8, 0, room, [], [true, true, true, true, true, true, true, true])).toEqual([0, 1, 2]);
+    expect(fitTabs(8, 0, room, [], [false, false, false, true])).toEqual([0, 1, 2, 3]);
+    // all fit at their smallest width, crosses counted: 3 × 86 + 4 + 32 = 294; one px less, two beside the list
+    expect(fitTabs(3, 0, { ...room, width: 294 }, [], [true, true, true])).toEqual([0, 1, 2]);
+    expect(fitTabs(3, 0, { ...room, width: 293 }, [], [true, true, true])).toEqual([0, 1]);
   });
 });

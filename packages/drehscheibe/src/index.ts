@@ -11,3 +11,6 @@ export * from './matrix.js';
 export * from './pdf-read.js';
 export * from './pdf-to-lv.js';
 export * from './project.js';
+export * from './desk.js';
+export * from './folder.js';
+export * from './conversion-file.js';

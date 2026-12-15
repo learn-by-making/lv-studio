@@ -72,11 +72,11 @@ export function SourceValueComparison({
   }));
   const fieldWord = (c: SourceValueChange) => (c.kind === 'neu' ? t.newPosition : c.kind === 'entfallen' ? t.omitted : t.fields[c.field]);
   return (
-    <ui.Section title={`${t.title(q.open.length)}${q.file ? ` · ${t.from(q.file)}` : ''}`} lead={t.lead} data={{ 'data-quellwerte': '' }}>
+    <ui.Section title={`${t.title(q.open.length)}${q.file ? ` · ${t.from(q.file)}` : ''}`} data={{ 'data-quellwerte': '' }}>
       <ui.Row kind="aktionen">
         <ui.Choice label={t.fieldChoice} name="quellwerte-feld" value={field} options={FIELDS.map((f) => ({ value: f, label: t.fields[f] }))} onChoice={setField} />
         <span className={classes.quiet}>{t.count(shown.length)}</span>
-        <ui.Button kind="haupt" onClick={() => confirm({ alle: true })}>
+        <ui.Button tip={t.confirmTip} kind="haupt" onClick={() => confirm({ alle: true })}>
           {t.all}
         </ui.Button>
         {onEnd ? <ui.Button onClick={onEnd}>{t.end}</ui.Button> : null}
@@ -116,7 +116,6 @@ export function SourceValueComparison({
           />
         </div>
       ))}
-      <p className={`${classes.quiet} ${classes.small}`}>{t.hint}</p>
     </ui.Section>
   );
 }

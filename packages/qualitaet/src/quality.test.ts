@@ -49,11 +49,11 @@ describe('Kurztext gegen Langtext', () => {
     expect(checkShortLongNumber([pos('01.0010', 'Belag 25 mm', 'Dicke 2,5 cm.')])).toEqual([]);
   });
 
-  it('Glashütte 1.01.0030: „3,0 mm" nur im Kurztext ist ein Hinweis, „3.0" im Namen kein Maß', () => {
+  it('Glashütte 01.0030: „3,0 mm" nur im Kurztext ist ein Hinweis, „3.0" im Namen kein Maß', () => {
     const lv = demoLv(GLASHUETTE);
     const b = checkShortLongNumber(lv.positions);
     expect(b).toHaveLength(1);
-    expect(b[0]?.at.oz).toBe('1.01.0030');
+    expect(b[0]?.at.oz).toBe('01.0030');
     expect(b[0]?.severity).toBe('hinweis');
   });
 
@@ -71,9 +71,9 @@ describe('Kurztext gegen Langtext', () => {
     expect(b?.text).toContain('„Kautschuk"');
   });
 
-  it('Glashütte 1.01.0070: „Kautschuk" nur im Kurztext der Treppenstufe', () => {
+  it('Glashütte 01.0070: „Kautschuk" nur im Kurztext der Treppenstufe', () => {
     const b = checkShortLongMaterial(demoLv(GLASHUETTE).positions);
-    expect(b.map((x) => [x.at.positionKey, x.severity])).toEqual([['import:1.01.0070', 'hinweis']]);
+    expect(b.map((x) => [x.at.positionKey, x.severity])).toEqual([['import:01.0070', 'hinweis']]);
   });
 
   it('ein kürzeres Materialwort im längeren ist dieselbe Nennung', () => {

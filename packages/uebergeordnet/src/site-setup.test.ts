@@ -109,7 +109,7 @@ describe('Baustelleneinrichtung', () => {
     expect(r.proposals[1]).toMatchObject({ unit: 'StWo', quantity: 45.42 });
   });
 
-  it('texts are neutral placeholders marked „Text vom Büro“; prices only when given', () => {
+  it('texts are neutral placeholders marked „eigener Text“; prices only when given', () => {
     const r = proposeSiteSetup({
       gewerk: 'Rohbau',
       bauzeit: shellConstruction,

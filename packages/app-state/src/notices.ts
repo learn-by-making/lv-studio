@@ -280,6 +280,9 @@ function collectRun(src: NoticeSources, out: ProjectNotice[], gaps: ModuleGaps):
       // A Workflow node says what is inside it; its blocks are listed themselves.
       const isNode = block.definition === WORKFLOW_NODE_ID;
       if (z.stage === 'veraltet' && !isNode) stale.push(rid);
+      // Q40 (NE16.7): a Workflow inside a Workflow is said once, at its node, as a Meldung to clear.
+      const nested = z.warnings.find((w) => w.kind === 'workflowImWorkflow');
+      if (nested) out.push({ id: `pruefen:${rid}`, kind: 'pruefen', text: instanceLabel(block), count: 1, lines: nested.texts, target: targetOf(place, rid) });
       if (isNode) continue;
       for (const w of z.warnings) {
         const kind = FROM_WARNING[w.kind];

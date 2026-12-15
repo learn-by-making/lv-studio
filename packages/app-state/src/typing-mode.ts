@@ -102,7 +102,7 @@ export interface TypingModeState {
 
 /**
  * Does this position take a value in this column? Not a deleted one, not a kind without quantity
- * and price (Hinweistext, Ausführungsbeschreibung, Dokument: `hasQuantityAndPrice`), and in the
+ * and price (Text, Ausführungsbeschreibung: `hasQuantityAndPrice`), and in the
  * Menge column not a lump sum over rooms (`isLumpSumOverRooms`: its 1 is the rule and the rooms are
  * its basis). Every other lump sum takes a quantity, as in the single editor.
  */

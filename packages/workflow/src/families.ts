@@ -1,4 +1,4 @@
-import { BLOCKS, type BlockStatus, type PortKind, shippedBlock } from './catalogue.js';
+import { BLOCKS, type BlockDefinition, type BlockStatus, type PortKind, shippedBlock } from './catalogue.js';
 import { outputKinds, inputKinds, type FilePort, PORT_NAME } from './ports.js';
 import { blockOffered, inPreparation, isBuilt } from './block-status.js';
 import { isAiBlock } from './ai-blocks.js';
@@ -49,8 +49,8 @@ export interface FamilyInfo {
 /**
  * The ten families, in the agreed order along the working flow (maintainer, 08.12.2026): from plans,
  * model and lists over positions and texts to the LV, what follows it and the checks. Everything that
- * lists families reads this order: „Baustein einfügen“ (`FAMILY_GROUPS`), the Baukasten-Übersicht
- * (`kitOverview`) and the sort „Datenart“ (`byDataKind`).
+ * lists families reads this order: „Baustein einfügen“ (`FAMILY_GROUPS`) and the Baukasten-Übersicht
+ * (`kitOverview`).
  */
 export const FAMILIES: readonly FamilyInfo[] = [
   { code: 'PLN', name: 'Pläne und Dokumente', datenart: 'Dokument', data: 'Pläne und Dokumente als PDF: Blätter, Maßstab, Messungen, Kommentare' },
@@ -153,6 +153,35 @@ export function categoryGroupOf(category: BlockCategory): CategoryGroup {
   return CATEGORY_GROUPS.find((g) => g.categories.includes(category)) as CategoryGroup;
 }
 
+/**
+ * The order of the Arten inside a family (maintainer, 09.12.2026, NB3.2). A Strukturbaustein
+ * stands in no family; it is last only so that every Art has a place.
+ */
+export const ROLE_ORDER: readonly BlockRole[] = ['uebersetzer', 'hauptbaustein', 'ausgabe', 'ansicht', 'struktur'];
+
+/** Where a block stands by its status inside an Art: one can insert it (0), „in Vorbereitung“ (1), „geplant“ (2). */
+function statusRank(def: { status: BlockStatus }): number {
+  if (!isBuilt(def)) return 2;
+  return inPreparation(def) ? 1 : 0;
+}
+
+const byName = new Intl.Collator('de').compare;
+
+/**
+ * The one rule for the order of the blocks inside a family (maintainer, 09.12.2026, NB3.2): by Art
+ * in the order Übersetzer, Hauptbaustein, Ausgabe, Ansicht (`ROLE_ORDER`); inside an Art first the
+ * blocks one can insert, then „in Vorbereitung“, then „geplant“; equal ones by name. The catalogue's
+ * tuple (`CATALOGUE_BLOCKS`) is kept in this order, so every list that reads `BLOCKS` follows it; a
+ * test fails when a block stands against it. The Strukturbausteine and „KI (geplant)“ are no family
+ * and keep the order of the tuple.
+ */
+export function compareInFamily(
+  a: { name: string; role: BlockRole; status: BlockStatus },
+  b: { name: string; role: BlockRole; status: BlockStatus },
+): number {
+  return ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || statusRank(a) - statusRank(b) || byName(a.name, b.name);
+}
+
 /** The place of a shipped block in „Baustein einfügen“; `null` for an own or unknown block. */
 export function blockCategoryOf(blockId: string): BlockCategory | null {
   const block = shippedBlock(blockId);
@@ -201,6 +230,22 @@ export function blockCode(blockId: string, name?: string): string {
   if (code) return code;
   const ascii = (name ?? blockId).replace(/ä/gi, 'a').replace(/ö/gi, 'o').replace(/ü/gi, 'u').replace(/ß/g, 's');
   return ascii.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase();
+}
+
+/**
+ * The Art of a block, the one answer to „what kind of block is this“ (NB5.2, NE2.1: it replaced the
+ * four station groups; the sign, the sorting „Art“ of the window „Workflow“, the Fahrplan's stops and
+ * the word in „Eigenschaften“ all ask it): a shipped block names it
+ * (`role`); an own or unknown block is judged by its ports, when its definition is at hand: nothing out
+ * → Ausgabe, else Übersetzer. `null` for an id this build does not know and no definition given.
+ */
+export function roleOf(definitionOrId: Pick<BlockDefinition, 'id' | 'inputs' | 'outputs' | 'files'> | string | null | undefined): BlockRole | null {
+  if (!definitionOrId) return null;
+  const id = typeof definitionOrId === 'string' ? definitionOrId : definitionOrId.id;
+  const shipped = shippedBlock(id);
+  if (shipped) return shipped.role;
+  if (typeof definitionOrId === 'string') return null;
+  return outputKinds(definitionOrId).length === 0 ? 'ausgabe' : 'uebersetzer';
 }
 
 /** The family and kind of a block, from its definition; `null` for an id this build does not ship (an own block). */

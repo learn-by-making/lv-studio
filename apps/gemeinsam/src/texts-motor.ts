@@ -12,6 +12,8 @@ export const TEXTS_MOTOR = {
   },
   empty: 'leer',
   added: (name: string) => `„${name}“ hinzugefügt`,
+  /** The name of a Workflow put in from „Baustein hinzufügen“ (NF2), numbered when it is taken. */
+  ownWorkflow: 'Eigener Workflow',
   attached: (name: string, on: string) => `„${name}“ hinzugefügt und mit „${on}“ verbunden`,
   connected: (a: string, b: string) => `${a} → ${b} verbunden`,
   removed: (name: string) => `„${name}“ entfernt`,
@@ -35,5 +37,5 @@ export const TEXTS_MOTOR = {
   unknown: (name: string) =>
     `${name}: diese Dateiart kann LV-Studio nicht lesen. Gelesen werden CSV, XLSX, IFC, GAEB, Projektdateien (.lvstudio, .lvprojekt, .gbn), Workflows und Regelsätze (.json).`,
   exportEmpty: 'Ohne Positionen gibt es nichts zu exportieren.',
-  kind: { raumliste: 'Raumliste', tuerliste: 'Türliste', einbauten: 'Einbauten', bim: 'IFC-Modell', list: 'Liste → Listen → LV' },
+  kind: { raumliste: 'Raumliste', tuerliste: 'Türliste', einbauten: 'Einbauten', bim: 'IFC-Modell', list: 'Liste → Listen → LV', wallList: 'Bauteilliste → Mengenfächer' },
 };

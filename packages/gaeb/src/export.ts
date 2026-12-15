@@ -1,23 +1,31 @@
 import {
   hasQuantityAndPrice,
   DEFAULT_OZ_MASK,
+  maskForOutline,
   longTextOf,
-  ozHasLot,
-  ozTitleDepth,
+  type OutlineText,
+  ozDepth,
   quantityMissing,
   type OzMask,
   type Position,
-  parentTitleKey,
   qty3,
   quantityOf,
   round2,
   shortTextOf,
   splitOz,
   type Title,
+  titleKeyDepth,
+  unevenOutline,
+  unevenOutlineSentence,
+  missingTextRefs,
+  TEXT_REF_MISSING,
+  withResolvedTextRefs,
 } from '@lv-studio/lv-model';
+import { type BoqBody, boqTree, isHint, shortAndLongOf } from './boq-tree.js';
 import {
-  paragraphs,
+  lineParagraphs,
   bkdn,
+  descriptionXml,
   esc,
   escAttr,
   type GaebVersion,
@@ -38,9 +46,15 @@ import {
  * follows the XSD, not memory: `GAEBInfo` with `VersDate` and `Date`; `BoQ`,
  * `BoQCtgy` and `Item` with the required `ID`; `BoQInfo` with `Name` (≤ 20),
  * `LblBoQ` (≤ 60), `OutlCompl` and one `BoQBkdn` per OZ level; every text as
- * `<p><span>`. Version 3.2 is written in the same shape, but there is no 3.2
- * schema here to check it against. No AVA has opened these files yet — a
- * schema-valid file is not yet a file an AVA reads the way we mean it.
+ * `<p><span>`. Version 3.2 is written in the same shape.
+ *
+ * The outline (GL.6, decision 0070): one `BoQBkdn` of type `BoQLevel` per level the LV has (one to
+ * four), then `Item`; no `Lot` — the top level is a level like the others and its `BoQCtgy` carries
+ * the Gliederungspunkt's own name. Nested `BoQCtgy` to four levels; texts beside Gliederungspunkte
+ * and at the start of the LV as `Remark` beside the `BoQCtgy` (`tgBoQBody`), a text between positions
+ * (kind `text`) as `Remark` at its place in the `Itemlist` (`tgItemlist`, „Hinweistext“), in reading
+ * order (`boq-tree.ts`). There is one kind of text (NE1b, 10.12.2026): what was the Vortext
+ * (kind `dokument`) is a `text` and goes out as `Remark` too, never as an `Item`.
  *
  * What the three phases are for:
  *  - X81 (DP 81) is the Leistungsbeschreibung: the LV without prices, before
@@ -62,13 +76,13 @@ export interface ExportOptions {
   projectName: string;
   phase: GaebPhase;
   version: GaebVersion;
-  /** Label of the single lot that brackets the titles. */
-  lotLabel?: string;
   /**
-   * The OZ mask: its levels decide the `BoQBkdn` entries and the nesting
-   * (Lot, Titel, Untertitel). Default: Los.Titel.Position.
+   * The OZ mask the positions' OZ are read with (position number, the check of each part). The
+   * `BoQBkdn` entries follow the levels the LV has: one `BoQLevel` per level, then `Item`.
    */
   mask?: OzMask;
+  /** The texts beside Gliederungspunkte (`Project.outlineTexts`), written as `Remark` (GL.6). */
+  outlineTexts?: readonly OutlineText[];
   /** Append the contributing room numbers as the last line of the long text. */
   includeSourceReferences?: boolean;
   /** Program name written into GAEBInfo. */
@@ -100,15 +114,24 @@ function longTextFor(position: Position, options: ExportOptions): string {
  * **without** `<Qty>` (the schema allows it) and is reported — never as 0.
  */
 export function exportGaeb(
-  positions: readonly Position[],
+  stored: readonly Position[],
   titles: readonly Title[],
   options: ExportOptions,
 ): ExportResult {
+  // A reference in a text is written as the words it resolves to, the target's OZ now: the XSD has no
+  // element for a reference inside a text (NE11.2, docs/open-questions-gaeb.md).
+  const positions = withResolvedTextRefs(stored);
   const phase = options.phase;
   // Only X82 carries prices; X81 and X83 go out without (one code path for all three).
   const withPrices = phase === '82';
   const live = positions.filter((p) => !p.flags.isRemoved);
   const warnings: string[] = [];
+  const gone = missingTextRefs(stored);
+  if (gone.length > 0) {
+    warnings.push(
+      `${gone.length} Verweis(e) auf eine Bezugsposition, die nicht mehr im LV steht; im Text steht „${TEXT_REF_MISSING}“: ${gone.map((g) => g.position.oz).join(', ')}.`,
+    );
+  }
 
   if (withPrices) {
     const unpriced = live.filter((p) => hasQuantityAndPrice(p) && p.unitPrice == null);
@@ -135,89 +158,120 @@ export function exportGaeb(
     );
   }
 
-  const mask = options.mask ?? DEFAULT_OZ_MASK;
-  const hasLot = ozHasLot(mask);
-  const parts = live.map((p) => splitOz(p.oz, mask));
-  const lot = parts.find((t) => t)?.lot ?? '1';
-  const invalid = live.filter((p, i) => {
+  // An LV deeper than the mask (Teil-LVs joined under Gliederungspunkte of their own, NE10) is read
+  // with the levels it has: the OZ are not cut into the wrong parts. The levels written come from the LV.
+  const given = options.mask ?? DEFAULT_OZ_MASK;
+  const mask = maskForOutline(given, titles) ?? given;
+  const tree = boqTree(live, titles, options.outlineTexts);
+  if (tree.misplaced.length > 0) {
+    warnings.push(
+      `${tree.misplaced.length === 1 ? 'Ein Text steht' : `${tree.misplaced.length} Texte stehen`} neben Positionen (${[...new Set(tree.misplaced.map((t) => t.parent))].join(', ')}); in der Datei als Text vor der ersten Position.`,
+    );
+  }
+  // Texts go out as `Remark` without OZ (GL.6, NE1b.2): the OZ checks and lengths are the items'.
+  const items = live.filter((p) => !isHint(p));
+  // The levels written (GL.6): every level a written Gliederungspunkt or a position stands on, each a
+  // `BoQBkdn` of type `BoQLevel`; no `Lot` (the top level is a level like the others, decision 0070).
+  const deepest = Math.max(0, ...live.map((p) => titleKeyDepth(p.title)));
+  const levels = Math.max(deepest, tree.depth) || ozDepth(mask);
+  const shallow = items.filter((p) => titleKeyDepth(p.title) < levels);
+  // Positions on different levels (NE1b.3, 10.12.2026): warned in the one sentence the app says
+  // everywhere, and the file is still written as the LV stands (schema-valid; FD S. 24).
+  const uneven = unevenOutline({ titles, positions: live });
+  if (uneven) warnings.push(unevenOutlineSentence(uneven));
+  else if (shallow.length > 0) {
+    warnings.push(
+      `Positionen stehen nicht auf der untersten Ebene (${levels}); GAEB ordnet Positionen der untersten Gliederungsebene zu: ${shallow.map((p) => p.oz).join(', ')}.`,
+    );
+  }
+  const parts = items.map((p) => splitOz(p.oz, mask));
+  const invalid = items.filter((_p, i) => {
     const t = parts[i];
     return !t || !RNO_PART.test(t.position) || t.title.split('.').some((x) => !RNO_PART.test(x));
   });
   if (invalid.length > 0) {
     warnings.push(
-      `OZ passt nicht zur OZ-Maske (${[hasLot ? 'Los' : '', 'Titel', ozTitleDepth(mask) > 1 ? 'Untertitel' : '', 'Position'].filter(Boolean).join('.')}) — die Datei ist so nicht schemagültig: ${invalid.map((p) => p.oz).join(', ')}.`,
+      `OZ passt nicht zur OZ-Maske (${[...mask.headings.map((d) => '9'.repeat(d)), '9'.repeat(mask.position)].join('.')}) — die Datei ist so nicht schemagültig: ${invalid.map((p) => p.oz).join(', ')}.`,
     );
   }
-  const lengthOfTitleLevel = (depth: number) =>
-    Math.max(1, ...parts.map((t) => (t ? (t.title.split('.')[depth - 1]?.length ?? 0) : 0)));
+  // A level's `Length`: its longest part among the positions' OZ and the written Gliederungspunkte.
+  const headingParts = titles.map((t) => t.key.split('.'));
+  const lengthOfLevel = (depth: number) =>
+    Math.max(
+      1,
+      ...parts.map((t) => (t ? (t.title.split('.')[depth - 1]?.length ?? 0) : 0)),
+      ...headingParts.filter((k) => k.length === depth).map((k) => (k.at(-1) as string).length),
+    );
   const bkdnXml = [
-    hasLot ? bkdn('Lot', Math.max(1, ...parts.map((t) => t?.lot?.length ?? 0))) : '',
-    ...Array.from({ length: ozTitleDepth(mask) }, (_x, i) => bkdn('BoQLevel', lengthOfTitleLevel(i + 1))),
+    ...Array.from({ length: levels }, (_x, i) => bkdn('BoQLevel', lengthOfLevel(i + 1))),
     bkdn('Item', Math.max(1, ...parts.map((t) => t?.position.length ?? 0))),
   ].join('');
 
-  // `xs:ID` values, unique in the file, in document order.
+  // `xs:ID` values, unique in the file: a category with categories takes its number before them,
+  // one with an item list after its items (the order of the files before GL.6, kept).
   let running = 0;
   const id = (prefix: string) => `${prefix}${++running}`;
 
-  const itemXml = (position: Position): string => {
+  const itemXml = (position: Position, indent: string): string => {
     const number = splitOz(position.oz, mask)?.position ?? position.oz;
     const withQuantity = hasQuantityAndPrice(position) && !quantityMissing(position);
     const price =
       withPrices && hasQuantityAndPrice(position) && position.unitPrice != null
         ? `<UP>${position.unitPrice.toFixed(2)}</UP>${withQuantity ? `<IT>${round2(quantityOf(position) * position.unitPrice).toFixed(2)}</IT>` : ''}`
         : '';
-    const long = longTextFor(position, options);
-    const short = `<OutlineText><OutlTxt><TextOutlTxt>${paragraphs(shortTextOf(position))}</TextOutlTxt></OutlTxt></OutlineText>`;
-    // `tgDescription` is CompleteText (DetailTxt + OutlineText) or OutlineText alone.
-    const text =
-      long.trim() === ''
-        ? short
-        : `<CompleteText><DetailTxt><Text>${paragraphs(long)}</Text></DetailTxt>${short}</CompleteText>`;
     return [
-      `    <Item RNoPart="${escAttr(number)}" ID="${id('I')}">`,
+      `${indent}<Item RNoPart="${escAttr(number)}" ID="${id('I')}">`,
       withQuantity ? `<Qty>${qty3(quantityOf(position))}</Qty>` : '',
       `<QU>${esc(normal(position.unit))}</QU>`,
       price,
-      `<Description>${text}</Description>`,
+      `<Description>${descriptionXml(shortTextOf(position), longTextFor(position, options))}</Description>`,
       '</Item>',
     ].join('');
   };
+  // `tgRemark`: `ID` and a `Description` (required in 81, 82, 83, 86); no `RNoPart`.
+  const remarkXml = (short: string, long: string, indent: string): string =>
+    `${indent}<Remark ID="${id('R')}"><Description>${descriptionXml(short, long)}</Description></Remark>`;
+  const textXml = (text: OutlineText, indent: string): string => {
+    const { shortText, longText } = shortAndLongOf(text.text);
+    return remarkXml(shortText, longText, indent);
+  };
 
-  // A title is written when it or a title below it holds a live position; a title with
-  // Untertitel holds those and no items (`BoQBody` is either categories or an item list).
-  const holdsItems = (key: string) => live.some((p) => p.title === key || p.title.startsWith(`${key}.`));
-  const usedTitles = titles.filter((t) => holdsItems(t.key));
-  const titleXml = (title: Title): string => {
-    const own = title.key.split('.').at(-1) ?? title.key;
-    const children = usedTitles.filter((t) => parentTitleKey(t.key) === title.key);
-    const body =
-      children.length > 0
-        ? children.map(titleXml).join('\n')
-        : `<Itemlist>\n${live
-            .filter((p) => p.title === title.key)
-            .map(itemXml)
-            .join('\n')}\n   </Itemlist>`;
-    return [
-      `   <BoQCtgy RNoPart="${escAttr(own)}" ID="${id('C')}"><LblTx>${paragraphs(title.name)}</LblTx><BoQBody>${body}</BoQBody></BoQCtgy>`,
-    ].join('\n');
+  const bodyXml = (body: BoqBody, depth: number): string[] => {
+    const indent = ' '.repeat(depth + 1);
+    if (body.kind === 'items') {
+      return body.entries.map((e) =>
+        e.kind === 'item'
+          ? itemXml(e.position, indent)
+          : e.kind === 'hint'
+            ? remarkXml(shortTextOf(e.position), longTextOf(e.position), indent)
+            : textXml(e.text, indent),
+      );
+    }
+    return body.entries.flatMap((e) => (e.kind === 'remark' ? [textXml(e.text, indent)] : categoryXml(e.title, e.body, e.depth)));
+  };
+  const categoryXml = (title: Title, body: BoqBody, depth: number): string[] => {
+    const indent = ' '.repeat(depth + 1);
+    const open = (cid: string) =>
+      `${indent}<BoQCtgy RNoPart="${escAttr(title.key.split('.').at(-1) ?? title.key)}" ID="${cid}"><LblTx>${lineParagraphs(title.name)}</LblTx><BoQBody>`;
+    if (body.kind === 'items') {
+      const inner = bodyXml(body, depth + 1);
+      return [`${open(id('C'))}<Itemlist>`, ...inner, `${indent}</Itemlist></BoQBody></BoQCtgy>`];
+    }
+    const head = open(id('C'));
+    return [head, ...bodyXml(body, depth + 1), `${indent}</BoQBody></BoQCtgy>`];
   };
 
   const name = shorten(options.projectName, 20, 'LV-Name (BoQInfo/Name)', warnings);
   const designation = shorten(options.projectName, 60, 'LV-Bezeichnung (BoQInfo/LblBoQ)', warnings);
-  const lotXml = hasLot
-    ? `  <BoQCtgy RNoPart="${escAttr(lot)}" ID="${id('C')}"><LblTx>${paragraphs(options.lotLabel ?? 'Ausbau – Flächengewerke')}</LblTx><BoQBody>`
-    : '';
   const program = esc(normal(options.programSystem ?? 'LV-Studio').slice(0, 60));
+  const body = bodyXml(tree.body, 1);
 
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${phase}/${options.version}">`,
     ` <GAEBInfo><Version>${options.version}</Version><VersDate>${VERS_DATE[options.version]}</VersDate><Date>${options.date ?? today()}</Date><ProgSystem>${program}</ProgSystem></GAEBInfo>`,
     ` <Award><DP>${phase}</DP><AwardInfo><Cur>EUR</Cur></AwardInfo><BoQ ID="BoQ1"><BoQInfo><Name>${esc(name)}</Name><LblBoQ>${esc(designation)}</LblBoQ><OutlCompl>AllTxt</OutlCompl>${bkdnXml}</BoQInfo><BoQBody>`,
-    lotXml,
-    ...usedTitles.filter((t) => parentTitleKey(t.key) === null).map(titleXml),
-    hasLot ? '  </BoQBody></BoQCtgy>' : '',
+    ...body,
     ' </BoQBody></BoQ></Award>',
     '</GAEB>',
     '',

@@ -4,15 +4,13 @@ import {
   type Position,
   type Title,
   addOnTargetText,
-  gbnNamesToGerman,
-  SCHEMA_VERSION,
 } from '@lv-studio/lv-model';
 import type { PositionProposal } from '@lv-studio/module-api';
 import { describe, expect, it } from 'vitest';
 import {
   type EditResult,
   insertExecutionDescription,
-  insertDocument,
+  insertHintText,
   insert,
   type Lv,
   readClipboard,
@@ -29,7 +27,6 @@ import {
 } from './lvedit.js';
 import { carryManual, type GenerationResult, positionFromProposal } from './merge.js';
 import { setPrice } from './price.js';
-import { migrate } from './project.js';
 
 /** Positionsarten as an AVA knows them: the editing actions. */
 
@@ -39,7 +36,7 @@ function pos(key: string, oz: string, extra: Partial<Position> = {}): Position {
   return {
     key,
     oz,
-    title: oz.split('.')[1] as string,
+    title: oz.split('.').slice(0, -1).join('.'),
     unit: 'm²',
     source: { shortText: `Text ${key}`, longText: '', quantity: 10 },
     unitPrice: 5,
@@ -57,8 +54,9 @@ function pos(key: string, oz: string, extra: Partial<Position> = {}): Position {
 }
 
 const TITLES: Title[] = [
-  { key: '01', name: 'Wände' },
-  { key: '02', name: 'Decken' },
+  { key: '1', name: 'Ausbau' },
+  { key: '1.01', name: 'Wände' },
+  { key: '1.02', name: 'Decken' },
 ];
 
 function lv(): Lv {
@@ -85,7 +83,7 @@ function withExecutionDescription(): { l: Lv; ab: string } {
   const r = ok(
     insertExecutionDescription(
       lv(),
-      { title: '01', before: 'tb:a' },
+      { title: '1.01', before: 'tb:a' },
       { shortText: 'AB Trockenbauwände', longText: 'Gilt für alle Wände.' },
     ),
   );
@@ -106,7 +104,7 @@ describe('Ausführungsbeschreibung (0047)', () => {
   });
 
   it('refuses an AB without a short text', () => {
-    expect(insertExecutionDescription(lv(), { title: '01' }, { shortText: ' ' }).ok).toBe(
+    expect(insertExecutionDescription(lv(), { title: '1.01' }, { shortText: ' ' }).ok).toBe(
       false,
     );
   });
@@ -128,17 +126,17 @@ describe('Ausführungsbeschreibung (0047)', () => {
     expect(executionLikeText(find(fresh, 'tb:c'), fresh.positions)).toBe(
       'Ausführung wie AB 1.01.0010',
     );
-    const shifted = ok(movePositions(fresh, [executionDescription], { title: '02', index: 0 })).lv;
+    const shifted = ok(movePositions(fresh, [executionDescription], { title: '1.02', index: 0 })).lv;
     expect(executionLikeText(find(shifted, 'tb:a'), shifted.positions)).toBe(
       `Ausführung wie AB ${find(shifted, executionDescription).oz}`,
     );
-    expect(find(shifted, executionDescription).title).toBe('02');
+    expect(find(shifted, executionDescription).title).toBe('1.02');
   });
 
   it('refuses a reference to something that is not an AB, and one from a text element', () => {
     const { l, ab: executionDescription } = withExecutionDescription();
     expect(setExecutionLike(l, ['tb:a'], 'tb:b').ok).toBe(false);
-    const doc = ok(insertDocument(l, { title: '01', index: 0 }, 'Vortext'));
+    const doc = ok(insertHintText(l, { title: '1.01', index: 0 }, 'Text'));
     expect(setExecutionLike(doc.lv, doc.keys, executionDescription).ok).toBe(false);
   });
 
@@ -167,18 +165,18 @@ describe('Ausführungsbeschreibung (0047)', () => {
   });
 });
 
-describe('Dokument (Vortext)', () => {
-  it('is a text element in the LV order: heading and text, no quantity, no unit, no price', () => {
+describe('Text between positions (one kind of text, NE1b.1)', () => {
+  it('is a text in the LV order: first line and the rest, no quantity, no unit, no price', () => {
     const r = ok(
-      insertDocument(lv(), { title: '01', index: 0 }, 'Vortext\nIm laufenden Betrieb.'),
+      insertHintText(lv(), { title: '1.01', index: 0 }, 'Text\nIm laufenden Betrieb.'),
     );
     const d = find(r.lv, r.keys[0] as string);
-    expect(d.kind).toBe('dokument');
-    expect(d.source.shortText).toBe('Vortext');
+    expect(d.kind).toBe('text');
+    expect(d.source.shortText).toBe('Text');
     expect(d.source.longText).toBe('Im laufenden Betrieb.');
     expect([d.unit, d.unitPrice, d.source.quantity]).toEqual(['', null, 0]);
     expect(r.lv.positions.indexOf(d)).toBe(0);
-    expect(insertDocument(lv(), { title: '01' }, '  ').ok).toBe(false);
+    expect(r.text).toMatch(/^Text 1\.01\.\d+ eingefügt/);
   });
 });
 
@@ -245,7 +243,7 @@ describe('Zulage zu', () => {
     const z = ok(setPositionKind(lv(), ['tb:c'], 'zulage', { zulageZu: 'tb:a' })).lv;
     expect(find(z, 'tb:c').addOnTo).toBe('tb:a');
     const fresh = ok(
-      renumber(ok(movePositions(z, ['tb:a'], { title: '01', after: 'tb:b' })).lv),
+      renumber(ok(movePositions(z, ['tb:a'], { title: '1.01', after: 'tb:b' })).lv),
     ).lv;
     expect(addOnTargetText(find(fresh, 'tb:c'), fresh.positions)).toBe(
       `Zulage zu ${find(fresh, 'tb:a').oz}`,
@@ -298,9 +296,9 @@ describe('the planner’s kind layer survives regeneration, undo and paste', () 
     const parsed = readClipboard(c.json);
     if (!parsed.ok) throw new Error(parsed.grund);
     const foreign: Lv = { titles: TITLES, positions: [pos('x:a', '1.01.0010')] };
-    const r = ok(insert(foreign, parsed, { title: '01' }, { quelle: 'Anderes' }));
+    const r = ok(insert(foreign, parsed, { title: '1.01' }, { quelle: 'Anderes' }));
     expect(find(r.lv, r.keys[0] as string).executionAs).toBeUndefined();
-    const here = ok(insert(l, parsed, { title: '01' }, { quelle: 'Anderes' }));
+    const here = ok(insert(l, parsed, { title: '1.01' }, { quelle: 'Anderes' }));
     expect(find(here.lv, here.keys[0] as string).executionAs).toBeDefined();
   });
 
@@ -315,7 +313,7 @@ describe('the planner’s kind layer survives regeneration, undo and paste', () 
 describe('generated proposals and the format (gbn/11)', () => {
   const suggestion = (extra: Partial<PositionProposal>): PositionProposal => ({
     key: 'eb:1',
-    titleKey: '01',
+    titleKey: '1.01',
     titleName: 'Wände',
     positionNumber: '0010',
     unit: 'm²',
@@ -358,82 +356,47 @@ describe('generated proposals and the format (gbn/11)', () => {
     ]);
   });
 
-  it('migrates gbn/10 → gbn/11: every Bedarfsposition states „mit GP", Wahl roles stay open', () => {
-    // Built with today's names, written as the old file did (gbn/17 names).
-    const old = gbnNamesToGerman({
-      schemaVersion: 'gbn/10',
-      name: 'Alt',
-      positions: [
-        pos('a', '1.01.0010', { kind: 'bedarf', kindSource: { kind: 'bedarf' } }),
-        pos('b', '1.01.0020', { kind: 'wahl', alternativeGroup: 'A' }),
-        pos('c', '1.01.0030'),
-      ],
-      history: {
-        undo: [
-          {
-            label: 'x',
-            at: AM,
-            before: {
-              titles: [],
-              order: ['a'],
-              positions: [pos('a', '1.01.0010', { kind: 'bedarf' })],
-            },
-            after: { titles: [], order: ['a'], positions: [] },
-          },
-        ],
-        redo: [],
-      },
-    });
-    const fresh = migrate(old) as {
-      schemaVersion: string;
-      positions: Position[];
-      history: { undo: { before: { positions: Position[] } }[] };
-    };
-    expect(fresh.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(fresh.positions[0]).toMatchObject({
-      withTotal: true,
-      kindSource: { kind: 'bedarf', withTotal: true },
-    });
-    expect(fresh.positions[1]?.alternativeRole).toBeUndefined();
-    expect(fresh.positions[2]?.withTotal).toBeUndefined();
-    expect(fresh.history.undo[0]?.before.positions[0]?.withTotal).toBe(true);
+});
+
+describe('a Zulage a generator proposes names its base by key (KA6.2)', () => {
+  const proposal = (key: string, extra: Partial<PositionProposal> = {}): PositionProposal => ({
+    key,
+    titleKey: '1.01',
+    titleName: 'Türen',
+    positionNumber: key === 'b:base' ? '0010' : key === 'b:other' ? '0020' : '0030',
+    unit: 'St',
+    shortText: `Text ${key}`,
+    longText: '',
+    quantity: 2,
+    unitPrice: null,
+    contributions: [],
+    skipped: [],
+    formula: 'Stückzahl',
+    ...extra,
+  });
+  const result = () => ({
+    titles: [{ key: '1.01', name: 'Türen' }],
+    positions: [
+      positionFromProposal(proposal('b:base'), { moduleKey: 'list2lv' }),
+      positionFromProposal(proposal('b:other'), { moduleKey: 'list2lv' }),
+      positionFromProposal(proposal('b:zulage', { positionsart: 'zulage', addOnTo: 'b:base' }), { moduleKey: 'list2lv' }),
+    ],
   });
 
-  it('migrates gbn/11 → gbn/12: a Stundenlohnposition becomes a Grundposition, the total stays', () => {
-    // A gbn/11 kind the schema no longer has.
-    const STUNDENLOHN = 'stundenlohn' as unknown as 'normal';
-    // Built with today's names, written as the old file did (gbn/17 names).
-    const old = gbnNamesToGerman({
-      schemaVersion: 'gbn/11',
-      name: 'Alt',
-      positions: [
-        pos('a', '1.01.0010', { kind: STUNDENLOHN, kindSource: { kind: STUNDENLOHN } }),
-        pos('b', '1.01.0020', { kind: 'bedarf', withTotal: true }),
-      ],
-      history: {
-        undo: [
-          {
-            label: 'x',
-            at: AM,
-            before: {
-              titles: [],
-              order: ['a'],
-              positions: [pos('a', '1.01.0010', { kind: STUNDENLOHN })],
-            },
-            after: { titles: [], order: ['a'], positions: [] },
-          },
-        ],
-        redo: [],
-      },
-    });
-    const fresh = migrate(old) as {
-      schemaVersion: string;
-      positions: Position[];
-      history: { undo: { before: { positions: Position[] } }[] };
-    };
-    expect(fresh.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(fresh.positions[0]).toMatchObject({ kind: 'normal', kindSource: { kind: 'normal' } });
-    expect(fresh.positions[1]).toMatchObject({ kind: 'bedarf', withTotal: true });
-    expect(fresh.history.undo[0]?.before.positions[0]?.kind).toBe('normal');
+  it('sets the base proposal’s key as the position’s addOnTo; a proposal of another kind sets none', () => {
+    const lv = result();
+    expect(find(lv, 'b:zulage')).toMatchObject({ kind: 'zulage', addOnTo: 'b:base' });
+    expect(addOnTargetText(find(lv, 'b:zulage'), lv.positions)).toBe('Zulage zu 1.01.0010');
+    expect(positionFromProposal(proposal('x', { addOnTo: 'b:base' }), { moduleKey: 'm' }).addOnTo).toBeUndefined();
+  });
+
+  it('a base the planner sets by hand afterwards survives the next run; untouched, the generator’s stays', () => {
+    const first = result();
+    expect(carryManual(result(), first.positions, first.titles).positions.find((p) => p.key === 'b:zulage')?.addOnTo).toBe('b:base');
+    const byHand = ok(setAddOnTarget(first, ['b:zulage'], 'b:other')).lv;
+    const second = carryManual(result(), byHand.positions, byHand.titles);
+    expect(find(second, 'b:zulage')).toMatchObject({ kind: 'zulage', addOnTo: 'b:other' });
+    const third = carryManual(result(), second.positions, second.titles);
+    expect(find(third, 'b:zulage').addOnTo).toBe('b:other');
   });
 });

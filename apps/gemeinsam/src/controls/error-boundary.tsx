@@ -1,8 +1,9 @@
 /**
  * The error boundary around a whole app (LV-Studio, Wandler, PDF-Werkzeug): a render error shows a
  * short message instead of a white page. It sits outside every layout's `DesignFrame`, so it draws no
- * Design and writes no class or colour: each app styles it by attribute (`data-fehlergrenze`,
- * `data-fehlergrenze-knoepfe`, `data-fehlergrenze-meldung`, `data-fehlergrenze-text`) in its own CSS.
+ * Design and writes no class or colour: it is styled by attribute (`data-fehlergrenze`,
+ * `data-fehlergrenze-blatt`, `-knoepfe`, `-meldung`, `-text`) in `error-boundary.css` beside it, a host
+ * style that each app's entry imports (`@lv-studio/gemeinsam/error-boundary.css`).
  * Its words are fixed here (impersonal), as the info view's are. Loaded by the standalone Wandler:
  * imports nothing but React.
  */

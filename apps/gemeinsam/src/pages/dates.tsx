@@ -188,46 +188,34 @@ export function DateExcel({ plan, b, cutoffDate }: { plan: Schedule; b: Calculat
   const vba = { projektName: plan.projektName, stand: cutoffDate };
   const proposals = back?.ok ? back.vorschlaege : [];
   const chosen = proposals.filter((v) => choice[v.schluessel]);
-  const row = (button: React.ReactNode, what: string) => (
-    <ui.Row kind="aktionen">
-      {button}
-      <span className={`${classes.quiet} ${classes.small}`}>{what}</span>
-    </ui.Row>
-  );
   return (
     <ui.Section title={t.excelTitle} data={{ 'data-terminexcel': '' }}>
       <ui.Row kind="auswahl">
         <ui.Choice label={t.grid} name="termin-raster" value={grid} options={(['woche', 'tag'] as const).map((r) => ({ value: r, label: t.gridWord[r] }))} onChoice={setGrid} />
       </ui.Row>
-      {row(
-        <ui.Button kind="haupt" onClick={() => void scheduleWorkbookCompressed(b, plan, { stand: cutoffDate, raster: grid }).then((bytes) => downloadBytes(scheduleFileName(plan.projektName), bytes, XLSX))}>
+      <ui.Row kind="aktionen">
+        <ui.Button tip={t.excelGanttWhat} kind="haupt" onClick={() => void scheduleWorkbookCompressed(b, plan, { stand: cutoffDate, raster: grid }).then((bytes) => downloadBytes(scheduleFileName(plan.projektName), bytes, XLSX))}>
           {t.excelGantt}
-        </ui.Button>,
-        t.excelGanttWhat,
-      )}
-      {row(
+        </ui.Button>
         <ui.Button
+          tip={t.singleWhat}
           onClick={() => {
             for (const [n, bytes] of Object.entries(scheduleFiles(b, plan, { stand: cutoffDate, raster: grid }))) downloadBytes(n, bytes, XLSX);
           }}
         >
           {t.single}
-        </ui.Button>,
-        t.singleWhat,
-      )}
-      {row(
+        </ui.Button>
         <ui.Button
+          tip={t.macroWhat}
           onClick={() => {
             downloadBytes('Terminplan_Makros.bas', scheduleVbaBytes(vba), 'text/plain');
             downloadBytes('Terminplan_Makros_LIESMICH.txt', scheduleVbaReadme({ ...vba, basDatei: 'Terminplan_Makros.bas' }), 'text/plain;charset=utf-8');
           }}
         >
           {t.macro}
-        </ui.Button>,
-        t.macroWhat,
-      )}
-      {row(
+        </ui.Button>
         <ui.Button
+          tip={t.backWhat}
           onClick={() =>
             services.chooseFile('.xlsx,.csv', (f) =>
               void f.arrayBuffer().then((buf) => {
@@ -241,9 +229,8 @@ export function DateExcel({ plan, b, cutoffDate }: { plan: Schedule; b: Calculat
           }
         >
           {t.back}
-        </ui.Button>,
-        t.backWhat,
-      )}
+        </ui.Button>
+      </ui.Row>
       {back && !back.ok ? <ui.Hint kind="meldung">{back.grund}</ui.Hint> : null}
       {back?.ok ? (
         <div data-rueckfluss="">
@@ -355,10 +342,11 @@ function ConstructionSequenceParts({ b }: { b: Calculation | null }) {
     <>
       <ui.Subheading>{t.barChartTitle}</ui.Subheading>
       <p className={`${classes.quiet} ${classes.small}`} data-bauablauf-hinweis="">{t.constructionSequenceHint}</p>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.barChartLead}</p>
-      <DateGantt model={constructionPlanGantt(state.sollIst, state.statusdatum)} />
+      <div title={t.barChartLead}>
+        <DateGantt model={constructionPlanGantt(state.sollIst, state.statusdatum)} />
+      </div>
       <ui.Subheading>{t.targetActualTitle}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>
+      <p className={`${classes.quiet} ${classes.small}`} title={state.basisplan ? undefined : t.withoutBasePlanTip}>
         {state.basisplan ? t.targetActualLead(state.statusdatum ? germanDate(state.statusdatum) : t.withoutStatusDate, state.basisplan) : t.withoutBasePlan}
       </p>
       <ui.Table
@@ -392,7 +380,6 @@ function ConstructionSequenceParts({ b }: { b: Calculation | null }) {
       {withPlan ? (
         <>
       <ui.Subheading>{t.earlyTitle}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.earlyLead}</p>
       <ui.Table
         data={{ 'data-fruehester-beginn': '' }}
         columns={[
@@ -568,18 +555,20 @@ export function ScheduleTool() {
 
   if (!plan || !b)
     return (
-      <ui.Section title={t.title} lead={t.lead} data={{ 'data-termine': '' }}>
+      <ui.Section title={t.title} data={{ 'data-termine': '' }}>
         <FromBlock />
+        <p className={classes.quiet} title={t.noPlanTip}>
+          {t.noPlan}
+        </p>
         {start}
         {messages}
-        <p className={classes.quiet}>{t.noPlan}</p>
       </ui.Section>
     );
 
   const settings = plan.einstellungen;
   const lv = Object.values(lvDates(b));
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-termine': '' }}>
+    <ui.Section title={t.title} data={{ 'data-termine': '' }}>
       <FromBlock />
       <ui.Row kind="auswahl">
         <span className={classes.strong}>{plan.projektName}</span>
@@ -627,7 +616,6 @@ export function ScheduleTool() {
       />
 
       <ui.Subheading>{t.lvDateTitle}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.lvDatesLead}</p>
       <ui.Table
         columns={[
           { key: 'gewerk', label: t.lvColumns.trade },
@@ -654,11 +642,8 @@ export function ScheduleTool() {
       {proposal && proposal.kandidaten.length > 0 ? (
         <>
           <ui.Subheading>{t.quota}</ui.Subheading>
-          <p className={`${classes.quiet} ${classes.small}`}>
-            {t.quotaLead} {proposal.heuristik}
-          </p>
           <ui.Row kind="aktionen">
-            <span className={classes.small}>{t.quotaSum(proposal.losIds.length, euro(proposal.summe), euro(proposal.budget))}</span>
+            <span className={classes.small} title={proposal.heuristik}>{t.quotaSum(proposal.losIds.length, euro(proposal.summe), euro(proposal.budget))}</span>
             <ui.Button disabled={proposal.losIds.length === 0} onClick={() => save(setQuota(plan, proposal.losIds))}>
               {t.adoptProposal(proposal.losIds.length)}
             </ui.Button>
@@ -713,7 +698,6 @@ export function ScheduleTool() {
       ) : null}
 
       <ui.Subheading>{t.rules}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.rulesLead}</p>
       <ui.Table
         data={{ 'data-terminregeln': '' }}
         columns={[
@@ -748,7 +732,6 @@ export function ScheduleTool() {
       />
 
       <ui.Subheading>{t.rails}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.railsLead}</p>
       {plan.terminschienen.map((s) => (
         <ui.Expand key={s.id} title={s.name}>
           {s.schritte.map((x) => (

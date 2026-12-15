@@ -16,7 +16,7 @@ import { T } from './strings.js';
 const T_OUT = { timeout: 30000 };
 
 const startState = (skin: FrameSkin) =>
-  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', skin, stationsView: 'stationen', leftOverlay: false, density: 'kompakt', browserOrder: 'ava' });
+  useFrame.setState({ ...FRAME_START, legend: false, theme: 'hell', skin, stationsView: 'ablauf', density: 'kompakt', browserOrder: 'ava' });
 
 beforeEach(() => {
   localStorage.clear();
@@ -50,8 +50,9 @@ it('Einstellungen → Darstellung → Skin: the four by their working names; a c
   const choice = settings().querySelector('[data-settings-skin] select') as HTMLSelectElement;
   expect([...choice.options].map((o) => o.textContent)).toEqual(['Standard', 'System OS', 'System MS', 'Architekt']);
   expect(choice.value).toBe('standard');
-  // The gap of the evening is said where the skin is chosen, the same words for every skin.
-  expect(settings().textContent).toContain(T.settings.skinEvening);
+  // The gap of the evening is the tooltip of the skin's choice (NF8a), the same words for every skin; no sentence under it.
+  expect(choice.getAttribute('title')).toBe(T.settings.skinTip);
+  expect(settings().textContent).not.toContain(T.settings.skinTip);
   act(() => void fireEvent.change(choice, { target: { value: 'architekt' } }));
   expect(html.getAttribute(SKIN_ATTR)).toBe('architekt');
   expect(useFrame.getState().skin).toBe('architekt');

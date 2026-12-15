@@ -6,6 +6,8 @@
     { "path": "../datei" },
     { "path": "../wandler" },
     { "path": "../leselv" },
-    { "path": "../lv-model" }
+    { "path": "../lv-model" },
+    { "path": "../pdf" },
+    { "path": "../pdf-aendern" }
   ]
 }

@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DesignFrame } from './controls/design.js';
 import { PdfPreview } from './dock/file-preview.js';
-import { PlanViewer } from './pages/plan-viewer.js';
+import { PlanDesk } from './pages/plan/session.js';
+import { PlanWorkspace } from './pages/plan/workspace.js';
 import { BARE } from './controls/test-design.js';
 
 // A PDF that does not open shows a sentence and „Erneut versuchen“, never an endless „Lädt …“.
@@ -37,13 +38,13 @@ describe('PDF, das nicht öffnet', () => {
     opens.results.push(broken);
     render(
       <DesignFrame value={BARE}>
-        <PlanViewer bytes={bytes} name="kaputt.pdf" />
+        <PlanWorkspace session={new PlanDesk().open('kaputt.pdf', bytes)} />
       </DesignFrame>,
     );
     await waitFor(() => expect(text()).toContain('Das PDF ließ sich nicht öffnen: Invalid PDF structure.'));
     expect(text()).not.toContain('Lädt');
     await act(async () => fireEvent.click(retry() as HTMLButtonElement));
-    await waitFor(() => expect(text()).toContain('Seite 1 von 1'));
+    await waitFor(() => expect(document.querySelector('[data-plan-bar]')?.textContent).toContain('/ 1'));
     expect(retry()).toBeNull();
   });
 

@@ -304,15 +304,15 @@ describe('the .lvprojekt file', () => {
   it('round-trips through serialize and parse', () => {
     const s = full();
     const text = serialize(s);
-    expect(JSON.parse(text).format).toBe('lvstudio/7');
+    expect(JSON.parse(text).format).toBe('lvstudio/9');
     expect(parse(text)).toEqual(JSON.parse(text));
     expect(serialize(parse(text))).toBe(text);
   });
 
   it('refuses a newer format with a clear German message', () => {
-    const text = serialize({ ...lindenhof(), format: 'lvstudio/8' as 'lvstudio/7' });
+    const text = serialize({ ...lindenhof(), format: 'lvstudio/10' as 'lvstudio/9' });
     expect(() => parse(text)).toThrow(StackFormatError);
-    expect(() => parse(text)).toThrow(/neueren LV-Studio-Version gespeichert.*bis lvstudio\/7/);
+    expect(() => parse(text)).toThrow(/neueren LV-Studio-Version gespeichert.*bis lvstudio\/9/);
   });
 
   it('refuses a file of a format before lvstudio/7 (lvprojekt/1 … lvstudio/6), and names a doubled phase id', () => {
@@ -366,7 +366,7 @@ describe('the .lvprojekt file', () => {
     expect(s.name).toBe('Bürohaus Lindenhof');
     expect(s.trades).toEqual([{ id: 'bodenbelag', name: 'Bodenbelag' }]);
     expect(s.tracks).toHaveLength(1);
-    expect(s.format).toBe('lvstudio/7');
+    expect(s.format).toBe('lvstudio/9');
     expect(s.tracks[0]).toMatchObject({ id: 'bodenbelag/lv-erstellung', phase: 'lv-erstellung', content: gbn });
     expect(s.tracks[0]?.workflow.blocks.map((b) => [b.id, b.config.kind])).toEqual([['wf-quantities', 'quantities']]);
     const inside = s.tracks[0]?.workflow.blocks[0]?.config.workflow as { blocks: { definition: string }[] };

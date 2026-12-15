@@ -301,13 +301,16 @@ describe('a skin file keeps to the seam: tokens, and look rules under its name',
   });
 
   it('every skin file is a FrameSkin and is imported after Standard, so its day wins over Standard’s evening', () => {
-    const layout = source('./layout.tsx');
-    const design = source('./design.tsx');
-    const standardAt = layout.indexOf("import './skin-standard.css';");
-    expect(standardAt).toBeGreaterThan(-1);
-    for (const name of SKIN_FILES) {
-      expect(layout.indexOf(`import './skin-${name}.css';`), name).toBeGreaterThan(standardAt);
-      expect(design, name).toContain(`'${name}'`);
+    // FRAME_SKINS stands in frame-state.ts; LV-Studio's frame and the standalone tools' frame import the skins alike.
+    const state = source('./frame-state.ts');
+    for (const file of ['./layout.tsx', './tool-frame.tsx']) {
+      const layout = source(file);
+      const standardAt = layout.indexOf("import './skin-standard.css';");
+      expect(standardAt, file).toBeGreaterThan(-1);
+      for (const name of SKIN_FILES) {
+        expect(layout.indexOf(`import './skin-${name}.css';`), `${file}: ${name}`).toBeGreaterThan(standardAt);
+        expect(state, name).toContain(`'${name}'`);
+      }
     }
   });
 });
@@ -379,6 +382,9 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ['--fr-fehlt', '--fr-blatt'],
   ['--fr-fehlt', '--fr-fehlt-grund'],
   ['--fr-gruppe', '--fr-blatt'],
+  // the demo's text and a hint on the pale ground of a note (14.12.2026)
+  ['--fr-tinte', '--fr-hinweis-grund'],
+  ['--fr-leise', '--fr-hinweis-grund'],
   ['--fr-primaer-text', '--fr-primaer'],
   ['--fr-rahmen-text', '--fr-rahmen'],
   ['--fr-rahmen-leise', '--fr-rahmen'],
@@ -398,7 +404,7 @@ const EVENING_SKINS = [
 describe('the evening of each skin that has one', () => {
   const standardEvening = defined(block(skin, ":root[data-frame-theme='dunkel']"));
 
-  it('System OS and Architekt have an evening; System MS has none (june, 08.12.2026)', () => {
+  it('System OS and Architekt have an evening; System MS has none (08.12.2026)', () => {
     expect(EVENING_SKINS.sort()).toEqual(['architekt', 'standard', 'system-os']);
     expect(FAMILY_HUES.length).toBe(10);
     // The measure itself: black on white is 21 : 1, and a family colour by day comes out as the design's.

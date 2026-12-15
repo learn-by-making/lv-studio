@@ -19,12 +19,24 @@ The ground rules of LV-Studio's code. Every change, by a person or an assistant,
   (guard: `packages/tests/src/bim-bridge.test.ts`).
 - **A regeneration keeps the manual layer.** `carryManual()` (`packages/core/src/merge.ts`) puts
   overrides, unlocked fields and hand-written positions back onto a new LV; a moved source value
-  becomes a `Conflict`, never a silent overwrite.
+  becomes a `Conflict`, never a silent overwrite. Every LV block carries its own (NE10): the main LV's
+  in the project, a Teil-LV's in `Project.lvLayers` by report id; in a joined LV a Teil-LV's manual
+  value is a source value (`teilLvAsSource`).
 - **Relations live in the shared model.** An opening has `rooms` (one entry if the other side is
   unknown). Never infer the second room.
 - **Project format is versioned.** A change bumps `SCHEMA_VERSION`
   (`packages/lv-model/src/schema.ts`) and adds a migration plus a test in
-  `packages/core/src/project.ts`. Stored field names are English, stored values German.
+  `packages/core/src/project.ts`. Stored field names are English, stored values German. Where the
+  maintainer decides a cut instead (KA2 for files before Beta 0.2.0; decision 0070 for `lvstudio/7`
+  and `gbn/22`; decision 0071 for `lvstudio/8` and `gbn/23`), an older file is refused with one German
+  sentence, and a test says so.
+- **A Stand of an LV is never changed** (decision 0071). `Project.lvStands` keeps, per LV block (its
+  report id), the LV as it was at „LV ausgeben“ or „Stand sichern“; what changed since the last Stand
+  comes from `changesSinceStand()` (`packages/lv-vergleich/src/stands.ts`), paired by the position's key.
+- **The outline has one to four levels** (decision 0070). A Gliederungspunkt's key is its whole path
+  (`1.02.03`); its level and parent come from the key, what it holds from the LV (`headingContent()`,
+  `packages/lv-model/src/outline.ts`): Gliederungspunkte or positions, never both. What was the Los is
+  the top level; an OZ read without one is never completed with one.
 - **A file this app wrote is read back without guessing.** Templates for others to fill in carry
   the `# lv-studio-Vorlage gbn-vorlage/1` marker; `recogniseTemplate()` (`packages/template`) is
   the only reader. A new outbound-and-back format gets a marker too.
@@ -70,18 +82,26 @@ The ground rules of LV-Studio's code. Every change, by a person or an assistant,
   no quantity — reported by name.
 - **A division between parts is a placeholder until confirmed** (e.g. „÷ 2 (gleichmäßig, vom
   Planer zu bestätigen)“), with a warning until then.
-- **Grouping is a decision.** `ComponentMapping.groupBy` and `ListSettings.groupBy` start so that
-  nothing is merged that nobody chose to merge. A value that differs within one position is
-  reported, not written into its text.
+- **Grouping is a decision.** `ComponentMapping.groupBy` starts so that nothing is merged that
+  nobody chose to merge. In the Positionsfächer of „Listen → Positionen“ (`fanGroups()`,
+  `packages/list-lv/src/faecher.ts`) only the Listenart's standard columns start ticked, and an
+  unused column whose values differ inside a position is named (`spalteNichtVerwendet`). A value
+  that differs within one position is reported, not written into its text.
 - **A unit comes from the heading, never from the values** (`unitOf()`, anchored to the end).
 - **`packages/mengenfaecher` stays separate from Listen → LV**: one component, several billable
-  quantities.
+  quantities. Since B5.24 the Mengenfächer reads the Liste on its wire with its own groups (`QuantityGroup[]`
+  in the block's config, `packages/mengenfaecher/src/groups.ts`): a group is one quantity column, a filter one
+  value of its filter column and one position; two filter columns combine; what no filter takes stays
+  „ohne Filter“ and is reported, never dropped; a group whose quantity column the table lacks stays „fehlt“.
+  The table's suggestion (`suggestGroups`) is only a start; without stored groups it applies.
 
 ### Lists and BIM
 
-- **Listen → LV takes any list; a kind is only a preset.** Columns without a field are free
-  columns (`listColumns()`); product columns never are. The quantity is the row count or one
-  column's sum; rows without it are left out and named.
+- **„Listen → Positionen“ takes any Liste on its wire; the Listenart is only a preset.** Per
+  column the planner chooses: trennt Positionen, eigene Position, nur im Text, or not used
+  (`FanChoice`, kept in the block's config). A product name reaches a text only as the product
+  policy allows. The quantity is the row count or one column's sum; rows without it are left out
+  and named.
 - **Selection in one place only**: `selectElements()` (`modules/bim/src/elements.ts`). Listen → LV
   never filters.
 - **A missing value is not a „no".** `judge()` returns `unklar` for it; such elements are counted
@@ -108,6 +128,21 @@ The ground rules of LV-Studio's code. Every change, by a person or an assistant,
 - **LV-Studio writes only blocks about its own work** (sources, applied/empty rule values,
   calculation paths, skipped items), regenerated and marked `origin: 'erzeugt'`.
 - **A placeholder without a value drops its whole line**, and the dropped lines are reported.
+- **A Legende never changes a value** (NE13, `packages/lv-model/src/legend.ts`): it belongs to one column of
+  one Liste (the block „Liste“ keeps it in its config, by column key) and goes beside the column; the cells
+  stay as the file said. Only a Positionsvorlage's field „ausgeschrieben“ writes the full word; matching is
+  exact after trimming with upper and lower case as one; a value it does not know is written as it stands and
+  reported per value (`legendeUnbekannt`), an empty cell is missing, never an unknown abbreviation.
+- **A reference in a text is a key, never an OZ** (NE11, Bezugsposition): the long text holds
+  `{{Pos:<key>}}` (`packages/lv-model/src/text-ref.ts`); whoever shows or writes the text resolves it to
+  the target's OZ at that moment (`resolveTextRefs`, `withResolvedTextRefs`: the grid, PDF, GAEB, the
+  tables, a Stand). A target that is gone is said in words (`TEXT_REF_MISSING`) and listed by the check
+  `bezugOhneZiel`, never dropped.
+- **A field in a text is a name, never a typed value** (NE12, `packages/lv-model/src/rich-text.ts`): the text
+  holds `{{Feld:<key>}}`; whoever shows or writes it reads the project's value at that moment
+  (`textFieldsOf()`, `plainText`, `positionsWithFields`), and a field without a value is said as „[… fehlt]“,
+  never written as empty text. A text stays a string: a plain one is exactly what it was; bold and lists are
+  marks in it that every reader without formatting turns into plain words (`plainText`).
 - **`ProjectField.usedIn` names this app's outputs**, not legal requirements. Only `bauvorhaben`
   claims `gaeb`.
 - **A check reports, it never changes.** `packages/check` returns `Finding[]`; every finding has

@@ -22,7 +22,7 @@ const WORDS: DockWords = {
   to: { top: sign('oben'), left: sign('links'), bottom: sign('unten'), right: sign('rechts'), float: sign('frei') },
   large: sign('groß'),
   unlarge: sign('klein'),
-  lock: { off: 'sperren', on: 'gesperrt', sign: 'S' },
+  at: { top: 'steht oben', left: 'steht links', bottom: 'steht unten', right: 'steht rechts', float: 'schwebt' },
   middleFull: { off: 'Mitte voll', on: 'Mitte normal', signOff: 'M', signOn: 'm' },
   closePanel: 'ausblenden',
   grip: (z) => `Rand ${z}`,
@@ -85,7 +85,7 @@ describe('DockFrame', () => {
     expect(inZone('left')).toEqual(['fahrplan']);
     expect(inZone('right')).toEqual(['eigenschaften']);
     expect(win('baukasten')).toBeNull();
-    // Each title line in one fixed order: (lock), the places, ⧉ second screen, (Vollbild), ✕.
+    // Each title line in one fixed order: the places, ⧉ second screen, (Vollbild), ✕.
     const buttons = [...(win('fahrplan')?.querySelectorAll('[data-window-buttons] button') ?? [])].map(
       (b) => b.getAttribute('data-dock-to') ?? (b.hasAttribute('data-dock-large') ? 'large' : b.hasAttribute('data-window-popout') ? 'popout' : 'close'),
     );
@@ -537,17 +537,16 @@ describe('DockFrame: the top bar, a window’s own control, the status line', ()
   });
 });
 
-describe('DockFrame: the lock, a side that replaces, the middle’s head and Vollbild, the left over the middle', () => {
+describe('DockFrame: no window replaces another, the place sign, the middle’s head and Vollbild', () => {
   const RULES: DockConfig = {
-    replaceIn: ['left'],
     windows: [
-      { id: 'workflow', start: 'left', places: ['left', 'float'], lockable: true },
-      { id: 'dateien', start: 'closed', back: 'left', places: ['left', 'float'], lockable: true },
-      { id: 'projekte', start: 'closed', back: 'left', places: ['left', 'float'], lockable: true },
+      { id: 'workflow', start: 'left', places: ['left', 'float'] },
+      { id: 'dateien', start: 'closed', back: 'left', places: ['left', 'float'] },
+      { id: 'projekte', start: 'closed', back: 'left', places: ['left', 'float'] },
       { id: 'fahrplan', start: 'bottom', places: ['bottom', 'float'], canBeLarge: true },
     ],
   };
-  function Rules({ overlay = false }: { overlay?: boolean }) {
+  function Rules() {
     const dock = useDock({ storageKey: KEY, config: RULES, words: WORDS });
     return (
       <DockFrame
@@ -559,47 +558,45 @@ describe('DockFrame: the lock, a side that replaces, the middle’s head and Vol
           { id: 'fahrplan', title: 'Fahrplan', content: <p>F</p> },
         ]}
         middleHead={<span>Werkzeuge</span>}
-        leftOverlay={overlay}
         middle={<p>Die Mitte</p>}
       />
     );
   }
-  const drawRules = (overlay = false) =>
+  const drawRules = () =>
     render(
       <DesignFrame value={BARE}>
-        <Rules overlay={overlay} />
+        <Rules />
       </DesignFrame>,
     );
 
-  it('the group in the design’s order: lock · andocken · schwebend · ⧉ · Vollbild · ×; the lock only where the window may be locked', () => {
+  it('the group in the design’s order: andocken · schwebend · ⧉ · Vollbild · ×; no lock; the place now is pressed and its tooltip names it', () => {
     drawRules();
     const kinds = (id: string) =>
       [...(win(id)?.querySelectorAll('[data-window-buttons] button') ?? [])].map(
-        (b) => (b.hasAttribute('data-dock-lock') ? 'lock' : null) ?? b.getAttribute('data-dock-to') ?? (b.hasAttribute('data-dock-large') ? 'large' : b.hasAttribute('data-window-popout') ? 'popout' : 'close'),
+        (b) => b.getAttribute('data-dock-to') ?? (b.hasAttribute('data-dock-large') ? 'large' : b.hasAttribute('data-window-popout') ? 'popout' : 'close'),
       );
-    expect(kinds('workflow')).toEqual(['lock', 'left', 'float', 'popout', 'close']);
+    expect(kinds('workflow')).toEqual(['left', 'float', 'popout', 'close']);
     expect(kinds('fahrplan')).toEqual(['bottom', 'float', 'popout', 'large', 'close']);
-    const lock = win('workflow')?.querySelector('[data-dock-lock]') as HTMLElement;
-    expect(lock.getAttribute('aria-pressed')).toBe('false');
-    expect(lock.getAttribute('aria-label')).toBe('sperren');
-    fireEvent.click(lock);
-    expect(win('workflow')?.querySelector('[data-dock-lock]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').windows.workflow.locked).toBe(true);
+    expect(document.querySelector('[data-dock-lock]')).toBeNull();
+    const here = win('workflow')?.querySelector('[data-dock-to="left"]') as HTMLElement;
+    expect(here.getAttribute('aria-pressed')).toBe('true');
+    expect(here.getAttribute('aria-label')).toBe('links');
+    expect(here.getAttribute('title')).toBe('steht links');
+    const there = win('workflow')?.querySelector('[data-dock-to="float"]') as HTMLElement;
+    expect(there.getAttribute('aria-pressed')).toBe('false');
+    expect(there.getAttribute('title')).toBe('frei');
   });
 
-  it('opening a window at a side that replaces: the unlocked one goes; a locked one stays and the new one stacks below it', () => {
+  it('opening a window from its switch stacks it below the open windows of its side; none gives way', () => {
     drawRules();
     toggle('dateien');
-    expect(inZone('left')).toEqual(['dateien']);
-    expect(win('workflow')).toBeNull();
-    fireEvent.click(win('dateien')?.querySelector('[data-dock-lock]') as HTMLElement);
+    expect(inZone('left')).toEqual(['workflow', 'dateien']);
     toggle('projekte');
-    expect(inZone('left')).toEqual(['dateien', 'projekte']);
-    toggle('workflow');
-    // „Projekte“ was not locked: it gives way; „Dateien“ stays.
-    expect(inZone('left')).toEqual(['dateien', 'workflow']);
-    // The bottom does not replace: the Fahrplan was never touched.
+    expect(inZone('left')).toEqual(['workflow', 'dateien', 'projekte']);
+    toggle('dateien');
+    expect(inZone('left')).toEqual(['workflow', 'projekte']);
     expect(inZone('bottom')).toEqual(['fahrplan']);
+    expect(document.querySelector('[data-dock-work]')?.hasAttribute('data-dock-left-overlay')).toBe(false);
   });
 
   it('the middle’s head carries the work window’s tools and its Vollbild: the zones go and come back (also by Escape)', () => {
@@ -621,12 +618,100 @@ describe('DockFrame: the lock, a side that replaces, the middle’s head and Vol
     toggle('fahrplan');
     expect(inZone('bottom')).toEqual(['fahrplan']);
   });
+});
 
-  it('the left over the middle: the middle keeps its width, the left zone is marked to lie over it', () => {
-    drawRules(true);
-    const work = document.querySelector('[data-dock-work]') as HTMLElement;
-    expect(work.hasAttribute('data-dock-left-overlay')).toBe(true);
-    expect(work.style.getPropertyValue('--dock-left')).toBe('0px');
-    expect(inZone('left')).toEqual(['workflow']);
+describe('Fahrplan and Baukasten (NF2; their signs back on 14 Dec 2026): places, Vollbild and ×, no ⧉', () => {
+  const BARE_CONFIG: DockConfig = {
+    windows: [
+      { id: 'fahrplan', start: 'bottom', canBeLarge: true, noPopOut: true, places: ['top', 'bottom', 'float'] },
+      { id: 'baukasten', start: 'closed', back: 'top', canBeLarge: true, startLarge: true, noPopOut: true, places: ['top', 'bottom', 'float'] },
+      { id: 'eigenschaften', start: 'right' },
+    ],
+  };
+  function BareProbe() {
+    const dock = useDock({ storageKey: KEY, config: BARE_CONFIG, words: WORDS });
+    return (
+      <DockFrame
+        dock={dock}
+        windows={[
+          { id: 'fahrplan', title: 'Fahrplan', bar: <button type="button">Legende</button>, content: <p>Inhalt Fahrplan</p> },
+          { id: 'baukasten', title: 'Baukasten', content: <p>Inhalt Baukasten</p> },
+          { id: 'eigenschaften', title: 'Eigenschaften', content: <p>Inhalt Eigenschaften</p> },
+        ]}
+        middle={<p>Die Mitte</p>}
+      />
+    );
+  }
+  const drawBare = () =>
+    render(
+      <DesignFrame value={BARE}>
+        <BareProbe />
+      </DesignFrame>,
+    );
+  const bar = (id: string) => win(id)?.querySelector('[data-window-bar]') as HTMLElement;
+
+  it('its head carries unten · oben · schwebend · Vollbild · × after its own tools, no ⧉; another window keeps its ⧉', () => {
+    drawBare();
+    const kinds = [...(win('fahrplan')?.querySelectorAll('[data-window-buttons] button') ?? [])].map(
+      (b) => b.getAttribute('data-dock-to') ?? (b.hasAttribute('data-dock-large') ? 'large' : b.hasAttribute('data-window-popout') ? 'popout' : 'close'),
+    );
+    expect(kinds).toEqual(['bottom', 'top', 'float', 'large', 'close']);
+    expect(win('fahrplan')?.querySelector('[data-window-tools]')?.textContent).toBe('Legende');
+    expect(win('eigenschaften')?.querySelector('[data-window-buttons] [data-window-popout]')).not.toBeNull();
+    // the signs place it: at the top, then large by Vollbild, then closed by ×
+    fireEvent.click(win('fahrplan')?.querySelector('[data-dock-to="top"]') as HTMLElement);
+    expect(zoneOf('fahrplan')).toBe('top');
+    expect(win('fahrplan')?.querySelector('[data-dock-to="top"]')?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(win('fahrplan')?.querySelector('[data-dock-large]') as HTMLElement);
+    expect(win('fahrplan')?.closest('[data-dock-large-slot]')).toBeTruthy();
+    fireEvent.click(win('fahrplan')?.querySelector('[data-window-close]') as HTMLElement);
+    expect(win('fahrplan')).toBeNull();
+  });
+
+  it('a double-click on its head makes it large and brings it back; on its tools it does nothing', () => {
+    drawBare();
+    fireEvent.doubleClick(bar('fahrplan'));
+    expect(win('fahrplan')?.closest('[data-dock-large-slot]')).toBeTruthy();
+    fireEvent.doubleClick(bar('fahrplan'));
+    expect(zoneOf('fahrplan')).toBe('bottom');
+    fireEvent.doubleClick(win('fahrplan')?.querySelector('[data-window-tools] button') as HTMLElement);
+    expect(zoneOf('fahrplan')).toBe('bottom');
+  });
+
+  it('its switch opens it large the first time; closed large it comes back large, closed docked it comes back docked', () => {
+    drawBare();
+    expect(win('baukasten')).toBeNull();
+    act(() => void toggle('baukasten'));
+    expect(win('baukasten')?.closest('[data-dock-large-slot]')).toBeTruthy();
+    expect(document.querySelector('[data-dock-toggle="baukasten"]')?.getAttribute('aria-pressed')).toBe('true');
+    act(() => void toggle('baukasten'));
+    expect(win('baukasten')).toBeNull();
+    act(() => void toggle('baukasten'));
+    expect(win('baukasten')?.closest('[data-dock-large-slot]')).toBeTruthy();
+    // Escape: its place, the top.
+    act(() => void fireEvent.keyDown(document, { key: 'Escape' }));
+    expect(zoneOf('baukasten')).toBe('top');
+    act(() => void toggle('baukasten'));
+    act(() => void toggle('baukasten'));
+    expect(zoneOf('baukasten')).toBe('top');
+  });
+});
+
+describe('DockFrame’s „over“ (the demo’s ring and box, 14 Dec 2026)', () => {
+  function Over() {
+    const dock = useDock({ storageKey: KEY, config: CONFIG, words: WORDS });
+    return <DockFrame dock={dock} windows={[]} middle={<p>Die Mitte</p>} over={<div data-probe-over="" />} />;
+  }
+
+  it('draws it inside the frame, so the frame’s menus and floating windows are ordered with it', () => {
+    render(
+      <DesignFrame value={BARE}>
+        <Over />
+      </DesignFrame>,
+    );
+    const over = document.querySelector('[data-probe-over]');
+    expect(over?.parentElement?.hasAttribute('data-dock-frame')).toBe(true);
+    // Before the floating windows: with the same layer they would still lie above it.
+    expect(over?.nextElementSibling?.hasAttribute('data-dock-floating')).toBe(true);
   });
 });

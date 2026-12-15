@@ -18,6 +18,7 @@
     { "path": "../../modules/flaechen" },
     { "path": "../gaeb" },
     { "path": "../import" },
+    { "path": "../leselv" },
     { "path": "../list-lv" },
     { "path": "../lv-model" },
     { "path": "../mengenfaecher" },

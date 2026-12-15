@@ -24,7 +24,7 @@ import type { ComparedLv } from './comparison.js';
 export type Decision = 'uebernehmen' | 'pruefen' | 'verwerfen';
 
 export interface SelectionEntry {
-  /** Name of the template, e.g. „Büro-LV Maler". */
+  /** Name of the template, e.g. „Eigenes Standard-LV Maler". */
   vorlage: string;
   /** Key of the position in the template. */
   key: string;

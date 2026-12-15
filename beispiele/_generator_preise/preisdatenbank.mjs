@@ -21,13 +21,16 @@ function zufall() {
   return seed / 2147483648;
 }
 
+// Door sizes in metres, as a door list gives them (NE1.4: so that they fit Kita Lerchenbühl). A text says
+// enough besides its width that a door of another material of the same width stays below the
+// Schätzpreise' least similarity (0,5): a wooden door is never priced like a steel one.
 const LEISTUNGEN = {
   Türen: [
-    ['Innentür T30 RS, 1-flügelig, 1010 x 2135, Stahlzarge', 'Stk', 1250],
-    ['Innentür T90, 1-flügelig, 1010 x 2135, Stahlzarge', 'Stk', 2150],
-    ['Innentür ohne Anforderung, Röhrenspan, 885 x 2010', 'Stk', 520],
+    ['Innentür T30 RS, 1-flügelig, Breite 1,01 m, Stahlzarge', 'Stk', 1250],
+    ['Innentür T90, 1-flügelig, Breite 1,01 m, Stahlzarge', 'Stk', 2150],
+    ['Innentür Holz, Röhrenspan, Holzzarge, einflügelig, furniert, Drücker Edelstahl, Breite 0,885 m', 'Stk', 520],
     ['Ganzglastür ESG 10 mm, Beschläge Edelstahl', 'Stk', 960],
-    ['Türschließer mit Gleitschiene, nachrüsten', 'Stk', 185],
+    ['Zulage Türschließer mit Gleitschiene', 'Stk', 185],
   ],
   Trockenbau: [
     ['GK-Ständerwand CW 100, 2-lagig beplankt, 125 mm', 'm²', 58],
@@ -59,6 +62,26 @@ const VERGABEN = [
   { projekt: 'Atelierhaus Alte Glashütte', gewerk: 'Trockenbau', datum: '2026-02-19', bieter: ['Trockenbau Hanseklar GmbH', 'Ausbau Lindgren KG', 'Innenausbau Brakel'], zuschlag: 0 },
 ];
 
+/**
+ * Added later (NE1.4, 10.12.2026), after the services above in each file, with their own random numbers
+ * so that every price above stays as it was: the doors and the transition profile of Kita Lerchenbühl.
+ */
+const DAZU = {
+  Türen: [
+    ['Innentür Holz, Breite 1,01 m', 'Stk', 640],
+    ['Innentür Holz, zweiflügelig, Breite 1,51 m', 'Stk', 1180],
+    ['Innentür Stahl, Stahlzarge, einflügelig, Rauchschutz, lackiert, Drücker Edelstahl, Breite 0,885 m', 'Stk', 790],
+    ['Außentür Aluminium, Breite 1,76 m', 'Stk', 3400],
+  ],
+  Bodenbelag: [['Übergangsprofil bei Belagswechsel, Edelstahl', 'm', 19.5]],
+};
+
+let seedDazu = 52;
+function zufallDazu() {
+  seedDazu = (seedDazu * 1103515245 + 12345) % 2147483648;
+  return seedDazu / 2147483648;
+}
+
 /** Price level per year: invented, about +4 % a year. */
 const NIVEAU = { 2022: 0.9, 2023: 0.94, 2024: 0.98, 2025: 1.0, 2026: 1.04 };
 
@@ -84,6 +107,8 @@ for (const v of VERGABEN) {
   const niveau = NIVEAU[Number(v.datum.slice(0, 4))];
   const leistungen = LEISTUNGEN[v.gewerk];
   const mengen = leistungen.map(([, einheit]) => (einheit === 'Stk' ? Math.round(4 + zufall() * 30) : Math.round(40 + zufall() * 600)));
+  const dazu = DAZU[v.gewerk] ?? [];
+  const mengenDazu = dazu.map(([, einheit]) => (einheit === 'Stk' ? Math.round(2 + zufallDazu() * 20) : Math.round(4 + zufallDazu() * 40)));
   for (const [b, bieter] of v.bieter.entries()) {
     // Each bidder has a level; one position per offer now and then is far off — an outlier to find.
     const stufe = 0.9 + zufall() * 0.25;
@@ -97,6 +122,10 @@ for (const v of VERGABEN) {
         ep: fehlt ? null : Math.round(basis * niveau * stufe * ausreisser * (0.95 + zufall() * 0.1) * 100) / 100,
       };
     });
+    // The later ones: the bidder's level, never an outlier or a gap, their own random numbers.
+    for (const [i, [text, einheit, basis]] of dazu.entries()) {
+      items.push({ text, einheit, menge: mengenDazu[i], ep: Math.round(basis * niveau * stufe * (0.95 + zufallDazu() * 0.1) * 100) / 100 });
+    }
     const stamm = `${v.datum}_${kurz(v.projekt)}_${kurz(v.gewerk)}_${kurz(bieter)}`;
     const name = `${stamm}.X84`;
     liste.push({ datei: name, projekt: v.projekt, gewerk: v.gewerk, bieter, preisstand: v.datum });

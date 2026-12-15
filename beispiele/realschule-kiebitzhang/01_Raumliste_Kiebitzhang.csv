@@ -1,0 +1,52 @@
+﻿Raum-Nr.;Raumbezeichnung;Geschoss;NRF [m²];Umfang [m];LRH [m];Belag Boden;Sockel;Untergrund;Spachteldicke [mm];Untergrund reinigen;Untergrund anschleifen und absaugen;Grundierung;Untergrund spachteln;Randdämmstreifen abschneiden;Bauschlussreinigung;Ersteinpflege;Schutzabdeckung
+0.01;Foyer;EG;114,00;43,00;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;7;ja;ja;ja;ja;ja;ja;ja;ja
+0.02;Flur EG;EG;100,80;77,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;7;ja;ja;ja;ja;ja;ja;ja;ja
+0.03;Treppenhaus Nord, EG;EG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.04;Treppenhaus Süd, EG;EG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.05;Mensa;EG;142,10;48,60;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;7;ja;ja;ja;ja;ja;ja;ja;ja
+0.06;Sekretariat;EG;28,80;21,60;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.07;Schulleitung;EG;24,96;20,00;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.08;Stellvertretende Schulleitung;EG;20,16;18,00;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.09;Lehrerzimmer;EG;67,20;33,80;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.10;Besprechungsraum;EG;26,88;20,80;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.11;Kopierraum;EG;17,28;16,80;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.12;Bibliothek;EG;70,56;34,00;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+0.13;Sanitätsraum;EG;14,28;15,20;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.14;Hausmeister;EG;15,96;16,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.15;Mehrzweckraum;EG;60,48;31,20;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+0.16;Elternsprechzimmer;EG;15,12;15,60;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja
+1.01;Flur 1. OG;1. OG;100,80;77,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;7;ja;ja;ja;ja;ja;ja;ja;ja
+1.02;Treppenhaus Nord, 1. OG;1. OG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.03;Treppenhaus Süd, 1. OG;1. OG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.04;Klassenraum 5a;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.05;Klassenraum 5b;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.06;Klassenraum 5c;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.07;Klassenraum 6a;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.08;Klassenraum 6b;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.09;Klassenraum 6c;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.10;Klassenraum 7a;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.11;Klassenraum 7b;1. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.12;Differenzierungsraum 1;1. OG;15,96;16,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.13;Differenzierungsraum 2;1. OG;15,96;16,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.14;Lehrmittelraum;1. OG;13,44;14,80;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.15;Fachraum Kunst;1. OG;77,52;35,60;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.16;Werkraum;1. OG;77,52;35,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+1.17;Materialraum Werken;1. OG;15,12;15,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.01;Flur 2. OG;2. OG;100,80;77,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.02;Treppenhaus Nord, 2. OG;2. OG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.03;Treppenhaus Süd, 2. OG;2. OG;33,48;23,20;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.04;Klassenraum 8a;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.05;Klassenraum 8b;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.06;Klassenraum 9a;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.07;Klassenraum 9b;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.08;Klassenraum 10a;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.09;Klassenraum 10b;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.10;Fachraum Physik;2. OG;77,52;35,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.11;Vorbereitung Physik;2. OG;15,12;15,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.12;Fachraum Chemie;2. OG;77,52;35,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.13;Vorbereitung Chemie;2. OG;15,12;15,60;3,00;Kautschuk;Sockelleiste aus Kautschuk, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.14;Informatikraum 1;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.15;Informatikraum 2;2. OG;63,84;32,00;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.16;Musikraum;2. OG;77,52;35,60;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.17;Instrumentenraum;2. OG;15,12;15,60;3,00;Linoleum;Hohlkehlsockel aus Linoleum, Höhe 100 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;ja;ja
+2.18;Selbstlernzentrum;2. OG;70,56;34,00;3,00;Teppich;Teppichsockelleiste, Kante gekettelt, Höhe 60 mm;Zementestrich;2;ja;ja;ja;ja;ja;ja;nein;ja

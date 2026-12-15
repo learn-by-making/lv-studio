@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { LeadTimeTrade } from '@lv-studio/termine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Design, DesignFrame } from '../controls/design.js';
+import { closeHint, FloatingHint, setHintsOn } from '../controls/hint.js';
 import { ConstructionServiceProgress } from './construction.js';
 import { ScheduleTool } from './dates.js';
 import { LeadTimePerTrade } from './lead-time.js';
@@ -182,6 +183,31 @@ describe('Vorlauf je Gewerk (0062)', () => {
     expect(screen.getByText(t.leadTimeAssembly('21 Tage (3 W)'))).toBeTruthy();
     expect(localStorage.getItem('lv-studio:vorlauf-je-gewerk')).toContain('Bemusterung');
     expect(JSON.stringify(useStack.getState().stack)).not.toContain('Bemusterung');
+  });
+
+  it('an entry of days that cannot be read keeps the old value; the format comes as a hint at the field, silent with hints off (NF8b)', () => {
+    act(() => setHintsOn(true));
+    useLeadTimeOwn.getState().change(() => [{ id: 'm', gewerk: 'Maler', tage: null, schritte: [] }]);
+    render(
+      <DesignFrame value={WITH_FILE}>
+        <LeadTimePerTrade />
+        <FloatingHint words={{ label: 'Hinweis', hide: 'ausblenden', hideTip: '', hideAll: 'alle ausblenden', hideAllTip: '' }} />
+      </DesignFrame>,
+    );
+    // No sentence about the format on the surface.
+    expect(document.body.textContent).not.toContain(t.leadTimeFormat);
+    const total = screen.getByLabelText(t.leadTimeTotalOf('Maler')) as HTMLInputElement;
+    const shown = () => document.querySelector('[data-hint="vorlauf.tage-format"] [data-hint-text]');
+    fireEvent.change(total, { target: { value: 'bald' } });
+    fireEvent.blur(total);
+    expect(total.value).toBe('');
+    expect(shown()?.textContent).toBe(t.leadTimeFormat);
+    act(() => closeHint());
+    act(() => setHintsOn(false));
+    fireEvent.change(total, { target: { value: 'bald' } });
+    fireEvent.blur(total);
+    expect(shown()).toBeNull();
+    act(() => setHintsOn(true));
   });
 
   it('a Los takes the value from the eigene Einstellungen over and keeps that state; a later change there is reported, not applied', async () => {

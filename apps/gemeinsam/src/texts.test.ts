@@ -25,20 +25,18 @@ describe('the AVA sentence on the export page', () => {
     expect(TEXTS.projectPages.export.unvalidated).toBe(
       'Der GAEB-Export ist gegen das Schema (XSD 3.3 und 3.2) geprüft und in einer AVA importiert worden. Vor dem Versand in der eigenen AVA öffnen und kontrollieren.',
     );
-    const written = [TEXTS.projectPages.export.unvalidated, TEXTS.ava.lead, TEXTS.ava.draft].join(' ');
+    // The AVA page's lead and its XSD sentence went with NF8 (hints instead of sentences); its words still must not say it.
+    const written = [TEXTS.projectPages.export.unvalidated, JSON.stringify(TEXTS.ava)].join(' ');
     expect(written).not.toMatch(/keine AVA importiert|GAEB-Dateien sind gegen XSD 3\.3 geprüft, in AVA-Software noch nicht getestet|beides in AVA-Software/);
   });
 });
 
-describe('the words of the station groups', () => {
-  it('the German default is the model’s labels, so a layout without its own words shows what it showed before', async () => {
-    const { STATION_GROUP_LABEL, STATION_GROUPS } = await import('@lv-studio/workflow');
-    const { NO_STATION_GROUP_LABEL } = await import('@lv-studio/app-state');
-    const { stationGroupWord, TEXTS_STATION_GROUPS } = await import('./texts.js');
-    for (const g of STATION_GROUPS) expect(TEXTS_STATION_GROUPS[g]).toBe(STATION_GROUP_LABEL[g]);
-    expect(TEXTS_STATION_GROUPS.ohne).toBe(NO_STATION_GROUP_LABEL);
-    expect(stationGroupWord({}, 'arbeit')).toBe('Arbeit');
-    expect(stationGroupWord({ stationGroups: { ...TEXTS_STATION_GROUPS, arbeit: 'work' } }, 'arbeit')).toBe('work');
-    expect(stationGroupWord({}, null)).toBe('ohne Gruppe');
+describe('the words of the Arten (NE2.3)', () => {
+  it('no shared word names one of the four old station groups or an Art the glossary avoids', () => {
+    const written = JSON.stringify(TEXTS);
+    expect(written).not.toMatch(/Arbeitsbaustein|Stationsgruppe|Bausteinart|ohne Gruppe|Umwandler/);
+    // The Fahrplan names a stop by the Art of its block; one level up a stop is a Workflow (NE3).
+    expect(Object.keys(TEXTS.transitMap.net.kinds)).toEqual(['uebersetzer', 'hauptbaustein', 'ausgabe', 'ansicht', 'struktur', 'workflow']);
+    expect(TEXTS.transitMap.net.kinds.hauptbaustein).toBe('Hauptbaustein');
   });
 });

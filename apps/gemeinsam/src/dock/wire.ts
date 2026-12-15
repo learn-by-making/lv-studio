@@ -31,8 +31,8 @@ export interface WireAction {
   end: () => void;
   /** `plug`: the free plug at one end, which takes the kind first. */
   connect: (from: string, to: string, port: PortKind, plug?: PlugEnd) => void;
-  /** Both ends free, or nothing says which kind: the reason. */
-  refuse?: (reason: string) => void;
+  /** Both ends free, so nothing says which kind: the element let go on (the caller says why, NF8b). */
+  refuse?: (at: Element | null) => void;
   dialog: (port: Port) => void;
 }
 
@@ -83,9 +83,6 @@ export function wireTarget(
   };
 }
 
-/** Why a wire between two free plugs cannot be made. */
-export const BOTH_FREE = 'Beide Enden sind freie Stecker: erst eines mit einem Baustein verbinden, dann hat es eine Art.';
-
 /** Start following the pointer from a port's `pointerdown`. */
 export function dragWire(
   e: { clientX: number; clientY: number; button?: number; currentTarget?: EventTarget | null },
@@ -122,7 +119,7 @@ export function dragWire(
     const z = wireTarget(start, below ?? (ev.target instanceof Element ? ev.target : null));
     if (z.kind === 'verbinden') {
       if (z.port) h.connect(z.from, z.to, z.port, z.plug);
-      else h.refuse?.(BOTH_FREE);
+      else h.refuse?.(below ?? (ev.target instanceof Element ? ev.target : null));
     }
     else if (z.kind === 'dialog') h.dialog(z.port);
   };

@@ -356,7 +356,7 @@ export function constructionActions(set: SetState, get: Read): ConstructionState
       const breiten =
         pattern.length === 3
           ? { lot: (pattern[0] as string).length, title: (pattern[1] as string).length, position: (pattern[2] as string).length }
-          : { lot: DEFAULT_OZ_MASK.lot, title: DEFAULT_OZ_MASK.title, position: DEFAULT_OZ_MASK.position };
+          : { lot: DEFAULT_OZ_MASK.headings[0] ?? 1, title: DEFAULT_OZ_MASK.headings[1] ?? 2, position: DEFAULT_OZ_MASK.position };
       const r = writeDa11(a, breiten);
       // Real bytes of the chosen code page; a Blob of a string would always be UTF-8.
       const k = encode(r.text, charset);

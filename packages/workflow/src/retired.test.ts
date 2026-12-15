@@ -16,23 +16,41 @@ const TOOLS = ['wandler'];
 /** KA3: IN is the one loader and reads these blocks' files itself. */
 const AT_IN = ['modell-lesen', 'gaeb-tabelle', 'termine-lesen', 'positionen-aus-datei'];
 const ALL = [...RETIRED, ...OWN_SETTINGS, ...TOOLS, ...AT_IN];
+/** Old entries without code another block or a Werkzeug took over; retired in the grilling of 7 Dec 2026 (LVU, QPR; NE16.9). */
+const SUPERSEDED = ['lvmorph', 'qualitaetspruefung'];
 const reasonOf = (id: string) =>
-  RETIRED.includes(id) ? /Leistungsfächer|normale Position/ : OWN_SETTINGS.includes(id) ? /Eigenen Einstellungen/ : AT_IN.includes(id) ? /^IN liest .* an IN laden/ : /Werkzeug in der rechten Leiste/;
+  RETIRED.includes(id) ? /Positionsdatei an IN|normale Position/ : OWN_SETTINGS.includes(id) ? /Eigenen Einstellungen/ : AT_IN.includes(id) ? /^IN liest .* an IN laden/ : /Werkzeug in der rechten Leiste/;
 
 /** Seven Bausteine and one workflow kind are retired. */
 describe('retired Bausteine and workflow kinds', () => {
   it('exactly the three Bausteine of „Übergeordnete Positionen“, the three of the Eigene Einstellungen, the Wandler and the four readers IN took over are retired, each with a German reason', () => {
-    expect(BLOCKS.filter((b) => !blockOffered(b)).map((b) => b.id).sort()).toEqual([...ALL].sort());
+    expect(BLOCKS.filter((b) => !blockOffered(b)).map((b) => b.id).sort()).toEqual([...ALL, ...SUPERSEDED].sort());
     for (const id of ALL) {
       const def = blockById(id);
       // Retired is not planned: a project that has one keeps running it.
       expect(def && isBuilt(def), id).toBe(true);
       expect(def?.replacedBy, id).toBeUndefined();
       expect(blockRetirement(id)?.reason, id).toMatch(reasonOf(id));
+      // B5.24: the Leistungsfächer is postponed, so no reason sends the planner there.
+      expect(blockRetirement(id)?.reason, id).not.toMatch(/Leistungsfächer/);
+      expect(BLOCKS.find((b) => b.id === id)?.help.long, id).not.toMatch(/Leistungsfächer/);
       expect(retiredRefusal(id), id).toBe(`„${def?.name}“ ${RETIRED_WORD}: ${def?.retiredReason}`);
     }
     expect(retiredRefusal('leistungsfaecher')).toBeNull();
     expect(retiredRefusal('unbekannt')).toBeNull();
+  });
+
+  it('„LV umformatieren“ and „Qualitätsprüfung“ stay retired: offered nowhere, refused with their successor, never claimed to run (NE16.9)', () => {
+    for (const id of SUPERSEDED) {
+      const def = blockById(id);
+      expect(def && isBuilt(def), id).toBe(false);
+      expect(searchBlocks('').some((b) => b.id === id), id).toBe(false);
+      expect(candidates(BLOCKS, {}).some((c) => c.id === id), id).toBe(false);
+      expect(candidates(BLOCKS, { from: { name: 'LV', outputs: ['lv'] } }).some((c) => c.id === id), id).toBe(false);
+    }
+    expect(searchBlocks('umformatieren').some((b) => b.id === 'lvmorph')).toBe(false);
+    expect(retiredRefusal('lvmorph')).toBe(`„LV umformatieren“ ${RETIRED_WORD}: Das macht jetzt das Werkzeug „Wandler“ in der rechten Leiste.`);
+    expect(retiredRefusal('qualitaetspruefung')).toBe(`„Qualitätsprüfung“ ${RETIRED_WORD}: Das macht jetzt der Baustein „Qualitätsprüfung (LV)“.`);
   });
 
   it('a retired block is in no search and no create dialog', () => {

@@ -4,7 +4,7 @@ Alle Dateien in diesem Ordner sind **frei erfunden**. Kein Gebäude, kein Raum,
 keine Tür, kein Bauherr und kein Regelwert stammt aus einem echten Projekt. Die
 Regelwerte sind Platzhalter und **nicht normativ**.
 
-## Sieben Demoprojekte
+## Acht Demoprojekte
 
 Das planende Büro ist überall das erfundene „Büro Muster Architekten". Jeder
 Unterordner hat eine `LIESMICH.md` mit Geschichte, Gewerken, eingebauten Fehlern
@@ -13,11 +13,12 @@ und einem Vorschlag zum Ausprobieren. Entscheidung 0020 in [docs/ENTSCHEIDUNGEN.
 | Projekt | Ordner | Projektvorlage | In einem Satz |
 |---|---|---|---|
 | **Kita Lerchenbühl** | `kita-lerchenbuehl/` | 2d | „Beispiel laden“ in der Beta: Raumliste, Türliste und Grundriss an IN geladen, über „Liste“, „Flächengewerke“ und „Listen → LV“ zum LV und „LV ausgeben“; das gedruckte LV liegt in der Ablage |
+| **Realschule Am Kiebitzhang** | `realschule-kiebitzhang/` | 2d | in der Beta neben Kita Lerchenbühl: eine Vergabeeinheit Bodenbelagsarbeiten mit Linoleum, Kautschuk und Teppich, 51 Räume, 52 Türen, acht Treppenläufe; Flächen über „Flächengewerke“ mit dem Gewerk als Eigenschaft, Vorarbeiten, Sockel, Fugen, Treppen und Pflege über „Listen → Positionen“ mit Zulagen; erzeugt mit `npx vite-node beispiele/_kiebitzhang_erzeugen.ts` |
 | **Bürohaus Lindenhof** | `lindenhof/` (Satz 01–07) und die älteren Dateien hier | 2d (+ IFC) | Durchgangsdemo: Raumliste, Folgestand, Fensterliste, IFC, Preise, Fremd-LV |
 | **Kita Sonnenhof** | hier (`*Sonnenhof*`) | 2d | Test-Fixtures: 117 Räume, jede Raumliste mit genau einer Unordnung, Türen, Einbauten, Regelsatz |
 | **Kulturspeicher Kranhafen** | `kulturspeicher-kranhafen/` | bim | Getreidespeicher wird Bibliothek: IFC mit Prüffehlern, Folgemodell, Raumbuch mit 3 Abweichungen, IDS, Kosten, Termine |
 | **Grundschule Am Weidengrund** | `grundschule-weidengrund/` | 2d | öffentlicher Auftraggeber über dem EU-Schwellenwert: 78 Räume, 82 Türen, 15 Lose, 80/20-Kontingent, Rohbau 3 Wochen später |
-| **Atelierhaus Alte Glashütte** | `atelierhaus-glashuette/` | vorlagen | Bürovorlage Maler (X81), Fremd-LV (X81) mit OZ-Lücke und Doppel-OZ, erfundene Herstellertexte, Leitfabrikate, Vorbemerkungen mit Platzhaltern |
+| **Atelierhaus Alte Glashütte** | `atelierhaus-glashuette/` | vorlagen | Eigenes Standard-LV Maler (X81), Fremd-LV (X81) mit OZ-Lücke und Doppel-OZ, erfundene Herstellertexte, Leitfabrikate, Vorbemerkungen mit Platzhaltern |
 | **Feuerwache Nordtor** | `feuerwache-nordtor/` | ava-rueckimport | Trockenbau X83 → Angebot X84 → Auftrag X86 (ungeprüfte Testdateien), Lese-LV als PDF mit echten Anmerkungen, Kommentarliste, offene Punkte |
 
 Die Projekte Kranhafen, Weidengrund, Glashütte und Nordtor erzeugt `python beispiele/_generator_v3/alle.py`
@@ -38,6 +39,10 @@ Die Dateien direkt in diesem Ordner gehören zu Lindenhof (alt) und Sonnenhof; d
 | `packages/drehscheibe/src/test-data/printed-lv.ts` | `LV_Kita_Lerchenbuehl_gedruckt.pdf` | `DREHSCHEIBE_FIXTURE_SCHREIBEN=1 npx vitest run packages/drehscheibe/src/test-data` |
 | `_lerchenbuehl_erzeugen.ts` | `kita-lerchenbuehl/` (Raumliste, Türliste, Grundriss EG, gedrucktes LV kopiert) | `npx vite-node beispiele/_lerchenbuehl_erzeugen.ts` |
 | `_generator_v3/alle.py` | Kranhafen, Weidengrund, Glashütte, Nordtor | `python beispiele/_generator_v3/alle.py` |
+| `packages/plaene/src/example-plan/example.ts` | `pdf-werkzeug/` (Beispiel des PDF-Werkzeugs: Grundriss EG 1:50 mit Detail 1:20, Markierungsdatei, Werkzeugsatz) | `PLAENE_FIXTURE_SCHREIBEN=1 npx vitest run packages/plaene/src/example-plan/example.test.ts` |
+
+Der Satz `lindenhof/` wird nicht erzeugt: die Dateien 01–07 kamen von außen, 08–12 hat ein Skript
+einmal geschrieben, und sie bleiben, wie sie sind. Woher 13–16 kommen, sagt `lindenhof/LIESMICH.md`.
 
 Die Python-Skripte brauchen `openpyxl` (ein echter Tabellen-Schreiber, damit
 der Import nicht nur gegen selbst geschriebene Dateien getestet wird). Die
@@ -82,7 +87,7 @@ Ursache zeigt. Gelesen werden alle vom Block **Raumliste** (`packages/import`:
 | `Einbauten_Sonnenhof_EG.csv` | Einbauten (`parseFixtures`) | Bodeneinläufe, Bodenrinne (0,36 m²), Revisionsklappen, Lüftungsgitter in der Wand. Absichtlich: Bauteil „Brüstung" (nicht zuordenbar), Zeile ohne Raum, Raum 0.99 unbekannt, Anzahl leer (= 1), „Unterdecke"/„Fußboden" als Schreibweisen |
 | `Wandliste_Sonnenhof_Rohbau.csv` | Mengenfächer (`packages/mengenfaecher`) | 22 Wände, Dicke nur in der Bezeichnung: `STB-Wand 30`, `STB-Wand 25`, `KS-Wand 17,5`, `KS-Wand 24`, `STB-Wand d=20 cm`, `Leichtbauwand Typ 3` (wird als 3 cm **gelesen** — ein Vorschlag, den der Planer korrigiert), `Attika` (keine Dicke → keine Menge). Schalung fehlt bei Mauerwerk und W-U08 (fehlt, nicht 0), Wandfläche fehlt bei W-O04 |
 | `KG-Regeln_Beispiel_bauablauf-4d.kgregeln.json` | Kostengruppen-Regeln je Bauteil (`kgRegelnLesen` in `packages/kosten`, 0054) | Format `lvstudio-kg-regeln/1`, als **Beispiel** gekennzeichnet: die Tabelle aus Bauablauf-Studio (47 Regeln — Rohbau, Hülle, Ausbau, TGA), soweit sie sich über Klasse, Bauteiltyp, außen/innen und tragend sagen lässt; dazu 31 Prüffälle. Stichworte und Rohrsysteme sind nicht abgebildet (`docs/bauablauf-4d-anschluss.md`) |
-| `Regelsatz_Sonnenhof_Buero.json` | Eigene Regeln (`parseRuleSet`/`applyRuleSet` in `packages/core`) | Format `gbn-regelsatz/1`: nur Zahlen und Fundstellen, keine Normtexte. Vom Absender bestätigte Werte (Bestätigung reist nicht mit), ein bewusst leerer Wert, ein Wert mit **anderer Einheit** (wird nicht übernommen), ein unbekannter Schlüssel. Quelle `eigene`, keine erfundene Klausel oder Ausgabe |
+| `Eigener-Regelsatz_Sonnenhof.json` | Eigene Regeln (`parseRuleSet`/`applyRuleSet` in `packages/core`) | Format `gbn-regelsatz/1`: nur Zahlen und Fundstellen, keine Normtexte. Vom Absender bestätigte Werte (Bestätigung reist nicht mit), ein bewusst leerer Wert, ein Wert mit **anderer Einheit** (wird nicht übernommen), ein unbekannter Schlüssel. Quelle `eigene`, keine erfundene Klausel oder Ausgabe |
 | `Bauteilvorgaben_Sonnenhof_Tragwerk.txt` | Bauteilvorgaben (`readDocument`, `matchDesignations`) | Vorgaben je Bezeichnung in nummerierten Abschnitten, dazwischen Prosa, die bewusst **nicht** gelesen wird. Für den Katalog selbst gibt es noch kein Dateiformat; der Test baut ihn aus den gelesenen Abschnitten |
 | `Modell_Sonnenhof_Ausschnitt.ifc` | BIM / IFC-Raumdaten (`extractRoomData`, `mapSpacesToRooms`) | von Hand geschriebenes IFC4 in **Metern** (das Lindenhof-Modell ist in mm): fünf Räume auf zwei Geschossen, ein Raum nur mit Umriss (Fläche aus Geometrie, so gekennzeichnet), Türen mit zwei Raumbegrenzungen, eine Tür mit nur einer (Gegenseite unbekannt), Außenfenster |
 

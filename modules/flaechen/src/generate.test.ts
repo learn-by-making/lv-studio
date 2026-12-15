@@ -150,4 +150,24 @@ describe('generate', () => {
       })),
     ).toMatchSnapshot();
   });
+
+  it('with the Gewerk as a property proposes only its positions, its titles numbered from 01 (NE4)', () => {
+    const floors = generate({
+      rooms,
+      rules: defaultRules(),
+      prices: defaultPrices(),
+      templates: defaultTemplates(),
+      trades: ['floorCovering'],
+    });
+    expect(floors.proposals.map((p) => `${p.titleKey}.${p.positionNumber} ${p.key}`)).toEqual([
+      '01.0010 flaechen:carpet',
+      '01.0020 flaechen:linoleum',
+      '01.0040 flaechen:woodSkirting',
+    ]);
+    expect(floors.titles).toEqual([{ key: '01', name: 'Bodenbelagsarbeiten' }]);
+    // The same quantities as without the property: it chooses, it never calculates otherwise.
+    for (const p of floors.proposals) expect(p.quantity).toBe(proposal(p.key.slice('flaechen:'.length)).quantity);
+    // A Gewerk the rooms give nothing for gives nothing.
+    expect(generate({ rooms, rules: defaultRules(), prices: defaultPrices(), templates: defaultTemplates(), trades: [] }).proposals).toEqual([]);
+  });
 });

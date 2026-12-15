@@ -1,0 +1,48 @@
+/** The text editor with fields (NE12.3). German words, English keys. */
+export const TEXTS_TEXT_EDITOR = {
+  tools: 'Formatierung',
+  bold: 'Fett',
+  boldTip: 'Die markierten Wörter fett setzen oder wieder normal (Strg+B)',
+  bullets: '• Liste',
+  bulletsTip: 'Die Absätze als Aufzählung setzen oder wieder als Absatz; Tab rückt einen Punkt ein, Umschalt+Tab aus',
+  numbers: '1. Liste',
+  numbersTip: 'Die Absätze als nummerierte Liste setzen oder wieder als Absatz; Tab rückt ein, Umschalt+Tab aus',
+  insertField: 'Feld einsetzen',
+  insertFieldTip: 'Ein Feld des Projekts an die Stelle setzen oder statt der markierten Wörter; es zeigt immer den Wert von jetzt',
+  insertRef: 'Bezug einsetzen',
+  insertRefTip: 'Einen Bezug auf eine Position setzen; er zeigt immer deren OZ von jetzt',
+  fieldsHead: 'Felder des Projekts',
+  refsHead: 'Positionen',
+  noRefs: 'keine Positionen',
+  close: 'Schließen',
+  /** Undo and redo are signs (NF5c): the word is their accessible name, the sentence their tooltip. */
+  undo: 'Rückgängig',
+  undoTip: 'Rückgängig: die letzte Änderung in diesem Text zurücknehmen (Strg+Z)',
+  redo: 'Wiederholen',
+  redoTip: 'Wiederholen: die zurückgenommene Änderung wiederholen (Strg+Y)',
+  /** The outline's depth (NF5c): how many levels a number shows. */
+  depth: 'Gliederung',
+  depthTip: 'Wie viele Ebenen eine Nummer zeigt: 1 zählt jede Ebene für sich (1.), 2 mit der Ebene darüber (1.1.), 3 die ganze Gliederung (1.1.1.). Die Nummern folgen jeder Änderung.',
+  export: 'als Datei ausgeben',
+  exportTip: 'Den Text als Datei ausgeben, mit den Werten der Felder von jetzt und den Nummern der Gliederung',
+  fileFormat: { docx: 'Word', txt: 'Text', md: 'Markdown' } as Record<string, string>,
+  fileTip: {
+    docx: 'Als Word-Datei (.docx): Absätze, fett, Listen eingerückt',
+    txt: 'Als reiner Text (.txt), ohne Formatierung',
+    md: 'Als Markdown (.md): fett und Listen als Zeichen',
+  } as Record<string, string>,
+  template: 'als Vorlage sichern',
+  templateTip: 'Den Text als Textbaustein in die eigene Vorlagenbibliothek legen, für jedes Projekt; Felder bleiben Felder',
+  templateName: 'Name der Vorlage',
+  templateNameTip: 'Unter diesem Namen steht der Text in der Vorlagenbibliothek; derselbe Name noch einmal ist seine nächste Fassung',
+  templateSave: 'sichern',
+  /** A field without value: said in words, the chip drawn with a dashed line too. */
+  missing: (label: string) => `${label} fehlt`,
+  fieldTip: (label: string, value: string) => `Feld „${label}“: ${value}`,
+  fieldMissingTip: (label: string) => `Feld „${label}“ hat im Projekt keinen Wert; im Text steht „${label} fehlt“, bis er eingetragen ist`,
+  ref: (oz: string) => `Pos. ${oz}`,
+  refTip: (oz: string, short: string) => `Bezug auf ${oz} ${short}; die OZ folgt der Position`,
+  refGone: 'Bezugsposition nicht mehr im LV',
+  missingLine: (labels: string[]) =>
+    labels.length === 1 ? `Ohne Wert im Projekt: ${labels[0]}.` : `Ohne Wert im Projekt: ${labels.join(', ')}.`,
+};

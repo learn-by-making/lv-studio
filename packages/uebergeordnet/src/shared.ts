@@ -8,7 +8,7 @@ import type { PositionProposal, ProposalResult, Warning } from '@lv-studio/modul
  * Gewerk of their own. Every generator here returns proposals for that title;
  * core merges them. Nothing in this package writes an LV.
  *
- * The texts are neutral placeholders marked „Text vom Büro": the wording of a
+ * The texts are neutral placeholders marked „eigener Text": the wording of a
  * Baustelleneinrichtung or Gerüst position is a professional text somebody is
  * liable for, and this package ships none.
  */
@@ -22,7 +22,7 @@ export interface OverarchingTitle {
 export const STANDARD_TITLE: OverarchingTitle = { key: '00', name: 'Übergeordnete Positionen' };
 
 /** Marker for every long text this package writes: the office's text goes here. */
-export const TEXT_FROM_OFFICE = 'Text vom Büro';
+export const TEXT_FROM_OFFICE = 'eigener Text';
 
 /** A value the planner did not give — reported, never filled in. */
 export interface MissingDetail {

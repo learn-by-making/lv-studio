@@ -33,7 +33,7 @@ import { findGaps } from './stop-points.js';
 export const QUANTITY_FROM_LIBRARY =
   'Menge offen — aus der Vorlagenbibliothek übernommen, nicht gesetzt (keine 0)';
 
-/** „aus Bibliothek Malerarbeiten – Bürovorlage 1.02.0020, Fassung 2". */
+/** „aus Bibliothek Malerarbeiten – eigene Vorlage 1.02.0020, Fassung 2". */
 export function provenanceText(e: Entry, p?: LibraryPosition): string {
   return `aus Bibliothek ${e.titel}${p?.oz ? ` ${p.oz}` : ''}, Fassung ${e.fassung}`;
 }
@@ -75,6 +75,18 @@ export function insertFromLibrary(
   if (!e) return { ok: false, grund: `Eintrag ${entryId} ist nicht in der Bibliothek.` };
   const warnings: string[] = [];
 
+  if (e.inhalt.art === 'positionsvorlage') {
+    return {
+      ok: false,
+      grund: `„${e.titel}“ ist eine Positionsvorlage: sie gibt den Text der Positionen in „Listen → Positionen“, sie ist keine Position des LV.`,
+    };
+  }
+  if (e.inhalt.art === 'legende') {
+    return {
+      ok: false,
+      grund: `„${e.titel}“ ist eine Legende: sie sagt, was die Abkürzungen einer Spalte einer Liste bedeuten, sie ist keine Position des LV.`,
+    };
+  }
   if (e.inhalt.art === 'textbaustein') {
     const r = insertHintText(lv, target, e.inhalt.text, options);
     if (!r.ok) return r;

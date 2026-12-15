@@ -79,21 +79,28 @@ export function textWidth(text: string, bold: boolean, size: number): number {
 }
 
 /**
- * Break text to a width, in encoded form.
+ * Break text to a width. The lines come back unencoded, as the text was given: the page encodes
+ * what it draws, once (encoding twice turned € „ “ – — • into „?“, NE16.1). Measured in encoded form.
  *
  * A word longer than the line is broken hard rather than allowed to run off
  * the page: a door number that disappears into the margin is worse than an
  * ugly break.
  */
 export function wrap(text: string, width: number, bold: boolean, size: number): string[] {
+  const plain = String(text ?? '');
+  // toWinAnsi keeps one character per UTF-16 unit, so a cut in the encoded text is the same cut in the plain one.
+  const encoded = toWinAnsi(plain);
   const lines: string[] = [];
   let line = '';
+  let at = 0;
 
-  for (const raw of toWinAnsi(text).split(' ')) {
-    let word = raw;
-    while (widthOf(word, bold, size) > width && word.length > 1) {
+  for (const piece of encoded.split(' ')) {
+    let word = plain.slice(at, at + piece.length);
+    at += piece.length + 1;
+    const measure = (from: string) => widthOf(toWinAnsi(from), bold, size);
+    while (measure(word) > width && word.length > 1) {
       let cut = word.length;
-      while (cut > 1 && widthOf(word.slice(0, cut), bold, size) > width) cut -= 1;
+      while (cut > 1 && measure(word.slice(0, cut)) > width) cut -= 1;
       if (line !== '') {
         lines.push(line);
         line = '';
@@ -102,7 +109,7 @@ export function wrap(text: string, width: number, bold: boolean, size: number): 
       word = word.slice(cut);
     }
     const candidate = line === '' ? word : `${line} ${word}`;
-    if (line !== '' && widthOf(candidate, bold, size) > width) {
+    if (line !== '' && measure(candidate) > width) {
       lines.push(line);
       line = word;
     } else {
@@ -110,6 +117,62 @@ export function wrap(text: string, width: number, bold: boolean, size: number): 
     }
   }
 
+  lines.push(line);
+  return lines;
+}
+
+/** A piece of a line in one weight, unencoded (the page encodes it when it draws). */
+export interface Segment {
+  text: string;
+  bold: boolean;
+}
+
+/**
+ * Break runs of mixed weight to a width (NE12: bold inside a line). Words are kept whole and split only at
+ * a space; a word may change weight inside (a bold OZ and its comma). Measured like `wrap`.
+ */
+export function wrapRuns(runs: readonly Segment[], width: number, size: number): Segment[][] {
+  const words: Segment[][] = [];
+  let word: Segment[] | null = null;
+  for (const run of runs) {
+    for (const ch of run.text) {
+      if (ch === ' ' || ch === '\n') {
+        word = null;
+        continue;
+      }
+      if (!word) {
+        word = [];
+        words.push(word);
+      }
+      const last = word.at(-1);
+      if (last && last.bold === run.bold) last.text += ch;
+      else word.push({ text: ch, bold: run.bold });
+    }
+  }
+  const measure = (pieces: readonly Segment[]) => pieces.reduce((sum, p) => sum + textWidth(p.text, p.bold, size), 0);
+  const space = textWidth(' ', false, size);
+  const lines: Segment[][] = [];
+  let line: Segment[] = [];
+  let used = 0;
+  for (const w of words) {
+    const wide = measure(w);
+    if (line.length > 0 && used + space + wide > width) {
+      lines.push(line);
+      line = [];
+      used = 0;
+    }
+    if (line.length > 0) {
+      const last = line.at(-1) as Segment;
+      last.text += ' ';
+      used += space;
+    }
+    for (const piece of w) {
+      const last = line.at(-1);
+      if (last && last.bold === piece.bold) last.text += piece.text;
+      else line.push({ ...piece });
+    }
+    used += wide;
+  }
   lines.push(line);
   return lines;
 }

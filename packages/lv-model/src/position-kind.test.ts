@@ -71,13 +71,13 @@ describe('Positionsart: which kinds have quantity and price', () => {
   it('splits the kinds into positions with quantity and price, the AB, and text elements', () => {
     const withQuantity = positionKinds.filter((kind) => hasQuantityAndPrice({ kind }));
     expect(withQuantity).toEqual(['normal', 'bedarf', 'wahl', 'zulage']);
-    expect(positionKinds.filter((kind) => isTextElement({ kind }))).toEqual(['text', 'dokument']);
+    expect(positionKinds.filter((kind) => isTextElement({ kind }))).toEqual(['text']);
     expect(hasQuantityAndPrice({ kind: 'ausfuehrungsbeschreibung' })).toBe(false);
     expect(isTextElement({ kind: 'ausfuehrungsbeschreibung' })).toBe(false);
   });
 
   it('shows „—" for an Ausführungsbeschreibung or a text element, never 0 and never „fehlt"', () => {
-    for (const kind of ['ausfuehrungsbeschreibung', 'text', 'dokument'] as const) {
+    for (const kind of ['ausfuehrungsbeschreibung', 'text'] as const) {
       const p = { ...noQuantity('x', '01.0005', kind), quantityMissing: true };
       expect(quantityText(p)).toBe('—');
       expect(quantityOrNull(p)).toBeNull();
@@ -117,7 +117,7 @@ describe('Positionsart: the word a printed LV uses', () => {
     expect(positionKindWord(noQuantity('b', '01.0005', 'ausfuehrungsbeschreibung'))).toBe(
       'Ausführungsbeschreibung',
     );
-    expect(positionKindWord(noQuantity('c', '01.0001', 'dokument'))).toBe('Dokument (Vortext)');
+    expect(positionKindWord(noQuantity('c', '01.0001', 'text'))).toBe('Text');
   });
 });
 
@@ -161,7 +161,7 @@ describe('Positionsart: sums (0047)', () => {
     pos('wa', '01.0050', { kind: 'wahl', alternativeGroup: 'A', alternativeRole: 'alternativ', unitPrice: 7 }), // 70, not in
     pos('z', '01.0060', { kind: 'zulage', addOnTo: 'n', unitPrice: 1 }), // 10
     noQuantity('ab', '01.0005', 'ausfuehrungsbeschreibung'),
-    noQuantity('d', '01.0001', 'dokument'),
+    noQuantity('d', '01.0001', 'text'),
   ];
 
   it('keeps Bedarf (mit and ohne GP) and Wahl alternativ out of the net total by default', () => {

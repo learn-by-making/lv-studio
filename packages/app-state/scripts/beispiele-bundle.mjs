@@ -21,8 +21,9 @@
  *
  * Usage: node packages/app-state/scripts/beispiele-bundle.mjs [<out.ts> …] [--nur ordner1,ordner2]
  * `--nur` limits the bundle to some demo folders (a smaller page): the studio's
- * `build:single` and `build:demo` take only `kita-lerchenbuehl` (KA3), the one example the release
- * build shows. Without an output path it writes the files of all apps that are
+ * `build:single` and `build:demo` take only `kita-lerchenbuehl` (KA3) and `realschule-kiebitzhang` (NE4),
+ * the examples the release build shows, and `preisdatenbank`, the fictional prices behind „Beispiel ansehen“ of the
+ * Preisdatenbank (NB4.1; without them that button finds nothing in the release). Without an output path it writes the files of all apps that are
  * there (the studio, the frame, and the older layouts where present).
  * What is not there is not an error: a missing `beispiele/` or demo folder gives
  * fewer files, and `loadExample` reports a missing file; an example whose folder

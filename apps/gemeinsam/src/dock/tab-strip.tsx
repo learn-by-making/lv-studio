@@ -1,58 +1,63 @@
 /**
- * The navigation of the frame (the content of the window „Stationen“): the
- * Workflow nodes of the open LV track and the blocks of the open one. A click goes through the one
- * navigation (`navigate`, or the layout's `onWorkflow` for a node): the layout's navigator shows the
- * block in the middle.
+ * The content of the window „Workflow“: the open Workflow by its name and its Bausteine (one level up the
+ * Workflows of the VE). Workflows are switched by the tabs above alone (NF1): a Workflow's name here only
+ * chooses it for „Eigenschaften“ (the layout's `onWorkflow`). A click on a Baustein goes through the one
+ * navigation (`navigate`): the layout's navigator shows the block in the middle; IN and OUT list their
+ * files in place (`BoundaryFiles`).
  *
- * Two views (the frame's title line of „Stationen“ chooses, `view`): „Stationen“ as described here,
- * and „Kategorie“ — every block of the whole track under its group (`byCategory`, pure: the groups are
- * the station model's, never derived anew), in workflow order, the workflow's name small behind each
- * (`data-tab-where`); in the row the first row carries the group words (`data-tab-row="categories"`,
- * `data-category-tab`), the second the blocks of the chosen one; a group without a block keeps its
- * word with the layout's sign (`data-category-empty`). A click on a block takes the same path in both.
- * The open block is `aria-current` in both.
+ * Three sortings of the open Workflow's Bausteine (the frame's switch „Ablauf | Art | Zustand“ chooses, `view`):
+ * - `ablauf`: in the order of the run (`executionOrder()`, as the station model keeps them), one list;
+ * - `art`: under the words of their Arten (`ROLE_ORDER`, the model's buckets), the run order kept
+ *   inside each; an Art without a Baustein is left out;
+ * - `zustand` (grilling 7 Dec 2026, Q49, Q51; NE16.8): what needs the planner first — Fehler, zu prüfen, nicht
+ *   aktuell, offen, fertig (`STATE_GROUPS`), the state each block's `nodeState()`; the run order kept inside each,
+ *   a state without a Baustein left out. The state's word stands as the group's head and beside each name.
+ * In both the sign of the block's Art (`ArtSign`, `roleOf` through the model) stands before its name,
+ * the state is a word, and a click takes the same path. The open block is `aria-current` in both.
  *
  * Two shapes, chosen by the layout from where the window stands:
- * - `row` (docked top or bottom): two rows — the nodes as tabs built like a browser's, under
- *   them the blocks of the open one in their groups, one row; at half width (`narrow`) each group folds
- *   to one button with its count, and a click opens its blocks as a small list.
- * - `column` (docked left or right, or floating): one vertical list — the nodes in their order; the
- *   open one unfolded, its blocks under the group words. Names that do not fit are cut by the layout's
- *   CSS; the full name stays in the tooltip.
+ * - `row` (docked top or bottom): two rows — the open Workflow's name (one level up the Workflows), under
+ *   it its Bausteine, one row; sorted by Art at half width (`narrow`) each Art folds
+ *   to one button with its count, and a click opens its Bausteine as a small list.
+ * - `column` (docked left or right, or floating): one vertical list — the open Workflow's name, unfolded
+ *   with its Bausteine (one level up the Workflows in their order). Names that do not fit are cut by the
+ *   layout's CSS; the full name stays in the tooltip.
  *
  * One state per block: the blocks, their order and their state come from `stationModel()` (via
  * `useStationModelOf`), the marks — ◆ Prüfpunkt, „ungeprüft“, not current — from `runMarksOf()` (via
- * `useRunMarks`). Never from `Track.steps`. The groups are the model's (`StationModel.groups`), named by
- * the layout's words (`texts.stationGroups`, `stationGroupWord`; without them the model's German labels);
- * an empty group is left out.
+ * `useRunMarks`). Never from `Track.steps`. The Arten are the model's (`StationModel.roles`), named by
+ * the Art's word (`ROLE_NAME`).
  *
  * Like every shared part it writes no class, no colour and no word of its own: the strip carries
- * `data-tab-strip` with `data-tab-orientation`, the rows `data-tab-row`, the nodes `data-workflow-tab`
- * (in the column inside `data-workflow-item`), the blocks `data-lv-station` (the same attributes the
- * other layouts' tabs carry, so the smoke walk finds them), `data-state` with the stage, and the marks
- * `data-tab-mark`; a group `data-station-group` (its id, or `ohne`) with `data-station-group-name`,
+ * `data-tab-strip` with `data-tab-orientation` and `data-tab-view`, the rows `data-tab-row`, the nodes
+ * `data-workflow-tab` (in the column inside `data-workflow-item`), the blocks `data-lv-station` (the
+ * same attributes the other layouts' tabs carry, so the smoke walk finds them) with the sign
+ * `data-art-sign`, `data-state` with the stage, and the marks `data-tab-mark`; the list in the order of
+ * the run `data-station-run`; an Art `data-station-group` (the Art) with `data-station-group-name`,
  * folded `data-station-group-button`, `-count`, `-current` and `data-station-group-list`. The other
  * words are the layout's (`TabStripWords`) and the shared ones of the Design (`texts.node.tier`,
  * `texts.refresh`). A state is a word as well, never colour alone.
  */
 import {
-  NO_STATION_GROUP_LABEL,
   type NavModel,
+  type NodeStage,
   type NavStation,
   type NavWorkflow,
   type RunMarks,
   type StationBucket,
   type StationEntry,
-  type StationModel,
   stepsOfOpen,
 } from '@lv-studio/app-state';
-import { classificationOf, FAMILIES, type Family, STATION_GROUP_LABEL, STATION_GROUPS, type StationGroup } from '@lv-studio/workflow';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type BlockInstance, type BlockRole, INPUT_NODE_ID, instanceLabel, OUTPUT_NODE_ID, reportId, ROLE_NAME } from '@lv-studio/workflow';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArtSign } from './art-sign.js';
+import { BoundaryFiles } from './boundary-files.js';
 import { useDesign } from '../controls/design.js';
 import { navigate, useNavigation } from './frame.js';
 import { staleIn, useRunMarks } from './refresh.js';
-import { useStationModelOf, useStationModelsOf } from './station-view.js';
-import { stationGroupWord } from '../texts.js';
+import { select, useSelection } from './selection.js';
+import { openLevelBlock, type ShownLevel, useLevelStates, useShownLevel } from './shown-level.js';
+import { useStationModelOf } from './station-view.js';
 import { activeLvWorkflow, useLvStation } from './workflow-tabs.js';
 
 /** The words the strip needs, from the layout. */
@@ -65,15 +70,65 @@ export interface TabStripWords {
   noWorkflows: string;
   /** Said where the open node has no blocks. */
   noStations: string;
-  /** Said where the open Workflow has no Stationen (Vergabe, Grundlagen: no Workflow nodes). */
+  /** Said where the open Workflow has no Bausteine (Vergabe, Grundlagen: no Workflow nodes). */
   workflowWithoutStations: string;
-  /** The view „Kategorie“: the accessible name of its list (or of its row of group words). */
-  categories: string;
-  /** The view „Kategorie“: a group without a block shows this sign, named by `name`. */
-  noneInGroup: { sign: string; name: string };
-  /** The view „Datenart“: the accessible name of its list, and the heading of blocks without a family. */
-  dataKinds: string;
-  noFamily: string;
+  /** The group of the blocks on the top level beside the Workflow nodes („Ohne Workflow“). */
+  outside: string;
+  /** The heads of the sorting „Zustand“, one per group of `STATE_GROUPS` (NE16.8). */
+  stateGroups: Record<StateGroup, string>;
+}
+
+/**
+ * The blocks on the top level of the open LV track that stand in no Workflow node (`NavModel.outside`,
+ * NB1.2): a group of their own after the Workflows, its word first. A click chooses the block for
+ * „Eigenschaften“ (the layout's `onBlock` shows that window); it never opens the Baukasten, which is reached by
+ * its own sign (NF2, as a Baustein's click in the Baukasten). The chosen one is current. Nothing when there is none.
+ */
+function OutsideGroup({ words, nav, row = false, onBlock }: { words: TabStripWords; nav: NavModel | null; row?: boolean; onBlock?: (id: string) => void }) {
+  const sel = useSelection();
+  const blocks = nav?.outside ?? [];
+  if (blocks.length === 0) return null;
+  const track = nav?.active?.track ?? null;
+  // Like a step (`StepTab`): the state stands as attributes only (`data-state`, `data-needs-work`).
+  return (
+    <div data-workflow-outside="" {...(row ? { 'data-tab-row': 'outside' } : {})} role="group" aria-label={words.outside}>
+      <span data-station-group-name="" aria-hidden="true">
+        {words.outside}
+      </span>
+      {blocks.map((s) => {
+        const current = sel?.kind === 'block' && sel.node === null && sel.track === track && sel.id === s.id;
+        return (
+          <button
+            key={s.id}
+            type="button"
+            data-outside-block={s.id}
+            data-state={s.state}
+            data-needs-work={s.needsWork ? '' : undefined}
+            aria-current={current ? 'true' : undefined}
+            title={s.label}
+            onClick={() => {
+              if (!track) return;
+              select({ kind: 'block', track, node: null, id: s.id, reportId: s.id, view: 'kit' });
+              onBlock?.(s.id);
+            }}
+          >
+            <span data-tab-label="">{s.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The block „Ohne Workflow“ the strip stands at, or null (NB1.6): the chosen block is one of `NavModel.outside`
+ * of the open LV track. While it is chosen the strip unfolds no Workflow and marks no block of one as current, so
+ * only the chosen block is current (NF2: the click only chooses it, the open tab stays).
+ */
+function useOutsideChosen(nav: NavModel | null): string | null {
+  const sel = useSelection();
+  if (sel?.kind !== 'block' || sel.node !== null || sel.track !== (nav?.active?.track ?? null)) return null;
+  return nav?.outside.some((s) => s.id === sel.id) ? sel.id : null;
 }
 
 /**
@@ -88,7 +143,7 @@ export function stripWorkflows(nav: NavModel | null): NavWorkflow[] {
 }
 
 /**
- * One Station of a Workflow whose Stationen are steps (Vergabe, Abrechnung, Grundlagen, Offene Punkte):
+ * One step of a Workflow whose entries are steps (Vergabe, Abrechnung, Grundlagen, Offene Punkte):
  * its name; a click goes through the one navigation to its target (its page). The shown
  * one is `aria-current`. The model's state stands only as attributes (`data-state`, `data-needs-work`)
  * and no count is drawn: a project-wide Workflow's steps count its own content, not the LVs' („keine“
@@ -112,7 +167,7 @@ function StepTab({ s, current, role }: { s: NavStation; current: boolean; role?:
   );
 }
 
-/** The steps of the open Workflow as the strip's Stationen, in both views and both shapes. */
+/** The steps of the open Workflow as the strip's entries, in every sorting and both shapes. */
 function StepList({ steps, current, orientation, words, view }: { steps: NavStation[]; current: string | null; orientation: TabStripOrientation; words: TabStripWords; view: TabStripView }) {
   if (orientation === 'column') {
     return (
@@ -145,73 +200,25 @@ function emptyWord(nav: NavModel | null, words: TabStripWords): string {
 export type TabStripOrientation = 'row' | 'column';
 
 /**
- * The three views of the strip (the sorting of the Workflow-Gliederung): `stationen` („Reihenfolge“: the
- * nodes, the open one with its blocks in their groups), `kategorie` („Bausteinart“: every block of the
- * whole track by its group, in workflow order) and `datenart` (every block by the data family it
- * belongs to, `byDataKind`). Default: `stationen`.
+ * The sortings of the open Workflow's Bausteine (9 Dec 2026; „Zustand“ NE16.8): `ablauf` in the order of
+ * the run, `art` under the words of their Arten, `zustand` by what needs the planner first. Default: `ablauf`.
  */
-export type TabStripView = 'stationen' | 'kategorie' | 'datenart';
+export type TabStripView = 'ablauf' | 'art' | 'zustand';
 
-/** One family of the view „Datenart“: its code (`data-fam`) and its name as the label (no Kürzel outside the Baukasten), its blocks over all workflows. */
-export interface DataKindBucket<W = NavWorkflow> {
-  family: Family | null;
-  label: string;
-  entries: CategoryEntry<W>[];
-}
+/** The groups of the sorting „Zustand“, worst first, and the stages of `nodeState()` each holds. */
+export type StateGroup = 'fehler' | 'pruefen' | 'veraltet' | 'offen' | 'fertig' | 'geplant';
+export const STATE_GROUPS: readonly { key: StateGroup; stages: readonly NodeStage[] }[] = [
+  { key: 'fehler', stages: ['fehler'] },
+  { key: 'pruefen', stages: ['warnung'] },
+  { key: 'veraltet', stages: ['veraltet'] },
+  { key: 'offen', stages: ['offen', 'wartet'] },
+  { key: 'fertig', stages: ['gut'] },
+  { key: 'geplant', stages: ['geplant'] },
+];
 
-/**
- * Every block of the given workflows by its data family (pure), in the catalogue's order of the
- * families; only families that hold a block, then the blocks the catalogue gives no family. The
- * family is the catalogue's (`classificationOf`), never derived here. Inside a family: workflow order.
- */
-export function byDataKind<W>(models: readonly { workflow: W; model: StationModel | null }[], none: string): DataKindBucket<W>[] {
-  const buckets: DataKindBucket<W>[] = [
-    ...FAMILIES.map((f): DataKindBucket<W> => ({ family: f.code, label: f.name, entries: [] })),
-    { family: null, label: none, entries: [] },
-  ];
-  for (const { workflow, model } of models) {
-    for (const b of model?.groups ?? []) {
-      for (const entry of b.stations) {
-        const family = classificationOf(entry.type)?.family ?? null;
-        buckets.find((x) => x.family === family)?.entries.push({ entry, workflow });
-      }
-    }
-  }
-  return buckets.filter((b) => b.entries.length > 0);
-}
-
-/** One block in the view „Kategorie“, with the workflow (Station) it belongs to. */
-export interface CategoryEntry<W = NavWorkflow> {
-  entry: StationEntry;
-  workflow: W;
-}
-
-/** One group of the view „Kategorie“: its blocks over all workflows. */
-export interface CategoryBucket<W = NavWorkflow> {
-  group: StationGroup | null;
-  /** German: the group's label as the model names it (the layout's word comes from `stationGroupWord`). */
-  label: string;
-  entries: CategoryEntry<W>[];
-}
-
-/**
- * Every block of the given workflows by its group (pure): the four groups always, in their fixed order
- * — an empty one stays, its emptiness is shown —, then the blocks without a group when there are any.
- * The group of a block is the station model's (`StationModel.groups`, the very buckets the view
- * „Stationen“ shows), never derived here. Inside a group: workflow order, then station order.
- */
-export function byCategory<W>(models: readonly { workflow: W; model: StationModel | null }[]): CategoryBucket<W>[] {
-  const buckets: CategoryBucket<W>[] = [
-    ...STATION_GROUPS.map((g): CategoryBucket<W> => ({ group: g, label: STATION_GROUP_LABEL[g], entries: [] })),
-    { group: null, label: NO_STATION_GROUP_LABEL, entries: [] },
-  ];
-  for (const { workflow, model } of models) {
-    for (const b of model?.groups ?? []) {
-      const into = buckets.find((x) => x.group === b.group);
-      if (into) for (const entry of b.stations) into.entries.push({ entry, workflow });
-    }
-  }
-  return buckets.filter((b) => b.group !== null || b.entries.length > 0);
+/** The entries under the groups of „Zustand“, each group in the run order of `entries`; empty groups left out. */
+export function stateGroupsOf(entries: readonly StripEntry[], stageOf: (e: StripEntry) => NodeStage, words: Record<StateGroup, string>): Group[] {
+  return STATE_GROUPS.map((g) => ({ key: g.key, label: words[g.key], entries: entries.filter((e) => g.stages.includes(stageOf(e))) })).filter((g) => g.entries.length > 0);
 }
 
 /** „nicht aktuell“ (a workflow: any block inside it), ◆ and „ungeprüft“ of a report id. */
@@ -240,56 +247,38 @@ function Marks({ marks, rid, inside }: { marks: RunMarks; rid: string; inside: b
   );
 }
 
-/** The group's key on screen (`data-station-group`): its id, or `ohne` for the stations without one. */
-const groupKey = (b: { group: StationGroup | null }): string => b.group ?? 'ohne';
+/** The group's key on screen (`data-station-group`): its Art, or its state in „Zustand“. */
+const groupKey = (b: { key: string }): string => b.key;
 
-/** The groups that have stations, in the model's order (the four groups, then „ohne Gruppe“). */
-export function shownGroups(model: StationModel | null): StationBucket[] {
-  return (model?.groups ?? []).filter((b) => b.stations.length > 0);
+/** The Arten that hold a Baustein of the open node, in the model's order (`ROLE_ORDER`). */
+export function shownGroups(model: { roles: StationBucket[] } | null): StationBucket[] {
+  return (model?.roles ?? []).filter((b) => b.stations.length > 0);
 }
 
 /**
- * One station as a tab: its name, its state as a word, the marks; the open one is selected and current.
- * `where` (the view „Kategorie“): the name of the workflow it belongs to, small behind its own.
+ * One Baustein as a tab: the sign of its Art, its name, its state as a word, the marks; the open one is
+ * selected and current. The sign is named by the Art's word (`ROLE_NAME`), so it is never alone.
  */
-function StationTab({
-  s,
-  current,
-  marks,
-  word,
-  where,
-  onChosen,
-}: {
-  s: StationEntry;
-  current: boolean;
-  marks: RunMarks;
-  word: string;
-  where?: string;
-  onChosen?: () => void;
-}) {
-  const name = where ? `${s.label} (${where}): ${word}` : `${s.label}: ${word}`;
-  const family = classificationOf(s.type)?.family ?? null;
+function StationTab({ s, current, marks, word, onChosen }: { s: StationEntry; current: boolean; marks: RunMarks; word: string; onChosen?: () => void }) {
+  const name = `${s.label}: ${word}`;
   return (
     <button
       type="button"
       role="tab"
       data-lv-station={s.id}
       data-state={s.state.stage}
-      data-group={s.group ?? ''}
-      data-fam={where ? (family ?? undefined) : undefined}
       aria-selected={current}
       aria-current={current ? 'true' : undefined}
       aria-label={name}
       title={name}
       onClick={() => {
-        // The one path of a click on a block, in both views: the navigation to its target.
+        // The one path of a click on a block, in both sortings: the navigation to its target.
         navigate(s.nav.target);
         onChosen?.();
       }}
     >
+      <ArtSign role={s.role} label={ROLE_NAME[s.role]} />
       <span data-tab-label="">{s.label}</span>
-      {where ? <span data-tab-where="">{where}</span> : null}
-      {/* The views „Kategorie“ and „Datenart“: the block's family only as its colour (`data-fam`); its letters, a Kürzel, stand only in the Baukasten. */}
       <span data-tab-state="">{word}</span>
       <Marks marks={marks} rid={s.reportId} inside={false} />
     </button>
@@ -297,10 +286,110 @@ function StationTab({
 }
 
 /**
- * Half width: each group is one button with its count; the group of the current station names that
- * station. A click opens the group's stations as a small list under it (Escape or a click elsewhere closes).
+ * IN or OUT of the open Workflow as a tab (NE3): Bausteine of the Baukasten like any other, so the window
+ * lists them where the Baukasten and the Fahrplan have them. Its state is the level's (`nodeState()`); a
+ * click chooses it (`openLevelBlock`) and lists its files right under it (`BoundaryFiles`, NF1), never the
+ * Baukasten; a second click closes the list.
  */
-function FoldedGroups({ groups, current, marks, word, name }: { groups: StationBucket[]; current: string | null; marks: RunMarks; word: (s: StationEntry) => string; name: (b: StationBucket) => string }) {
+function BoundaryTab({ b, level, word, onChosen }: { b: BlockInstance; level: ShownLevel; word: (stage: string) => string; onChosen?: () => void }) {
+  const states = useLevelStates(level);
+  const sel = useSelection();
+  const [files, setFiles] = useState(false);
+  const closeFiles = useCallback(() => setFiles(false), []);
+  // Chosen when it is the Baustein chosen now (it has no page the window could show).
+  const current = sel?.kind === 'block' && sel.track === level.track.id && sel.reportId === reportId(level.path, b.id);
+  const stage = states.get(b.id)?.stage ?? 'offen';
+  const label = instanceLabel(b);
+  const name = `${label}: ${word(stage)}`;
+  return (
+    <>
+      <button
+        type="button"
+        role="tab"
+        data-lv-station={b.id}
+        data-lv-boundary=""
+        data-state={stage}
+        aria-selected={current}
+        aria-current={current ? 'true' : undefined}
+        aria-expanded={files}
+        aria-label={name}
+        title={name}
+        onClick={() => {
+          openLevelBlock(level, b.id);
+          setFiles(!files);
+          if (files) onChosen?.();
+        }}
+      >
+        <ArtSign role={BOUNDARY_ART} label={ROLE_NAME[BOUNDARY_ART]} />
+        <span data-tab-label="">{label}</span>
+        <span data-tab-state="">{word(stage)}</span>
+      </button>
+      {files ? (
+        <BoundaryFiles
+          level={level}
+          id={b.id}
+          place="fenster"
+          onClose={() => {
+            closeFiles();
+            onChosen?.();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The Art of IN and OUT: Strukturbaustein. */
+const BOUNDARY_ART: BlockRole = 'struktur';
+
+/** A row of the window: a Baustein of the station model, or IN or OUT of the level. */
+export type StripEntry = { kind: 'station'; s: StationEntry } | { kind: 'boundary'; b: BlockInstance };
+
+/**
+ * The Bausteine of the open Workflow as the window lists them: in the order of the shown level
+ * (`levelView`: the Baukasten's and the Fahrplan's), IN and OUT included, while that level is the open
+ * Workflow; else the model's order. The one list both sortings read.
+ */
+export function stripEntries(model: { stations: StationEntry[] } | null, level: ShownLevel | null, node: string | null): StripEntry[] {
+  const stations = model?.stations ?? [];
+  if (!level || level.upper || level.path.length !== 1 || level.path[0] !== node) return stations.map((s) => ({ kind: 'station', s }));
+  const byId = new Map(stations.map((s) => [s.id, s]));
+  return level.view.blocks.flatMap((b): StripEntry[] => {
+    const s = byId.get(b.id);
+    if (s) return [{ kind: 'station', s }];
+    return b.definition === INPUT_NODE_ID || b.definition === OUTPUT_NODE_ID ? [{ kind: 'boundary', b }] : [];
+  });
+}
+
+/** One row of the window, whatever it is. */
+function EntryTab({ e, level, current, marks, word, onChosen }: { e: StripEntry; level: ShownLevel | null; current: string | null; marks: RunMarks; word: (stage: string) => string; onChosen?: () => void }) {
+  if (e.kind === 'station') return <StationTab s={e.s} current={current === e.s.id} marks={marks} word={word(e.s.state.stage)} {...(onChosen ? { onChosen } : {})} />;
+  return level ? <BoundaryTab b={e.b} level={level} word={word} {...(onChosen ? { onChosen } : {})} /> : null;
+}
+
+/** The Arten of the entries, in the model's order (`ROLE_ORDER`): IN and OUT under the Strukturbausteine. */
+function entryGroups(groups: StationBucket[], entries: readonly StripEntry[]): Group[] {
+  const boundaries = entries.filter((e) => e.kind === 'boundary');
+  const rank = new Map(entries.map((e, i) => [e.kind === 'station' ? e.s.id : e.b.id, i]));
+  const all: Group[] = groups.map((g) => ({ key: g.role, label: g.label, entries: g.stations.map((s): StripEntry => ({ kind: 'station', s })) }));
+  if (boundaries.length > 0) {
+    const struktur = all.find((g) => g.key === 'struktur');
+    if (struktur) struktur.entries = [...struktur.entries, ...boundaries].sort((a, b) => (rank.get(a.kind === 'station' ? a.s.id : a.b.id) ?? 0) - (rank.get(b.kind === 'station' ? b.s.id : b.b.id) ?? 0));
+    else all.push({ key: 'struktur', label: ROLE_NAME.struktur, entries: boundaries });
+  }
+  return all.filter((g) => g.entries.length > 0);
+}
+
+/** A group of the window: an Art (`key` its role) or, in „Zustand“, a state (`key` its `StateGroup`). */
+export type Group = { key: string; label: string; entries: StripEntry[] };
+const entryId = (e: StripEntry) => (e.kind === 'station' ? e.s.id : e.b.id);
+const entryLabel = (e: StripEntry) => (e.kind === 'station' ? e.s.label : instanceLabel(e.b));
+
+/**
+ * Half width, sorted by Art: each Art is one button with its count; the Art of the current Baustein
+ * names it. A click opens the Art's Bausteine as a small list under it (Escape or a click elsewhere closes).
+ */
+function FoldedGroups({ groups, level, current, marks, word }: { groups: Group[]; level: ShownLevel | null; current: string | null; marks: RunMarks; word: (stage: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -321,7 +410,7 @@ function FoldedGroups({ groups, current, marks, word, name }: { groups: StationB
     <div data-station-groups-folded="" ref={root}>
       {groups.map((b) => {
         const key = groupKey(b);
-        const here = b.stations.find((s) => s.id === current) ?? null;
+        const here = b.entries.find((e) => entryId(e) === current) ?? null;
         return (
           <div key={key} data-station-group={key} data-current={here ? '' : undefined}>
             <button
@@ -331,14 +420,14 @@ function FoldedGroups({ groups, current, marks, word, name }: { groups: StationB
               aria-haspopup="true"
               onClick={() => setOpen(open === key ? null : key)}
             >
-              <span data-station-group-name="">{name(b)}</span>
-              <span data-station-group-count="">{b.stations.length}</span>
-              {here ? <span data-station-group-current="">{here.label}</span> : null}
+              <span data-station-group-name="">{b.label}</span>
+              <span data-station-group-count="">{b.entries.length}</span>
+              {here ? <span data-station-group-current="">{entryLabel(here)}</span> : null}
             </button>
             {open === key ? (
-              <div data-station-group-list={key} role="tablist" aria-label={name(b)}>
-                {b.stations.map((s) => (
-                  <StationTab key={s.id} s={s} current={s.id === current} marks={marks} word={word(s)} onChosen={() => setOpen(null)} />
+              <div data-station-group-list={key} role="tablist" aria-label={b.label}>
+                {b.entries.map((e) => (
+                  <EntryTab key={entryId(e)} e={e} level={level} current={current} marks={marks} word={word} onChosen={() => setOpen(null)} />
                 ))}
               </div>
             ) : null}
@@ -349,20 +438,20 @@ function FoldedGroups({ groups, current, marks, word, name }: { groups: StationB
   );
 }
 
-/** The groups of the open node, each group's name before its stations (a row, or under each other in the column). */
+/** Sorted by Art: each Art's word before its Bausteine (a row, or under each other in the column). */
 function Groups({
   groups,
+  level,
   current,
   marks,
   word,
-  name,
   orientation,
 }: {
-  groups: StationBucket[];
+  groups: Group[];
+  level: ShownLevel | null;
   current: string | null;
   marks: RunMarks;
-  word: (s: StationEntry) => string;
-  name: (b: StationBucket) => string;
+  word: (stage: string) => string;
   orientation: TabStripOrientation;
 }) {
   return (
@@ -372,14 +461,14 @@ function Groups({
           key={groupKey(b)}
           data-station-group={groupKey(b)}
           role="tablist"
-          aria-label={name(b)}
+          aria-label={b.label}
           aria-orientation={orientation === 'column' ? 'vertical' : 'horizontal'}
         >
           <span data-station-group-name="" aria-hidden="true">
-            {name(b)}
+            {b.label}
           </span>
-          {b.stations.map((s) => (
-            <StationTab key={s.id} s={s} current={current === s.id} marks={marks} word={word(s)} />
+          {b.entries.map((e) => (
+            <EntryTab key={entryId(e)} e={e} level={level} current={current} marks={marks} word={word} />
           ))}
         </div>
       ))}
@@ -387,231 +476,154 @@ function Groups({
   );
 }
 
+/** Sorted by „Ablauf“: the Bausteine of the open node in the order of the run, one list. */
+function RunList({
+  entries,
+  level,
+  current,
+  marks,
+  word,
+  label,
+  orientation,
+}: {
+  entries: StripEntry[];
+  level: ShownLevel | null;
+  current: string | null;
+  marks: RunMarks;
+  word: (stage: string) => string;
+  label: string;
+  orientation: TabStripOrientation;
+}) {
+  if (entries.length === 0) return null;
+  return (
+    <div data-station-run="" role="tablist" aria-label={label} aria-orientation={orientation === 'column' ? 'vertical' : 'horizontal'}>
+      {entries.map((e) => (
+        <EntryTab key={entryId(e)} e={e} level={level} current={current} marks={marks} word={word} />
+      ))}
+    </div>
+  );
+}
+
 /**
- * The Workflow nodes of the open LV track and the blocks of the open one: two rows (`row`) or one
- * vertical list (`column`). `narrow` (half width) folds the groups of the row. `onWorkflow`
- * replaces the plain `navigate` for a click on a node (the frame selects the node for „Eigenschaften“
- * after its navigator has shown it).
+ * The Workflow nodes in the order of the run of their level (`levelView`, as the Fahrplan one level up has
+ * them); without a shown level the model's order.
+ */
+export function inRunOrder(workflows: NavWorkflow[], level: ShownLevel | null): NavWorkflow[] {
+  if (!level) return workflows;
+  const rank = new Map(level.top.blocks.map((b, i) => [b.id, i]));
+  return [...workflows].sort((a, b) => (rank.get(a.node ?? '') ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.node ?? '') ?? Number.MAX_SAFE_INTEGER));
+}
+
+/**
+ * The Workflow nodes the window lists (NF1): on the open Workflow's level only that one, by its name (the
+ * tabs above switch); one level up every Workflow of the open LV track in the run order of that level.
+ */
+export function shownWorkflows(nav: NavModel | null, level: ShownLevel | null): NavWorkflow[] {
+  const all = stripWorkflows(nav);
+  if (level?.upper) return inRunOrder(all, level);
+  return all.filter((w) => w.active);
+}
+
+/** A Workflow's name in the window: the Workflow chosen as such, so „Eigenschaften“ shows it; nothing is opened. */
+function chooseWorkflow(w: NavWorkflow): void {
+  if (w.track) select({ kind: 'workflow', track: w.track, node: w.node });
+}
+
+/**
+ * The open Workflow by its name and its Bausteine, sorted by `view` — one level up the Workflows of the VE —
+ * as two rows (`row`) or one vertical list (`column`). `narrow` (half width) folds the Arten of the row.
+ * `onWorkflow` replaces the plain choosing for a click on a Workflow's name (the frame shows „Eigenschaften“
+ * too); a Workflow is never opened from here (NF1). `onBlock` follows the choosing of a block „Ohne Workflow“ (the
+ * frame shows „Eigenschaften“, NF2).
  */
 export function TabStrip({
   words,
   narrow = false,
   orientation = 'row',
-  view = 'stationen',
+  view = 'ablauf',
   onWorkflow,
+  onBlock,
   currentStep = null,
 }: {
   words: TabStripWords;
   narrow?: boolean;
   orientation?: TabStripOrientation;
-  /** Which view: the Stationen (default) or every block by its category. */
+  /** The sorting: the order of the run (default) or by Art. */
   view?: TabStripView;
   onWorkflow?: (w: NavWorkflow) => void;
-  /** The step the layout shows of a Workflow whose Stationen are steps (`aria-current`); null: none. */
+  onBlock?: (id: string) => void;
+  /** The step the layout shows of a Workflow whose entries are steps (`aria-current`); null: none. */
   currentStep?: string | null;
 }) {
   const nav = useNavigation();
   const steps = stepsOfOpen(nav);
-  // A Workflow whose Stationen are steps has no Bausteine to sort: both views list its steps.
+  // A Workflow whose entries are steps has no Bausteine to sort: both sortings list its steps.
   if (steps.length > 0) return <StepList steps={steps} current={currentStep} orientation={orientation} words={words} view={view} />;
-  if (view === 'kategorie') return <CategoryView words={words} orientation={orientation} />;
-  if (view === 'datenart') return <DataKindView words={words} />;
-  return <StationsView words={words} narrow={narrow} orientation={orientation} {...(onWorkflow ? { onWorkflow } : {})} />;
+  return <StationsView words={words} narrow={narrow} orientation={orientation} view={view} {...(onWorkflow ? { onWorkflow } : {})} {...(onBlock ? { onBlock } : {})} />;
 }
 
-/**
- * The view „Kategorie“: every block of the open track's workflows under its group word (input, data,
- * work, output in the frame), in workflow order, the workflow's name small behind each. In the column
- * all groups under each other; in two rows (`row`) the first row carries the group words, the second
- * the blocks of the chosen one — at the start the group of the block shown in the middle.
- */
-function CategoryView({ words, orientation }: { words: TabStripWords; orientation: TabStripOrientation }) {
-  const { texts } = useDesign();
-  const nav = useNavigation();
-  const marks = useRunMarks();
-  const { station: current } = useLvStation();
-  const workflows = stripWorkflows(nav);
-  const buckets = byCategory(useStationModelsOf(workflows));
-  const [chosen, setChosen] = useState<string | null>(null);
-  const tier = texts.node.tier;
-  const word = (s: StationEntry) => tier[s.state.stage] ?? s.state.stage;
-  const name = (b: { group: StationGroup | null }) => stationGroupWord(texts, b.group);
-  const isCurrent = (c: CategoryEntry) => c.workflow.active && current?.id === c.entry.id;
-  const tab = (c: CategoryEntry) => (
-    <StationTab key={`${c.workflow.key}/${c.entry.id}`} s={c.entry} current={isCurrent(c)} marks={marks} word={word(c.entry)} where={c.workflow.label} />
-  );
-  const none = (
-    <span data-category-empty="" role="img" aria-label={words.noneInGroup.name} title={words.noneInGroup.name}>
-      {words.noneInGroup.sign}
-    </span>
-  );
-
-  if (workflows.length === 0) {
-    return (
-      <div data-tab-strip="" data-tab-orientation={orientation} data-tab-view="kategorie">
-        <span data-tab-empty="">{emptyWord(nav, words)}</span>
-      </div>
-    );
-  }
-
-  if (orientation === 'column') {
-    return (
-      <nav data-tab-strip="" data-tab-orientation="column" data-tab-view="kategorie" aria-label={words.categories}>
-        {buckets.map((b) => (
-          <CategoryGroup key={groupKey(b)} id={groupKey(b)} label={name(b)} orientation="vertical" none={none}>
-            {b.entries.map(tab)}
-          </CategoryGroup>
-        ))}
-      </nav>
-    );
-  }
-
-  const holding = buckets.find((b) => b.entries.some(isCurrent));
-  const shown = buckets.find((b) => groupKey(b) === chosen) ?? holding ?? buckets[0];
-  return (
-    <div data-tab-strip="" data-tab-orientation="row" data-tab-view="kategorie">
-      <div data-tab-row="categories" role="tablist" aria-label={words.categories}>
-        {buckets.map((b) => (
-          <button
-            key={groupKey(b)}
-            type="button"
-            role="tab"
-            data-category-tab={groupKey(b)}
-            data-current={b === holding ? '' : undefined}
-            data-empty={b.entries.length === 0 ? '' : undefined}
-            aria-selected={b === shown}
-            title={name(b)}
-            onClick={() => setChosen(groupKey(b))}
-          >
-            <span data-tab-label="">{name(b)}</span>
-          </button>
-        ))}
-      </div>
-      {shown ? (
-        <CategoryGroup id={groupKey(shown)} label={name(shown)} orientation="horizontal" none={none} row>
-          {shown.entries.map(tab)}
-        </CategoryGroup>
-      ) : null}
-    </div>
-  );
-}
-
-/** The view „Datenart“: every block of the track under its data family, in one column. */
-function DataKindView({ words }: { words: TabStripWords }) {
-  const { texts } = useDesign();
-  const nav = useNavigation();
-  const marks = useRunMarks();
-  const { station: current } = useLvStation();
-  const workflows = stripWorkflows(nav);
-  const buckets = byDataKind(useStationModelsOf(workflows), words.noFamily);
-  const tier = texts.node.tier;
-  if (workflows.length === 0) {
-    return (
-      <div data-tab-strip="" data-tab-orientation="column" data-tab-view="datenart">
-        <span data-tab-empty="">{emptyWord(nav, words)}</span>
-      </div>
-    );
-  }
-  return (
-    <nav data-tab-strip="" data-tab-orientation="column" data-tab-view="datenart" aria-label={words.dataKinds}>
-      {buckets.map((b) => (
-        <div key={b.family ?? 'ohne'} data-category-group={b.family ?? 'ohne'} data-fam={b.family ?? undefined} role="tablist" aria-label={b.label} aria-orientation="vertical">
-          <span data-station-group-name="" aria-hidden="true">
-            {b.label}
-          </span>
-          {b.entries.map((c) => (
-            <StationTab
-              key={`${c.workflow.key}/${c.entry.id}`}
-              s={c.entry}
-              current={c.workflow.active && current?.id === c.entry.id}
-              marks={marks}
-              word={tier[c.entry.state.stage] ?? c.entry.state.stage}
-              where={c.workflow.label}
-            />
-          ))}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-/**
- * One group of the view „Kategorie“: a tab list of its blocks, or — without one — a plain group with the
- * layout's sign, so the group stays visible. In the column its word stands first; in the row (`row`) the
- * word is the chosen tab above, and the group is the second row.
- */
-function CategoryGroup({
-  id,
-  label,
-  orientation,
-  none,
-  row = false,
-  children,
-}: {
-  id: string;
-  label: string;
-  orientation: 'vertical' | 'horizontal';
-  none: ReactNode;
-  row?: boolean;
-  children: ReactNode[];
-}) {
-  const head = row ? null : (
-    <span data-station-group-name="" aria-hidden="true">
-      {label}
-    </span>
-  );
-  const at = row ? { 'data-tab-row': 'stations' } : {};
-  if (children.length === 0)
-    return (
-      <div {...at} data-category-group={id} role="group" aria-label={label}>
-        {head}
-        {none}
-      </div>
-    );
-  return (
-    <div {...at} data-category-group={id} role="tablist" aria-label={label} aria-orientation={orientation}>
-      {head}
-      {children}
-    </div>
-  );
-}
-
-/** The view „Stationen“: the Workflow nodes, the open one with its blocks in their groups. */
+/** The Workflow nodes, the open one with its Bausteine in the order of the run or by Art. */
 function StationsView({
   words,
   narrow,
   orientation,
+  view,
   onWorkflow,
+  onBlock,
 }: {
   words: TabStripWords;
   narrow: boolean;
   orientation: TabStripOrientation;
+  view: TabStripView;
   onWorkflow?: (w: NavWorkflow) => void;
+  onBlock?: (id: string) => void;
 }) {
   const { texts } = useDesign();
   const nav = useNavigation();
   const marks = useRunMarks();
-  const { station: current } = useLvStation();
-  const open = activeLvWorkflow(nav);
+  const { station: lvStation } = useLvStation();
+  // A block „Ohne Workflow“ chosen: no Workflow unfolded, none of its blocks current.
+  const outside = useOutsideChosen(nav) !== null;
+  // The level the Baukasten and the Fahrplan show (NE3): one level up no Workflow is unfolded.
+  const level = useShownLevel();
+  const upper = level?.upper ?? false;
+  const current = outside || upper ? null : lvStation;
+  const open = outside || upper ? null : activeLvWorkflow(nav);
   const model = useStationModelOf(open);
-  const workflows = stripWorkflows(nav);
+  const entries = stripEntries(model, level, open?.node ?? null);
+  // NF1: Workflows are switched only by the tabs above. On the Workflow's level the window names the open
+  // one and lists its Bausteine; one level up it lists the Workflows of the VE. A name chooses its Workflow
+  // for „Eigenschaften“, it never opens another.
+  const workflows = shownWorkflows(nav, level);
   const tier = texts.node.tier;
-  const word = (s: StationEntry) => tier[s.state.stage] ?? s.state.stage;
-  const name = (b: StationBucket) => stationGroupWord(texts, b.group);
-  const groups = shownGroups(model);
-  const choose = (w: NavWorkflow) => (onWorkflow ? onWorkflow(w) : navigate(w.target));
-  const empty = model && model.stations.length === 0 ? <span data-tab-empty="">{words.noStations}</span> : null;
+  const word = (stage: string) => tier[stage] ?? stage;
+  const choose = (w: NavWorkflow) => (onWorkflow ? onWorkflow(w) : chooseWorkflow(w));
+  const empty = model && entries.length === 0 ? <span data-tab-empty="">{words.noStations}</span> : null;
+  const here = current?.id ?? null;
+  const levelStates = useLevelStates(level);
+  const stageOf = (e: StripEntry): NodeStage => (e.kind === 'station' ? e.s.state.stage : (levelStates.get(e.b.id)?.stage ?? 'offen'));
+  const groups = view === 'zustand' ? stateGroupsOf(entries, stageOf, words.stateGroups) : entryGroups(shownGroups(model), entries);
+  const blocks = (o: TabStripOrientation) =>
+    view !== 'ablauf' ? (
+      narrow && o === 'row' ? (
+        <FoldedGroups groups={groups} level={level} current={here} marks={marks} word={word} />
+      ) : (
+        <Groups groups={groups} level={level} current={here} marks={marks} word={word} orientation={o} />
+      )
+    ) : (
+      <RunList entries={entries} level={level} current={here} marks={marks} word={word} label={words.stations} orientation={o} />
+    );
 
   if (orientation === 'column') {
     return (
-      <nav data-tab-strip="" data-tab-orientation="column" aria-label={words.workflows}>
+      <nav data-tab-strip="" data-tab-orientation="column" data-tab-view={view} aria-label={words.workflows}>
         {workflows.map((w) => (
-          <div key={w.key} data-workflow-item={w.node ?? ''} data-open={w.active ? '' : undefined}>
+          <div key={w.key} data-workflow-item={w.node ?? ''} data-open={w.active && open ? '' : undefined}>
             <button
               type="button"
               data-workflow-tab={w.node ?? ''}
-              aria-current={w.active ? 'true' : undefined}
-              aria-expanded={w.active}
+              aria-current={w.active && open ? 'true' : undefined}
+              aria-expanded={w.active && !!open}
               title={w.label}
               onClick={() => choose(w)}
             >
@@ -620,19 +632,20 @@ function StationsView({
             </button>
             {w.active && open ? (
               <div data-tab-row="stations" role="group" aria-label={words.stations}>
-                <Groups groups={groups} current={current?.id ?? null} marks={marks} word={word} name={name} orientation="column" />
+                {blocks('column')}
                 {empty}
               </div>
             ) : null}
           </div>
         ))}
         {workflows.length === 0 ? <span data-tab-empty="">{emptyWord(nav, words)}</span> : null}
+        <OutsideGroup words={words} nav={nav} {...(onBlock ? { onBlock } : {})} />
       </nav>
     );
   }
 
   return (
-    <div data-tab-strip="" data-tab-orientation="row">
+    <div data-tab-strip="" data-tab-orientation="row" data-tab-view={view}>
       <div data-tab-row="workflows" role="tablist" aria-label={words.workflows}>
         {workflows.map((w) => (
           <button
@@ -640,7 +653,7 @@ function StationsView({
             type="button"
             role="tab"
             data-workflow-tab={w.node ?? ''}
-            aria-selected={w.active}
+            aria-selected={w.active && !!open}
             title={w.label}
             onClick={() => choose(w)}
           >
@@ -651,15 +664,12 @@ function StationsView({
         {workflows.length === 0 ? <span data-tab-empty="">{emptyWord(nav, words)}</span> : null}
       </div>
       {open ? (
-        <div data-tab-row="stations" data-folded={narrow ? '' : undefined} role="group" aria-label={words.stations}>
-          {narrow ? (
-            <FoldedGroups groups={groups} current={current?.id ?? null} marks={marks} word={word} name={name} />
-          ) : (
-            <Groups groups={groups} current={current?.id ?? null} marks={marks} word={word} name={name} orientation="row" />
-          )}
+        <div data-tab-row="stations" data-folded={narrow && view !== 'ablauf' ? '' : undefined} role="group" aria-label={words.stations}>
+          {blocks('row')}
           {empty}
         </div>
       ) : null}
+      <OutsideGroup words={words} nav={nav} row {...(onBlock ? { onBlock } : {})} />
     </div>
   );
 }

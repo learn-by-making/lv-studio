@@ -23,7 +23,7 @@
  */
 
 import type { ImportedLv } from '@lv-studio/gaeb';
-import { parseOz } from '@lv-studio/lv-model';
+import { readOz } from '@lv-studio/lv-model';
 
 export interface StlbIdentifier {
   /** `ArtChrIdent` — feature ID. */
@@ -240,7 +240,7 @@ export function stlbFromGaeb(xml: string, imp: ImportedLv): StlbReading {
   for (const [i, m] of items.entries()) {
     const position = imp.positions[i];
     const number = /\bRNoPart="([^"]*)"/.exec(m[1] as string)?.[1]?.trim() ?? '';
-    const expected = position ? parseOz(position.oz)?.position : undefined;
+    const expected = position ? readOz(position.oz)?.position : undefined;
     if (!position || (number !== '' && Number(number) !== Number(expected))) {
       messages.push(
         `STLB-Bau-Verweise nicht übernommen: <Item> Nr. ${i + 1} (${number || 'ohne Nummer'}) passt nicht zur gelesenen Position ${position?.oz ?? '–'}.`,

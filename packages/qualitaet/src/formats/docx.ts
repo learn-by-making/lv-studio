@@ -10,7 +10,7 @@
  */
 
 import { writeZip } from '@lv-studio/datei';
-import { eur, fmt, POSITION_KIND_WORD } from '@lv-studio/lv-model';
+import { eur, fmt, plainText, POSITION_KIND_WORD, resolveText, type TextContext, textAsMarkdown } from '@lv-studio/lv-model';
 import {
   NO_GAEB_HINT,
   type LvData,
@@ -22,7 +22,15 @@ import {
 
 export type DocxBlock =
   | { art: 'ueberschrift'; ebene: 1 | 2; text: string }
-  | { art: 'absatz'; text: string; fett?: boolean }
+  | {
+      art: 'absatz';
+      text: string;
+      fett?: boolean;
+      /** Runs of their own (bold in a line, NF5c); given, they are the paragraph and `text` is its plain words. */
+      laeufe?: readonly DocxRun[];
+      /** Indentation in steps of 0.5 cm (a list item's level). */
+      einzug?: number;
+    }
   | { art: 'tabelle'; kopf: string[]; zeilen: string[][] };
 
 /** Control characters other than tab/LF/CR, and U+FFFE/U+FFFF, are not allowed in XML 1.0. */
@@ -63,6 +71,18 @@ function paragraph(text: string, style?: string, bold = false): string {
   return `<w:p>${pPr}${runs(text, bold)}</w:p>`;
 }
 
+/** One run of a paragraph: words, bold or not. */
+export interface DocxRun {
+  text: string;
+  fett: boolean;
+}
+
+/** A paragraph of runs, indented by `indent` steps of 0.5 cm (284 twips). */
+function runsParagraph(parts: readonly DocxRun[], indent = 0): string {
+  const pPr = indent > 0 ? `<w:pPr><w:ind w:left="${Math.round(indent * 284)}" w:hanging="284"/></w:pPr>` : '';
+  return `<w:p>${pPr}${parts.map((r) => runs(r.text, r.fett)).join('')}</w:p>`;
+}
+
 function table(header: readonly string[], lines: readonly (readonly string[])[]): string {
   const margin = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
     .map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`)
@@ -96,7 +116,7 @@ export function docxDocumentXml(blocks: readonly DocxBlock[]): string {
   const body = blocks
     .map((b) => {
       if (b.art === 'ueberschrift') return paragraph(b.text, `Heading${b.ebene}`);
-      if (b.art === 'absatz') return paragraph(b.text, undefined, b.fett);
+      if (b.art === 'absatz') return b.laeufe || b.einzug ? runsParagraph(b.laeufe ?? [{ text: b.text, fett: b.fett === true }], b.einzug) : paragraph(b.text, undefined, b.fett);
       // A table must be followed by a paragraph before the section end.
       return table(b.kopf, b.zeilen);
     })
@@ -155,12 +175,9 @@ export function lvAsDocxBlocks(lv: LvData, options: LvExportOptions = {}): DocxB
     }
     if (longTexts) {
       for (const p of pos) {
-        // A Dokument (Vortext) is a text block: no OZ, no quantity line.
-        const headerRow = p.dokument
-          ? p.kurztext
-          : [p.oz, p.kurztext, kindAndReference(p) ? `(${kindAndReference(p)})` : '']
-              .filter(Boolean)
-              .join('  ');
+        const headerRow = [p.oz, p.kurztext, kindAndReference(p) ? `(${kindAndReference(p)})` : '']
+          .filter(Boolean)
+          .join('  ');
         blocks.push({ art: 'absatz', text: headerRow, fett: true });
         if (p.langtext.trim() !== '') blocks.push({ art: 'absatz', text: p.langtext });
         if (!p.mitMengeUndPreis) {
@@ -179,7 +196,7 @@ export function lvAsDocxBlocks(lv: LvData, options: LvExportOptions = {}): DocxB
         art: 'tabelle',
         kopf: header,
         zeilen: pos.map((p) => [
-          p.dokument ? '' : p.oz,
+          p.oz,
           kindAndReference(p) ? `${p.kurztext} (${kindAndReference(p)})` : p.kurztext,
           quantityText(p),
           p.einheit,
@@ -206,7 +223,7 @@ export function textLv(lv: LvData, options: LvExportOptions = {}): string {
       continue;
     }
     const kindWord = kindAndReference(z);
-    out.push(`${z.dokument ? '' : `${z.oz}  `}${z.kurztext}${kindWord ? `  (${kindWord})` : ''}`);
+    out.push(`${z.oz}  ${z.kurztext}${kindWord ? `  (${kindWord})` : ''}`);
     if (longTexts && z.langtext.trim() !== '')
       out.push(...z.langtext.split(/\r?\n/).map((l) => `    ${l}`));
     if (!z.mitMengeUndPreis) {
@@ -217,4 +234,57 @@ export function textLv(lv: LvData, options: LvExportOptions = {}): string {
     out.push(`    Menge ${quantityText(z)} ${z.einheit}${price}`, '');
   }
   return out.join('\r\n');
+}
+
+/**
+ * A text of the text editor as Word paragraphs (NF5c, „als Datei ausgeben“): a paragraph per block, bold as
+ * bold runs, a list item indented by its level with its lead („•“, or its number at the text's outline depth,
+ * `listLeads`); every field and reference resolved, a missing value said in words. An empty line stays an
+ * empty paragraph. `titel` given: a heading first.
+ */
+export function textAsDocxBlocks(text: string, ctx: TextContext = {}, titel?: string): DocxBlock[] {
+  const out: DocxBlock[] = titel ? [{ art: 'ueberschrift', ebene: 1, text: titel }] : [];
+  for (const b of resolveText(text, ctx)) {
+    const words = b.runs.map((r) => r.text).join('');
+    const parts: DocxRun[] = b.runs.map((r) => ({ text: r.text, fett: r.bold }));
+    if (b.list === null) {
+      out.push({ art: 'absatz', text: words, laeufe: parts });
+      continue;
+    }
+    const lead = b.lead ?? (b.list === 'ol' ? `${b.number ?? 1}.` : '•');
+    out.push({ art: 'absatz', text: `${lead} ${words}`, laeufe: [{ text: `${lead} `, fett: false }, ...parts], einzug: b.level });
+  }
+  return out;
+}
+
+/** The text as a Word document (`textAsDocxBlocks`). */
+export function docxText(text: string, ctx: TextContext = {}, titel?: string): Uint8Array {
+  return writeDocx(textAsDocxBlocks(text, ctx, titel));
+}
+
+/** The files a text of the text editor can be given out as (NF5c). */
+export type TextFileFormat = 'docx' | 'txt' | 'md';
+
+/** A text as a file: its extension, its mime type and its bytes. */
+export interface TextFile {
+  ext: TextFileFormat;
+  mime: string;
+  bytes: Uint8Array;
+}
+
+/**
+ * A text of the text editor as a file (NF5c, „als Datei ausgeben“): Word with paragraphs, bold and lists
+ * (`textAsDocxBlocks`), plain text (`plainText`, CRLF, for pasting anywhere) or Markdown (`textAsMarkdown`); in
+ * each the numbers of its outline at `ctx.outlineDepth`, every field with its value now, a missing one in words.
+ */
+export function textFile(text: string, format: TextFileFormat, ctx: TextContext = {}, titel?: string): TextFile {
+  const enc = new TextEncoder();
+  if (format === 'docx') return { ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: docxText(text, ctx, titel) };
+  if (format === 'md') {
+    const body = textAsMarkdown(text, ctx);
+    return { ext: 'md', mime: 'text/markdown;charset=utf-8', bytes: enc.encode(titel ? `# ${titel}\n\n${body}` : body) };
+  }
+  const plain = plainText(text, ctx);
+  const body = titel ? `${titel}\n\n${plain}` : plain;
+  return { ext: 'txt', mime: 'text/plain;charset=utf-8', bytes: enc.encode(`${body.replace(/\r?\n/g, '\r\n')}\r\n`) };
 }

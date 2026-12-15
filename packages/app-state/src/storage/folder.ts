@@ -75,6 +75,8 @@ export interface DirectoryHandle {
   getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirectoryHandle>;
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FileHandle>;
   values(): AsyncIterable<FileHandle | DirectoryHandle>;
+  /** Remove a child; never called with `recursive` here, so a folder that holds anything stays. */
+  removeEntry?(name: string, options?: { recursive?: boolean }): Promise<void>;
   queryPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
   requestPermission?(d: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
 }
@@ -338,6 +340,61 @@ export class ProjectFolder {
   async copyFile(from: string, to: string): Promise<FolderWritten | null> {
     const bytes = await this.readFile(from);
     return bytes ? this.writeFile(to, bytes) : null;
+  }
+
+  /**
+   * Remove one file. Only for the original of a moved file whose copy was read back and compared:
+   * the one deletion the Ablage plans. False when it is not there or could not be removed.
+   */
+  async removeFile(path: string): Promise<boolean> {
+    const parts = splitPath(path);
+    if (!parts || !(await this.statFile(path))) return false;
+    try {
+      const dir = await this.dirOf(parts.dirs, false);
+      if (!dir?.removeEntry) return false;
+      await dir.removeEntry(parts.file);
+      return !(await this.statFile(path));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Remove the folder `path` when no file lies in it at any depth, its empty sub-folders first; a
+   * folder that holds anything stays as it is. True when it is gone (or was not there).
+   */
+  async removeEmptyFolder(path: string): Promise<boolean> {
+    const parts = splitPath(path);
+    if (!parts || !this.handle) return false;
+    let parent: DirectoryHandle | null;
+    let dir: DirectoryHandle;
+    try {
+      parent = await this.dirOf(parts.dirs, false);
+      if (!parent) return false;
+      dir = await parent.getDirectoryHandle(parts.file);
+    } catch {
+      return true;
+    }
+    const emptyOut = async (d: DirectoryHandle): Promise<boolean> => {
+      let empty = true;
+      const entries: (FileHandle | DirectoryHandle)[] = [];
+      for await (const entry of d.values()) entries.push(entry);
+      for (const entry of entries) {
+        if (entry.kind === 'file') empty = false;
+        else if (await emptyOut(entry)) {
+          if (!d.removeEntry) return false;
+          await d.removeEntry(entry.name);
+        } else empty = false;
+      }
+      return empty;
+    };
+    try {
+      if (!(await emptyOut(dir)) || !parent.removeEntry) return false;
+      await parent.removeEntry(parts.file);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

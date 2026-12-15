@@ -18,21 +18,13 @@ beforeEach(() => {
 });
 
 describe('fahrplan', () => {
-  it('a list Spur has a source: Listen → LV reads its own file', () => {
+  it('the Mengenfächer is no source of its own (B5.24): it reads the Liste on its wire', () => {
     let wf = emptyWorkflow('Liste');
-    wf = addBlock(wf, 'list2lv').workflow;
+    wf = addBlock(wf, 'mengenfaecher').workflow;
     wf = addBlock(wf, 'lv').workflow;
-    wf = connect(wf, 'list2lv', 'lv');
-    useStore.setState({ workflow: wf, listTable: null });
-    const s = stack();
-    const before = stepsForTrack(engine(), s, 'bodenbelag/lv-erstellung')[0];
-    expect(before).toMatchObject({ id: 'quellen', state: 'fehlt', count: '0 von 1' });
-    useStore.setState({ listTable: { header: ['Typ'], rows: [['T1']] } });
-    expect(sourcesLoaded(engine())).toBe(1);
-    expect(stepsForTrack(engine(), s, 'bodenbelag/lv-erstellung')[0]).toMatchObject({
-      state: 'erledigt',
-      count: '1 von 1',
-    });
+    wf = connect(wf, 'mengenfaecher', 'lv');
+    useStore.setState({ workflow: wf });
+    expect(sourcesLoaded(engine())).toBe(0);
   });
 
   it('classifies Unterlagen by kind and file name', () => {

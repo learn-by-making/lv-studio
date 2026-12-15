@@ -10,10 +10,12 @@ import {
   disconnectInflow,
   removeSpur,
   renameSpur,
+  renameTrade,
   StackError,
   setContent,
   setSteps,
   trackById,
+  trackTitle,
   tracksFor,
   inflowProblem,
 } from './stack.js';
@@ -225,6 +227,23 @@ describe('Gewerke and Spuren', () => {
       ok: false,
       reason: 'Ein Workflow braucht einen Namen.',
     });
+  });
+
+  it('renameTrade renames a VE by its id, everything that names it keeps the id, and refuses an empty or taken name (NF6)', () => {
+    const before = lindenhof();
+    const s = ok(renameTrade(before, 'bodenbelag', '  Bodenbeläge EG ', W));
+    expect(s.trades.find((g) => g.id === 'bodenbelag')?.name).toBe('Bodenbeläge EG');
+    // The id stays, so the Workflows of the VE stay its own and their title reads the new name.
+    expect(s.tracks.filter((t) => t.trade === 'bodenbelag').map((t) => t.id)).toEqual(before.tracks.filter((t) => t.trade === 'bodenbelag').map((t) => t.id));
+    expect(trackTitle(s, trackById(s, 'bodenbelag/lv-erstellung'))).toBe('Bodenbeläge EG · LV-Erstellung');
+    expect(s.log.at(-1)?.what).toBe('Vergabeeinheit „Bodenbelag“ umbenannt in „Bodenbeläge EG“');
+    // The same name changes nothing and logs nothing.
+    expect(renameTrade(s, 'bodenbelag', 'Bodenbeläge EG', W)).toEqual({ ok: true, stack: s });
+    expect(renameTrade(s, 'bodenbelag', '   ', W)).toEqual({ ok: false, reason: 'Eine Vergabeeinheit braucht einen Namen.' });
+    expect(renameTrade(s, 'bodenbelag', 'maler', W)).toEqual({ ok: false, reason: 'Die Vergabeeinheit „Maler“ gibt es in diesem Projekt schon.' });
+    // Only the case of its own name: allowed.
+    expect(ok(renameTrade(s, 'bodenbelag', 'BODENBELÄGE EG', W)).trades.find((g) => g.id === 'bodenbelag')?.name).toBe('BODENBELÄGE EG');
+    expect(() => renameTrade(s, 'fliesen', 'Fliesen', W)).toThrow(StackError);
   });
 
   it('removeSpur refuses while another Spur reads from it, with a German reason', () => {

@@ -20,7 +20,7 @@ const TEXTS = {
   quantityReason: 'Menge eingetragen',
   priceReason: 'EP von Hand',
   textReason: 'Text bearbeitet',
-  newTitle: 'Neuer Titel',
+  newTitle: 'Neuer Gliederungspunkt',
   copied: (n: number) => `${n} kopiert`,
 };
 

@@ -7,7 +7,7 @@
  * Package A: in the frame a node clicked is selected for „Eigenschaften“ — the one place for its
  * settings, which opens when it is closed — and the parameter window does not open over the graph.
  * What that window offered is in „Eigenschaften“: settings with their lock ticks, the general part
- * (block, family, ports, „Aus dem Workflow nehmen“), help and state. So the shared `checkNode` (which
+ * (block, family, ports, „Löschen“), help and state. So the shared `checkNode` (which
  * drives the parameter window of Tabelle, Klassisch and Explorer) is not the check here; this file
  * walks the same points through „Eigenschaften“.
  */
@@ -15,9 +15,10 @@ import { useStack, useStore } from '@lv-studio/app-state';
 import { closeProject } from '@lv-studio/gemeinsam/app';
 import { KIT_WINDOW_ID, PROPERTIES_WINDOW_ID, selectionNow, TRANSIT_WINDOW_ID } from '@lv-studio/gemeinsam/dock';
 import { clickNode } from '@lv-studio/gemeinsam/node-check';
-import { addBlock, blockById, changeWorkflowAtPath, stationGroupOf, workflowAtPath } from '@lv-studio/workflow';
+import { addBlock, blockById, changeWorkflowAtPath, ROLE_NAME, roleOf, shippedBlock, workflowAtPath } from '@lv-studio/workflow';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { setHintsOn } from '@lv-studio/gemeinsam/controls';
 import { FRAME_START, useFrame } from './design.js';
 import { FrameLayout } from './layout.js';
 
@@ -81,7 +82,7 @@ it('a node clicked in the Baukasten is shown in „Eigenschaften“ (which opens
   expect(settings?.getAttribute('data-properties-view')).toBe('kit');
   expect(settings?.querySelector('[data-kp-datei-laden="liste"]')).toBeTruthy();
   expect(settings?.querySelectorAll('[data-setting-lock-toggle]').length).toBeGreaterThan(0);
-  // … the block itself and „Aus dem Workflow nehmen“ …
+  // … the block itself and „Löschen“ …
   expect(props?.querySelector('[data-properties-block="block"]')?.textContent).toBe(blockById('liste')?.name);
   const general = props?.querySelector('[data-properties-general]');
   expect(general?.querySelector('[data-kp-angaben]')).toBeNull();
@@ -98,6 +99,30 @@ it('a node clicked in the Baukasten is shown in „Eigenschaften“ (which opens
   // No way to a table's Gliederung: a Liste has none; the LV has (`stationPage` is the LV grid).
   expect(props?.querySelector('[data-properties-outline-link]')).toBeNull();
   tab('baustein');
+}, 90000);
+
+it('the tab „Baustein“ explains the block with its help (short, the long text folded below) only while the switch „Hinweise“ is on (NB5.1, NF8a)', async () => {
+  await flatDemo();
+  const room = level().blocks.find((b) => b.definition === 'liste')?.id;
+  if (!room) throw new Error('keine Liste im Workflow');
+  clickNode(room);
+  await pause();
+  const props = win(PROPERTIES_WINDOW_ID);
+  click(props?.querySelector('[data-properties-tab="baustein"]'));
+  const help = shippedBlock('liste')?.help;
+  if (!help) throw new Error('Liste ohne Hilfe');
+  const explanation = () => props?.querySelector('[data-properties-explanation]');
+  expect(explanation()?.querySelector('[data-properties-explanation-short]')?.textContent).toBe(help.short);
+  const long = explanation()?.querySelector('details[data-properties-explanation-long]') as HTMLDetailsElement | null;
+  expect(long?.open).toBe(false);
+  expect(long?.querySelector('summary')?.textContent).toBe('Mehr dazu');
+  expect(long?.textContent).toContain(help.long);
+  // The switch „Hinweise“ off (Einstellungen → Darstellung, ☰ → „Hinweise zeigen“): the help goes, the description stays.
+  act(() => setHintsOn(false));
+  expect(explanation()).toBeNull();
+  expect(props?.querySelector('[data-properties-help]')?.textContent).toContain((blockById('liste')?.description ?? '').slice(0, 30));
+  act(() => setHintsOn(true));
+  expect(explanation()).toBeTruthy();
 }, 90000);
 
 it('⊗ on a node without its input: the sign in words, and a click shows the node’s error in „Eigenschaften“', async () => {
@@ -123,7 +148,7 @@ it('⊗ on a node without its input: the sign in words, and a click shows the no
   click(props?.querySelector('[data-properties-tab="zustand"]'));
   expect(props?.querySelector('[data-properties-state-info] [data-kp-fehler]')?.textContent).toMatch(/nicht verbunden/i);
   click(props?.querySelector('[data-properties-tab="baustein"]'));
-  // „Aus dem Workflow nehmen“ from „Eigenschaften“ takes it out.
+  // „Löschen“ from „Eigenschaften“ takes it out.
   act(() => void fireEvent.click(props?.querySelector(`[data-kp-entfernen="${fresh}"]`) as HTMLElement));
   await waitFor(() => expect(level().blocks.some((b) => b.id === fresh)).toBe(false), T_OUT);
 }, 90000);
@@ -141,24 +166,31 @@ it('ports and wires carry the family of their kind (`data-fam`), a port names it
   for (const p of graph.querySelectorAll('svg path[data-kabel]')) expect(p.getAttribute('data-fam')).toMatch(/^[A-Z]{2,3}$/);
 }, 90000);
 
-it('a Baustein carries its group (input, data, work, output) in the Baukasten and in the Fahrplan (its shape there)', async () => {
+it('a Baustein carries its Art (roleOf) in the Baukasten and in the Fahrplan; no old group is left', async () => {
   await flatDemo();
-  const blocks = level().blocks.filter((b) => stationGroupOf(b.definition) !== null);
+  const blocks = level().blocks;
   expect(blocks.length).toBeGreaterThan(0);
-  for (const b of blocks) expect(document.querySelector(`[data-node="${b.id}"]`)?.getAttribute('data-group')).toBe(stationGroupOf(b.definition));
-  // Eingang and Ausgang are not Bausteine of a group.
-  const plug = level().blocks.find((b) => stationGroupOf(b.definition) === null);
-  if (plug) expect(document.querySelector(`[data-node="${plug.id}"]`)?.hasAttribute('data-group')).toBe(false);
-  // The frame's Fahrplan (after „Netz fein“): lines with their letters, stops in the shape of their group.
+  for (const b of blocks) expect(document.querySelector(`[data-node="${b.id}"]`)?.hasAttribute('data-group')).toBe(false);
+  // The sign in a node's head is its Art (NB5.2), every node has one, IN and OUT the Strukturbaustein's; named by the Art's word.
+  for (const b of level().blocks) {
+    const sign = document.querySelector(`[data-node="${b.id}"] [data-kn-kopf] [data-art-sign]`);
+    expect(sign?.getAttribute('data-art-sign'), b.definition).toBe(roleOf(b.definition));
+    expect(sign?.getAttribute('aria-label')).toBe(ROLE_NAME[roleOf(b.definition) ?? 'uebersetzer']);
+  }
+  // „Eigenschaften“ says the Art in words: a sign is never its only carrier.
+  const room = level().blocks.find((b) => b.definition === 'liste')?.id;
+  if (!room) throw new Error('keine Liste im Workflow');
+  clickNode(room);
+  await pause();
+  click(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties-tab="baustein"]'));
+  expect(win(PROPERTIES_WINDOW_ID)?.querySelector('[data-properties-block="kind"]')?.textContent).toBe('Übersetzer');
+  // The frame's Fahrplan (NE3): the Baukasten's level, every node a stop with the sign of its block's Art.
   if (!win(TRANSIT_WINDOW_ID)) toggle(TRANSIT_WINDOW_ID);
   await pause();
   const map = win(TRANSIT_WINDOW_ID);
-  await waitFor(() => expect(map?.querySelector('[data-net] [data-plaque][data-line]')).toBeTruthy(), T_OUT);
-  for (const b of blocks.filter((x) => x.definition !== 'lv')) {
-    const stop = map?.querySelector(`[data-stop$="/${b.id}"], [data-stop="${b.id}"]`);
-    if (stop) expect(stop.getAttribute('data-stop-kind')).toBe(stationGroupOf(b.definition));
-  }
-  expect(map?.querySelector('[data-stop-kind="kapsel"]')).toBeTruthy();
+  await waitFor(() => expect(map?.querySelector('[data-net] [data-stop]')).toBeTruthy(), T_OUT);
+  expect([...(map?.querySelectorAll('[data-stop]') ?? [])].map((s) => s.getAttribute('data-stop')).sort()).toEqual(blocks.map((b) => b.id).sort());
+  for (const b of blocks) expect(map?.querySelector(`[data-stop="${b.id}"]`)?.getAttribute('data-stop-art')).toBe(roleOf(b.definition) ?? 'uebersetzer');
 }, 90000);
 
 it('a Baustein with a table (the LV) leads from its properties to the table’s Gliederung in „Eigenschaften“', async () => {

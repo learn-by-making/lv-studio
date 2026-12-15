@@ -9,7 +9,8 @@
  * - `veraltet` (↻ aktualisieren): it ran, but its settings, its files or its wiring changed since
  *   then, or a block before it is out of date — the result on screen is not the current one;
  * - `warnung` (! prüfen): it ran, and something is to be looked at — findings, conflicts, warnings
- *   of the generator, checks that were not applied, a Workflow node with blocks inside that did not run;
+ *   of the generator, checks that were not applied, a Workflow node with blocks inside that did not run
+ *   (an open Prüfpunkt is not: it is the mark `checkpoint` with its own sign ◆, its task in `warnings`);
  * - `wartet` (◌): it did not run, or cannot yet, because a block before it has an error or waits
  *   itself. The cause sits there, so the Fahrplan lists only causes;
  * - `gut` (✓ fertig): it ran without anything to look at; `offen` (○): it has not run yet.
@@ -42,6 +43,8 @@ import {
   checkpointsIn,
   isBuilt,
   uncheckedBehind,
+  WORKFLOW_IN_WORKFLOW,
+  workflowInWorkflowProblem,
 } from '@lv-studio/workflow';
 
 export type NodeStage = 'fehler' | 'veraltet' | 'warnung' | 'wartet' | 'gut' | 'offen' | 'geplant';
@@ -71,7 +74,11 @@ export type NodeWarningKind =
   /** Settings, files or wiring changed since the run, here or before it (stufe `veraltet`). */
   | 'geaendert'
   /** A Prüfpunkt ◆ at its output waits to be confirmed. */
-  | 'checkpoint';
+  | 'checkpoint'
+  /** The text written by hand in a Hauptbaustein of texts, its source moved under it (NE16.6, `textMoved`). */
+  | 'quelleGeaendert'
+  /** A Workflow node inside a Workflow (Q40: a Workflow contains no Workflows): an older file, reported, never changed. */
+  | 'workflowImWorkflow';
 
 export interface NodeWarning {
   kind: NodeWarningKind;
@@ -132,6 +139,8 @@ export interface NodeMarks {
   checkpoints?: ReadonlyMap<string, 'open' | 'confirmed'>;
   /** Workflow nodes whose LV is current and only blocks behind it are not (`RunMarks.behind`). */
   behind?: ReadonlySet<string>;
+  /** Hauptbausteine of texts whose text by hand had its source move under it (`blockTextsMoved`, NE16.6). */
+  textMoved?: ReadonlySet<string>;
 }
 
 export interface NodeInput {
@@ -218,12 +227,29 @@ function withMarks(input: NodeInput, id: string, z: NodeState): NodeState {
   const cp = input.marks?.checkpoints?.get(rid);
   if (cp) {
     out = { ...out, checkpoint: cp };
-    // Open: ! prüfen once it gave something; the run behind it goes on.
-    if (cp === 'open' && out.ran) {
-      out = { ...out, stage: out.stage === 'gut' ? 'warnung' : out.stage, warnings: [...out.warnings, { kind: 'checkpoint', count: 1, texts: [] }] };
-    }
+    // Open, once it gave something: a task for „Hinweise“, but no state of the node (NF3, Befund 14): the
+    // Prüfpunkt is a mark at its output with a sign of its own (◆), and the word „prüfen“ would read as if the
+    // whole Baustein were to be looked at. The run behind it goes on; what follows is „ungeprüft“.
+    if (cp === 'open' && out.ran) out = { ...out, warnings: [...out.warnings, { kind: 'checkpoint', count: 1, texts: [] }] };
   }
   if (input.marks?.unchecked?.has(rid)) out = { ...out, unchecked: true };
+  // Q40 (NE16.7): a Workflow node inside a Workflow opens and runs as it is; its node says the rule.
+  if (block?.definition === WORKFLOW_NODE_ID && workflowInWorkflowProblem(input.path)) {
+    out = {
+      ...out,
+      stage: out.stage === 'gut' || out.stage === 'offen' ? 'warnung' : out.stage,
+      warnings: [...out.warnings, { kind: 'workflowImWorkflow', count: 1, texts: [WORKFLOW_IN_WORKFLOW] }],
+    };
+  }
+  // A text by hand whose source moved (Vorbemerkungen, Projektbeschreibung): ! until the planner chooses; a run never
+  // settles it, because a run never overwrites her text (NE16.6).
+  if (input.marks?.textMoved?.has(rid)) {
+    out = {
+      ...out,
+      stage: out.stage === 'gut' || out.stage === 'offen' ? 'warnung' : out.stage,
+      warnings: [...out.warnings, { kind: 'quelleGeaendert', count: 1, texts: [] }],
+    };
+  }
   return out;
 }
 
@@ -352,6 +378,11 @@ export interface RunMarks {
    * A subset of the nodes `changed` names or has a block inside of.
    */
   behind: ReadonlySet<string>;
+  /**
+   * Hauptbausteine of texts whose text by hand had its source move under it (NE16.6): not of the run, so not
+   * from `runMarksOf`; the store adds them (`blockTextsMoved`, in `runMarksNow` and the shared `useRunMarks`).
+   */
+  textMoved?: ReadonlySet<string>;
 }
 
 /**

@@ -15,24 +15,33 @@ import {
   type LeadTimeStep,
   leadTimeOf,
 } from '@lv-studio/termine';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDesign } from '../controls/design.js';
+import { showHint } from '../controls/hint.js';
 
 let nextId = 0;
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(nextId++).toString(36)}`;
 
 /** A field for days that takes „6 W" too; it commits when left or on Enter, so typing is not cut short. */
 function DayField({ label, days, onDays }: { label: string; days: number | null; onDays: (t: number | null) => void }) {
-  const { ui } = useDesign();
+  const { ui, texts } = useDesign();
   const [text, setText] = useState(days === null ? '' : String(days));
+  const at = useRef<HTMLSpanElement>(null);
   useEffect(() => setText(days === null ? '' : String(days)), [days]);
   const done = () => {
     const t = text.trim() === '' ? null : daysFromInput(text);
-    // An unreadable entry keeps the old value instead of becoming empty or 0.
-    if (text.trim() !== '' && t === null) return setText(days === null ? '' : String(days));
+    // An unreadable entry keeps the old value instead of becoming empty or 0; the format comes as a hint (NF8b).
+    if (text.trim() !== '' && t === null) {
+      showHint('vorlauf.tage-format', at.current, texts.dates.leadTimeFormat);
+      return setText(days === null ? '' : String(days));
+    }
     if (t !== days) onDays(t);
   };
-  return <ui.Input label={label} value={text} onChange={setText} onDone={done} />;
+  return (
+    <span ref={at}>
+      <ui.Input label={label} value={text} onChange={setText} onDone={done} />
+    </span>
+  );
 }
 
 function Breakdown({ g, change }: { g: LeadTimeTrade; change: (fn: (g: LeadTimeTrade) => LeadTimeTrade) => void }) {
@@ -121,7 +130,6 @@ export function LeadTimePerTrade() {
   return (
     <div data-vorlauf-je-gewerk="">
       <ui.Subheading>{t.leadTimeTitle}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.leadTimeLead}</p>
       {meldung ? <p className={classes.strong}>{meldung}</p> : null}
       {tabelle.gewerke.length === 0 ? <p className={classes.quiet}>{t.leadTimeEmpty}</p> : null}
       {tabelle.gewerke.length > 0 ? (

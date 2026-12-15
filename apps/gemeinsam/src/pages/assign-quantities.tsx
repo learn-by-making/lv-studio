@@ -67,7 +67,12 @@ export function AssignQuantitiesPage({ block }: { block?: string }) {
     return [...byKey.values()];
   }, [arrived]);
 
-  if (!block) return <p className={classes.quiet}>{t.noBlock}</p>;
+  if (!block)
+    return (
+      <p className={classes.quiet} title={t.noBlockTip}>
+        {t.noBlock}
+      </p>
+    );
   const plainId = block.split('/').at(-1) as string;
   const assignments = recordOf(config?.assignments);
   const open = recordOf(config?.open);
@@ -143,7 +148,8 @@ export function AssignQuantitiesPage({ block }: { block?: string }) {
   };
 
   return (
-    <ui.Section title={t.title} lead={t.lead} data={{ 'data-mzu': String(list.length) }}>
+    // No title of its own (NF8b): „Mengen zuordnen“ stands in the window's head already.
+    <div data-mzu={String(list.length)}>
       {payload ? (
         <p className={classes.strong} data-mzu-zahl={`${payload.assigned}/${payload.total}`}>
           {t.count(payload.assigned, payload.total)}
@@ -219,21 +225,19 @@ export function AssignQuantitiesPage({ block }: { block?: string }) {
                 {fitting.length === 0 ? (
                   <p className={classes.quiet}>{t.noFitting(editing.unit)}</p>
                 ) : (
-                  <>
-                    <p className={`${classes.quiet} ${classes.small}`}>{t.tickLead}</p>
-                    <div data-mzu-wahl="">
-                      <ui.Row kind="auswahl">
-                        {fitting.map((c) => (
-                          <ui.Tick
-                            key={c.key}
-                            label={`${c.shortText || c.key} · ${c.mengeFehlt ? t.missing : `${number(c.quantity)} ${c.unit}`}${preset && c.key === editing.key ? ` · ${t.sameKey}` : ''}`}
-                            on={keys.includes(c.key)}
-                            onSwitch={() => toggle(c.key)}
-                          />
-                        ))}
-                      </ui.Row>
-                    </div>
-                  </>
+                  <div data-mzu-wahl="">
+                    <ui.Row kind="auswahl">
+                      {fitting.map((c) => (
+                        <ui.Tick
+                          key={c.key}
+                          label={`${c.shortText || c.key} · ${c.mengeFehlt ? t.missing : `${number(c.quantity)} ${c.unit}`}${preset && c.key === editing.key ? ` · ${t.sameKey}` : ''}`}
+                          on={keys.includes(c.key)}
+                          onSwitch={() => toggle(c.key)}
+                          tip={t.tickTip}
+                        />
+                      ))}
+                    </ui.Row>
+                  </div>
                 )}
                 {other.length > 0 ? (
                   <p
@@ -291,6 +295,6 @@ export function AssignQuantitiesPage({ block }: { block?: string }) {
           </ul>
         </div>
       ) : null}
-    </ui.Section>
+    </div>
   );
 }

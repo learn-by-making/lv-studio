@@ -225,11 +225,19 @@ describe('search', () => {
     expect(search(db, { text: 'innentür t30', einheit: 'm' }, { jetzt: NOW }).anzahl).toBe(1);
   });
 
-  it('filters: only awarded, from a year on — and says why nothing was found', () => {
-    expect(search(stock(), { text: 'tür', nurBeauftragt: true }, { jetzt: NOW }).anzahl).toBe(1);
+  it('filters: from a year on — and says why nothing was found', () => {
     expect(search(stock(), { text: 'tür', seitJahr: 2024 }, { jetzt: NOW }).anzahl).toBe(8);
-    const nothing = search(stock(), { text: 'tür', nurBeauftragt: true, seitJahr: 2024 }, { jetzt: NOW });
-    expect(nothing.hinweise.join()).toMatch(/Nichts gefunden mit nur beauftragt, ab 2024/);
+    const nothing = search(stock(), { text: 'tür', einheit: 'm', seitJahr: 2024 }, { jetzt: NOW });
+    expect(nothing.anzahl).toBe(0);
+    expect(nothing.hinweise.join()).toMatch(/Nichts gefunden mit Einheit m, ab 2024/);
+  });
+
+  it('an empty database says that it is empty, not that the search failed (NB4.1)', () => {
+    const r = search(emptyPriceDatabase(), { text: 'Innentür' }, { jetzt: NOW });
+    expect(r.anzahl).toBe(0);
+    expect(r.hinweise.join()).toMatch(/enthält noch keine Preise/);
+    expect(r.hinweise.join()).not.toMatch(/Nichts gefunden/);
+    expect(search(stock(), { text: 'Innentür' }, { jetzt: NOW }).hinweise.join()).not.toMatch(/enthält noch keine Preise/);
   });
 
   it('uses the office\'s synonyms, and ships none', () => {
@@ -297,7 +305,10 @@ describe('keeping the database', () => {
   });
 
   it('becomes price candidates for the Schätzpreise block, without OZ', () => {
-    const a = asPriceApproaches(stock(), { nurBeauftragt: true });
+    const all = asPriceApproaches(stock());
+    expect(all).toHaveLength(stock().eintraege.length);
+    // Offered and awarded prices alike; the source says which was awarded.
+    const a = all.filter((x) => x.quelle.endsWith('(beauftragt)'));
     expect(a).toEqual([
       {
         oz: null,
@@ -315,7 +326,9 @@ describe('keeping the database', () => {
   });
   it('ages: only prices from a year on, and every price indexed to the target year where the index covers it', () => {
     const db = withIndex(stock(), { '2023': 100, '2026': 115 });
-    const all = asPriceApproaches(db, { nurBeauftragt: true, zielJahr: 2026 });
+    const awarded = (xs: ReturnType<typeof asPriceApproaches>) => xs.filter((x) => x.quelle.includes('(beauftragt)'));
+    const all = awarded(asPriceApproaches(db, { zielJahr: 2026 }));
+    expect(all).toHaveLength(1);
     expect(all[0]?.ep).toBe(1357);
     expect(all[0]?.quelle).toMatch(/1\.180,00 € × 115 \/ 100 = \+15 % \(Reihe ‚Baupreisindex‘ \(eigene Einstellung · Standard\), 2023 → 2026\)/);
     // the column stays the source, the index path and the written price travel beside it
@@ -323,9 +336,9 @@ describe('keeping the database', () => {
     expect(all[0]?.epQuelle).toBe(1180);
     expect(all[0]?.index).toMatch(/Baupreisindex‘ \(eigene Einstellung · Standard\), 2023 → 2026/);
     // A year filter after the price's year leaves it out; an undated price is left out too.
-    expect(asPriceApproaches(db, { nurBeauftragt: true, seitJahr: 2024 })).toEqual([]);
+    expect(awarded(asPriceApproaches(db, { seitJahr: 2024 }))).toEqual([]);
     // Without the target year in the index nothing is indexed, and the source says why.
-    const without = asPriceApproaches(withIndex(stock(), { '2023': 100 }), { nurBeauftragt: true, zielJahr: 2026 });
+    const without = awarded(asPriceApproaches(withIndex(stock(), { '2023': 100 }), { zielJahr: 2026 }));
     expect(without[0]?.ep).toBe(1180);
     expect(without[0]?.quelle).toMatch(/Wert für 2026 fehlt — nicht indexiert/);
   });

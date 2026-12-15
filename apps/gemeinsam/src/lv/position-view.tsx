@@ -27,6 +27,7 @@ import {
   fmt,
   longTextOf,
   quantityMissing,
+  plainText,
   type Position,
   positionKindWord,
   quantityOf,
@@ -684,22 +685,21 @@ function ReferenceAdd() {
   const free = sources.filter((q) => !already.has(q.id));
   return (
     <ui.Row kind="aktionen" data={{ 'data-pa-referenz-dazu': '' }}>
-      <span title={t.referenceFileTip}>
-        <ui.Button
-          kind="link"
-          data={{ 'data-pa-referenz-datei': '' }}
-          onClick={() =>
-            services.chooseFile(REFERENCE_FILES, (f) => {
-              void f
-                .text()
-                .then((text) => referenceFileAdd(f.name, text))
-                .then((r) => services.reportMessage(r.ok ? t.referenceLoaded(r.namen.join(', '), r.gemerkt) : r.grund));
-            })
-          }
-        >
-          {t.referenceFile}
-        </ui.Button>
-      </span>
+      <ui.Button
+        tip={t.referenceFileTip}
+        kind="link"
+        data={{ 'data-pa-referenz-datei': '' }}
+        onClick={() =>
+          services.chooseFile(REFERENCE_FILES, (f) => {
+            void f
+              .text()
+              .then((text) => referenceFileAdd(f.name, text))
+              .then((r) => services.reportMessage(r.ok ? t.referenceLoaded(r.namen.join(', '), r.gemerkt) : r.grund));
+          })
+        }
+      >
+        {t.referenceFile}
+      </ui.Button>
       {free.length > 0 ? (
         <ui.Choice
           label={t.referenceFromProject}
@@ -760,9 +760,9 @@ function ReferenceHeader({ r, loading, notRemembered }: { r: ResolvedReference; 
           {t.removeReference}
         </ui.Button>
         {e.art === 'datei' && content?.gaebText && !adopt ? (
-          <span title={t.asTemplateTip}>
           <ui.Button
             kind="link"
+            tip={t.asTemplateTip}
             data={{ 'data-pa-referenz-vorlage': e.id }}
             onClick={() => {
               const text = content.gaebText ?? '';
@@ -774,15 +774,29 @@ function ReferenceHeader({ r, loading, notRemembered }: { r: ResolvedReference; 
           >
             {t.asTemplate}
           </ui.Button>
-          </span>
         ) : null}
       </ui.Row>
-      {adopt ? <p className={`${classes.quiet} ${classes.small}`}>{t.asTemplatePresent}</p> : null}
-      <p className={`${classes.quiet} ${classes.small}`}>{r.istDieses || e.art === 'datei' ? t.readOnly : `${t.readOnly} ${t.stateHint}`}</p>
+      {adopt ? (
+        <p className={`${classes.quiet} ${classes.small}`} title={t.asTemplatePresentTip}>
+          {t.asTemplatePresent}
+        </p>
+      ) : null}
+      {/* Read only, in a word; why and how old it is in the tooltip (NF8b). */}
+      <p className={`${classes.quiet} ${classes.small}`} data-pa-referenz-nur-lesen="" title={r.istDieses || e.art === 'datei' ? t.readOnly : `${t.readOnly} ${t.stateHint}`}>
+        {t.onlyReadShort}
+      </p>
       {r.problem?.art === 'unlesbar' ? <p className={classes.warning}>▲ {t.unreadable(r.problem.grund)}</p> : null}
       {r.problem?.art === 'spur-fehlt' ? <p className={classes.warning}>▲ {t.referenceTrackMissing}</p> : null}
-      {r.problem?.art === 'inhalt-fehlt' ? <p className={loading ? classes.quiet : classes.warning}>{loading ? t.referenceLoads : `▲ ${t.referenceContentMissing}`}</p> : null}
-      {notRemembered ? <p className={classes.warning}>▲ {t.referenceNotRemembered}</p> : null}
+      {r.problem?.art === 'inhalt-fehlt' ? (
+        <p className={loading ? classes.quiet : classes.warning} title={loading ? undefined : t.referenceContentMissingTip}>
+          {loading ? t.referenceLoads : `▲ ${t.referenceContentMissing}`}
+        </p>
+      ) : null}
+      {notRemembered ? (
+        <p className={classes.warning} title={t.referenceNotRememberedTip}>
+          ▲ {t.referenceNotRemembered}
+        </p>
+      ) : null}
       {e.art === 'datei' && e.hinweise.length > 0 ? (
         <ui.Expand title={t.referenceHints(e.hinweise.length)}>
           <ul>
@@ -916,7 +930,7 @@ export function SecondWindow({ table, inWindow = false }: { table: LvTable; inWi
                   if (longTextOpen(p, { allLong: a.allLong, open: {} })) {
                     parts.push(
                       <div key={`l-${p.key}`} data-pa-langtext="">
-                        {longTextOf(p) || t.longTextEmpty}
+                        {plainText(longTextOf(p), { positions: sorted }) || t.longTextEmpty}
                       </div>,
                     );
                   }

@@ -17,7 +17,7 @@ führt sie zusammen. Ein Baustein, der prüft, liefert nur `findings`.
 | Paket mit der Fachlogik, rein und getestet | `packages/<name>/` |
 | Definition: was der Baustein ist (Katalogeintrag mit Tipp) | `packages/workflow/src/blocks/<id>.ts` |
 | Verhalten: was die App mit ihm tut, sein Runner | `packages/app-state/src/blocks/<id>.ts` |
-| Oberfläche: Seite, Stationen, Datei am Knoten | `apps/gemeinsam/src/blocks/<id>.ts` |
+| Oberfläche: Seite, Schritte eines Workflows, Datei am Knoten | `apps/gemeinsam/src/blocks/<id>.ts` |
 
 Ein kleines Vorbild: der Baustein `uebernehmen-bewerten` („Übernehmen“).
 
@@ -49,34 +49,82 @@ Ein eingebauter Baustein hat drei Dateien, jede nach seiner id benannt, und jede
 
 Im Exportnamen steht die id in camelCase (`uebernehmen-bewerten` → `uebernehmenBewertenBehaviour`).
 
-**Definition** (rein, ohne React): `id`, `name`, `description`, `family`, `role`, `code`, `help`,
-`status`, `phase`, `inputs` und `outputs` (Anschlussarten wie `list`, `positions`, `findings`; jede Tabelle ist eine Liste mit Listenart).
-Dateien lädt nur IN: eine Datei kommt in die Ablage, die Datei bestimmt ihre Datenart
-(`kindOfFile`: xlsx/CSV → Liste, IFC → Modell, GAEB → LV, PDF → Dokument, `bauablauf-plan/1` →
-Termine, `lvstudio-positionen/1` → Positionen), und ein Stecker von IN reicht sie über ein Kabel
-weiter. Ein Baustein, der eine Datei liest, nimmt sie an einem Dateianschluss unter `files` mit
-`kind` entgegen (der Leser holt sie mit `fileOf`/`heldFilesOf`, das Kabel geht vor einer Datei, die
-er noch selbst hält); ohne `kind` ist der Dateianschluss nur angezeigt. Ob zwei
-Bausteine sich verbinden lassen, entscheidet `connectionProblem()`. Familie und Art (Regeln in
-`packages/workflow/src/families.ts`, Begriffe in `GLOSSARY.md`) und das Kürzel (`code`, drei
-Zeichen) verlangt der Compiler. Die Familie ist die dessen, was der Baustein ausgibt: eine der zehn
-(PLN Pläne und Dokumente, BIM BIM-Modell, LIS Listen, POS Positionen, TXT Texte, LV
-Leistungsverzeichnis, PRS Preise, TRM Termine, HIN Hinweise, BEF Befunde) oder `null` für einen
-Strukturbaustein und einen KI-Baustein. Die Art (`role`) ist `uebersetzer` (auch jeder Baustein ohne
-Eingang und jede Prüfung), `hauptbaustein` (nur das LV), `ausgabe`, `ansicht` oder `struktur`;
-`families.test.ts` meldet ein Kürzel, das schon vergeben ist oder andere Zeichen als A–Z und 0–9
-hat. Die Reihenfolge im Tupel ist die des Katalogs; aus dem Tupel leitet sich der Typ `BlockId` ab.
+### Definition
 
-**Verhalten** (`BlockBehaviour` in `blocks/behaviour.ts`): `runner` (Abschnitt 3), `kind` (die
-Workflow-Art für einen Baustein, den keine Vorlage enthält), `wireFrom`/`wireTo` (bevorzugte
-Nachbarn beim automatischen Einsetzen), `slot` (welche Quelle des Projekts er liest), `step`,
-`appliesRuleValues`, `takesOverarchingInputs`.
+`defineBlock({ … })`, rein und ohne React. Der Compiler verlangt jedes dieser Felder:
 
-**Oberfläche** (`BlockSurface` in `blocks/surface.ts`, nur Daten, keine Wörter und keine Farben):
-`page` (eine id aus `PAGES` in `pages.tsx`; der Compiler prüft sie nicht), `stations` (die erste,
-die die offene Phase hat, gewinnt) und `fileLoad` („Datei laden“ am Knoten: die Datei geht an IN
-der Ebene, in die Ablage und über einen eigenen Stecker in den Baustein, `inFileLoad`; nur ein
-Baustein, der ihre Datenart nicht am Kabel nimmt, hält sie noch selbst).
+- **`id`, `name`, `description`:** wie der Baustein heißt und was er tut.
+- **`family`:** die Familie (siehe unten).
+- **`role`:** die Art (siehe unten).
+- **`code`:** das Kürzel, drei Zeichen aus A–Z und 0–9. `families.test.ts` meldet ein Kürzel, das
+  schon vergeben ist.
+- **`help`:** der Tipp (Abschnitt 4).
+- **`status`** und **`phase`:** siehe „Stellen außerhalb der drei Dateien“.
+- **`inputs` und `outputs`:** die Anschlussarten, etwa `list`, `positions`, `findings`. Jede Tabelle
+  ist eine Liste mit Listenart.
+
+Die Reihenfolge im Tupel `CATALOGUE_BLOCKS` ist die des Katalogs. Aus dem Tupel leitet sich der Typ
+`BlockId` ab.
+
+**Die Familie** ist die dessen, was der Baustein ausgibt, nie die dessen, was er liest. Die Regeln
+stehen in `packages/workflow/src/families.ts`, die Begriffe in `GLOSSARY.md`. Es gibt zehn Familien:
+
+| Kürzel | Familie | Kürzel | Familie |
+|---|---|---|---|
+| PLN | Pläne und Dokumente | LV | Leistungsverzeichnis |
+| BIM | BIM-Modell | PRS | Preise |
+| LIS | Listen | TRM | Termine |
+| POS | Positionen | HIN | Hinweise |
+| TXT | Texte | BEF | Befunde |
+
+Ein Strukturbaustein und ein KI-Baustein gehören zu keiner Familie: `family: null`.
+
+**Die Art** (`role`) ist eine von fünf:
+
+- `uebersetzer`: macht aus dem, was ankommt, etwas anderes. Auch jede Prüfung und jeder Baustein
+  ohne Eingang.
+- `hauptbaustein`: hält die eigene Arbeit des Planers. Heute das LV, die Vorbemerkungen und die
+  Projektbeschreibung.
+- `ausgabe`: schreibt Dateien und gibt nichts weiter.
+- `ansicht`: zeigt seine Daten und gibt nichts weiter.
+- `struktur`: IN, OUT und der Workflow-Knoten.
+
+**Verbinden.** Ob zwei Bausteine sich verbinden lassen, entscheidet `connectionProblem()`.
+
+**Dateien** lädt nur IN:
+
+- Eine Datei kommt in die Ablage, und die Datei bestimmt ihre Datenart (`kindOfFile`): xlsx/CSV →
+  Liste, IFC → Modell, GAEB → LV, PDF → Dokument, `bauablauf-plan/1` → Termine,
+  `lvstudio-positionen/1` → Positionen.
+- Ein Stecker von IN reicht sie über ein Kabel weiter.
+- Ein Baustein, der eine Datei liest, nimmt sie an einem Dateianschluss unter `files` mit `kind`
+  entgegen. Der Leser holt sie mit `fileOf`/`heldFilesOf`. Das Kabel geht vor einer Datei, die der
+  Baustein noch selbst hält.
+- Ohne `kind` ist der Dateianschluss nur angezeigt.
+
+### Verhalten
+
+`defineBehaviour('<id>', { … })`, Typ `BlockBehaviour` in `blocks/behaviour.ts`:
+
+- **`runner`:** was der Baustein rechnet (Abschnitt 3).
+- **`kind`:** die Workflow-Art für einen Baustein, den keine Vorlage enthält.
+- **`wireFrom`, `wireTo`:** bevorzugte Nachbarn beim automatischen Einsetzen.
+- **`slot`:** welche Quelle des Projekts er liest.
+- **`step`, `appliesRuleValues`, `takesOverarchingInputs`:** Schalter für besondere Fälle.
+
+### Oberfläche
+
+`defineSurface('<id>', { … })`, Typ `BlockSurface` in `blocks/surface.ts`. Nur Daten, keine Wörter
+und keine Farben:
+
+- **`page`:** eine id aus `PAGES` in `pages.tsx`. Der Compiler prüft sie nicht.
+- **`stations`:** die Schritte eines Workflows, die die Seite zeigen. Der erste, den die offene
+  Phase hat, gewinnt.
+- **`fileLoad`:** „Datei laden“ am Knoten. Die Datei geht an IN der Ebene, in die Ablage und über
+  einen eigenen Stecker in den Baustein (`inFileLoad`). Nur ein Baustein, der ihre Datenart nicht am
+  Kabel nimmt, hält sie noch selbst.
+
+### Ohne Besonderheiten
 
 Ein ausgelassenes Feld heißt: der allgemeine Weg. Ein Baustein ohne Besonderheiten bekommt
 `defineBehaviour('<id>', {})` und `defineSurface('<id>', {})`; die beiden Dateien braucht er trotzdem.

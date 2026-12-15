@@ -73,9 +73,9 @@ describe('LV aus PDF lesen', () => {
     expect(lv).toMatchObject({ kind: 'gaeb-lv', datei: 'LV Fliesen.pdf' });
     expect(lv.titles).toEqual([{ key: '03', name: 'Fliesenarbeiten' }]);
     expect(lv.positions.map((p) => [p.oz, p.source.shortText, p.source.quantity, p.unit, p.unitPrice, p.quantityMissing ?? false])).toEqual([
-      ['1.03.0010', 'Wandfliesen 30 x 60 cm', 58.2, 'm²', 64, false],
-      ['1.03.0020', 'Silikonfuge Wandanschluss', 42, 'm', 4.5, false],
-      ['1.03.0030', 'Bodenfliesen nach Bemusterung', 0, '', null, true],
+      ['03.0010', 'Wandfliesen 30 x 60 cm', 58.2, 'm²', 64, false],
+      ['03.0020', 'Silikonfuge Wandanschluss', 42, 'm', 4.5, false],
+      ['03.0030', 'Bodenfliesen nach Bemusterung', 0, '', null, true],
     ]);
     expect(lv.bericht[0]).toBe('3 Positionen und 1 Titel aus LV Fliesen.pdf (PDF).');
     // The line that became nothing, first in the report and with its number on the page.

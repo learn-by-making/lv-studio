@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parseSpf } from '@lv-studio/bim';
-import { addBlock, connect, connectionProblem, runWorkflow, type Workflow } from '@lv-studio/workflow';
+import { addBlock, blockById, connect, connectionProblem, inputKinds, runWorkflow, type Workflow } from '@lv-studio/workflow';
 import { describe, expect, it } from 'vitest';
 import {
   type FiledFile,
@@ -96,6 +96,32 @@ describe('PDF and GAEB files on a wire, like the IFC model (0058 4b)', () => {
     expect(filesWithWire(kept, {}, {})).toEqual(kept);
     // An LV without a file on the wire (made by a block) stands in for no file.
     expect(filesWithWire(kept, { lv: [{ positions: [] }] }, {})).toEqual(kept);
+  });
+
+  it('the Grundlagenregister takes Listen and Modelle from the wire besides the Dokumente (KA3.3, NB5.4); connectionProblem decides', () => {
+    let wf: Workflow = { id: 'w', name: 'w', blocks: [], connections: [] };
+    for (const id of ['liste', 'modell-lesen', 'grundlagenregister', 'flaechengewerke']) wf = addBlock(wf, id).workflow;
+    // A Liste and a Modell are taken, as the Dokument was (its port stays) …
+    expect(connectionProblem(wf, 'liste', 'grundlagenregister', 'list')).toBeNull();
+    expect(connectionProblem(wf, 'modell-lesen', 'grundlagenregister', 'model')).toBeNull();
+    expect(inputKinds(blockById('grundlagenregister') as Parameters<typeof inputKinds>[0])).toEqual(['pdf', 'list', 'model']);
+    // … other Datenarten are not, with the reason in German.
+    expect(connectionProblem(wf, 'flaechengewerke', 'grundlagenregister', 'positions')).toContain('nimmt Positionen nicht entgegen');
+  });
+
+  it('the Grundlagenregister names the files of wired Listen and Modelle that are not in the register; a Liste without a file is said, never compared', async () => {
+    const runner = buildRunners(context({ fileList: () => [] })).grundlagenregister;
+    if (!runner) throw new Error('kein Runner');
+    const instance = { id: 'grr', definition: 'grundlagenregister', config: {} };
+    const liste = { kind: 'liste', name: 'Raumbuch', listType: 'raeume', zeilen: [], file: { name: 'Raumbuch.xlsx', inhalt: new Uint8Array([1, 2, 3]) } };
+    const made = { kind: 'liste', name: 'Gemachte Liste', listType: 'andere', zeilen: [] };
+    const model = { name: 'Modell.ifc', model: 'ISO-10303-21; erfunden' };
+    const bundle = await runner({ instance, inputs: { list: [liste, made], model: [model, model] } });
+    const [payload] = (bundle.pdf ?? []) as { nichtImRegister: string[]; bericht: string[] }[];
+    expect(payload?.nichtImRegister).toEqual(['Raumbuch.xlsx', 'Modell.ifc']);
+    expect(payload?.bericht.join(' ')).toContain('Ohne Datei, darum nicht mit dem Register verglichen: Gemachte Liste.');
+    // Only the PDFs go on the Dokument wire: a Liste or a Modell is no Dokument.
+    expect((bundle.pdf ?? []).length).toBe(1);
   });
 
   it('the Modellvergleich takes two models on its inputs and still asks which is the earlier', async () => {

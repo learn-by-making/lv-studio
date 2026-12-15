@@ -6,7 +6,6 @@ import {
   quantityMissing,
   POSITION_KIND_WORD,
   type Position,
-  parseOz,
   quantityOf,
   round2,
   shortTextOf,
@@ -68,8 +67,6 @@ export interface RoundTrip {
 export interface RoundTripOptions {
   phase?: '83' | '82';
   version?: GaebVersion;
-  /** Label of the lot bracket the exporter writes. */
-  losName?: string;
   includeSourceReferences?: boolean;
 }
 
@@ -91,7 +88,6 @@ export function roundTripTest(
     projectName: lv.name,
     phase,
     version,
-    ...(options.losName ? { lotLabel: options.losName } : {}),
     ...(options.includeSourceReferences ? { includeSourceReferences: true } : {}),
     programSystem: 'LV-Studio Rundreise-Test',
   });
@@ -125,39 +121,23 @@ export function roundTripTest(
   const titleBack = new Map(readResult.titles.map((t) => [t.key, t.name]));
   const missing = new Set(readResult.missingQuantity);
 
-  // Lot: written from the first OZ, read back as 1 — and its label is not read at all.
-  const lots = [...new Set(live.map((p) => parseOz(p.oz)?.lot).filter((x): x is string => !!x))];
-  if (lots.length > 1) {
-    losses.push({
-      art: 'Los',
-      text: `Das LV hat ${lots.length} Lose (${lots.join(', ')}); der Exporter schreibt eine Los-Klammer, der Leser verwirft das Los.`,
-    });
-  } else if (lots[0] !== undefined && Number(lots[0]) !== 1) {
-    losses.push({
-      art: 'Los',
-      text: `Los ${lots[0]} wird beim Zurücklesen zu Los 1 (der Leser verwirft das Los).`,
-    });
-  }
-  losses.push({
-    art: 'Los',
-    text: `Die Bezeichnung der Los-Klammer („${options.losName ?? 'Ausbau – Flächengewerke'}“) liest der eigene Leser nicht zurück.`,
-  });
-
-  // Titles that hold positions.
+  // What was the lot is the level-1 Gliederungspunkt (gbn/23): the reader keeps its number and
+  // reads the bracket's label as its name; a name other than the label written is named below.
+  // Gliederungspunkte that hold positions, directly or below.
   for (const t of lv.titles) {
-    if (!live.some((p) => p.title === t.key)) continue;
+    if (!live.some((p) => p.title === t.key || p.title.startsWith(`${t.key}.`))) continue;
     const name = titleBack.get(t.key);
     if (name === undefined) {
       losses.push({
         art: 'Titel',
         oz: t.key,
-        text: `Titel ${t.key} „${t.name}“ kommt nicht zurück.`,
+        text: `Gliederungspunkt ${t.key} „${t.name}“ kommt nicht zurück.`,
       });
     } else if (name !== t.name) {
       losses.push({
         art: 'Titel',
         oz: t.key,
-        text: `Titel ${t.key}: „${t.name}“ kommt als „${name}“ zurück.`,
+        text: `Gliederungspunkt ${t.key}: „${t.name}“ kommt als „${name}“ zurück.`,
       });
     }
   }
@@ -173,8 +153,7 @@ export function roundTripTest(
     }
     used.add(hits);
     const before = losses.length;
-    const lot = parseOz(p.oz)?.lot;
-    if (hits.oz !== p.oz && !(lot !== undefined && Number(lot) !== 1)) {
+    if (hits.oz !== p.oz) {
       losses.push({ art: 'OZ', oz: p.oz, text: `${p.oz}: kommt als ${hits.oz} zurück.` });
     }
     const kindValue = kindOf(p);

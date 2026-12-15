@@ -7,8 +7,10 @@
  * - **The library belongs to the own settings, not to the project.** It is kept in
  *   the app's own storage key (`lv-studio:vorlagenbibliothek`) — in memory
  *   where there is no `localStorage` (Node, a locked-down browser) — and is
- *   exported and read as `lvstudio-bibliothek/1`. A project records only what
- *   was taken (log line, formula „aus Bibliothek …"), never the library.
+ *   exported and read as `lvstudio-bibliothek/1` (`/2` once it holds a Positionsvorlage, KA6.4; `/3`
+ *   once it holds a Legende or a field written out, NE13).
+ *   A project records only what was taken (log line, formula „aus Bibliothek …"), never the
+ *   library.
  * - **LV-Morph**: the plan is block config, the run is the preview, applying
  *   is the planner's action — one log line, one undo step.
  */
@@ -41,14 +43,21 @@ import {
   type LibrarySearch,
   searchTerms,
   type LibraryHit,
+  savePositionTemplate,
+  saveTextTemplate,
+  saveLegend,
   applyMorph,
   assignmentAsCsv,
   assignmentAsJson,
   assignmentAsXlsx,
 } from '@lv-studio/vorlagen';
-import { csvToTable, excelToTable } from '@lv-studio/wandler';
+import { csvToTable, excelToTable, isListe } from '@lv-studio/wandler';
 import { blockOf, blockWithId } from '@lv-studio/workflow';
+import { arrivedAt } from '../arrived.js';
 import { blockInsert } from '../kette.js';
+import { legendColumnName, legendColumnPatch, legendFromLibrary, legendsOf, listeOfBlock } from '../legends.js';
+import { type ListeOnWire, listTypeOf } from '../liste-read.js';
+import { fanListeOf, templateForListe, templateOf, templateToLibrary } from '../positionsfaecher.js';
 import type { LvResult } from '../lv-actions.js';
 import type { BlockFile } from '../runners.js';
 import type { StoreState } from '../store.js';
@@ -121,7 +130,7 @@ export type LibraryResult = ProposalResult & {
   entries: string[];
 };
 
-/** A text block (or a Hinweistext position) of a chosen entry, on the `text` port. */
+/** A text block (or a text position) of a chosen entry, on the `text` port. */
 export interface TemplateTextPayload {
   kind: 'vorlage-text';
   eintrag: string;
@@ -165,13 +174,38 @@ export interface TemplatesState {
   ) => Promise<LvResult>;
   /** Remove one entry (a deliberate call; other Fassungen stay). */
   libraryRemove: (id: string) => LvResult;
-  /** The library as a `lvstudio-bibliothek/1` file. */
+  /** The library as a `lvstudio-bibliothek/1` file (`/2` with a Positionsvorlage, `/3` with a Legende). */
   libraryFile: () => { name: string; text: string };
   /** The XLSX overview (sheets „Übersicht", „Positionen"). */
   libraryXlsx: () => { name: string; bytes: Uint8Array };
   /** Read a library file; it replaces the own library (an invalid one is refused whole). */
   libraryRead: (text: string) => LvResult;
   librarySearch: (query: string, filter?: Omit<LibrarySearch, 'text'>) => LibraryHit[];
+  /**
+   * KA6.4: the Positionsvorlage of a „Listen → Positionen“ block (by report id) into the library,
+   * under `title`, for every project; its fields named by the standard columns of the Listenart.
+   */
+  positionTemplateSave: (reportId: string, title: string, options?: { tags?: string[] }) => LvResult;
+  /**
+   * KA6.4: a Positionsvorlage of the library into a „Listen → Positionen“ block (by report id), its
+   * fields set to the columns of the block's Liste. Does not run the chain.
+   */
+  positionTemplateTake: (reportId: string, entryId: string) => LvResult;
+  /**
+   * NF5c: a text of the text editor („als Vorlage sichern“) into the library as a Textbaustein, under
+   * `title`, for every project; bold, lists and fields kept as they are.
+   */
+  textTemplateSave: (text: string, title: string, options?: { tags?: string[] }) => LvResult;
+  /**
+   * NE13: the Legende of a column (by key) of a block „Liste“ (by report id) into the library, under
+   * `title`, for every project; named by the standard column of the Listenart, or the column's own name.
+   */
+  legendSave: (reportId: string, column: string, title: string, options?: { tags?: string[] }) => LvResult;
+  /**
+   * NE13: a Legende of the library into a column (by key) of a block „Liste“ (by report id): it takes
+   * the place of the column's legend. Does not run the chain.
+   */
+  legendTake: (reportId: string, column: string, entryId: string) => LvResult;
   /**
    * Insert an entry (or some of its positions, `ozs`) into the LV through
    * core's insert path: hand positions, quantity missing, price empty, log
@@ -220,9 +254,141 @@ export function templatesActions(set: SetState, get: Read): TemplatesState {
     return instanceId ? all.find((m) => m.block === instanceId) : all.at(-1);
   }
 
+  /** The block of a report id and the Liste it read in the last run. */
+  function fanBlock(reportId: string): { id: string; config: Record<string, unknown>; liste: ListeOnWire } | string {
+    const id = reportId.split('/').at(-1) as string;
+    const block = blockWithId(get().workflow, id)?.block;
+    if (block?.definition !== 'list2lv') return 'Kein Baustein „Listen → Positionen“.';
+    const listen = (arrivedAt(get().workflow, get().runReport?.outputs, reportId).list ?? []).filter(isListe) as ListeOnWire[];
+    try {
+      return { id, config: block.config, liste: fanListeOf(listen, block.config) };
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Keine Liste am Eingang.';
+    }
+  }
+
+  /** The block „Liste“ of a report id and the Liste it put out in the last run (if it ran). */
+  function listeBlock(reportId: string): { id: string; config: Record<string, unknown>; liste: ListeOnWire | undefined } | string {
+    const id = reportId.split('/').at(-1) as string;
+    const block = blockWithId(get().workflow, id)?.block;
+    if (block?.definition !== 'liste') return 'Kein Baustein „Liste“.';
+    return { id, config: block.config, liste: listeOfBlock(get().runReport?.outputs, reportId) };
+  }
+
   return {
     library: saved.bibliothek,
     libraryMessage: saved.meldung,
+
+    positionTemplateSave: (reportId, title, options = {}) => {
+      const at = fanBlock(reportId);
+      if (typeof at === 'string') return { ok: false, grund: at };
+      const template = templateOf(at.config);
+      if (!template) return { ok: false, grund: 'Der Baustein hat keine Positionsvorlage.' };
+      const { parts, ownNames } = templateToLibrary(template, at.liste);
+      const r = savePositionTemplate(get().library, {
+        titel: title,
+        gewerk: get().trackContext?.trade ?? '',
+        listenart: at.liste.listType,
+        teile: parts,
+        datum: now().slice(0, 10),
+        pruefeProdukte: checkProducts,
+        ...(options.tags ? { tags: options.tags } : {}),
+      });
+      // Nothing new and not „unverändert“: the name or the parts were refused.
+      if (r.neu.length === 0 && !r.meldungen.some((m) => m.includes('unverändert'))) {
+        return { ok: false, grund: r.meldungen.join(' ') };
+      }
+      librarySet(r.bibliothek);
+      return {
+        ok: true,
+        keys: r.neu.map((e) => e.id),
+        text: r.neu.length > 0 ? `Positionsvorlage „${title.trim()}“ in der Bibliothek` : `Positionsvorlage „${title.trim()}“ unverändert`,
+        meldungen: [
+          ...r.meldungen,
+          ...(ownNames.length > 0
+            ? [`Keine Standardspalte der Listenart, unter ihrem eigenen Namen gespeichert: ${ownNames.map((n) => `„${n}“`).join(', ')}.`]
+            : []),
+        ],
+      };
+    },
+
+    textTemplateSave: (text, title, options = {}) => {
+      const r = saveTextTemplate(get().library, {
+        titel: title,
+        gewerk: get().trackContext?.trade ?? '',
+        text,
+        datum: now().slice(0, 10),
+        pruefeProdukte: checkProducts,
+        ...(options.tags ? { tags: options.tags } : {}),
+      });
+      // Nothing new and not „unverändert“: the name or the text was refused.
+      if (r.neu.length === 0 && !r.meldungen.some((m) => m.includes('unverändert'))) return { ok: false, grund: r.meldungen.join(' ') };
+      librarySet(r.bibliothek);
+      return {
+        ok: true,
+        keys: r.neu.map((e) => e.id),
+        text: r.neu.length > 0 ? `Vorlage „${title.trim()}“ in der Bibliothek` : `Vorlage „${title.trim()}“ unverändert`,
+        meldungen: r.meldungen,
+      };
+    },
+
+    positionTemplateTake: (reportId, entryId) => {
+      const entry = entryWithId(get().library, entryId);
+      if (entry?.inhalt.art !== 'positionsvorlage') return { ok: false, grund: `${entryId} ist keine Positionsvorlage der Bibliothek.` };
+      const at = fanBlock(reportId);
+      if (typeof at === 'string') return { ok: false, grund: at };
+      const { template, missing } = templateForListe(entry.inhalt.teile, at.liste);
+      get().setBlockConfig(at.id, { template });
+      return {
+        ok: true,
+        keys: [entry.id],
+        text: `Positionsvorlage „${entry.titel}“ übernommen`,
+        ...(missing.length > 0
+          ? { meldungen: [`Nicht in der Liste „${at.liste.name}“: ${missing.map((n) => `„${n}“`).join(', ')}; diese Felder bleiben ohne Wert.`] }
+          : {}),
+      };
+    },
+
+    legendSave: (reportId, column, title, options = {}) => {
+      const at = listeBlock(reportId);
+      if (typeof at === 'string') return { ok: false, grund: at };
+      const legend = legendsOf(at.config)[column];
+      if (!legend) return { ok: false, grund: 'Die Spalte hat keine Legende.' };
+      const named = at.liste ? legendColumnName(at.liste, column) : undefined;
+      if (!named) return { ok: false, grund: 'Die Spalte ist nicht in der Liste des letzten Laufs.' };
+      const r = saveLegend(get().library, {
+        titel: title,
+        gewerk: get().trackContext?.trade ?? '',
+        listenart: at.liste?.listType ?? listTypeOf(at.config),
+        spalte: named.spalte,
+        zeilen: legend.map((e) => ({ kurz: e.short, wort: e.word })),
+        datum: now().slice(0, 10),
+        pruefeProdukte: checkProducts,
+        ...(options.tags ? { tags: options.tags } : {}),
+      });
+      if (r.neu.length === 0 && !r.meldungen.some((m) => m.includes('unverändert'))) {
+        return { ok: false, grund: r.meldungen.join(' ') };
+      }
+      librarySet(r.bibliothek);
+      return {
+        ok: true,
+        keys: r.neu.map((e) => e.id),
+        text: r.neu.length > 0 ? `Legende „${title.trim()}“ in der Bibliothek` : `Legende „${title.trim()}“ unverändert`,
+        meldungen: [
+          ...r.meldungen,
+          ...(named.standard ? [] : [`Keine Standardspalte der Listenart, unter ihrem eigenen Namen „${named.spalte}“ gespeichert.`]),
+        ],
+      };
+    },
+
+    legendTake: (reportId, column, entryId) => {
+      const entry = entryWithId(get().library, entryId);
+      if (entry?.inhalt.art !== 'legende') return { ok: false, grund: `${entryId} ist keine Legende der Bibliothek.` };
+      const at = listeBlock(reportId);
+      if (typeof at === 'string') return { ok: false, grund: at };
+      get().setBlockConfig(at.id, legendColumnPatch(at.config, column, legendFromLibrary(entry)));
+      return { ok: true, keys: [entry.id], text: `Legende „${entry.titel}“ übernommen` };
+    },
 
     libraryImportGaeb: (file, options = {}) => {
       try {
@@ -443,7 +609,7 @@ export const GLASHUETTE_MORPH_PLAN: MorphPlan = {
 };
 
 /**
- * Glashütte: the Büro-LV into the own library (the same file twice is
+ * Glashütte: the own standard LV into the own library (the same file twice is
  * „nichts Neues", so the demo needs no reset of a real own library),
  * and an LV-Morph preview of the Bodenbelag Vorlagen Spur (the Fremd-LV's
  * Gliederung) — previewed, not applied.
@@ -451,11 +617,11 @@ export const GLASHUETTE_MORPH_PLAN: MorphPlan = {
 export async function exampleGlashuetteTemplates(h: ExampleHelp): Promise<void> {
   const { useStore } = await import('../store.js');
   const st = () => useStore.getState();
-  const office = h.file(/Buero-Standard-LV_Maler.*\.x8[123]$/i, 'Büro-Standard-LV Maler');
+  const office = h.file(/Eigenes-Standard-LV_Maler.*\.x8[123]$/i, 'Eigenes Standard-LV Maler');
   if (office) {
     const r = st().libraryImportGaeb(
       { name: office.name, inhalt: office.bytes },
-      { trade: 'Maler', tags: ['Büro-Standard'] },
+      { trade: 'Maler', tags: ['Eigener Standard'] },
     );
     const entries = currentEntries(st().library);
     const from = entries.filter((e) => e.quelle.datei === office.name);

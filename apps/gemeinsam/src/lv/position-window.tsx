@@ -10,7 +10,7 @@
  * everywhere.
  */
 import { useStore } from '@lv-studio/app-state';
-import { eur, fmt, hasOverride, isUnlocked, longTextOf, type OverridableField, type Position, quantityOf, shortTextOf, subjectOf } from '@lv-studio/lv-model';
+import { eur, fmt, hasOverride, isUnlocked, longTextOf, type OverridableField, type Position, quantityOf, plainText, shortTextOf, subjectOf } from '@lv-studio/lv-model';
 import { type ReactNode, useState } from 'react';
 import { useDesign } from '../controls/design.js';
 import { PinButton } from './slip.js';
@@ -38,6 +38,7 @@ export function PositionWindow({
 }) {
   const log = useStore((s) => s.project?.log ?? []);
   const history = useStore((s) => s.project?.manualHistory ?? []);
+  const all = useStore((s) => s.project?.positions);
   const { ui, texts, classes } = useDesign();
   const t = texts.positionWindow;
   const my = log.filter((l) => l.text.includes(p.oz)).slice(-8).reverse();
@@ -51,10 +52,9 @@ export function PositionWindow({
       <ui.Row kind="aktionen">
         <span className={`${classes.count} ${classes.quiet}`}>{p.oz}</span>
         <span className={classes.strong}>{shortTextOf(p) || t.withoutShortText}</span>
-        {onClose ? <span className={`${classes.quiet} ${classes.small}`}>{t.escCloses}</span> : null}
         <PinButton p={p} />
         {onClose ? (
-          <ui.Button label={t.close} onClick={onClose} data={{ 'data-icon-button': '' }}>
+          <ui.Button label={t.close} tip={t.escCloses} onClick={onClose} data={{ 'data-icon-button': '' }}>
             ✕
           </ui.Button>
         ) : null}
@@ -63,7 +63,7 @@ export function PositionWindow({
         <div data-pf-teil="langtext">
           <ui.Subheading>{t.longText}</ui.Subheading>
           <p data-pf-langtext="" title={`${t.longText} ${t.edit}`} onDoubleClick={() => onEdit('longText')}>
-            {longTextOf(p) || '—'}
+            {plainText(longTextOf(p), { positions: all ?? [p] }) || '—'}
           </p>
           <ui.Button label={`${t.longText} ${t.edit}`} onClick={() => onEdit('longText')} data={{ 'data-icon-button': '' }}>
             ✎
@@ -146,7 +146,6 @@ function Pricing({ positionKey }: { positionKey: string }) {
   return (
     <div data-pf-teil="preisermittlung">
       <ui.Subheading>{t.pricing}</ui.Subheading>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.pricingLead}</p>
       {steps.length === 0 ? <p className={classes.quiet}>{t.pricingEmpty}</p> : null}
       {steps.map((s, i) => (
         <div key={`${s.am}-${i}`} data-pf-preisschritt={s.art}>
@@ -185,6 +184,7 @@ function Pricing({ positionKey }: { positionKey: string }) {
       <ui.Row kind="aktionen">
         <ui.Input label={t.priceNote} value={text} onChange={setText} wide />
         <ui.Button
+          tip={t.pricingTip}
           disabled={text.trim() === ''}
           onClick={() => {
             note(positionKey, text);

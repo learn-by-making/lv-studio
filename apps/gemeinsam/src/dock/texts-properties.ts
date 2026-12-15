@@ -55,10 +55,12 @@ const STANDS = {
     return `${d.toLocaleDateString(DE, { day: '2-digit', month: '2-digit', year: 'numeric' })}, ${d.toLocaleTimeString(DE, { hour: '2-digit', minute: '2-digit' })}`;
   },
   day,
-  olderActive: '⚠ Es ist eine ältere Version aktiv.',
-  noStandYet: 'Für diese Daten ist noch keine Version erfasst: sie wurden geladen, bevor LV-Studio Versionen führte. Der nächste Ladevorgang legt die erste an.',
+  olderActive: '⚠ ältere Version aktiv',
+  /** No version recorded for data loaded before versions were kept: the state, why in its tooltip. */
+  noStandYet: 'keine Version erfasst',
+  noStandYetTip: 'Die Daten wurden geladen, bevor LV-Studio Versionen führte. Der nächste Ladevorgang legt die erste an.',
   nothingLoaded: 'Noch nichts geladen.',
-  noEarlier: 'Es gibt noch keine früheren Versionen.',
+  noEarlier: 'keine früheren Versionen',
   standName: (n: number) => `Version ${n}`,
   current: 'aktuell',
   loaded: (when: string) => `geladen ${when}`,
@@ -69,8 +71,10 @@ const STANDS = {
   notStored: 'Inhalt nicht gespeichert',
   compare: 'Mit aktueller Version vergleichen',
   compareLabel: (n: number) => `Version ${n} mit der aktuellen Version vergleichen`,
-  noCompare: 'Vergleich nicht möglich: der Inhalt dieser Version ist nicht gespeichert.',
-  noCompareCurrent: 'Vergleich nicht möglich: der Inhalt der aktuellen Version ist nicht gespeichert.',
+  /** A comparison that cannot be made: the state, why in its tooltip. */
+  noCompare: 'kein Vergleich',
+  noCompareTip: 'Der Inhalt dieser Version ist nicht gespeichert.',
+  noCompareCurrentTip: 'Der Inhalt der aktuellen Version ist nicht gespeichert.',
   goBack: 'Zu dieser Version zurückgehen',
   goBackLabel: (n: number) => `Version ${n}`,
   goBackQuestion:
@@ -83,8 +87,10 @@ const STANDS = {
   compared: (older: string, newer: string) => `Verglichen: ${older} mit ${newer}`,
   keyColumn: 'Schlüsselspalte',
   noKey: 'keine (nur neu und entfallen)',
-  withoutKey: 'Ohne Schlüsselspalte lässt sich nur „neu“ und „entfallen“ sagen: eine Zeile ist entweder gleich geblieben oder nicht.',
-  keyMissing: (columns: string, where: string) => `Die Schlüsselspalte ${columns} fehlt in der ${where}; deshalb nur „neu“ und „entfallen“.`,
+  /** A comparison without a key column: the state, what it means in its tooltip. */
+  withoutKey: 'nur neu und entfallen',
+  withoutKeyTip: 'Ohne Schlüsselspalte ist eine Zeile entweder gleich geblieben oder nicht.',
+  keyMissing: (columns: string, where: string) => `Schlüsselspalte ${columns} fehlt in der ${where}: nur neu und entfallen`,
   /** One version named in the comparison: number, mark, file name (only where it differs from the current one's), loading time. */
   described: (name: string, mark: string | null, file: string | null, loaded: string) =>
     `${name} (${[mark, file, `geladen ${loaded}`].filter((x): x is string => !!x).join(', ')})`,
@@ -118,20 +124,21 @@ export const TEXTS_PROPERTIES = {
   /** The bar docked in the Baukasten, and its switch in the Baukasten's bar. */
   kitSide: 'Eigenschaften im Baukasten',
   kitSideSwitch: 'Eigenschaften',
-  kitSideNothing: 'Keinen Baustein gewählt. Einen Baustein im Baukasten anklicken: hier stehen dann seine Eigenschaften.',
-  /** The layout's button that opens and closes the window. */
-  toggleTitle: 'Eigenschaften der gewählten Position oder des gewählten Bausteins zeigen',
-  nothing: 'Nichts gewählt. Eine Zeile im LV oder eine Station anklicken: hier stehen dann ihre Eigenschaften.',
-  noPosition: 'Diese Position steht nicht im LV, das gerade offen ist.',
+  kitSideNothing: 'kein Baustein gewählt',
+  /** Nothing chosen: the state, what comes here in its tooltip. */
+  nothing: 'nichts gewählt',
+  nothingTip: 'Eine Zeile im LV oder ein Baustein, angeklickt, zeigt hier seine Eigenschaften.',
+  noPosition: 'nicht im offenen LV',
   // A Baustein
   block: 'Baustein',
-  group: 'Gruppe',
   state: 'Zustand',
-  unknownBlock: 'Dieser Baustein ist im offenen Workflow nicht zu finden.',
-  notReachable: 'Die Einstellungen dieses Bausteins lassen sich hier nicht ändern: er liegt nicht in dem Workflow, der gerade offen ist. Über „Zur Station“ stehen sie hier.',
-  toStation: 'Zur Station',
+  unknownBlock: 'nicht im offenen Workflow gefunden',
+  /** A block not on the level the Baukasten stands on: the state, why and the way in its tooltip. */
+  notReachable: 'nicht im offenen Workflow',
+  notReachableTip: 'Die Einstellungen dieses Bausteins lassen sich hier nicht ändern: er liegt nicht im offenen Workflow. Über „Zum Baustein“ stehen sie hier.',
+  toStation: 'Zum Baustein',
   settings: 'Einstellungen',
-  /** The signs of a Baustein (veraltet, geprüft, eingefroren …); „Status“ on screen. */
+  /** The signs of a Baustein (veraltet, geprüft, festgehalten …); „Status“ on screen. */
   signs: 'Status',
   handEdited: 'Von Hand bearbeitet',
   refresh: 'Nicht aktuell',
@@ -146,16 +153,16 @@ export const TEXTS_PROPERTIES = {
   receivesFrom: 'bekommt von',
   givesTo: 'gibt an',
   noNeighbour: 'keinem',
-  toNeighbour: (name: string) => `Zur Station ${name}`,
+  toNeighbour: (name: string) => `Zum Baustein ${name}`,
   files: 'Ergebnisdateien',
-  noFiles: 'Im letzten Lauf keine Ergebnisdateien.',
+  noFiles: 'keine',
+  noFilesTip: 'Im letzten Lauf keine Ergebnisdateien.',
   stateHead: 'Zustand und Meldungen',
   help: 'Was der Baustein macht',
   // A setting group locked in the Baukasten is shown here read only, with sign and word.
   lockedSign: '🔒',
   locked: 'gesperrt',
   lockedLabel: (group: string) => `${group} gesperrt`,
-  lockedSentence: 'Im Baukasten gesperrt; nur dort lässt sich die Einstellung ändern oder die Sperre aufheben.',
   // The file a Baustein reads and its versions („Versionen“).
   stands: STANDS,
 };

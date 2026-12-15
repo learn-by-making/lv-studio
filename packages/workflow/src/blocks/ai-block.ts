@@ -12,8 +12,6 @@ export function aiBlock<Id extends AiBlockId>(id: Id, code: string, name: string
     role: 'uebersetzer',
     code,
     help,
-    // Not a link of the chain: no ports, never runs, it switches the chat on.
-    stationGroup: { group: null, reason: 'An AI block is not a link of the chain (0038), so not a station.' },
     status: 'planned', // noch nicht gebaut
     // No phase: a chat helps in every Spur.
     inputs: [],

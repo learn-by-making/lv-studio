@@ -8,6 +8,7 @@ import { avaRueckimportSurface } from './ava-rueckimport.js';
 import { baustelleneinrichtungSurface } from './baustelleneinrichtung.js';
 import { bauteilvorgabenSurface } from './bauteilvorgaben.js';
 import { berichtSchreibenSurface } from './bericht-schreiben.js';
+import { bezugspositionenSurface } from './bezugspositionen.js';
 import { bimPruefungSurface } from './bim-pruefung.js';
 import { claudeMcpSurface } from './claude-mcp.js';
 import { eigeneRegelnSurface } from './eigene-regeln.js';
@@ -27,7 +28,6 @@ import { kiLokalSurface } from './ki-lokal.js';
 import { kiWinzigSurface } from './ki-winzig.js';
 import { kostenabgleichSurface } from './kostenabgleich.js';
 import { kostengruppenDin276Surface } from './kostengruppen-din276.js';
-import { langdockSurface } from './langdock.js';
 import { leistungsfaecherSurface } from './leistungsfaecher.js';
 import { list2lvSurface } from './list2lv.js';
 import { lvSurface } from './lv.js';
@@ -38,7 +38,6 @@ import { lvmorphSurface } from './lvmorph.js';
 import { mengenAusPdfSurface } from './mengen-aus-pdf.js';
 import { mengencheckSurface } from './mengencheck.js';
 import { mengenfaecherSurface } from './mengenfaecher.js';
-import { positionsfaecherSurface } from './positionsfaecher.js';
 import { modellLesenSurface } from './modell-lesen.js';
 import { modellListeSurface } from './modell-liste.js';
 import { modellvergleichSurface } from './modellvergleich.js';
@@ -77,6 +76,7 @@ export const SURFACES: { readonly [Id in BlockId]: DefinedSurface<Id> } = {
   baustelleneinrichtung: baustelleneinrichtungSurface,
   bauteilvorgaben: bauteilvorgabenSurface,
   'bericht-schreiben': berichtSchreibenSurface,
+  bezugspositionen: bezugspositionenSurface,
   'bim-pruefung': bimPruefungSurface,
   'claude-mcp': claudeMcpSurface,
   'eigene-regeln': eigeneRegelnSurface,
@@ -96,7 +96,6 @@ export const SURFACES: { readonly [Id in BlockId]: DefinedSurface<Id> } = {
   'ki-winzig': kiWinzigSurface,
   kostenabgleich: kostenabgleichSurface,
   'kostengruppen-din276': kostengruppenDin276Surface,
-  langdock: langdockSurface,
   leistungsfaecher: leistungsfaecherSurface,
   list2lv: list2lvSurface,
   lv: lvSurface,
@@ -107,7 +106,6 @@ export const SURFACES: { readonly [Id in BlockId]: DefinedSurface<Id> } = {
   'mengen-aus-pdf': mengenAusPdfSurface,
   mengencheck: mengencheckSurface,
   mengenfaecher: mengenfaecherSurface,
-  positionsfaecher: positionsfaecherSurface,
   'modell-lesen': modellLesenSurface,
   'modell-liste': modellListeSurface,
   modellvergleich: modellvergleichSurface,

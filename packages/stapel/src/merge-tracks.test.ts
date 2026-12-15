@@ -129,9 +129,9 @@ describe('files before lvstudio/7 (KA2)', () => {
     expect(() => parse(JSON.stringify(file3()))).toThrow(OLDER_FORMAT_REFUSAL);
   });
 
-  it('wrapGbn writes lvstudio/7: the .gbn goes into the LV-Erstellung, its chain into a Mengen node', () => {
+  it('wrapGbn writes lvstudio/8: the .gbn goes into the LV-Erstellung, its chain into a Mengen node', () => {
     const s = wrapGbn(content([{ key: 'p1' }]), { now: T, trade: 'Maler' });
-    expect(s.format).toBe('lvstudio/7');
+    expect(s.format).toBe('lvstudio/9');
     expect(s.tracks.map((t) => [t.id, t.phase])).toEqual([['maler/lv-erstellung', 'lv-erstellung']]);
     expect(workflowNodesOf(s.tracks[0] as never).map((n) => n.kind)).toEqual(['quantities']);
     expect(parse(serialize(s))).toEqual(s);

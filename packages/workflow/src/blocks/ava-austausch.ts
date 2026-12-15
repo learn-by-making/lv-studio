@@ -26,7 +26,7 @@ export const avaAustauschBlock = defineBlock({
   contains: [
     'Austauschprotokoll je Versand und Rücklauf, nur ergänzt',
     'Synchronstatus in Worten: nicht versandt, versandt, geändert, Abweichung, übernommen, Konflikt',
-    'AVA-Profile ohne Behauptungen, Erfahrungen trägt das Büro ein',
+    'AVA-Profile ohne Behauptungen, die eigenen Erfahrungen werden selbst eingetragen',
     'Rundreise-Test mit dem eigenen Leser (der Test selbst ohne XSD-Prüfung)',
     'geschriebenes GAEB gegen XSD 3.3 geprüft und in einem AVA-Programm eingelesen, gelesenes mit dem eigenen Leser',
   ],

@@ -5,17 +5,16 @@
  * the word „fehlt", a missing price an empty cell — never 0. The Positionsart
  * is written as the word a printed LV uses (`positionsartWort`), because these
  * formats can carry it and the unvalidated GAEB export cannot.
- * A kind without quantity and price (Ausführungsbeschreibung, Hinweistext,
- * Dokument) has „—" in the quantity, never 0 and never „fehlt"; a GP
+ * A kind without quantity and price (Ausführungsbeschreibung, Text) has „—" in the quantity, never 0 and never „fehlt"; a GP
  * the sum leaves out says so in words (`gpVermerk`), and the references
  * („Zulage zu …", „Ausführung wie AB …") are written with current OZ.
  */
 
 import {
-  kindOf,
   hasQuantityAndPrice,
   isContingencyWithoutTotalPrice,
   longTextOf,
+  plainText,
   quantityMissing,
   type Position,
   positionKindWord,
@@ -54,8 +53,6 @@ export interface LvRow {
   positionsart: string;
   /** `false` for an Ausführungsbeschreibung and text elements: quantity „—", no price. */
   mitMengeUndPreis: boolean;
-  /** A Dokument (Vortext): a text block, no OZ semantics. */
-  dokument: boolean;
   /** „ohne GP" (Bedarf ohne GP), „nicht in der Summe" (e.g. Wahl alternativ) or `''`. */
   gpVermerk: string;
   /** „Zulage zu 01.0010 · Ausführung wie AB 01.0100", or `''`. */
@@ -84,7 +81,6 @@ export function lvRows(lv: LvData): LvRow[] {
       gp: null,
       positionsart: '',
       mitMengeUndPreis: false,
-      dokument: false,
       gpVermerk: '',
       verweis: '',
     });
@@ -94,14 +90,13 @@ export function lvRows(lv: LvData): LvRow[] {
         art: 'position',
         oz: p.oz,
         kurztext: shortTextOf(p),
-        langtext: longTextOf(p),
+        langtext: plainText(longTextOf(p), { positions: lv.positions }),
         menge: !withPart || quantityMissing(p) ? null : quantityOf(p),
         einheit: withPart ? p.unit : '',
         ep: withPart ? p.unitPrice : null,
         gp: totalOf(p),
         positionsart: positionKindWord(p),
         mitMengeUndPreis: withPart,
-        dokument: kindOf(p) === 'dokument',
         gpVermerk: !withPart
           ? ''
           : isContingencyWithoutTotalPrice(p)

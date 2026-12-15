@@ -17,6 +17,8 @@ export const lvQualitaetBlock = defineBlock({
   // The Leitfabrikat list is optional, as for the Produktcheck.
   inputs: ['lv', 'list'],
   outputs: ['findings'],
+  // NE7: the one step of its page by the rule.
+  steps: ['Prüfen'],
   contains: [
     'Kurz- gegen Langtext (Maße, Material)',
     'Platzhalter, Zulage ohne Grundposition',

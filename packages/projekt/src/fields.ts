@@ -150,7 +150,7 @@ export const PROJECT_FIELDS: ProjectField[] = [
   },
   {
     key: 'planer',
-    label: 'Aufstellendes Büro',
+    label: 'Ersteller',
     group: 'planung',
     kind: 'text',
     placeholder: 'Planer',
@@ -158,7 +158,7 @@ export const PROJECT_FIELDS: ProjectField[] = [
   },
   {
     key: 'planerAnschrift',
-    label: 'Anschrift des Büros',
+    label: 'Anschrift des Erstellers',
     group: 'planung',
     kind: 'mehrzeilig',
     placeholder: 'PlanerAnschrift',
@@ -292,6 +292,48 @@ export function placeholdersOf(info: ProjectInfo): Record<string, string> {
     if (field.placeholder === '') continue;
     const value = displayValue(info, field.key);
     if (value !== '') out[field.placeholder] = value;
+  }
+  return out;
+}
+
+/** The key of the field „Projektname“ in a text: the project's title, which always has a value. */
+export const PROJECT_NAME_FIELD = 'projektname';
+
+/** A field a text can name (NE12): its key and label, in the order the menu „Feld einsetzen“ offers them. */
+export interface TextFieldChoice {
+  key: string;
+  label: string;
+  group: string;
+}
+
+/**
+ * The fields a text can name: the project's name, then every one-line value of the master data (dates
+ * included), in the order of the cover sheet. A multi-line value (an address, the short description) has no
+ * place inside a sentence and is not offered.
+ */
+export function textFieldChoices(): TextFieldChoice[] {
+  return [
+    { key: PROJECT_NAME_FIELD, label: 'Projektname', group: GROUP_LABEL.bauvorhaben },
+    ...PROJECT_FIELDS.filter((field) => field.kind !== 'mehrzeilig').map((field) => ({
+      key: field.key,
+      label: field.label,
+      group: GROUP_LABEL[field.group],
+    })),
+  ];
+}
+
+/**
+ * The value of every field a text can name, as the project has it now (a date as `06.10.2026`); an empty
+ * value is a missing one, and the text says so (`fieldMissingWords` in `@lv-studio/lv-model`). The shape is
+ * the model's `TextFields`.
+ */
+export function textFieldsOf(info: ProjectInfo, projectName: string): Record<string, { label: string; value: string }> {
+  const out: Record<string, { label: string; value: string }> = {};
+  for (const choice of textFieldChoices()) {
+    out[choice.key] = {
+      label: choice.label,
+      value: choice.key === PROJECT_NAME_FIELD ? (fieldValue(info, 'bauvorhaben') || projectName.trim()) : displayValue(info, choice.key),
+    };
   }
   return out;
 }

@@ -1,10 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, type BlockDefinition, blockById } from './catalogue.js';
-import { blockCategoryOf, blockCode, CATEGORY_GROUPS, classificationOf, FAMILY_GROUPS, FAMILY_PORTS, FAMILIES, familyGroupOf, isWorkBlock, ROLE_NAME, WORK_BLOCKS } from './families.js';
+import { BLOCKS, type BlockDefinition, type BlockStatus, blockById } from './catalogue.js';
+import { blockOffered } from './block-status.js';
+import {
+  blockCategoryOf,
+  blockCode,
+  type BlockRole,
+  CATEGORY_GROUPS,
+  classificationOf,
+  compareInFamily,
+  FAMILY_GROUPS,
+  FAMILY_PORTS,
+  FAMILIES,
+  familyGroupOf,
+  isWorkBlock,
+  ROLE_NAME,
+  ROLE_ORDER,
+  roleOf,
+  WORK_BLOCKS,
+} from './families.js';
 import { setExtraCatalogue } from './extra-blocks.js';
 import { WORKFLOW_NODES } from './blocks/index.js';
 import { OUTPUT_NODE_ID, INPUT_NODE_ID } from './nodes.js';
 
+
+/** The Hauptbausteine of texts (NE12.5): the planner writes there, a run never overwrites it. */
+const TEXT_HAUPTBAUSTEINE: readonly string[] = ['vorbemerkungen', 'projektbeschreibung'];
 describe('families of blocks by data structure (0058)', () => {
   it('the ten families stand in the agreed order along the working flow, in six groups (08.12.2026)', () => {
     expect(FAMILIES.map((f) => f.code)).toEqual(['PLN', 'BIM', 'LIS', 'POS', 'TXT', 'LV', 'PRS', 'TRM', 'HIN', 'BEF']);
@@ -29,7 +49,7 @@ describe('families of blocks by data structure (0058)', () => {
   it('„Baustein einfügen“: the family groups, then the Strukturbausteine, then „KI (geplant)“ at the end', () => {
     expect(CATEGORY_GROUPS.map((g) => g.key)).toEqual([...FAMILY_GROUPS.map((g) => g.key), 'struktur', 'ki']);
     expect([blockCategoryOf('eingang'), blockCategoryOf('ausgang'), blockCategoryOf('workflow')]).toEqual(['struktur', 'struktur', 'struktur']);
-    for (const id of ['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock']) {
+    for (const id of ['ki-winzig', 'ki-lokal', 'claude-mcp']) {
       expect(blockCategoryOf(id), id).toBe('ki');
       expect(classificationOf(id)?.family, id).toBeNull();
     }
@@ -37,12 +57,38 @@ describe('families of blocks by data structure (0058)', () => {
     expect([blockCategoryOf('eigen:x@1'), blockCategoryOf('constructor')]).toEqual([null, null]);
   });
 
-  it('names and places of 08.12.2026: „Übernehmen“, MZU in the LV beside the LVZ, the AI blocks last', () => {
+  it('names and places of 08.12.2026: „Übernehmen“, MZU in the family LV, the AI blocks last', () => {
     expect(blockById('uebernehmen-bewerten')?.name).toBe('Übernehmen');
     const ids = BLOCKS.map((b) => b.id);
     expect(classificationOf('assign-quantities')?.family).toBe('LV');
-    expect(ids.indexOf('assign-quantities')).toBe(ids.indexOf('lv') + 1);
-    expect(ids.slice(-4)).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock']);
+    expect(ids.slice(-3)).toEqual(['ki-winzig', 'ki-lokal', 'claude-mcp']);
+  });
+
+  it('the one rule inside a family (NB3.2, 09.12.2026): by Art, then what can be inserted before „in Vorbereitung“ before „geplant“, then by name; the tuple keeps it', () => {
+    // Every family's offered blocks stand in `BLOCKS` exactly as the rule sorts them.
+    for (const f of FAMILIES) {
+      const inFamily = BLOCKS.filter((b) => blockOffered(b) && b.family === f.code);
+      expect(inFamily.map((b) => b.id), f.code).toEqual([...inFamily].sort(compareInFamily).map((b) => b.id));
+    }
+    // The families follow each other in the order of `FAMILIES`, then the Strukturbausteine, then KI.
+    const places = BLOCKS.filter(blockOffered).map((b) => blockCategoryOf(b.id));
+    const order = [...FAMILIES.map((f) => f.code as string), 'struktur', 'ki'];
+    expect(places.map((p) => order.indexOf(p as string))).toEqual([...places.map((p) => order.indexOf(p as string))].sort((a, b) => a - b));
+    // The rule itself, with made-up blocks: the Art first, the status second, the name last.
+    const b = (name: string, role: BlockRole, status: BlockStatus) => ({ name, role, status });
+    const sorted = [
+      b('Zeta', 'ansicht', 'ready'),
+      b('Beta', 'uebersetzer', 'planned'),
+      b('Alpha', 'ausgabe', 'ready'),
+      b('Gamma', 'uebersetzer', 'preparation'),
+      b('Übersicht', 'uebersetzer', 'ready'),
+      b('Delta', 'uebersetzer', 'ready'),
+      b('Epsilon', 'hauptbaustein', 'ready'),
+    ].sort(compareInFamily);
+    expect(sorted.map((x) => x.name)).toEqual(['Delta', 'Übersicht', 'Gamma', 'Beta', 'Epsilon', 'Alpha', 'Zeta']);
+    expect(ROLE_ORDER.slice(0, 4).map((r) => ROLE_NAME[r])).toEqual(['Übersetzer', 'Hauptbaustein', 'Ausgabe', 'Ansicht']);
+    // Today's LV family, as „Baustein einfügen“ shows it (LVU retired, NE16.9).
+    expect(BLOCKS.filter((x) => blockOffered(x) && x.family === 'LV').map((x) => x.code)).toEqual(['LPD', 'MZU', 'LVM', 'LVZ', 'LVA', 'AVA']);
   });
 
   it('every block has its own Kürzel of three ASCII characters (IN two), none twice', () => {
@@ -127,11 +173,27 @@ describe('families of blocks by data structure (0058)', () => {
       if ((e.role === 'struktur') !== (b.id === 'eingang' || b.id === 'ausgang' || b.id === 'workflow')) failure.push(`${b.id}: Strukturbaustein?`);
       if (e.role === 'struktur' && e.family !== null) failure.push(`${b.id}: Strukturbaustein mit Familie`);
       // A block without inputs that is not a Strukturbaustein is an Übersetzer (or shows or writes nothing it reads: none such).
-      if (b.inputs.length === 0 && e.role !== 'struktur' && e.role !== 'uebersetzer' && e.role !== 'ansicht') failure.push(`${b.id}: ohne Eingang, aber ${e.role}`);
+      // The Hauptbausteine of texts (NE12.5) hold what the planner writes, without an input.
+      if (b.inputs.length === 0 && e.role !== 'struktur' && e.role !== 'uebersetzer' && e.role !== 'ansicht' && !TEXT_HAUPTBAUSTEINE.includes(b.id)) failure.push(`${b.id}: ohne Eingang, aber ${e.role}`);
     }
     expect(failure).toEqual([]);
-    expect(BLOCKS.filter((b) => b.role === 'hauptbaustein').map((b) => b.id)).toEqual(['lv']);
-    expect(['ki-winzig', 'ki-lokal', 'claude-mcp', 'langdock'].map((id) => classificationOf(id)?.role)).toEqual(['uebersetzer', 'uebersetzer', 'uebersetzer', 'uebersetzer']);
+    // The LV block, and since NE12.5 (09.12.2026) the Vorbemerkungen and the Projektbeschreibung.
+    expect(BLOCKS.filter((b) => b.role === 'hauptbaustein').map((b) => b.id)).toEqual(['projektbeschreibung', 'vorbemerkungen', 'lv']);
+    expect(['ki-winzig', 'ki-lokal', 'claude-mcp'].map((id) => classificationOf(id)?.role)).toEqual(['uebersetzer', 'uebersetzer', 'uebersetzer']);
+  });
+
+  it('roleOf is the one answer for a block’s Art (NB5.2): a shipped block’s own, an own block’s from its ports, nothing for an unknown id', () => {
+    for (const b of [...BLOCKS, ...WORKFLOW_NODES]) expect(roleOf(b.id), b.id).toBe(b.role);
+    expect(roleOf('lv')).toBe('hauptbaustein');
+    expect(roleOf('vorbemerkungen')).toBe('hauptbaustein');
+    expect(roleOf('projektbeschreibung')).toBe('hauptbaustein');
+    expect(roleOf(INPUT_NODE_ID)).toBe('struktur');
+    expect(roleOf('workflow')).toBe('struktur');
+    const own = (outputs: BlockDefinition['outputs']): BlockDefinition => ({ id: 'eigen:x@1', name: 'X', description: '', inputs: ['list'], outputs, status: 'ready' });
+    expect(roleOf(own(['positions']))).toBe('uebersetzer');
+    expect(roleOf(own([]))).toBe('ausgabe');
+    expect(roleOf('eigen:unbekannt@1')).toBeNull();
+    expect(roleOf(null)).toBeNull();
   });
 
   it('the families have three-letter codes (LV two) and a written-out name; KI is no family', () => {

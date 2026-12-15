@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import postcss, { type AcceptedPlugin } from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
+import { texterkennungDaten } from '../../packages/texterkennung/bundling/vite-daten.mjs';
 import { quelleKlick, quelleReact } from '../../scripts/dev/quelle-klick.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -91,7 +92,7 @@ export function scopeLayouts(): Plugin {
 
 /**
  * The demo files go in once, and only those the studio's script bundled (`beispiele:beta` for the
- * single file: Lindenhof). The frame imports its own generated copy (`src/lib/beispiele-daten.gen.ts`);
+ * single file: Lerchenbühl and the example prices of the Preisdatenbank). The frame imports its own generated copy (`src/lib/beispiele-daten.gen.ts`);
  * in the studio that import resolves to the studio's one copy.
  */
 export function beispieleEinmal(): Plugin {
@@ -108,8 +109,10 @@ export function beispieleEinmal(): Plugin {
   };
 }
 
+// `texterkennungDaten` serves the text recognition's data only when an entry asks for it: `texterkennung.html` (the
+// second file `lv-studio-texterkennung.html`), never `index.html`.
 export default defineConfig(({ command }) => ({
-  plugins: [scopeLayouts(), beispieleEinmal(), react(quelleReact(command)), quelleKlick()],
+  plugins: [scopeLayouts(), beispieleEinmal(), react(quelleReact(command)), quelleKlick(), texterkennungDaten()],
   define: {
     // The online demo (GitHub Pages) shows a note that it is for trying out.
     __LV_DEMO__: JSON.stringify(process.env.LV_DEMO === '1'),

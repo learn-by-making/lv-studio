@@ -85,7 +85,7 @@ const NOT_WRITABLE: Partial<Record<FileFormat, string>> = {
 /** Pairs that are refused although both sides exist. */
 const NOT_PAIRS: Readonly<Record<string, string>> = {
   'ifc>gaeb':
-    'Räume und Bauteile sind kein LV. Ein LV aus dem Modell entsteht über Raumliste/Listen → LV, nicht durch Umwandeln.',
+    'Räume und Bauteile sind kein LV. Ein LV aus dem Modell entsteht über Raumliste oder „Listen → Positionen“, nicht durch Umwandeln.',
   'ifc>json':
     'Ein LV-Studio-Projekt aus einem Modell entsteht über den IFC-Baustein und den LV-Generator, nicht durch Umwandeln.',
 };

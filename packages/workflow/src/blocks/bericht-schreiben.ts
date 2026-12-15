@@ -16,6 +16,8 @@ export const berichtSchreibenBlock = defineBlock({
   phase: 'export',
   inputs: ['findings'],
   outputs: [],
+  // NE7: the one step of its page by the rule.
+  steps: ['Bericht'],
   files: {
     inputs: [],
     outputs: [

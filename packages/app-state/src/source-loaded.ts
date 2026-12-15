@@ -169,9 +169,11 @@ function fileNameOf(s: StoreState, source: SourceRef): string | null {
     case 'einbauten':
       return s.fixtureFile;
     case 'liste':
-      return s.listFile;
+      // Since KA6 the project holds no list: only a Stand's file name names one.
+      return null;
     case 'mengenfaecher':
-      return s.fansFile;
+      // Since B5.24 the Mengenfächer holds no component list: only a Stand's file name names one.
+      return null;
     case 'ifc':
       return s.bim.fileName ?? s.workStateBim?.fileName ?? null;
     case 'bausteindatei':
@@ -218,8 +220,6 @@ export function lvCreationOf(s: StoreState): LvCreation {
     s.rooms.length > 0 ||
     s.openings.length > 0 ||
     s.fixtures.length > 0 ||
-    s.listTable !== null ||
-    s.fansTable !== null ||
     (s.bim.mapped?.rooms.length ?? 0) > 0 ||
     s.bim.model !== null ||
     Object.values(s.blockFiles).some((files) => files.length > 0);

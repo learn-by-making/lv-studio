@@ -6,16 +6,17 @@ import {
   elementTable,
   parseSpf,
 } from '@lv-studio/bim';
-import { detectList, generateFromList } from '@lv-studio/list-lv';
+import { fanPositions } from '@lv-studio/list-lv';
 import { describe, expect, it } from 'vitest';
+import { fanListOfTable } from './demo-helpers.js';
 
 /**
  * A model becomes an element list, and the element list becomes an LV.
  *
  * The point of this test is that there is **no BIM-specific path**. The model
  * produces a `SourceTable`; from there the chain is the one a spreadsheet
- * takes — detection, column mapping, the planner's decision about what becomes
- * a ZULAGE. If someone ever adds an „LV aus IFC" generator, this is the test
+ * takes — the Positionsfächer of „Listen → Positionen“, the planner's decision
+ * per column (KA6). If someone ever adds an „LV aus IFC" generator, this is the test
  * that should look redundant, and that is the warning sign.
  */
 
@@ -26,17 +27,8 @@ const built = elementTable(model, 'IFCDOOR', defaultFields(fields), {
 });
 
 describe('IFC → Elementliste → LV', () => {
-  it('produces a table the list detection can read like any other', () => {
-    const found = detectList(built.table);
-    // The columns a door list is recognised by are in it: the mark, the
-    // dimensions. What it is called is up to the planner.
-    expect(found.mapping.filter((entry) => entry.field !== '').length).toBeGreaterThan(0);
-    expect(found.unmapped.every((column) => built.table.header.includes(column))).toBe(true);
-  });
-
   it('turns the model elements into positions without a second generator', () => {
-    const found = detectList(built.table);
-    const result = generateFromList(built.table, found.mapping, found.kind, {}, 'bim');
+    const result = fanPositions(fanListOfTable(built.table, 'Türen'), { uses: {} }, { keyPrefix: 'bim' });
 
     expect(result.proposals.length).toBeGreaterThan(0);
     const total = result.proposals.reduce((sum, proposal) => sum + (proposal.quantity ?? 0), 0);
@@ -46,8 +38,7 @@ describe('IFC → Elementliste → LV', () => {
   });
 
   it('never prices what the model did not say', () => {
-    const found = detectList(built.table);
-    const result = generateFromList(built.table, found.mapping, found.kind, {}, 'bim');
+    const result = fanPositions(fanListOfTable(built.table, 'Türen'), { uses: {} }, { keyPrefix: 'bim' });
     // A model carries no unit prices. `null` is the honest value; 0 would make
     // the LV add up to a number nobody meant.
     expect(result.proposals.every((proposal) => proposal.unitPrice == null)).toBe(true);
@@ -62,8 +53,8 @@ describe('IFC → Elementliste → LV', () => {
     ]);
     expect(withGap.table.rows.map((row) => row[1])).toEqual(['', 'Drehflügel']);
 
-    const found = detectList(withGap.table);
-    const result = generateFromList(withGap.table, found.mapping, found.kind, {}, 'bim');
+    const list = fanListOfTable(withGap.table, 'Türen');
+    const result = fanPositions(list, { uses: { [list.columns[1]?.name ?? '']: 'text' } }, { keyPrefix: 'bim' });
     const texts = result.proposals.map((proposal) => proposal.longText).join('\n');
     expect(texts).not.toContain('Drehflügel: —');
     expect(texts).not.toContain('OperationType: 0');

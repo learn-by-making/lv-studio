@@ -1,8 +1,8 @@
 /**
  * The bare context of the Gestaltung, without the engine: what a shared part needs to ask
- * for its controls, words and classes. `gestaltung.tsx` adds the engine services (`motor.ts`) and
- * re-exports this, so every existing import stays as it is; a small tool that has no project —
- * the standalone PDF tool — uses `PlainFrame` and does not load the engine at all.
+ * for its controls, words and classes. `design.tsx` adds the engine services (`motor.ts`) and
+ * re-exports this, so every existing import stays as it is; the standalone tools (`ToolFrame` of
+ * `apps/frame/src/tool-frame.tsx`), which have no project, use `PlainFrame` and do not load the engine.
  */
 import { createContext, type ReactNode, useContext } from 'react';
 import type { Design } from './design.js';

@@ -1,8 +1,9 @@
 /**
  * Schätzpreise bestätigen as shared parts: the list on the Schätzpreise page
  * with a box per row (Umschalt-Klick for a range, „alle auswählen“), „Auswahl bestätigen“, „alle n
- * bestätigen“ and „Bestätigung zurücknehmen“; the mark beside a Schätzpreis in an LV; the count for a
- * foot or a summary.
+ * bestätigen“ and „Bestätigung zurücknehmen“, then „Schätzpreise übernehmen“ (the confirmed ones into
+ * the LV as EPs by hand, NB4.5); the mark beside a Schätzpreis in an LV; the count for a foot or a
+ * summary.
  *
  * The parts only read and call: which price is a Schätzpreis and whether its confirmation holds are
  * `@lv-studio/app-state`'s answers (`estimate-marks.ts`). Like every shared part they write no class
@@ -11,9 +12,11 @@
  * „bestätigen“ here already (Haken statt Wort).
  */
 import {
+  adoptEstimatedPrices,
   confirmEstimatedPrices,
   type EstimateMark,
   type EstimateRow,
+  estimateAdoption,
   estimatedPricesOf,
   estimateRows,
   lvEstimates,
@@ -123,8 +126,8 @@ export function EstimateExportHint() {
   const n = useStore((s) => openEstimateCount(mainLvEstimates(s)));
   if (n === 0) return null;
   return (
-    <p className={classes.strong} data-export-estimates={n}>
-      {texts.estimates.exportHint(n)}
+    <p className={classes.strong} data-export-estimates={n} title={texts.estimates.exportTip}>
+      {texts.estimates.openCount(n)}
     </p>
   );
 }
@@ -146,7 +149,14 @@ export function EstimateConfirm({ block }: { block?: string }) {
   const t = texts.estimates;
   const payload = useStore((s) => estimatedPricesOf(s, block));
   const workflow = useStore((s) => s.workflow);
+  const positions = useStore((s) => s.project?.positions);
   const rows = useMemo(() => estimateRows(workflow, payload), [workflow, payload]);
+  // What „Schätzpreise übernehmen“ would take now: the confirmed ones, never over an EP by hand; and
+  // which rows are in the LV already as their EP by hand (the engine's `done`, by OZ): they say „übernommen“.
+  const adoption = useMemo(() => estimateAdoption(workflow, payload, positions ?? []), [workflow, payload, positions]);
+  const adoptable = adoption.take.length;
+  const adopted = new Set(adoption.done);
+  const [said, setSaid] = useState<{ block: string | undefined; text: string } | null>(null);
   const [picked, setPicked] = useState<{ block: string | undefined; keys: ReadonlySet<string> }>({
     block,
     keys: new Set(),
@@ -159,7 +169,9 @@ export function EstimateConfirm({ block }: { block?: string }) {
   if (!payload) {
     return (
       <ui.Section title={t.title} data={{ 'data-estimate-confirm': '' }}>
-        <p className={classes.quiet}>{t.notRun}</p>
+        <p className={classes.quiet} title={t.notRunTip}>
+          {t.notRun}
+        </p>
       </ui.Section>
     );
   }
@@ -188,6 +200,14 @@ export function EstimateConfirm({ block }: { block?: string }) {
     if (n > 0) services.reportMessage(t.confirmedCount(n));
     keep(new Set());
   };
+  // The confirmed prices into the LV as EPs by hand; an edit of the LV recalculates at once.
+  const adopt = () => {
+    const r = adoptEstimatedPrices(block);
+    const text = r.ok ? r.text : r.grund;
+    services.reportMessage(text);
+    setSaid({ block, text });
+    if (r.ok) void services.recalculate();
+  };
   const revoke = (keys: readonly string[]) => {
     const n = revokeEstimatedPrices(block, keys);
     if (n > 0) services.reportMessage(t.revokedCount(n));
@@ -209,7 +229,6 @@ export function EstimateConfirm({ block }: { block?: string }) {
   return (
     <ui.Section
       title={t.title}
-      lead={t.lead}
       data={{ 'data-estimate-confirm': payload.block ?? '' }}
     >
       <ui.Row kind="aktionen">
@@ -243,10 +262,25 @@ export function EstimateConfirm({ block }: { block?: string }) {
         >
           {t.revokeSelection(toRevoke.length)}
         </ui.Button>
-        <span className={`${classes.quiet} ${classes.small}`}>
-          {t.selected(selected.size)} · {t.shiftHint}
+        <span className={`${classes.quiet} ${classes.small}`} title={t.shiftHint}>
+          {t.selected(selected.size)}
         </span>
       </ui.Row>
+      <ui.Row kind="aktionen">
+        <ui.Button
+          kind="haupt"
+          disabled={adoptable === 0}
+          onClick={adopt}
+          data={{ 'data-estimate-adopt': String(adoptable) }}
+        >
+          {t.adopt(adoptable)}
+        </ui.Button>
+      </ui.Row>
+      {said && said.block === block ? (
+        <p className={classes.strong} data-estimate-adopted="">
+          {said.text}
+        </p>
+      ) : null}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the box in each row is the way by keyboard; the row click is a shortcut */}
       <div data-estimate-row-click="" onClick={rowClick}>
         <ui.Table
@@ -305,6 +339,12 @@ export function EstimateConfirm({ block }: { block?: string }) {
                     ) : (
                       <span className={classes.quiet}>
                         {t.confirmed}
+                        {adopted.has(r.oz) ? (
+                          <>
+                            {' · '}
+                            <b data-estimate-taken={r.positionKey}>{t.taken}</b>
+                          </>
+                        ) : null}
                         {r.confirmed ? (
                           <span className={classes.small}>
                             {' '}

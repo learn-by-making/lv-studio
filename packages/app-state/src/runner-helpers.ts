@@ -142,7 +142,12 @@ export function fileOf(context: RunnerContext, instanceId: string): BlockFile {
 
 /** The open project's LV, for an Ausgabe without a wire (as „Weitere Formate“ always did). */
 export function fallbackLv(context: RunnerContext) {
-  return { name: context.lvName ?? 'LV', titles: context.existingTitles ?? [], positions: context.existing ?? [] };
+  return {
+    name: context.lvName ?? 'LV',
+    titles: context.existingTitles ?? [],
+    positions: context.existing ?? [],
+    ...(context.existingOutlineTexts && context.existingOutlineTexts.length > 0 ? { outlineTexts: context.existingOutlineTexts } : {}),
+  };
 }
 
 /**

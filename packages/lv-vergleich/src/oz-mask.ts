@@ -19,7 +19,7 @@ export interface ParsedOzMask {
 }
 
 export const STANDARD_OZ_MASK: ParsedOzMask = {
-  levels: [DEFAULT_OZ_MASK.lot, DEFAULT_OZ_MASK.title, DEFAULT_OZ_MASK.position],
+  levels: [...DEFAULT_OZ_MASK.headings, DEFAULT_OZ_MASK.position],
   step: DEFAULT_OZ_MASK.step,
   pattern: '1.01.0010',
 };
@@ -74,9 +74,9 @@ export function ozKey(oz: string): string {
   return parts ? parts.join('.') : oz.trim();
 }
 
-/** As lv-model's three-level mask, or `null` for any other depth. */
+/** As lv-model's mask of two levels, the first the lot's (`1.01.0010`), or `null` for any other depth. */
 export function asLvModelMask(mask: ParsedOzMask): OzMask | null {
   if (mask.levels.length !== 3) return null;
   const [lot, title, position] = mask.levels as [number, number, number];
-  return { lot, title, position, step: mask.step };
+  return { headings: [lot, title], position, step: mask.step };
 }

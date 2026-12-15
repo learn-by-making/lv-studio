@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exampleStack } from './example.js';
-import { MIGRATIONS, migrate, OLDER_FORMAT_REFUSAL, parse, serialize, StackFormatError } from './file.js';
+import { BETA_02_FORMAT_REFUSAL, MIGRATIONS, migrate, OLDER_FORMAT_REFUSAL, parse, STANDS_FORMAT_REFUSAL, serialize, StackFormatError } from './file.js';
 import { contentNamesToEnglish, stackNamesToEnglish, stackNamesToGerman } from './format-names.js';
 import { createStack } from './stack.js';
 import { STACK_FORMAT } from './types.js';
@@ -220,13 +220,13 @@ describe('lvprojekt/3: the field names in English (format step)', () => {
   });
 
   it('refuses a newer format with a German message, under either name', () => {
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/8' }))).toThrow(StackFormatError);
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/8' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/7/);
-    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvprojekt/8' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/7/);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/10' }))).toThrow(StackFormatError);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvstudio/10' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/9/);
+    expect(() => parse(JSON.stringify({ ...FILE_3, format: 'lvprojekt/10' }))).toThrow(/neueren LV-Studio-Version.*bis lvstudio\/9/);
   });
 
-  it('the format is lvstudio/7, the version table still ends at lvstudio/6, and the renaming is idempotent and reversible', () => {
-    expect(STACK_FORMAT).toBe('lvstudio/7');
+  it('the format is lvstudio/9, the version table still ends at lvstudio/6, and the renaming is idempotent and reversible', () => {
+    expect(STACK_FORMAT).toBe('lvstudio/9');
     expect(MIGRATIONS.at(-1)).toMatchObject({ from: 'lvstudio/5', to: 'lvstudio/6' });
     expect(stackNamesToEnglish(FILE_3)).toEqual(FILE_3);
     expect(stackNamesToEnglish(stackNamesToEnglish(FILE_2))).toEqual(stackNamesToEnglish(FILE_2));
@@ -235,10 +235,10 @@ describe('lvprojekt/3: the field names in English (format step)', () => {
     expect(stackNamesToGerman(english)).toEqual(german);
   });
 
-  it('round trip: the demo stack saves as lvstudio/7 and reads back; written as /2 it is refused', () => {
+  it('round trip: the demo stack saves as lvstudio/9 and reads back; written as /2 it is refused', () => {
     const s = exampleStack();
     const text = serialize(s);
-    expect(JSON.parse(text).format).toBe('lvstudio/7');
+    expect(JSON.parse(text).format).toBe('lvstudio/9');
     expect(serialize(parse(text))).toBe(text);
     const asOld = { ...stackNamesToGerman(JSON.parse(text)), format: 'lvprojekt/2' };
     expect(JSON.stringify(asOld)).not.toContain('"tracks"');
@@ -280,6 +280,20 @@ describe('lvstudio/5 → /6: the LV-Erstellung and the old LV kinds back in thei
   it('a file of lvstudio/5 or /6 does not open: it is refused with one German sentence (KA2)', () => {
     expect(() => parse(JSON.stringify(file5()))).toThrow(OLDER_FORMAT_REFUSAL);
     expect(() => parse(JSON.stringify({ ...file5(), format: 'lvstudio/6' }))).toThrow(OLDER_FORMAT_REFUSAL);
+  });
+
+  it('a file of lvstudio/7 (Beta 0.2) does not open either: one German sentence that says what it is (GL.1, decision 0070)', () => {
+    expect(() => parse(JSON.stringify({ ...file5(), format: 'lvstudio/7' }))).toThrow(BETA_02_FORMAT_REFUSAL);
+    expect(BETA_02_FORMAT_REFUSAL).toBe(
+      'Diese Projektdatei stammt aus LV-Studio Beta 0.2 und lässt sich mit dieser Version nicht öffnen, weil die Gliederung des LV seitdem neu aufgebaut ist (bis zu vier Ebenen, kein eigenes Los).',
+    );
+  });
+
+  it('a file of lvstudio/8 (before the Stände of the LV, never released) does not open: one German sentence (NE9, decision 0071)', () => {
+    expect(() => parse(JSON.stringify({ ...file5(), format: 'lvstudio/8' }))).toThrow(STANDS_FORMAT_REFUSAL);
+    expect(STANDS_FORMAT_REFUSAL).toBe(
+      'Diese Projektdatei stammt aus einer Vorabfassung von LV-Studio und lässt sich mit dieser Version nicht öffnen, weil ein LV seitdem seine Stände in der Projektdatei führt.',
+    );
   });
 });
 

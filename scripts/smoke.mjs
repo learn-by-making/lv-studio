@@ -470,7 +470,7 @@ if (L.windowHome) {
   }
   await page.locator('[data-top-tabs-list] [data-top-tab]', { hasText: 'LV-Erstellung' }).first().click({ timeout: 4000 }).catch(() => {});
   await settle();
-  // In the Beta („Beta 0.2.0“ in the bar) the plus offers no Vergabe, no Abrechnung and nothing
+  // In the Beta („Beta 0.2.1“ in the bar) the plus offers no Vergabe, no Abrechnung and nothing
   // from the palette; the steps that need them are left out and the plus is checked for that instead.
   beta = (await page.$('[data-frame-beta]')) !== null;
   await visit('Plus › Liste der Workflows', () => click('[data-frame-add-workflow-button]'), { area: '[data-frame-add-workflow] [role="menu"]', need: true });

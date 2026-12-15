@@ -1,10 +1,15 @@
 import {
   kindOf,
   compareOz,
+  MAX_OUTLINE_DEPTH,
   DEFAULT_OZ_MASK,
   joinOz,
-  ozTitleDepth,
-  ozTitleDigits,
+  ozDepth,
+  ozHeadingDigits,
+  ozHeadingStep,
+  nextHeadingNumber,
+  outlineTextsAfterRekey,
+  type OutlineText,
   parentTitleKey,
   positionNumber,
   splitOz,
@@ -32,7 +37,7 @@ import {
 } from '@lv-studio/lv-model';
 import { withDuplicateMark } from './check-marks.js';
 import { NO_REASON } from './log.js';
-import { DEFAULT_LOT, isGone } from './merge.js';
+import { isGone } from './merge.js';
 
 /**
  * Editing the structure of an LV the way an AVA program does: delete, move,
@@ -54,6 +59,8 @@ import { DEFAULT_LOT, isGone } from './merge.js';
 export interface Lv {
   titles: Title[];
   positions: Position[];
+  /** The texts beside Gliederungspunkte (gbn/23); absent: none. Every edit carries them. */
+  outlineTexts?: OutlineText[];
 }
 
 export interface EditOptions {
@@ -104,11 +111,6 @@ function number(oz: string): number {
   return positionNumber(oz);
 }
 
-function lotOf(lv: Lv, title: string, mask: OzMask): string {
-  const inTitle = lv.positions.find((p) => p.title === title);
-  return splitOz(inTitle?.oz ?? lv.positions[0]?.oz ?? '', mask)?.lot ?? DEFAULT_LOT;
-}
-
 function sorted(positions: Position[]): Position[] {
   return [...positions].sort((a, b) => compareOz(a.oz, b.oz));
 }
@@ -133,38 +135,13 @@ function titleName(lv: Lv, key: string): string {
 
 type Numbering = { ok: true; numbers: Map<string, number> } | { ok: false; grund: string };
 
-/**
- * New position numbers for a title's positions in the given order: every
- * position not fixed gets the next multiple of `step`; a fixed one keeps its
- * number, and the ones before it must fit below it.
- */
+/** New position numbers for a title's positions in the given order: each the next multiple of `step`. */
 function numberAll(sequence: readonly Position[], mask: OzMask): Numbering {
   const numbers = new Map<string, number>();
   let before = 0;
   for (let i = 0; i < sequence.length; i += 1) {
     const p = sequence[i] as Position;
-    if (p.ozFixed) {
-      const n = number(p.oz);
-      if (!(n > before)) {
-        return {
-          ok: false,
-          grund: `${p.oz} ist fest vergeben und stünde nach einer höheren OZ. Erst die feste OZ lösen oder anders verschieben.`,
-        };
-      }
-      numbers.set(p.key, n);
-      before = n;
-      continue;
-    }
-    const nextFixed = sequence.slice(i + 1).find((x) => x.ozFixed);
-    const limit = nextFixed ? number(nextFixed.oz) : Number.POSITIVE_INFINITY;
-    let n = Math.floor(before / mask.step) * mask.step + mask.step;
-    if (n >= limit) n = before + 1;
-    if (n >= limit) {
-      return {
-        ok: false,
-        grund: `Vor der festen OZ ${nextFixed?.oz} ist keine Nummer mehr frei.`,
-      };
-    }
+    const n = Math.floor(before / mask.step) * mask.step + mask.step;
     if (String(n).length > mask.position) {
       return { ok: false, grund: `Die OZ-Maske hat nur ${mask.position} Stellen für Positionen.` };
     }
@@ -221,14 +198,13 @@ function fitIn(sequence: readonly Position[], fresh: ReadonlySet<string>, mask: 
 function setNumbers(
   positions: Position[],
   title: string,
-  lot: string,
   numbers: Map<string, number>,
   mask: OzMask,
 ): Position[] {
   return positions.map((p) => {
     const n = numbers.get(p.key);
     if (n === undefined) return p;
-    const oz = joinOz({ lot: splitOz(p.oz, mask)?.lot ?? lot, title, position: n }, mask);
+    const oz = joinOz({ title, position: n }, mask);
     if (oz === p.oz && p.title === title) return p;
     return { ...p, oz, title, ...(p.manual ? {} : { ozSet: true }) };
   });
@@ -247,7 +223,6 @@ function orderTitles(
   options: EditOptions,
 ): { ok: true; positions: Position[]; renumbered: boolean } | { ok: false; grund: string } {
   const mask = maskOf(options);
-  const lot = lotOf(lv, title, mask);
   const without = lv.positions.filter((p) => !sequence.some((r) => r.key === p.key));
   let renumbered = options.autoNumbering === true;
   let numbers: Numbering = renumbered ? numberAll(sequence, mask) : fitIn(sequence, fresh, mask);
@@ -258,7 +233,7 @@ function orderTitles(
   if (!numbers.ok) return numbers;
   return {
     ok: true,
-    positions: sorted([...without, ...setNumbers(sequence, title, lot, numbers.numbers, mask)]),
+    positions: sorted([...without, ...setNumbers(sequence, title, numbers.numbers, mask)]),
     renumbered: renumbered,
   };
 }
@@ -332,7 +307,7 @@ function goneWith(p: Position): string[] {
   if (o.shortText) out.push(`Kurztext von Hand${why(o.shortText.reason)}`);
   if (o.longText) out.push(`Langtext von Hand${why(o.longText.reason)}`);
   if (p.manualPrice) out.push(`EP von Hand ${fmt(p.manualPrice.value)} €${why(p.manualPrice.reason)}`);
-  if (p.ozSet || p.ozFixed) out.push('OZ von Hand');
+  if (p.ozSet) out.push('OZ von Hand');
   const marks = p.marks ?? [];
   if (marks.length > 0) {
     const notes = marks.map((m) => m.note).filter((n): n is string => !!n);
@@ -355,7 +330,7 @@ export function removeGonePositions(lv: Lv): EditResult {
   const n = gone.length;
   return {
     ok: true,
-    lv: { titles: lv.titles, positions: lv.positions.filter((p) => !isGone(p)) },
+    lv: { ...lv, positions: lv.positions.filter((p) => !isGone(p)) },
     text: `${n === 1 ? '1 entfallene Position' : `${n} entfallene Positionen`} entfernt`,
     keys: gone.map((p) => p.key),
     lines: gone.map((p) => {
@@ -402,16 +377,10 @@ export function movePositions(
   destination: Target,
   options: EditOptions = {},
 ): EditResult {
-  if (!lv.titles.some((t) => t.key === destination.title)) {
-    return no(`Titel ${destination.title} gibt es in diesem LV nicht.`);
-  }
-  if (lv.titles.some((t) => t.key.startsWith(`${destination.title}.`))) {
-    return no(`Titel ${destination.title} hat Untertitel und nimmt keine Positionen auf. Eine Position gehört in einen Untertitel.`);
-  }
+  const refused = positionRefusal(lv, destination.title);
+  if (refused) return no(refused);
   const chosen = sorted(lv.positions.filter((p) => keys.includes(p.key)));
   if (chosen.length === 0) return no('Keine Position zum Verschieben markiert.');
-  const fest = chosen.find((p) => p.ozFixed);
-  if (fest) return no(`${fest.oz} hat eine feste OZ und wird nicht verschoben.`);
 
   const before = new Map(chosen.map((p) => [p.key, p.oz]));
   const sequence = sequenceWith(lv, destination, chosen);
@@ -434,7 +403,7 @@ export function movePositions(
     ok: true,
     lv: { ...lv, positions },
     text: `Verschoben nach ${destination.title} ${titleName(lv, destination.title)}: ${paths.join(', ')}${
-      ordered.renumbered ? ` · Titel ${destination.title} neu nummeriert` : ''
+      ordered.renumbered ? ` · Gliederungspunkt ${destination.title} neu nummeriert` : ''
     }`,
     keys: chosen.map((p) => p.key),
   };
@@ -450,36 +419,22 @@ function numberTitles(
   const mask = maskOf(options);
   const sequence = positionsIn(lv, title);
   // Live positions first: a deleted one should not take a number the printed LV shows.
-  const ordered = [...sequence.filter(isLive), ...sequence.filter((p) => !isLive(p) && !p.ozFixed)];
-  const removedFixed = sequence.filter((p) => !isLive(p) && p.ozFixed);
-  const numbers = numberAll(sortedByFixed(ordered, removedFixed), mask);
+  const ordered = [...sequence.filter(isLive), ...sequence.filter((p) => !isLive(p))];
+  const numbers = numberAll(ordered, mask);
   if (!numbers.ok) return numbers;
   const without = lv.positions.filter((p) => p.title !== title);
   return {
     ok: true,
     positions: sorted([
       ...without,
-      ...setNumbers(sequence, title, lotOf(lv, title, mask), numbers.numbers, mask),
+      ...setNumbers(sequence, title, numbers.numbers, mask),
     ]),
   };
 }
 
-function sortedByFixed(sequence: Position[], fixedOnes: Position[]): Position[] {
-  if (fixedOnes.length === 0) return sequence;
-  const out = [...sequence];
-  for (const f of fixedOnes) {
-    const n = number(f.oz);
-    const at = out.findIndex((p) => p.ozFixed && number(p.oz) > n);
-    out.splice(at < 0 ? out.length : at, 0, f);
-  }
-  return out;
-}
-
 /**
- * Renumber by the OZ mask, e.g. `1.01.0010` in steps of 10. Fixed OZ stay
- * where they are; a position that would have to pass a fixed number refuses
- * the whole renumbering with the reason. `titel: true` renumbers the title
- * keys as well (01, 02, … in their order).
+ * Renumber by the OZ mask, e.g. `1.01.0010` in steps of 10. `title: true` renumbers the keys of
+ * the Gliederungspunkte as well (01, 02, … in their order).
  */
 export function renumber(
   lv: Lv,
@@ -497,7 +452,7 @@ export function renumber(
   let positions = currentLv.positions;
   for (const title of which) {
     const r = numberTitles({ ...currentLv, positions }, title, options);
-    if (!r.ok) return no(`Titel ${title}: ${r.grund}`);
+    if (!r.ok) return no(`Gliederungspunkt ${title}: ${r.grund}`);
     positions = r.positions;
   }
   const changedFlag = positions.filter(
@@ -507,9 +462,7 @@ export function renumber(
   return {
     ok: true,
     lv: { ...currentLv, positions },
-    text: `Neu nummeriert (Maske ${joinOz({ lot: '1', title: '1', position: mask.step }, mask)}, Schritt ${mask.step}): ${changedFlag} OZ geändert${
-      positions.some((p) => p.ozFixed) ? ', feste OZ beibehalten' : ''
-    }`,
+    text: `Neu nummeriert (Maske ${joinOz({ title: Array.from({ length: Math.min(ozDepth(mask), 2) }, () => '1').join('.'), position: mask.step }, mask)}, Schritt ${mask.step}): ${changedFlag} OZ geändert`,
     keys: positions.map((p) => p.key),
   };
 }
@@ -537,46 +490,46 @@ function lastNumber(key: string): number {
 }
 
 /**
- * Give the titles keys 01, 02, … (Untertitel `01.01`, `01.02`, …) in the order of
- * `sequence`. A title's depth is the number of parts of its current key; its parent
- * is the nearest title before it that is one level up. The first top-level number is
- * the lowest existing one (at most 1).
+ * Give the Gliederungspunkte keys 01, 02, … (below them `01.01`, `01.02`, …) in the order of
+ * `sequence`. A Gliederungspunkt's level is the number of parts of its current key, or what
+ * `depthOf` says (a move to another level); its parent is the nearest one before it that is one
+ * level up. The first top-level number is the lowest existing one (at most 1). Positions follow
+ * their Gliederungspunkt with their position number; texts beside Gliederungspunkte follow theirs.
  */
 function titleKeys(
   lv: Lv,
   sequence: readonly Title[],
   options: EditOptions,
-): { ok: true; lv: Lv } | { ok: false; grund: string } {
+  depthOf: (t: Title) => number = (t) => titleKeyDepth(t.key),
+): { ok: true; lv: Lv; renamed: Map<string, string> } | { ok: false; grund: string } {
   const mask = maskOf(options);
   const start = Math.min(
-    ...sequence.filter((t) => titleKeyDepth(t.key) === 1).map((t) => Number(t.key)).filter(Number.isFinite),
+    ...sequence.filter((t) => depthOf(t) === 1 && titleKeyDepth(t.key) === 1).map((t) => Number(t.key)).filter(Number.isFinite),
     1,
   );
   const fresh = new Map<string, string>();
   const counters: number[] = [];
   const path: string[] = [];
   for (const t of sequence) {
-    const depth = titleKeyDepth(t.key);
+    const depth = depthOf(t);
     if (depth > 1 && path[depth - 2] === undefined) {
-      return { ok: false, grund: `Untertitel ${t.key} hat keinen Titel über sich.` };
+      return { ok: false, grund: `Gliederungspunkt ${t.key} hat keinen Gliederungspunkt über sich.` };
     }
-    counters[depth - 1] = (counters[depth - 1] ?? (depth === 1 ? start - 1 : 0)) + 1;
+    // Each level counts in its own step (1 or 10); the top level starts at 0 when the LV has a 0.
+    const step = ozHeadingStep(mask, depth);
+    const previous = counters[depth - 1];
+    const n = previous === undefined ? (depth === 1 && start === 0 ? 0 : step) : previous + step;
+    const digits = ozHeadingDigits(mask, depth);
+    if (String(n).length > digits) {
+      return { ok: false, grund: `Gliederungspunkt „${t.name}“ bräuchte auf Ebene ${depth} die Nummer ${n}; die Ebene hat ${digits} ${digits === 1 ? 'Stelle' : 'Stellen'}.` };
+    }
+    counters[depth - 1] = n;
     counters.length = depth;
-    const part = String(counters[depth - 1]).padStart(ozTitleDigits(mask, depth), '0');
+    const part = String(n).padStart(digits, '0');
     const key = depth === 1 ? part : `${path[depth - 2]}.${part}`;
     path[depth - 1] = key;
     path.length = depth;
     fresh.set(t.key, key);
-  }
-  for (const [old, n] of fresh) {
-    if (old === n) continue;
-    const fest = lv.positions.find((p) => p.title === old && p.ozFixed);
-    if (fest) {
-      return {
-        ok: false,
-        grund: `Titel ${old} enthält die feste OZ ${fest.oz}; seine Nummer kann sich nicht ändern.`,
-      };
-    }
   }
   const titles = sequence.map((t) => {
     const key = fresh.get(t.key) ?? t.key;
@@ -586,17 +539,67 @@ function titleKeys(
   const positions = lv.positions.map((p) => {
     const key = fresh.get(p.title);
     if (key === undefined || key === p.title) return p;
-    const parts = splitOz(p.oz, mask);
-    const oz = parts ? joinOz({ ...parts, title: key }, mask) : p.oz;
+    const oz = joinOz({ title: key, position: splitOz(p.oz, mask)?.position ?? p.oz.split('.').at(-1) ?? '' }, mask);
     return { ...p, oz, title: key, ...(p.manual ? {} : { ozSet: true }) };
   });
-  return { ok: true, lv: { titles, positions: sorted(positions) } };
+  const outlineTexts = outlineTextsAfterRekey(lv.outlineTexts, fresh, titles, lv.titles);
+  return { ok: true, lv: { titles, positions: sorted(positions), ...(outlineTexts ? { outlineTexts } : {}) }, renamed: fresh };
+}
+
+/** What a Gliederungspunkt is called in a sentence: its key and name. */
+function headingWords(title: Title): string {
+  return `Gliederungspunkt ${title.key} ${title.name}`.trim();
+}
+
+/** The reason a Gliederungspunkt that does not exist is refused. */
+function noHeading(key: string): string {
+  return `Gliederungspunkt ${key} gibt es in diesem LV nicht.`;
+}
+
+/** Why `parent` takes no Gliederungspunkt: it holds positions. `null` when it may. */
+export function headingRefusal(lv: Pick<Lv, 'titles' | 'positions'>, parent: string): string | null {
+  if (!lv.positions.some((p) => p.title === parent)) return null;
+  return `Gliederungspunkt ${parent} hält Positionen; ein Gliederungspunkt hält entweder Gliederungspunkte oder Positionen. Erst die Positionen verschieben.`;
 }
 
 /**
- * Move a title (with its Untertitel) to another place among its siblings, or, for
- * an Untertitel, under another Titel (`parent`). Title order is OZ order, so the
- * titles are renumbered in their new order and their positions follow.
+ * Why `title` takes no positions, or `null` when it may: it holds Gliederungspunkte, or texts that
+ * stand beside Gliederungspunkte (a text beside positions is a position of kind `text`).
+ */
+export function positionRefusal(lv: Lv, title: string): string | null {
+  if (!lv.titles.some((t) => t.key === title)) return noHeading(title);
+  if (lv.titles.some((t) => parentTitleKey(t.key) === title)) {
+    return `Gliederungspunkt ${title} hält Gliederungspunkte und nimmt keine Positionen auf; ein Gliederungspunkt hält entweder Gliederungspunkte oder Positionen.`;
+  }
+  if ((lv.outlineTexts ?? []).some((t) => t.parent === title)) {
+    return `In Gliederungspunkt ${title} steht ein Text für Gliederungspunkte; Positionen kommen erst hinein, wenn der Text dort weg ist.`;
+  }
+  return null;
+}
+
+/** The deepest level below and at `key` counted from `key` itself (1: no Gliederungspunkt under it). */
+function subtreeHeight(titles: readonly Title[], key: string): number {
+  const own = titleKeyDepth(key);
+  return Math.max(1, ...subtreeOf(titles, key).map((t) => titleKeyDepth(t.key) - own + 1));
+}
+
+/**
+ * Where a Gliederungspunkt moved to another parent would reach: the level of its deepest
+ * Gliederungspunkt there (`parent` `null`: the top level).
+ */
+export function deepestAfterMove(lv: Pick<Lv, 'titles'>, titleKey: string, parent: string | null): number {
+  return (parent === null ? 0 : titleKeyDepth(parent)) + subtreeHeight(lv.titles, titleKey);
+}
+
+/**
+ * Move a Gliederungspunkt with everything under it to another place among its siblings, or under
+ * another parent (`parent`; `null` the top level), on any level as long as no fifth level arises.
+ * Refused, with the reason: into itself, under a Gliederungspunkt that holds positions, deeper than
+ * four levels. The order of Gliederungspunkte is their OZ order, so they are renumbered in their new
+ * order; their positions follow with their position numbers (a generated one becomes `ozGesetzt`, so
+ * a regeneration keeps where the planner put it), and so do the texts beside them.
+ *
+ * The mask in `options` must have the levels the move reaches (`planOutlineMove` widens it).
  */
 export function moveTitle(
   lv: Lv,
@@ -604,17 +607,25 @@ export function moveTitle(
   index: number,
   options: EditOptions = {},
   parent?: string | null,
-): EditResult {
+): EditResult & { renamed?: ReadonlyMap<string, string> } {
   const title = lv.titles.find((t) => t.key === titleKey);
-  if (!title) return no(`Titel ${titleKey} gibt es in diesem LV nicht.`);
-  const target = parent === undefined ? parentTitleKey(titleKey) : parent;
-  if (target !== parentTitleKey(titleKey)) {
-    if (target === null || titleKeyDepth(target) + 1 !== titleKeyDepth(titleKey)) {
-      return no('Ein Untertitel kann nur unter einen Titel verschoben werden, nicht auf eine andere Ebene.');
+  if (!title) return no(noHeading(titleKey));
+  const from = parentTitleKey(titleKey);
+  const target = parent === undefined ? from : parent;
+  if (target !== from) {
+    if (target !== null && (target === titleKey || target.startsWith(`${titleKey}.`))) {
+      return no(`${headingWords(title)} kann nicht in sich selbst verschoben werden.`);
     }
-    if (!lv.titles.some((t) => t.key === target)) return no(`Titel ${target} gibt es in diesem LV nicht.`);
-    if (lv.positions.some((p) => p.title === target)) {
-      return no(`Titel ${target} enthält Positionen und kann keinen Untertitel aufnehmen.`);
+    if (target !== null && !lv.titles.some((t) => t.key === target)) return no(noHeading(target));
+    if (target !== null) {
+      const why = headingRefusal(lv, target);
+      if (why) return no(why);
+    }
+    const deepest = deepestAfterMove(lv, titleKey, target);
+    if (deepest > MAX_OUTLINE_DEPTH) {
+      return no(
+        `Ein LV hat höchstens ${MAX_OUTLINE_DEPTH} Gliederungsebenen; mit ${titleKey} ${target === null ? 'auf der obersten Ebene' : `unter ${target}`} entstünde die ${deepest === 5 ? 'fünfte' : `${deepest}.`}.`,
+      );
     }
   }
   const moving = subtreeOf(lv.titles, titleKey);
@@ -630,52 +641,62 @@ export function moveTitle(
         ? rest.length
         : subtreeEnd(rest, target);
   const sequence = [...rest.slice(0, place), ...moving, ...rest.slice(place)];
-  if (sequence.every((t, i) => t.key === lv.titles[i]?.key)) {
-    return no('Der Titel steht schon an dieser Stelle.');
+  if (target === from && sequence.every((t, i) => t.key === lv.titles[i]?.key)) {
+    return no(`${headingWords(title)} steht schon an dieser Stelle.`);
   }
-  const r = titleKeys(lv, sequence, options);
+  const shift = (target === null ? 1 : titleKeyDepth(target) + 1) - titleKeyDepth(titleKey);
+  const shifted = new Set(moving);
+  const r = titleKeys(lv, sequence, options, (t) => titleKeyDepth(t.key) + (shifted.has(t) ? shift : 0));
   if (!r.ok) return r;
-  const newKey = r.lv.titles[sequence.indexOf(title)]?.key ?? titleKey;
+  const newKey = r.renamed.get(titleKey) ?? titleKey;
+  const level = titleKeyDepth(newKey);
   return {
     ok: true,
     lv: r.lv,
-    text: `Titel ${titleKey} ${title.name} verschoben, jetzt ${newKey}; Titel neu nummeriert`,
-    keys: r.lv.positions.filter((p) => p.title === newKey).map((p) => p.key),
+    text: `${headingWords(title)} verschoben, jetzt ${newKey}${shift !== 0 ? ` auf Ebene ${level}` : ''}; Gliederungspunkte neu nummeriert`,
+    keys: r.lv.positions.filter((p) => p.title === newKey || p.title.startsWith(`${newKey}.`)).map((p) => p.key),
+    renamed: r.renamed,
   };
 }
 
-/** Rename a title. Its number and its positions' OZ stay. */
+/** The LV with other titles; the texts beside them follow (`before`: the titles as they were). */
+function withTitles(lv: Lv, titles: Title[]): Lv {
+  const outlineTexts = outlineTextsAfterRekey(lv.outlineTexts, new Map(), titles, lv.titles);
+  return { ...lv, titles, ...(outlineTexts ? { outlineTexts } : {}) };
+}
+
+/** Rename a Gliederungspunkt. Its number and its positions' OZ stay. */
 export function renameTitle(lv: Lv, titleKey: string, name: string): EditResult {
   const title = lv.titles.find((t) => t.key === titleKey);
-  if (!title) return no(`Titel ${titleKey} gibt es in diesem LV nicht.`);
+  if (!title) return no(noHeading(titleKey));
   const newName = name.trim();
   if (newName === '') return no('Der Name darf nicht leer sein.');
   if (newName === title.name) return no('Der Name ist schon so.');
   return {
     ok: true,
     lv: { ...lv, titles: lv.titles.map((t) => (t.key === titleKey ? { ...t, name: newName } : t)) },
-    text: `Titel ${titleKey} umbenannt: „${title.name}“ → „${newName}“`,
+    text: `Gliederungspunkt ${titleKey} umbenannt: „${title.name}“ → „${newName}“`,
     keys: [],
   };
 }
 
 /**
- * Delete a title with its Untertitel. Only an empty one: a title that holds positions
- * (live or „entfernt“) is refused, the positions are moved or deleted first.
+ * Delete a Gliederungspunkt with everything under it. Only an empty one: one that holds positions
+ * (live or „entfernt“), itself or further down, is refused; the positions are moved or deleted first.
  */
 export function deleteTitle(lv: Lv, titleKey: string): EditResult {
   const title = lv.titles.find((t) => t.key === titleKey);
-  if (!title) return no(`Titel ${titleKey} gibt es in diesem LV nicht.`);
+  if (!title) return no(noHeading(titleKey));
   const gone = subtreeOf(lv.titles, titleKey);
   const goneKeys = new Set(gone.map((t) => t.key));
   const held = lv.positions.filter((p) => goneKeys.has(p.title));
   if (held.length > 0) {
-    return no(`Titel ${titleKey} ${title.name} enthält ${held.length} Position(en). Erst verschieben oder löschen.`);
+    return no(`${headingWords(title)} enthält ${held.length} Position(en). Erst verschieben oder löschen.`);
   }
   return {
     ok: true,
-    lv: { ...lv, titles: lv.titles.filter((t) => !goneKeys.has(t.key)) },
-    text: `Titel ${titleKey} ${title.name} gelöscht${gone.length > 1 ? ` (mit ${gone.length - 1} Untertitel)` : ''}`,
+    lv: withTitles(lv, lv.titles.filter((t) => !goneKeys.has(t.key))),
+    text: `${headingWords(title)} gelöscht${gone.length > 1 ? ` (mit ${gone.length - 1} Gliederungspunkt(en) darunter)` : ''}`,
     keys: [],
   };
 }
@@ -683,8 +704,9 @@ export function deleteTitle(lv: Lv, titleKey: string): EditResult {
 /* ---------- insert ---------- */
 
 /**
- * Insert a title by hand at a place among its siblings; with `parent` an Untertitel
- * under that Titel (only when the mask has an Untertitel level and the Titel holds no position).
+ * Insert a Gliederungspunkt by hand at a place among its siblings (`parent`: under that one, `null`
+ * the top level). Refused where the parent holds positions (`planOutlineInsert` moves them in) and
+ * where the mask has no level for it (`planOutlineInsert` widens the mask).
  */
 export function insertTitle(
   lv: Lv,
@@ -696,11 +718,13 @@ export function insertTitle(
   const mask = maskOf(options);
   const depth = parent === null ? 1 : titleKeyDepth(parent) + 1;
   if (parent !== null) {
-    if (!lv.titles.some((t) => t.key === parent)) return no(`Titel ${parent} gibt es in diesem LV nicht.`);
-    if (depth > ozTitleDepth(mask)) return no('Die OZ-Maske hat keine Untertitel-Ebene.');
-    if (lv.positions.some((p) => p.title === parent)) {
-      return no(`Titel ${parent} enthält Positionen und kann keinen Untertitel aufnehmen.`);
+    if (!lv.titles.some((t) => t.key === parent)) return no(noHeading(parent));
+    if (depth > MAX_OUTLINE_DEPTH) {
+      return no(`Ein LV hat höchstens ${MAX_OUTLINE_DEPTH} Gliederungsebenen; unter ${parent} entstünde die fünfte.`);
     }
+    if (depth > ozDepth(mask)) return no(`Die OZ-Maske hat ${ozDepth(mask)} Gliederungsebene(n); unter ${parent} entstünde Ebene ${depth}.`);
+    const why = headingRefusal(lv, parent);
+    if (why) return no(why);
   }
   const siblings = childrenOf(lv.titles, parent);
   const at = Math.max(0, Math.min(index, siblings.length));
@@ -708,7 +732,7 @@ export function insertTitle(
   const afterwards = siblings[at];
   const a = before ? lastNumber(before.key) : 0;
   const b = afterwards ? lastNumber(afterwards.key) : Number.POSITIVE_INFINITY;
-  const newName = name.trim() === '' ? (depth > 1 ? 'Neuer Untertitel' : 'Neuer Titel') : name.trim();
+  const newName = name.trim() === '' ? 'Neuer Gliederungspunkt' : name.trim();
   const slot = before
     ? subtreeEnd(lv.titles, before.key)
     : afterwards
@@ -717,13 +741,16 @@ export function insertTitle(
         ? lv.titles.length
         : subtreeEnd(lv.titles, parent);
   const prefix = parent === null ? '' : `${parent}.`;
-  if (!options.autoNumbering && b - a > 1) {
-    const key = `${prefix}${String(a + 1).padStart(ozTitleDigits(mask, depth), '0')}`;
+  // The next number in the level's step when it is free, else any free one between the neighbours.
+  const stepped = nextHeadingNumber(a, ozHeadingStep(mask, depth));
+  const free = stepped < b ? stepped : a + 1;
+  if (!options.autoNumbering && b - a > 1 && String(free).length <= ozHeadingDigits(mask, depth)) {
+    const key = `${prefix}${String(free).padStart(ozHeadingDigits(mask, depth), '0')}`;
     const titles = [...lv.titles.slice(0, slot), { key, name: newName, manual: true }, ...lv.titles.slice(slot)];
     return {
       ok: true,
-      lv: { ...lv, titles },
-      text: `${depth > 1 ? 'Untertitel' : 'Titel'} ${key} ${newName} eingefügt`,
+      lv: withTitles(lv, titles),
+      text: `Gliederungspunkt ${key} ${newName} eingefügt`,
       keys: [],
       titleKey: key,
     };
@@ -739,7 +766,7 @@ export function insertTitle(
   return {
     ok: true,
     lv: { ...r.lv, titles },
-    text: `${depth > 1 ? 'Untertitel' : 'Titel'} ${key} ${newName} eingefügt; Titel neu nummeriert`,
+    text: `Gliederungspunkt ${key} ${newName} eingefügt; Gliederungspunkte neu nummeriert`,
     keys: [],
     titleKey: key,
   };
@@ -822,12 +849,8 @@ function place(
   destination: Target,
   options: EditOptions,
 ): { ok: true; lv: Lv; positions: Position[] } | { ok: false; grund: string } {
-  if (!lv.titles.some((t) => t.key === destination.title)) {
-    return { ok: false, grund: `Titel ${destination.title} gibt es in diesem LV nicht.` };
-  }
-  if (lv.titles.some((t) => t.key.startsWith(`${destination.title}.`))) {
-    return { ok: false, grund: `Titel ${destination.title} hat Untertitel und nimmt keine Positionen auf. Eine Position gehört in einen Untertitel.` };
-  }
+  const refused = positionRefusal(lv, destination.title);
+  if (refused) return { ok: false, grund: refused };
   const withNew: Lv = { ...lv, positions: [...lv.positions, ...fresh] };
   const sequence = sequenceWith(withNew, destination, fresh);
   const ordered = orderTitles(withNew, destination.title, sequence, new Set(fresh.map((p) => p.key)), options);
@@ -873,7 +896,7 @@ export function insertPosition(
   };
 }
 
-/** A text position (Hinweistext): words only, no quantity, no price. */
+/** A text between positions (kind `text`): words only, no quantity, no price. */
 export function insertHintText(
   lv: Lv,
   destination: Target,
@@ -888,22 +911,6 @@ export function insertHintText(
 function shortAndLong(text: string): { short: string; long: string } {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   return { short: (lines[0] ?? '').trim(), long: lines.slice(1).join('\n').trim() };
-}
-
-/**
- * A Dokument (Vortext, gbn/11): a text element placed in the LV order, no
- * position semantics — no quantity, no unit, no price. The first line is its
- * heading, the rest its text.
- */
-export function insertDocument(
-  lv: Lv,
-  destination: Target,
-  text: string,
-  options: EditOptions = {},
-): EditResult {
-  const { short: kurz, long: lang } = shortAndLong(text);
-  if (kurz === '' && lang === '') return no('Ein Dokument braucht einen Text.');
-  return insertPosition(lv, destination, { shortText: kurz, longText: lang, art: 'dokument' }, options);
 }
 
 /**
@@ -992,7 +999,7 @@ export function duplicatePositions(
   };
 }
 
-/* ---------- Positionsart, fixed OZ ---------- */
+/* ---------- Positionsart ---------- */
 
 /** What a kind needs beside the word (gbn/11). Each applies only to its kind. */
 export interface PositionKindOptions {
@@ -1047,8 +1054,8 @@ function checkBase(lv: Lv, keys: readonly string[], baseKey: string): string | n
  * Wahlgruppe, or the options for the kind: Wahlgruppe and role,
  * mit/ohne GP, the Zulage's base. Fields of another kind are dropped.
  *
- * To a kind without quantity and price (Ausführungsbeschreibung, Hinweistext,
- * Dokument): refused for a generated position (its calculated quantity would
+ * To a kind without quantity and price (Ausführungsbeschreibung, Text):
+ * refused for a generated position (its calculated quantity would
  * be lost) and for a position others point to as a Zulage base; quantity,
  * unit and price go. Back to a kind with quantity: the quantity is **missing**
  * (`mengeFehlt`), never 0. An Ausführungsbeschreibung others refer to is not
@@ -1229,24 +1236,6 @@ export function setAddOnTarget(
     text: basis
       ? `Zulage zu ${basis.oz}: ${oz}${unitWarnings(positions, keys)}`
       : `Grundposition der Zulage gelöst: ${oz}`,
-    keys: hits.map((p) => p.key),
-  };
-}
-
-/** Fix or release the OZ of positions. A fixed OZ survives renumbering and is never moved. */
-export function setOzFixed(lv: Lv, keys: readonly string[], fest: boolean): EditResult {
-  const hits = lv.positions.filter((p) => keys.includes(p.key));
-  if (hits.length === 0) return no('Keine Position markiert.');
-  const positions = lv.positions.map((p) => {
-    if (!keys.includes(p.key)) return p;
-    if (fest) return { ...p, ozFixed: true };
-    const { ozFixed: _weg, ...rest } = p;
-    return rest;
-  });
-  return {
-    ok: true,
-    lv: { ...lv, positions },
-    text: `OZ ${fest ? 'festgelegt' : 'freigegeben'}: ${hits.map((p) => p.oz).join(', ')}`,
     keys: hits.map((p) => p.key),
   };
 }
@@ -1505,11 +1494,13 @@ export function historyStep(
       titles: before.titles,
       order: before.positions.map((p) => p.key),
       positions: diff.map((k) => old.get(k)).filter((p): p is Position => p !== undefined),
+      ...(before.outlineTexts && before.outlineTexts.length > 0 ? { outlineTexts: before.outlineTexts } : {}),
     },
     after: {
       titles: nachher.titles,
       order: nachher.positions.map((p) => p.key),
       positions: diff.map((k) => fresh.get(k)).filter((p): p is Position => p !== undefined),
+      ...(nachher.outlineTexts && nachher.outlineTexts.length > 0 ? { outlineTexts: nachher.outlineTexts } : {}),
     },
   };
 }
@@ -1544,7 +1535,7 @@ export function applySnapshot(currentLv: Lv, snapshot: LvState, others: LvState)
     positions.push(withManualLayer(da, saved));
   }
   for (const p of currentLv.positions) if (!knownOnes.has(p.key)) positions.push(p);
-  return { titles: snapshot.titles, positions: sorted(positions) };
+  return { titles: snapshot.titles, positions: sorted(positions), ...(snapshot.outlineTexts ? { outlineTexts: snapshot.outlineTexts } : {}) };
 }
 
 /** The generator's layer of `generiert` with the planner's layer of `hand`. */
@@ -1556,7 +1547,6 @@ function withManualLayer(generatedOnes: Position, byHand: Position): Position {
     withTotal: _m,
     addOnTo: _z,
     executionAs: _v,
-    ozFixed: _f,
     ozSet: _g,
     deleted: _l,
     manualPrice: _p,
@@ -1578,7 +1568,6 @@ function withManualLayer(generatedOnes: Position, byHand: Position): Position {
     ...(byHand.withTotal !== undefined ? { withTotal: byHand.withTotal } : {}),
     ...(byHand.addOnTo !== undefined ? { addOnTo: byHand.addOnTo } : {}),
     ...(byHand.executionAs !== undefined ? { executionAs: byHand.executionAs } : {}),
-    ...(byHand.ozFixed ? { ozFixed: true } : {}),
     ...(byHand.ozSet ? { ozSet: true } : {}),
     ...(byHand.deleted ? { deleted: byHand.deleted } : {}),
     // The planner's price layer (gbn/8): a manual EP is the effective price.

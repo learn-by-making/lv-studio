@@ -7,10 +7,12 @@ import {
   holdsOneFile,
   INPUT_NODE_ID,
   inputKinds,
+  kindOfFile,
   nextInstanceIdIn,
   type PortKind,
   plugFileSet,
   readPlugs,
+  roleOf,
   type Workflow,
   workflowAtPath,
 } from '@lv-studio/workflow';
@@ -53,6 +55,21 @@ export function ablageOf(root: Workflow, blockFiles: Readonly<Record<string, rea
     }
   }
   return out;
+}
+
+/**
+ * The Datenart of a file of the Ablage by its name and the start of its text (`kindOfFile`): what a plug
+ * that reads it would carry. Null when no IN holds it or IN cannot read it.
+ */
+export function ablageFileKind(
+  root: Workflow,
+  blockFiles: Readonly<Record<string, readonly BlockFile[]>>,
+  name: string,
+): PortKind | null {
+  const held = ablageFileIn(root, blockFiles, name);
+  if (!held) return null;
+  const head = typeof held.inhalt === 'string' ? held.inhalt.slice(0, 600) : new TextDecoder().decode(held.inhalt.slice(0, 600));
+  return kindOfFile(name, head);
 }
 
 /** A file of the Ablage by its name: held by any IN of `root`. */
@@ -117,11 +134,18 @@ export function inFileWire(
   const set = plugFileSet(at.workflow, at.path, at.inId, file, kind);
   if (!set.ok) return null;
   const one = holdsOneFile(found.block.definition);
+  // A wire from this IN without a plug carries every plug of its kind: so that a file loaded for one block
+  // does not reach the others (NE14: an offer for the Preisspiegel is no LV for the AVA-Rückimport), such a
+  // wire into another block keeps to the plug that takes the cable from outside, what it carried before.
+  const inBlock = workflowAtPath(set.workflow, at.path).blocks.find((b) => b.id === at.inId);
+  const cable = inBlock ? readPlugs(inBlock.config).findIndex((p) => p.kind === kind && !p.source) : -1;
+  const pinned = (c: Workflow['connections'][number]) =>
+    cable >= 0 && c.from === at.inId && c.to !== targetId && c.fromPort === kind && c.plug === undefined ? { ...c, plug: cable } : c;
   const workflow = changeWorkflowAtPath(set.workflow, at.path, (w) => ({
     ...w,
     connections: [
       // A block that holds one file reads only the new one; one that reads several (LV-Vergleich) keeps the others.
-      ...w.connections.filter((c) => !(c.from === at.inId && c.to === targetId && c.fromPort === kind && (one || c.plug === set.plug))),
+      ...w.connections.filter((c) => !(c.from === at.inId && c.to === targetId && c.fromPort === kind && (one || c.plug === set.plug))).map(pinned),
       { from: at.inId, to: targetId, fromPort: kind, toPort: kind, plug: set.plug },
     ],
   }));
@@ -192,12 +216,18 @@ export function inAt(root: Workflow, path: readonly string[]): { workflow: Workf
 export function plugWireFirst(root: Workflow, path: readonly string[], inId: string, plug: number, kind: PortKind): Workflow {
   const level = workflowAtPath(root, path);
   if (level.connections.some((c) => c.from === inId && c.plug === plug)) return root;
-  const target = level.blocks.find(
-    (b) => b.definition !== INPUT_NODE_ID && takesKind(b, kind) && !level.connections.some((c) => c.to === b.id && c.toPort === kind),
-  );
+  const free = (b: BlockInstance) =>
+    b.definition !== INPUT_NODE_ID && takesKind(b, kind) && !level.connections.some((c) => c.to === b.id && c.toPort === kind);
+  const target = level.blocks.find(free);
   if (!target) return root;
+  // NE8.7: an Ansicht on the level that takes the same Datenart and has nothing at it shows the file too
+  // (the model of „Modell → Positionen“ in its IFC-Ansicht); it only shows, it changes nothing downstream.
+  const views = level.blocks.filter((b) => b !== target && free(b) && roleOf(b.definition) === 'ansicht');
   return changeWorkflowAtPath(root, path, (w) => ({
     ...w,
-    connections: [...w.connections, { from: inId, to: target.id, fromPort: kind, toPort: kind, plug }],
+    connections: [
+      ...w.connections,
+      ...[target, ...views].map((b) => ({ from: inId, to: b.id, fromPort: kind, toPort: kind, plug })),
+    ],
   }));
 }

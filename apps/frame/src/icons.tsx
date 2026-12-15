@@ -32,21 +32,26 @@ export const MenuSign = () => (
   </Sign>
 );
 
-/** The Fahrplan: two stops and the line between them. */
+/**
+ * The Fahrplan: one straight line with three stops, as the Fahrplan itself is drawn. The line is drawn only
+ * between the stops, so the stops stay open on any ground. (Until 14 Dec 2026 both signs were two things joined
+ * by an angled line, circles here and squares there, and were taken for each other: the maintainer's finding.)
+ */
 export const TransitSign = () => (
   <Sign size={13}>
-    <circle cx="3" cy="12" r="1.6" />
-    <circle cx="13" cy="4" r="1.6" />
-    <path d="M4.6 12H8V4h3.4" />
+    <circle cx="3" cy="8" r="1.7" />
+    <circle cx="8" cy="8" r="1.7" />
+    <circle cx="13" cy="8" r="1.7" />
+    <path d="M4.7 8h1.6M9.7 8h1.6" />
   </Sign>
 );
 
-/** The Baukasten: two blocks and a wire. */
+/** The Baukasten: three blocks laid in bond, no line (four squares in a grid are the Projekt-Browser's). */
 export const KitSign = () => (
   <Sign size={13}>
-    <rect x="1.5" y="3" width="4" height="3.5" />
-    <rect x="10.5" y="9.5" width="4" height="3.5" />
-    <path d="M5.5 4.75h2.5v6.5h2.5" />
+    <rect x="1.5" y="9" width="6" height="4" />
+    <rect x="8.5" y="9" width="6" height="4" />
+    <rect x="5" y="3.5" width="6" height="4" />
   </Sign>
 );
 
@@ -139,9 +144,18 @@ export const InfoSign = () => (
   </Sign>
 );
 
+/** The window „Demo“ (NE5.4): a path from one stop to the next. */
+export const DemoSign = () => (
+  <Sign>
+    <path d="M3 12.5h3.5l3-9H13" />
+    <circle cx="3" cy="12.5" r="1.4" />
+    <circle cx="13" cy="3.5" r="1.4" />
+  </Sign>
+);
+
 /* ---------- the group at the right of a window's title line ---------- */
 
-/** The lock of a window („Andocken sperren“): a padlock. */
+/** A padlock: the lock of a Workflow's phase (the windows' lock „Andocken sperren“ went on 14 Dec 2026). */
 export const LockSign = () => (
   <Sign size={14}>
     <rect x="3.5" y="7" width="9" height="7" />
@@ -207,23 +221,16 @@ export const OutlineSign = () => (
   </Sign>
 );
 
-/** Projekte: four squares. */
+/**
+ * The Projekt-Browser: four squares (until 14 Dec 2026 the sign of the window „Projekte“, which went; the browser's
+ * own sign, three lines with a point on each, was the twin of Eigenschaften's sliders and went with it).
+ */
 export const ProjectsSign = () => (
   <Sign>
     <rect x="2" y="2.5" width="5" height="5" />
     <rect x="9" y="2.5" width="5" height="5" />
     <rect x="2" y="9" width="5" height="5" />
     <rect x="9" y="9" width="5" height="5" />
-  </Sign>
-);
-
-/** Projekt (the Projekt-Browser): three lines with a point on each. */
-export const ProjectSign = () => (
-  <Sign>
-    <path d="M2.5 3h11M2.5 8h11M2.5 13h11" />
-    <circle cx="5" cy="3" r="1.3" fill="currentColor" />
-    <circle cx="9" cy="8" r="1.3" fill="currentColor" />
-    <circle cx="12" cy="13" r="1.3" fill="currentColor" />
   </Sign>
 );
 
@@ -252,10 +259,15 @@ export const ConverterSign = () => (
   </Sign>
 );
 
-/** The placeholder of the logo at the foot of the left rail: a plain ring with a point, until the planner loads her own. */
-export const LogoPlaceholder = ({ label }: { label: string }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" role="img" aria-label={label} fill="none" stroke="currentColor" strokeWidth="1.4" data-frame-logo-placeholder="">
-    <circle cx="12" cy="12" r="10.5" />
-    <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+/**
+ * The standard logo at the foot of the left rail: the circle of the learnbymaking mark, split by a
+ * diagonal (the middle of the mark on learnbymaking.com, the „learnbymaking-Kreis“ of the design).
+ * It stands until the planner loads her own (NB1.3; from 7 to 9 Dec 2026 a ring with a point stood
+ * there as a placeholder).
+ */
+export const LearnbymakingMark = ({ label }: { label: string }) => (
+  <svg viewBox="597 100 700 700" width="24" height="24" role="img" aria-label={label} fill="currentColor" data-frame-logo-mark="">
+    <path d="M1202.6 210.9 A350 350 0 0 1 805.5 770.1 Z" />
+    <path d="M1088.5 129.9 A350 350 0 0 0 691.4 689.1 Z" />
   </svg>
 );

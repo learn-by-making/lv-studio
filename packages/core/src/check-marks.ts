@@ -59,7 +59,7 @@ export function withDuplicateMark(position: Position, at: string): Position {
 
 /** A position without what is not its content: its marks and where it stands (OZ, title, OZ by hand). */
 function contentOf(position: Position): string {
-  const { marks: _m, oz: _o, title: _t, ozSet: _s, ozFixed: _f, ...content } = position;
+  const { marks: _m, oz: _o, title: _t, ozSet: _s, ...content } = position;
   return JSON.stringify(content);
 }
 

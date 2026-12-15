@@ -41,7 +41,7 @@ const CONTAINED_STRUCTURE = 5;
 const NAME = 2;
 const LONG_NAME = 7;
 
-interface AttributeField {
+export interface AttributeField {
   index: number;
   name: string;
   /** A length in the model's unit, to be scaled into metres. */
@@ -272,6 +272,17 @@ export function readElements(model: SpfModel, type: string, scale?: number): Ele
   });
 }
 
+/**
+ * The positional attributes `readElements()` names for a type: the common `IfcObject` ones, then
+ * `TYPE_ATTRIBUTES`, else `Tag` for anything that is not spatial.
+ */
+export function attributeFieldsOf(type: string): readonly AttributeField[] {
+  return [
+    ...COMMON_ATTRIBUTES,
+    ...(TYPE_ATTRIBUTES[type] ?? (isSpatial(type) ? [] : [ELEMENT_TAG])),
+  ];
+}
+
 /** What one element yields, keyed the same way `ElementField.key` is. */
 function valuesOfElement(
   model: SpfModel,
@@ -280,11 +291,7 @@ function valuesOfElement(
 ): Map<string, string> {
   const out = new Map<string, string>();
 
-  const attributes = [
-    ...COMMON_ATTRIBUTES,
-    ...(TYPE_ATTRIBUTES[entity.type] ?? (isSpatial(entity.type) ? [] : [ELEMENT_TAG])),
-  ];
-  for (const attribute of attributes) {
+  for (const attribute of attributeFieldsOf(entity.type)) {
     const raw = entity.attributes[attribute.index];
     const value = attribute.length ? scaledLength(num(raw), context.scale) : str(raw).trim();
     if (value !== '') out.set(`attr:${attribute.name}`, value);
@@ -370,7 +377,8 @@ function materialNames(model: SpfModel, id: number, seen: Set<number>): string[]
   return refs(entity.attributes[next]).flatMap((child) => materialNames(model, child, seen));
 }
 
-function materialsByElement(model: SpfModel): Map<number, string[]> {
+/** Material names per object (element or type object), resolved through IFC's material structures. */
+export function materialsByElement(model: SpfModel): Map<number, string[]> {
   const out = new Map<number, string[]>();
   for (const relation of entitiesOfType(model, 'IFCRELASSOCIATESMATERIAL')) {
     const materialId = refs(relation.attributes[ASSOC_RELATING])[0];
@@ -413,7 +421,7 @@ interface ElementContext {
 }
 
 /** Storey per element: elements are *contained*, spaces are *aggregated*. */
-function storeysByElement(model: SpfModel): Map<number, string> {
+export function storeysByElement(model: SpfModel): Map<number, string> {
   const out = storeysBySpace(model);
   for (const relation of entitiesOfType(model, 'IFCRELCONTAINEDINSPATIALSTRUCTURE')) {
     const structureId = refs(relation.attributes[CONTAINED_STRUCTURE])[0];
@@ -427,7 +435,8 @@ function storeysByElement(model: SpfModel): Map<number, string> {
   return out;
 }
 
-function roomsByElement(
+/** Room numbers per door and window, from the space boundaries. */
+export function roomsByElement(
   model: SpfModel,
   boundaries: readonly BoundaryRead[],
 ): Map<number, string[]> {
@@ -471,6 +480,12 @@ const CONTEXT_LABEL: Record<string, string> = {
   'ctx:raeume': 'Räume',
   'ctx:typ': 'Typ (IfcTypeObject)',
   'ctx:material': 'Material',
+  // Only the complete readout (`readModelComplete`, complete.ts) yields these.
+  'ctx:klassifikation': 'Klassifikation',
+  'ctx:gruppe': 'Gruppe/System/Zone',
+  'ctx:teil_von': 'Teil von',
+  'ctx:eingebaut_in': 'Eingebaut in',
+  'ctx:oeffnung_in': 'Öffnung in',
 };
 
 export function labelOfField(key: string): string {

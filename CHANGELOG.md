@@ -2,6 +2,178 @@
 
 Alle nennenswerten Änderungen an LV-Studio. Neueste Version oben.
 
+## Beta 0.2.1
+
+Immer noch eine Beta, die dritte öffentliche Fassung. Fehler sind zu erwarten. Jetzt fünf Dateien:
+LV-Studio, Wandler und PDF-Werkzeug, dazu LV-Studio und PDF-Werkzeug je mit Texterkennung. Die
+Dateien der beiden Werkzeuge heißen jetzt nach ihrem Programm: `wandler.html` (bisher
+`lv-studio-wandler.html`) und `pdf-werkzeug.html` (bisher `lv-studio-pdf.html`).
+**Projektdateien aus 0.2.0 lassen sich in 0.2.1 nicht öffnen** (neues Projektformat `lvstudio/9`);
+die App sagt das in einem Satz.
+
+### LV-Studio (`lv-studio.html`, `lv-studio-texterkennung.html`)
+
+#### Das LV
+
+- **Gliederung in bis zu vier Ebenen.** Gliederungspunkte davor, danach und darunter einfügen;
+  Gliederungspunkte und Positionen über Ebenen ziehen oder mit Alt und den Pfeiltasten verschieben.
+  Wo das nicht geht, steht der Grund an der Stelle. Die Einstellung „Gliederung“ legt Stellen und
+  Schritte je Ebene fest. Eine Summenzeile folgt jedem Gliederungspunkt, im LV und im PDF.
+- **Texte an jeder Stelle:** am Anfang des LV, neben Gliederungspunkten und zwischen Positionen
+  („Text davor“, „Text danach“). Es gibt nur noch eine Art von Text.
+- **GAEB in vier Ebenen:** Gliederung und Texte gehen an ihrer Stelle in die GAEB-Datei und kommen
+  beim Einlesen so zurück. Eine ungleich tiefe Gliederung wird gemeldet, nichts wird verschoben.
+- **Stände des LV:** „Stand sichern“ mit einem Namen, und von selbst bei jedem „LV ausgeben“. Über
+  der Tabelle steht, was seit dem letzten Stand neu, geändert oder nicht mehr im LV ist. Ein Stand wird nie
+  verändert; zwei Stände lassen sich vergleichen.
+- **Teil-LVs:** Jedes LV behält seine eigenen Änderungen von Hand. Nimmt ein LV mehrere Teil-LVs
+  auf, steht jedes unter einem eigenen Gliederungspunkt, und jede Position nennt ihr Teil-LV.
+- **Texteditor mit Feldern** für Vorbemerkungen, Projektbeschreibung und Texte im LV: fett,
+  Aufzählungen und nummerierte Listen in drei Ebenen, Felder aus den Projektangaben („Feld
+  einsetzen“), der Bezug auf eine andere Position („Bezug einsetzen“). GAEB und PDF übernehmen fett
+  und Listen. Ein Text geht als Word, Text oder Markdown hinaus oder als Vorlage in die Bibliothek.
+- **Der eigene Text bleibt:** Ändert sich die Quelle unter einem selbst geschriebenen Text, steht
+  „Quelle geändert“ da, mit „Quelle übernehmen“ und „Meinen Text behalten“.
+- **Spaltenbreiten** an der Kante ziehen, in der LV-Tabelle, in „Offene Punkte“ und im
+  Positionsfächer.
+
+#### Listen, Mengen und Preise
+
+- **Positionsfächer in „Listen → Positionen“:** je Spalte wählen, ob sie Positionen trennt, eine
+  eigene Position ergibt, eine Zulage ist oder nur im Text steht; die Zahl der Positionen steht
+  sofort daneben. Der Text kommt aus einer Positionsvorlage mit Feldern; ein Feld ohne einheitlichen
+  Wert wird gemeldet, nichts wird geraten.
+- **Legenden:** Eine Spalte mit Abkürzungen bekommt im Baustein „Liste“ ihre Legende (etwa „KAU“ für
+  Kautschuk); die Positionsvorlage setzt den Wert ausgeschrieben ein. Eine unbekannte Abkürzung
+  bleibt, wie sie steht, und wird gemeldet.
+- **Mengenfächer in drei Fenstern** (Eingang, Filter, Ausgang), mit eigenen Mengen und Filtern.
+- **Preisdatenbank** unter „Eigene Einstellungen“, mit Beispielpreisen und Suche. „Schätzpreise
+  übernehmen“ macht bestätigte Schätzpreise zu Einheitspreisen mit Quelle; ein Preis von Hand wird
+  nicht überschrieben, ein fehlender bleibt leer.
+- **Verwendung einer Datei am Eingang** (Standard, Ausschreibungs-LV, Angebot, Vorlagen-LV,
+  Vergleichs-LV): Danach richten sich „Preise lesen“, Preisspiegel, „Übernehmen“ und „LV-Vergleich“.
+
+#### Bausteine und Workflows
+
+- **Neu in der Beta:** IFC-Ansicht (Grundriss und Axonometrie, Elemente per Klick), Modell → Liste
+  (Räume, Türen oder eine IFC-Klasse als Liste), Übernehmen (Positionen einer Vorlage übernehmen,
+  prüfen oder verwerfen), LV-Vergleich, In Preisdatenbank übernehmen, Vergabeterminplan (die Termine
+  der Vergabe je Los, rückwärts vom Ausführungsbeginn), Preise lesen (die Preise der Angebote je
+  Bieter) und Bezugspositionen finden (Vorschläge aus ähnlichen Langtexten).
+- **Acht fertige Workflows** im Plus, etwa „Räume → Bodenbelag-LV“, „Türliste → Positionen“,
+  „Gedrucktes LV übernehmen“ und „Angebote vergleichen“; dazu „Leerer Workflow …“.
+- **Jede Bausteinseite** zeigt links, was ankommt, rechts, was hinausgeht, darüber Zustand und ↻.
+- **„Ergebnis festhalten“** mit der Stecknadel neben ↻ (bisher „einfrieren“). **Der Prüfpunkt** ist
+  ein eigener Bereich in „Eigenschaften“, überall zu setzen, wo ein Baustein gewählt ist.
+- **Der Baukasten ist ein Fenster** (angedockt, schwebend, Vollbild) mit einem Rechtsklick-Menü auf
+  Baustein, Workflow, mehreren Bausteinen und Kabel („Umbenennen“, „Löschen“, „Zu einem Workflow
+  zusammenfassen …“, „Verbindung lösen“). Ein Doppelklick öffnet die Seite eines Bausteins.
+- **Fahrplan und Baukasten zeigen dieselbe Ebene**; die Linien des Fahrplans tragen die Farbe ihrer
+  Datenart. Das Fenster „Workflow“ sortiert nach Ablauf, Art oder Zustand.
+- **Workflow-Tabs mit ×** wie im Browser, mit Rückfrage. Ein Klick auf IN oder OUT zeigt dessen
+  Dateien.
+- **Geführte Demo:** „Demo starten“ an beiden Beispielen; ein Kasten zeigt, wo zu klicken ist, und
+  „weiter“ führt den Schritt aus.
+- **Zweites Beispiel Realschule Am Kiebitzhang** (Bodenbelagsarbeiten) neben der Kita Lerchenbühl;
+  alle Daten erfunden. In der Kita stehen die Türen unter „Türen“, mit Zulagen für Türschließer.
+
+#### Oberfläche
+
+- **Befehle hinter Strg+K:** jede Funktion als „Gegenstand: Tätigkeit“, mit ihrer Taste.
+- **Hinweise als Tooltip** und kurz an der Stelle, wo etwas geschieht; der Schalter „Hinweise“ (☰,
+  Strg+K, Einstellungen) blendet sie aus.
+- **Fenster stapeln sich**, Tabellen reichen bis an den Rand der Mitte, „Offene Punkte“ ist eine
+  Tabelle zum Sortieren und Filtern.
+- **Projekt-Browser** in der linken Leiste; eine Vergabeeinheit wird dort mit Doppelklick
+  umbenannt. „Zuletzt geöffnet“ und „Zur Startseite“ stehen unter ☰.
+- **Ungespeicherte Arbeit geht nicht mehr verloren:** Die Sicherung in diesem Browser enthält das
+  ganze Projekt; nach einem Neuladen bietet die Startseite sie an („Wiederherstellen“).
+- **Eigenes Logo** in den Einstellungen, in LV-Studio, Wandler und PDF-Werkzeug.
+- **Wörter:** Die Darstellung heißt „Aussehen“, die Karteikarten oben heißen „Tabs“.
+- **`lv-studio-texterkennung.html`** ist dieselbe App mit der Texterkennung des PDF-Werkzeugs für
+  gescannte Seiten; die Datei ist größer.
+- **Behoben:** Ein gedrucktes LV zeigt € „ “ – — • wieder richtig statt „?“. Der Baukasten springt
+  beim ersten Klick nicht mehr. Die Spalte „Langtext“ bleibt in einer schmalen Tabelle sichtbar.
+  Änderungen auf Projektebene zählen als ungespeichert.
+
+### Wandler (`wandler.html`)
+
+- **Neue Oberfläche** wie LV-Studio, ein Tab je Umwandlung. Quelle → Ziel in drei Spalten: die
+  Dateien, die Vorschau der Quelle und die des Ziels, mit Zoom; die Linien zwischen den Spalten
+  lassen sich ziehen.
+- **Ein IFC-Modell wird vollständig ausgelesen:** nach Excel ein Blatt je Klasse mit jeder
+  Eigenschaft und Menge, dazu Gebäudestruktur und Typobjekte, Zahlen genau. Der Bericht zählt nach,
+  was in der Datei steht und was übertragen wurde, und nennt, was nicht übertragen wird.
+- **„Ablage verknüpfen …“:** ein Ordner mit „Quelldateien“ und „Umgewandelt“; gespeichert wird nie
+  über eine vorhandene Datei.
+- **Speichern:** „Speichern“ schreibt alle Tabs als Umwandlungsdatei (`*.umwandlung.json`, ohne die
+  Dateien), „Speichern mit Dateien …“ ein ZIP mit den Dateien, „Tab speichern unter …“ einen Tab.
+- **Tabs benennen** mit Doppelklick oder F2. **„Beispiel öffnen“** öffnet drei erfundene Dateien.
+- IFC als Ziel ist in Vorbereitung.
+
+### PDF-Werkzeug (`pdf-werkzeug.html`, `pdf-werkzeug-texterkennung.html`)
+
+- **Neue Oberfläche** wie LV-Studio, ein Tab je PDF, vier Arbeitsweisen: Ansehen, Markieren, Messen,
+  Kommentieren. **Markierungen speichern und laden** als eigene Datei neben der PDF
+  (`….markierungen.json`); die PDF bleibt unverändert.
+- **Messen:** Länge, Polylinie, Fläche, Umfang, Zählen, Winkel, Radius und Durchmesser, Abzüge in
+  einer Fläche, ein Maßstab je Ausschnitt. Jede Menge mit Rechenweg in Worten.
+- **Höhe (Z):** Länge mit Höhe ergibt eine Wandfläche, Fläche mit Höhe ein Volumen; die Höhe wird in
+  der Zeile getippt oder am Werkzeug für alle folgenden Markierungen gesetzt.
+- **Die Liste „Markierungen“:** eigene Spalten mit Formeln, verschiebbare Linien zwischen den
+  Spalten, Summen nach Betreff, Raum, Ebene oder Seite; Ausgabe als Excel und CSV.
+- **Werkzeugkasten:** eine eingestellte Markierung als Werkzeug speichern und als Datei
+  weitergeben. Farben wählt man an Farbfeldern.
+- **„Raum per Klick“:** Ein Klick in einen Raum schlägt seine Fläche aus den Wandlinien vor,
+  Öffnungen werden überbrückt und genannt. Ohne geschlossene Grenze kein Vorschlag.
+- **„Gleiche finden“:** ein Symbol einrahmen; gleiche Stellen werden vorgeschlagen, auch gedreht,
+  skaliert oder gespiegelt. Gezählt wird erst, was man übernimmt.
+- **Planstände vergleichen:** zwei Seiten übereinander in zwei Farben, an Punktpaaren ausgerichtet.
+- **Markierungen in die PDF schreiben** als Anmerkungen, die andere PDF-Programme zeigen, oder „fest
+  eingebrannt“ als Teil der Seite. Anmerkungen anderer werden gelesen und lassen sich übernehmen.
+- **Kommentare** mit Status und Antworten, „alle als erledigt markieren“; „Bericht (PDF)“ mit einem
+  Bildausschnitt je Eintrag.
+- **Seiten** einfügen, verschieben, drehen, löschen, herausnehmen und teilen, immer in eine neue PDF;
+  die Markierungen gehen mit. „Seiten benennen …“ liest den Plankopf, daraus eine Planliste.
+- **Tipps** beim ersten Öffnen; **„Beispiel öffnen“** mit einem erfundenen Ausführungsplan 1:50.
+- **Texterkennung** in `pdf-werkzeug-texterkennung.html`: liest den Text gescannter Seiten im
+  Browser, ohne Netz, nichts wird gesendet. Erkannter Text lässt sich suchen, markieren und
+  zitieren und heißt überall „erkannt, nicht geprüft“; eine Zahl daraus wird nie Maßstab oder Menge.
+  Dahinter stehen `tesseract.js` und `tesseract.js-core` (Project Naptha und Mitwirkende,
+  Apache-2.0) mit Tesseract OCR (Apache-2.0) und den deutschen Sprachdaten aus `tessdata_best` des
+  Tesseract-Projekts (Apache-2.0).
+- **Schwärzen** ist in Vorbereitung: zu sehen, aber nicht wählbar.
+
+### Bekannte Grenzen
+
+- Projektdateien aus 0.2.0 und 0.1.0 lassen sich nicht öffnen.
+- Die GAEB-Gliederung in vier Ebenen und die Texte zwischen Positionen sind gegen das XSD 3.3
+  geprüft und gültig, aber noch in keinem AVA-Programm eingelesen. Dateien vor dem Versand in der
+  eigenen AVA öffnen. Ein Bezug auf eine andere Position steht in GAEB als Wortlaut.
+- Die Sicherung ungespeicherter Arbeit liegt nur in diesem Browser. Erst speichern.
+- Alle Regelwerte sind vorbelegte Platzhalter, kein Normtext; der Planer bestätigt sie.
+- Den Projektordner verbinden geht in Chrome und Edge; Firefox und Safari laden herunter.
+- PDF-Werkzeug: Eine Markierung ist vorerst mit keiner LV-Position verknüpft; eine Wandfläche aus
+  einer Länge hat keine Abzüge für Öffnungen. Die Texterkennung liest Deutsch und kennt ×, ² und · nicht.
+- In Vorbereitung bleiben BIM-Prüfung und Modellvergleich, der Leistungsfächer, Vergabe und
+  Abrechnung, im AVA-Datenaustausch das Wiedererkennen von Positionen bei geänderter OZ, die
+  KI-Bausteine, IFC schreiben und das Schwärzen.
+
+---
+
+*English:* Beta 0.2.1, still a beta: expect errors. Five files: `lv-studio.html`, `wandler.html`
+(formerly `lv-studio-wandler.html`), `pdf-werkzeug.html` (formerly `lv-studio-pdf.html`), and
+LV-Studio and the PDF tool with text recognition for scanned pages (`lv-studio-texterkennung.html`,
+`pdf-werkzeug-texterkennung.html`; tesseract.js, offline). Project format `lvstudio/9`: files from
+0.2.0 are refused with one sentence. LV-Studio: an outline of up to four levels, also in GAEB; texts
+anywhere in the LV; saved states of the LV; Teil-LVs; a text editor with fields; legends; the
+Positionsfächer; a price database; eight ready-made workflows; eight more blocks in the beta;
+commands behind Ctrl+K; a guided demo and a second fictional example. Wandler and PDF tool: a new
+surface; the Wandler reads IFC completely and saves conversions; the PDF tool measures heights and
+volumes, finds rooms and symbols, compares plans, writes markings into a PDF and edits pages.
+Redaction is in preparation. The four-level GAEB structure validates against XSD 3.3 but has not
+yet been imported into an AVA program.
+
 ## Beta 0.2.0
 
 Immer noch eine Beta. Fehler sind zu erwarten. Dieselben drei Dateien wie in 0.1.0

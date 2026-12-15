@@ -11,11 +11,6 @@ export const aufmassvorlageBlock = defineBlock({
     short: 'Vorgeben, was auf der Baustelle gemessen werden muss',
     long: 'Erzeugt eine Messliste mit Spalten aus den Positionen und den erlaubten Schreibweisen der Beläge. Die Datei trägt eine Kennung, damit sie ausgefüllt ohne Spaltenraten zurückkommt. Gemessen wird draußen, gerechnet hier.',
   },
-  // A file goes out.
-  stationGroup: {
-    group: 'ausgabe',
-    reason: 'Writes a template file for someone to fill in and send back; it has no ports.',
-  },
   status: 'preparation', // läuft, im Rahmen ohne Oberfläche
   inputs: [],
   outputs: [],

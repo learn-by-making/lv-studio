@@ -3,7 +3,7 @@
  *
  * A quantity nobody can deliver yet — the TGA planning is missing, the number of floor box lids is
  * open — is estimated from a ratio the office has seen before: „0,012 St/m² (Median aus 4
- * Büro-Projekten) × 850 m² NGF = 10,2 → 11 St". It goes into the LV as an ordinary **manual value**
+ * eigenen Projekten) × 850 m² NGF = 10,2 → 11 St". It goes into the LV as an ordinary **manual value**
  * whose reason carries the whole calculation and who has to deliver the real number. So the
  * existing paths do the rest: the original stays, the log has it, a regeneration keeps it, and a
  * real number from the source arrives as a **conflict**, never a silent overwrite (tool 3).
@@ -24,7 +24,7 @@ export interface AssumptionInput {
   verhaeltnis: number;
   /** Its unit, e.g. „St/m²". */
   verhaeltnisEinheit: string;
-  /** Where the ratio comes from, e.g. „Median aus 4 Büro-Projekten, Spanne 0,009–0,016". */
+  /** Where the ratio comes from, e.g. „Median aus 4 eigenen Projekten, Spanne 0,009–0,016". */
   herkunft: string;
   /** The project's own reference quantity, e.g. 850. */
   bezug: number;

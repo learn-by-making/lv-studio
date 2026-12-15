@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { columnValues, listeFromRows, listeRows, missingColumns, proposeColumnType, typeProblems } from './liste.js';
+import {
+  columnValues,
+  listeFromRows,
+  listeRows,
+  listeWithLegends,
+  missingColumns,
+  proposeColumnType,
+  typeProblems,
+} from './liste.js';
 
 const ROOMS = [
   ['Bürohaus Sonnenweg (erfunden)', '', ''],
@@ -82,5 +90,30 @@ describe('Liste', () => {
     expect(proposeColumnType(['ja', 'nein'])).toBe('janein');
     expect(proposeColumnType(['0.01', 'Flur'])).toBe('text');
     expect(proposeColumnType([null, ''])).toBe('text');
+  });
+});
+
+describe('the legends of a Liste (NE13)', () => {
+  const read = listeFromRows(
+    [
+      ['Lauf', 'Belag'],
+      ['Lauf 1', 'KAU'],
+      ['Lauf 2', 'LIN'],
+    ],
+    { name: 'Treppen.csv', listType: 'andere' },
+  ).liste;
+
+  it('puts a legend beside its column and leaves every cell as the file had it', () => {
+    const legend = [{ short: 'KAU', word: 'Kautschuk' }];
+    const out = listeWithLegends(read, { belag: legend, fehlt: legend, lauf: [] });
+    expect(out.spalten.find((s) => s.key === 'belag')?.legende).toEqual(legend);
+    expect(out.spalten.find((s) => s.key === 'lauf')?.legende).toBeUndefined();
+    expect(out.zeilen).toEqual(read.zeilen);
+    expect(out.zeilen[0]?.belag).toBe('KAU');
+    expect(read.spalten.some((s) => s.legende)).toBe(false);
+  });
+
+  it('gives the same Liste back without a legend', () => {
+    expect(listeWithLegends(read, {})).toBe(read);
   });
 });

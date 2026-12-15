@@ -13,10 +13,10 @@ import { importRooms, lvFrom, position, textOf } from './demo-helpers.js';
 const GLASHUETTE = 'atelierhaus-glashuette/';
 const LINDENHOF = 'lindenhof/';
 
-describe('02_Buero-Standard-LV_Maler.X81 — a template without quantities', () => {
+describe('02_Eigenes-Standard-LV_Maler.X81 — a template without quantities', () => {
   const lv = importGaeb(
-    textOf(`${GLASHUETTE}02_Buero-Standard-LV_Maler.X81`),
-    '02_Buero-Standard-LV_Maler.X81',
+    textOf(`${GLASHUETTE}02_Eigenes-Standard-LV_Maler.X81`),
+    '02_Eigenes-Standard-LV_Maler.X81',
   );
 
   it('keeps every missing quantity missing and names it', () => {
@@ -64,18 +64,18 @@ describe('03_Fremd-LV_Bodenbelag_Glashuette.X81 — LV-structure checks', () => 
   const of = (check: string) => result.findings.filter((f) => f.check === check);
 
   it('keeps the duplicate OZ as written, with unique keys', () => {
-    const twice = lv.positions.filter((p) => p.oz === '1.01.0070');
+    const twice = lv.positions.filter((p) => p.oz === '01.0070');
     expect(twice).toHaveLength(2);
     expect(new Set(lv.positions.map((p) => p.key)).size).toBe(lv.positions.length);
   });
 
-  it('reports the duplicate OZ 1.01.0070 as a contradiction, with both short texts', () => {
+  it('reports the duplicate OZ 01.0070 as a contradiction, with both short texts', () => {
     const [found, ...rest] = of('ozDoppelt');
     expect(rest).toEqual([]);
     expect(found?.severity).toBe('fehler');
-    expect(found?.at.oz).toBe('1.01.0070');
+    expect(found?.at.oz).toBe('01.0070');
     expect(found?.evidence).toEqual([
-      { label: 'OZ', value: '1.01.0070' },
+      { label: 'OZ', value: '01.0070' },
       { label: 'Anzahl', value: '2' },
       { label: 'Kurztext 1', value: 'Treppenstufe Kautschuk' },
       { label: 'Kurztext 2', value: 'Sauberlaufzone' },
@@ -87,10 +87,10 @@ describe('03_Fremd-LV_Bodenbelag_Glashuette.X81 — LV-structure checks', () => 
     expect(rest).toEqual([]);
     expect(found?.severity).toBe('auffaellig');
     expect(found?.evidence).toEqual([
-      { label: 'Vorher', value: '1.01.0030' },
-      { label: 'Nachher', value: '1.01.0060' },
-      { label: 'Fehlt', value: '1.01.0040, 1.01.0050' },
-      { label: 'Schrittweite', value: '10 (aus 3 von 4 Schritten im Titel abgelesen)' },
+      { label: 'Vorher', value: '01.0030' },
+      { label: 'Nachher', value: '01.0060' },
+      { label: 'Fehlt', value: '01.0040, 01.0050' },
+      { label: 'Schrittweite', value: '10 (aus 3 von 4 Schritten im Gliederungspunkt abgelesen)' },
     ]);
   });
 

@@ -33,6 +33,7 @@ import {
 import type { SourceStand } from '@lv-studio/lv-model';
 import { useState } from 'react';
 import { useDesign } from './controls/design.js';
+import { showHint } from './controls/hint.js';
 import { ConfirmButton } from './controls/parts.js';
 
 function useWords() {
@@ -144,8 +145,13 @@ export function FolderConnect() {
   const message = useProjectFolder((s) => s.message);
   const fileWords = useFileWords();
   if (!stack) return null;
-  const supported = folderSupported();
+  // The surface is the same in every browser (NF8a, finding 34): a browser without a folder dialog says so in a
+  // hint at the button, when the folder is to be chosen, not in a sentence that always stands there.
   const connect = async () => {
+    if (!folderSupported()) {
+      showHint('ablage.ordner-browser', document.querySelector('[data-folder-connect]'), t.unsupported);
+      return;
+    }
     if (!(await connectProjectFolder())) services.reportMessage(t.notConnected);
   };
   const reconnect = async () => {
@@ -173,16 +179,16 @@ export function FolderConnect() {
             </span>
           ) : null}
         </p>
-      ) : status === 'kein' && supported ? (
+      ) : status === 'kein' ? (
         // No folder yet: its sign and „…“, no paragraph (KB5).
         <ui.Empty sign="folder" label={t.none} data={{ 'data-folder-status': status }} />
       ) : (
-        <p className={classes.quiet} data-folder-status={status}>
-          {status === 'erneut-verbinden' ? t.again : t.unsupported}
+        <p className={classes.quiet} title={t.againTip} data-folder-status={status}>
+          {t.again}
         </p>
       )}
       <ui.Row kind="aktionen">
-        {status === 'kein' && supported ? (
+        {status === 'kein' ? (
           <ui.Button kind="haupt" label={t.connectLabel} onClick={() => void connect()} data={{ 'data-folder-connect': '' }}>
             {t.connect}
           </ui.Button>
@@ -228,7 +234,7 @@ export function FolderLine() {
   if (status === 'erneut-verbinden') {
     return (
       <div role="status" data-folder-line="erneut-verbinden">
-        <span>{t.again}</span>{' '}
+        <span title={t.againTip}>{t.again}</span>{' '}
         <ui.Button
           kind="haupt"
           onClick={() => void reconnectProjectFolder().then((ok) => (ok ? undefined : services.reportMessage(t.notConnected)))}
@@ -326,7 +332,14 @@ export function StandFolderMark({ stand }: { stand: SourceStand }) {
   };
   return (
     <div data-stand-folder={state ?? 'ungeprueft'}>
-      {state ? <FolderMark state={state} /> : <span className={classes.quiet}>{t.notChecked}</span>}
+      {state ? (
+        // The rest of „geändert“ and „fehlt“ is the mark's tooltip, no sentence beside it (NF8b).
+        <span title={state === 'geaendert' ? t.changedTip : state === 'fehlt' ? t.missingTip : undefined}>
+          <FolderMark state={state} />
+        </span>
+      ) : (
+        <span className={classes.quiet}>{t.notChecked}</span>
+      )}
       {path ? (
         <span className={classes.quiet} data-stand-path={path}>
           {` · ${t.path}: ${path}`}
@@ -334,7 +347,6 @@ export function StandFolderMark({ stand }: { stand: SourceStand }) {
       ) : null}
       {state === 'geaendert' ? (
         <ui.Row kind="aktionen" data={{ 'data-stand-folder-actions': stand.id }}>
-          <span className={classes.small}>{t.changedNote}</span>
           <ui.Button kind="link" label={t.loadAsNewLabel(path ?? '')} onClick={() => void loadNew()} data={{ 'data-stand-load-new': stand.id }}>
             {t.loadAsNew}
           </ui.Button>
@@ -342,7 +354,6 @@ export function StandFolderMark({ stand }: { stand: SourceStand }) {
       ) : null}
       {state === 'fehlt' ? (
         <ui.Row kind="aktionen" data={{ 'data-stand-folder-actions': stand.id }}>
-          <span className={classes.small}>{t.missingNote}</span>
           <ui.Button kind="link" label={t.forgetLabel} onClick={() => void forget()} data={{ 'data-stand-forget': stand.id }}>
             {t.forgetSign}
           </ui.Button>

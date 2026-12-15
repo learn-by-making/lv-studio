@@ -10,12 +10,13 @@
  */
 import { downloadBytes, type BidComparisonFormat, projectIndexFrom, useStack, useStore } from '@lv-studio/app-state';
 import { asBlockFile } from '../block-file.js';
-import { blockOf } from '@lv-studio/workflow';
+import { blockAt, blockOf } from '@lv-studio/workflow';
 import { indexState } from '@lv-studio/preisdatenbank';
 import { eur, fmt } from '@lv-studio/lv-model';
 import {
   outlierList,
   type BandValue,
+  type BidComparison,
   type ComparisonSum,
   PRINT_LAYOUTS,
   type PrintLayout,
@@ -27,6 +28,7 @@ import {
 } from '@lv-studio/rueckimport';
 import { type ReactNode, useState } from 'react';
 import { useDesign } from '../controls/design.js';
+import { Fields, FieldText } from '../controls/kit.js';
 import { blockFileLoaded, loadIntoBlock } from '../motor.js';
 import { PriceDatabaseAdoption } from './preisuebernahme.js';
 import type { BidComparisonDisplay } from '../texts.js';
@@ -106,25 +108,22 @@ export function BidComparisonBudget() {
       })();
     });
   return (
-    <>
-      <ui.Row kind="aktionen" data={{ 'data-ps-budget': '' }}>
-        <ui.Button onClick={load}>{t.loadBudget}</ui.Button>
-        {name ? (
-          <>
-            <span className={classes.small}>{t.budgetLoaded(name)}</span>
-            <ui.Button
-              onClick={() => {
-                services.reportMessage(st().bidComparisonBudgetRemove().text);
-                void services.recalculate();
-              }}
-            >
-              {t.removeBudget}
-            </ui.Button>
-          </>
-        ) : null}
-      </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.budgetLead}</p>
-    </>
+    <ui.Row kind="aktionen" data={{ 'data-ps-budget': '' }}>
+      <ui.Button tip={t.budgetTip} onClick={load}>{t.loadBudget}</ui.Button>
+      {name ? (
+        <>
+          <span className={classes.small}>{t.budgetLoaded(name)}</span>
+          <ui.Button
+            onClick={() => {
+              services.reportMessage(st().bidComparisonBudgetRemove().text);
+              void services.recalculate();
+            }}
+          >
+            {t.removeBudget}
+          </ui.Button>
+        </>
+      ) : null}
+    </ui.Row>
   );
 }
 
@@ -157,7 +156,7 @@ export function BidComparisonSettings() {
         ))}
       </ui.Row>
       <ui.Row kind="aktionen" data={{ 'data-ps-bezugsband': '' }}>
-        <ui.Input label={t.referenceBand} value={input} onChange={setBand} />
+        <ui.Input tip={t.referenceBandTip} label={t.referenceBand} value={input} onChange={setBand} />
         <ui.Tick
           label={t.confirmed}
           on={band.confirmed}
@@ -167,9 +166,7 @@ export function BidComparisonSettings() {
           {band.value === null ? t.referenceBandEmpty : band.confirmed ? t.confirmed : t.preset}
         </span>
       </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.referenceBandLead}</p>
-      <ui.Switch on={block.config.referenz !== false} label={t.referenceOn} field="referenz" onSwitch={() => set({ referenz: block.config.referenz === false })} />
-      <p className={`${classes.quiet} ${classes.small}`}>{t.referenceLead}</p>
+      <ui.Switch tip={t.referenceTip} on={block.config.referenz !== false} label={t.referenceOn} field="referenz" onSwitch={() => set({ referenz: block.config.referenz === false })} />
       {block.config.referenz !== false ? <PriceOld set={set} config={block.config} /> : null}
     </div>
   );
@@ -249,23 +246,24 @@ export function BidComparisonRating() {
   return (
     <div data-ps-wertung>
       <ui.Subheading>{t.ratingTitle}</ui.Subheading>
-      <ui.Table
-        columns={[
-          { key: 'rang', label: t.rank, count: true },
-          { key: 'bieter', label: t.bidder },
-          { key: 'summe', label: t.sum, count: true },
-          ...(withDiscount
-            ? [
-                { key: 'nachlass', label: t.discount, count: true },
-                { key: 'wertungssumme', label: t.ratingSum, count: true },
-                { key: 'skonto', label: t.cashDiscount },
-              ]
-            : []),
-          { key: 'abstand', label: t.distance, count: true },
-        ]}
-        rows={rows}
-      />
-      {withDiscount ? <p className={`${classes.quiet} ${classes.small}`}>{t.cashDiscountHint}</p> : null}
+      <div title={withDiscount ? t.cashDiscountTip : undefined}>
+        <ui.Table
+          columns={[
+            { key: 'rang', label: t.rank, count: true },
+            { key: 'bieter', label: t.bidder },
+            { key: 'summe', label: t.sum, count: true },
+            ...(withDiscount
+              ? [
+                  { key: 'nachlass', label: t.discount, count: true },
+                  { key: 'wertungssumme', label: t.ratingSum, count: true },
+                  { key: 'skonto', label: t.cashDiscount },
+                ]
+              : []),
+            { key: 'abstand', label: t.distance, count: true },
+          ]}
+          rows={rows}
+        />
+      </div>
       <BidComparisonDiscounts />
       {incomplete.map((w) => {
         const open = proposals.filter((v) => v.bieter === w.bieter).length;
@@ -297,6 +295,58 @@ export function BidComparisonRating() {
 }
 
 type DiscountInput = { prozent?: number; betrag?: number; skontoProzent?: number; skontoTage?: number };
+
+/**
+ * NE14.3: the offers this Preisspiegel compared in its last run, each with the file its prices came from and
+ * the bidder's name — the planner's for that file (`config.bieter`, by file name), else the X84's. The offers
+ * themselves come by the Rolle of their plug at IN; nothing is loaded here.
+ */
+export function BidComparisonOffers({ block }: { block: string }) {
+  const { ui, texts, services, classes } = useDesign();
+  const t = texts.bidComparison;
+  const instance = useStore((s) => blockAt(s.workflow, block));
+  const sp = useStore((s) => (s.runReport?.outputs.get(block)?.prices?.[0] as { kind?: string; spiegel?: BidComparison } | undefined)?.spiegel);
+  const [names, setNames] = useState<Record<string, string>>({});
+  if (!instance) return null;
+  const own = (instance.config.bieter ?? {}) as Record<string, string>;
+  const files = sp?.dateien ?? [];
+  const rename = (file: string) => {
+    const typed = names[file];
+    if (typed === undefined) return;
+    const { [file]: _, ...rest } = own;
+    st().setBlockConfig(instance.id, { bieter: typed.trim() ? { ...rest, [file]: typed.trim() } : rest });
+    setNames(({ [file]: _x, ...r }) => r);
+    services.reportMessage(t.offerRenamed(file, typed.trim()));
+    void services.recalculate();
+  };
+  return (
+    <section data-ps-offers={block} aria-label={t.offersTitle}>
+      <ui.Subheading>{t.offersTitle}</ui.Subheading>
+      {!sp || files.length === 0 ? (
+        <p className={classes.quiet} title={t.offersNoneTip}>
+          {t.offersNone}
+        </p>
+      ) : (
+        <>
+          {/* One field per offer: the file is its name, the bidder its value (the planner's, else the X84's). */}
+          <Fields names="wide" label={t.offersTitle} data={{ 'data-ps-offer-list': '' }}>
+            {files.map((file, i) => (
+              <FieldText
+                key={file}
+                name={file}
+                value={names[file] ?? own[file] ?? sp.bieter[i] ?? ''}
+                onChange={(v) => setNames((x) => ({ ...x, [file]: v }))}
+                onDone={() => rename(file)}
+                tip={t.offerTip}
+                data={{ 'data-ps-offer': file }}
+              />
+            ))}
+          </Fields>
+        </>
+      )}
+    </section>
+  );
+}
 
 /** Discount and cash discount per offer, typed by the planner; saved in the block. */
 function BidComparisonDiscounts() {
@@ -367,7 +417,6 @@ function BidComparisonSubstitute() {
       {!open && !check ? <ui.Button onClick={() => setOpen(true)}>{t.substituteQuestion}</ui.Button> : null}
       {open && !check ? (
         <>
-          <p className={classes.small}>{t.substituteLead}</p>
           <ui.Choice
             label={t.substituteRule}
             name="ersatzregel"
@@ -386,7 +435,7 @@ function BidComparisonSubstitute() {
               ))
             : null}
           <ui.Row kind="aktionen">
-            <ui.Button kind="ziel" onClick={() => setRule(kind === 'hand' ? { art: kind, preise: manualPrices() } : { art: kind })}>
+            <ui.Button tip={t.substituteTip} kind="ziel" onClick={() => setRule(kind === 'hand' ? { art: kind, preise: manualPrices() } : { art: kind })}>
               {t.substituteInsert}
             </ui.Button>
             <ui.Button onClick={() => setOpen(false)}>{t.discardSubstitute}</ui.Button>
@@ -397,7 +446,7 @@ function BidComparisonSubstitute() {
         <>
           <ui.Subheading>{t.substituteTitle}</ui.Subheading>
           {check.ersatz.map((e) => (
-            <p key={substituteKey(e.oz, e.bieterIndex)} className={classes.warning}>
+            <p key={substituteKey(e.oz, e.bieterIndex)} className={classes.warning} title={e.preis === null ? t.substituteNoTip : undefined}>
               {e.preis === null ? t.substituteNo(e.oz, e.bieter) : t.substituteRow(e.oz, e.kurztext, e.bieter, `${eur(e.preis)} (${t.substituteRules[rule?.art ?? 'hoechster']})`)}
             </p>
           ))}
@@ -638,7 +687,7 @@ export function BidComparisonOutput() {
 /** The switch „Angebote in die Preisdatenbank übernehmen" (default on) and „jetzt übernehmen". */
 export function BidComparisonDatabase() {
   const block = useBidComparisonBlock();
-  const { ui, texts, services, classes } = useDesign();
+  const { ui, texts, services } = useDesign();
   if (!block) return null;
   const t = texts.bidComparison;
   const on = block.config.preisdatenbank !== false;
@@ -646,6 +695,7 @@ export function BidComparisonDatabase() {
     <>
       <ui.Row kind="aktionen" data={{ 'data-ps-datenbank': '' }}>
         <ui.Switch
+          tip={t.inDatabaseTip}
           on={on}
           label={t.inDatabase}
           field="preisdatenbank"
@@ -656,7 +706,6 @@ export function BidComparisonDatabase() {
         />
         <ui.Button onClick={() => void st().pricesFromBidComparison().then((r) => services.reportMessage(r.text))}>{t.adoptNow}</ui.Button>
       </ui.Row>
-      <p className={`${classes.quiet} ${classes.small}`}>{t.inDatabaseLead}</p>
       <PriceDatabaseAdoption />
     </>
   );

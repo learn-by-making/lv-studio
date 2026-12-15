@@ -25,6 +25,7 @@ import {
   createPhase,
   removePhase,
   renamePhase,
+  renameTrade,
   movePhase,
   type ProjectStack,
   setWorkflowPhase,
@@ -49,8 +50,9 @@ import {
   lvTracks,
   isLvTrack,
 } from '@lv-studio/stapel';
-import { addEmptyWorkflow, blockFingerprint, innerWorkflow, WORKFLOW_NODE_ID, type Workflow } from '@lv-studio/workflow';
+import { addDefaultWorkflow, addEmptyWorkflow, blockFingerprint, innerWorkflow, WORKFLOW_NODE_ID, type Workflow } from '@lv-studio/workflow';
 import { create } from 'zustand';
+import { folderHooks } from './folder-hooks.js';
 import { graphLockProblem } from './graph-lock.js';
 import { projectWithWorkState } from './work-state.js';
 import { contractFromContent, constructionSave, constructionMoveSources, emptyConstruction } from './construction/construction.js';
@@ -109,6 +111,11 @@ export interface StackState {
    * with the reason in `message`, outside an LV track, while the graph is locked, or without a name.
    */
   workflowAddEmpty: (name: string) => { ok: true; id: string } | { ok: false; reason: string };
+  /**
+   * Add the fertigen Workflow `id` (`addDefaultWorkflow`, NE6.1) to the open LV track as a Workflow node
+   * without a kind, at the end of the tabs, not wired outside; as `workflowAddEmpty` otherwise.
+   */
+  workflowAddDefault: (id: string) => { ok: true; id: string } | { ok: false; reason: string };
   /** Hand the open Spur's LV on as a new revision. Call after an LV recompute. False when nothing changed. */
   publishCurrentTrack: (output: OutputName, occasion: string) => Promise<boolean>;
   nachgezogen: (trackId: string, output?: OutputName) => void;
@@ -139,8 +146,13 @@ export interface StackState {
    * Apply any pure function of the package, e.g.
    * `aendere((s, w) => addNotiz(s, spur, { text }, w))`. Returns the refusal
    * reason, or null. The one door for changes the store has no action for.
+   *
+   * A change is the planner's work on project level (a Gewerk, a phase, an Offener Punkt, a date, the
+   * Ablage …), so it marks the project unsaved (`markUnsaved`): the one flag the browser's question
+   * before closing and the backup read (NB2). `{ edit: false }` for bookkeeping that is no change of
+   * the planner's (a revision passed on after a run, the folder's manifest read back).
    */
-  aendere: (fn: (stack: ProjectStack, when: When) => ProjectStack | Result) => string | null;
+  aendere: (fn: (stack: ProjectStack, when: When) => ProjectStack | Result, how?: { edit?: boolean }) => string | null;
   /*
    * The phases of the project: each a pure function of `@lv-studio/stapel`, one
    * log line each. A refusal comes back as its German reason and stands in `meldung`. Changes to
@@ -155,10 +167,26 @@ export interface StackState {
   phaseMove: (id: string, direction: PhaseDirection) => string | null;
   /** Remove an empty phase. Returns the refusal reason („enthält 3 Workflows: …“), or null. */
   phaseRemove: (id: string) => string | null;
+  /**
+   * Rename a Vergabeeinheit (`renameTrade`, NF6): one log line, the project unsaved. Everything that shows
+   * the name reads it from the stack; the engine's note of the open Workflow (`trackContext`: its VE and
+   * title, which exports and file names carry) follows at once, and so does the VE's folder in a connected
+   * project folder (`followTradeRenames`). Returns the refusal reason (an empty name,
+   * one another VE has), or null.
+   */
+  tradeRename: (id: string, name: string) => string | null;
   /** Put a workflow (Spur) into a phase of the project. Returns the refusal reason, or null. */
   workflowPhaseSet: (trackId: string, phaseId: string) => string | null;
   /** Lock or unlock a workflow's phase (`setWorkflowPhaseLock`). Returns the refusal reason, or null. */
   workflowPhaseLockSet: (trackId: string, locked: boolean) => string | null;
+}
+
+/**
+ * The project has work that is not saved: the one flag (`useStore.dirty`) every change goes through,
+ * of the LV and of the project level alike. The browser asks before the tab closes, and the backup is written.
+ */
+export function markUnsaved(): void {
+  useStore.setState({ dirty: true, saved: false });
 }
 
 function isResult(x: ProjectStack | Result): x is Result {
@@ -216,8 +244,10 @@ const SLOT_LOADED: Readonly<Record<SlotSourceKind, (s: EngineState) => boolean>>
   tuerliste: (s) => s.openings.some((o) => o.source !== 'ifc'),
   einbauten: (s) => s.fixtures.length > 0,
   ifc: (s) => s.bim.data !== null,
-  liste: (s) => s.listTable !== null,
-  mengenfaecher: (s) => s.fansTable !== null,
+  // Since KA6 no list is held per project: „Listen → Positionen“ reads the Liste on its wire.
+  liste: () => false,
+  // Since B5.24 nor is a component list: the Mengenfächer reads the Liste on its wire.
+  mengenfaecher: () => false,
 };
 
 /**
@@ -235,6 +265,37 @@ export function sourcesLoaded(s: EngineState): number {
     if (loaded) n += 1;
   }
   return n;
+}
+
+/**
+ * The stack with the open Spur's project and workflow folded in, as `zurueckschreiben` writes it back;
+ * `loaded` is the open project's text after the fold. Writes nothing.
+ */
+function foldOpenTrack(stack: ProjectStack, activeTrack: string, loaded: string | null, w: When): { stack: ProjectStack; loaded: string | null } {
+  const engine = useStore.getState();
+  let out = stack;
+  let now = loaded;
+  const project = projectWithWorkState(engine);
+  if (project) {
+    const text = serializeProject(project);
+    // A visit is not an edit: an untouched fresh project is not stored as content.
+    if (text !== loaded) {
+      out = setContent(out, activeTrack, contentFrom(project), w);
+      now = text;
+    }
+  }
+  return { stack: setWorkflow(out, activeTrack, engine.workflow, w), loaded: now };
+}
+
+/**
+ * The whole project as `saveStack` would write it (every Gewerk, Workflow and LV, the open Spur folded
+ * in), without writing anything back into the store: what the backup keeps (NB2). Null without a project.
+ */
+export function stackWithOpenTrack(): ProjectStack | null {
+  const { stack, activeTrack, loaded, now, who } = useStack.getState();
+  if (!stack) return null;
+  if (!activeTrack || !stack.tracks.some((t) => t.id === activeTrack)) return stack;
+  return foldOpenTrack(stack, activeTrack, loaded, { now: now(), who }).stack;
 }
 
 /** The open project as a Spur keeps it: with the working state folded in. */
@@ -440,16 +501,9 @@ export const useStack = create<StackState>((set, get) => {
       if (engine.ifcSource && get().ifcPerTrack[activeTrack]?.text !== engine.ifcSource.text) {
         set({ ifcPerTrack: { ...get().ifcPerTrack, [activeTrack]: engine.ifcSource } });
       }
-      const project = projectWithWorkState(engine);
-      if (project) {
-        const now = serializeProject(project);
-        // A visit is not an edit: an untouched fresh project is not stored as content.
-        if (now !== loaded) {
-          out = setContent(out, activeTrack, contentFrom(project), when());
-          set({ loaded: now });
-        }
-      }
-      out = setWorkflow(out, activeTrack, engine.workflow, when());
+      const folded = foldOpenTrack(out, activeTrack, loaded, when());
+      if (folded.loaded !== loaded) set({ loaded: folded.loaded });
+      out = folded.stack;
       if (out !== stack) set({ stack: out });
     },
 
@@ -464,6 +518,24 @@ export const useStack = create<StackState>((set, get) => {
       const locked = graphLockProblem();
       if (locked) return refuse(locked);
       const r = addEmptyWorkflow(useStore.getState().workflow, name);
+      if (!r.ok) return refuse(r.reason);
+      useStore.setState({ workflow: r.workflow, dirty: true, saved: false });
+      get().zurueckschreiben();
+      set({ message: null });
+      return { ok: true, id: r.id };
+    },
+
+    workflowAddDefault: (id) => {
+      const refuse = (reason: string) => {
+        set({ message: reason });
+        return { ok: false as const, reason };
+      };
+      const { stack, activeTrack } = get();
+      const track = stack?.tracks.find((t) => t.id === activeTrack);
+      if (!track || !isLvTrack(track)) return refuse(EMPTY_WORKFLOW_NOT_LV);
+      const locked = graphLockProblem();
+      if (locked) return refuse(locked);
+      const r = addDefaultWorkflow(useStore.getState().workflow, id);
       if (!r.ok) return refuse(r.reason);
       useStore.setState({ workflow: r.workflow, dirty: true, saved: false });
       get().zurueckschreiben();
@@ -620,6 +692,7 @@ export const useStack = create<StackState>((set, get) => {
       // The open Spur's workflow changed underneath the engine: hand it over.
       const open = activeTrack ? r.stack.tracks.find((x) => x.id === activeTrack) : undefined;
       if (open) useStore.setState({ workflow: open.workflow });
+      markUnsaved();
       return {
         ok: true,
         report: (r.report ?? []).flatMap((b) => {
@@ -633,19 +706,17 @@ export const useStack = create<StackState>((set, get) => {
     setProjectView: (projectView) => set({ projectView }),
     setActiveTrade: (activeTrade) => set({ activeTrade }),
 
-    aendere: (fn) => {
+    aendere: (fn, how) => {
       const { stack } = get();
       if (!stack) return 'Kein Projekt geöffnet.';
       const r = fn(stack, when());
-      if (isResult(r)) {
-        if (!r.ok) {
-          set({ message: r.reason });
-          return r.reason;
-        }
-        set({ stack: r.stack, message: null });
-        return null;
+      if (isResult(r) && !r.ok) {
+        set({ message: r.reason });
+        return r.reason;
       }
-      set({ stack: r, message: null });
+      const out = isResult(r) ? r.stack : r;
+      set({ stack: out, message: null });
+      if (out !== stack && how?.edit !== false) markUnsaved();
       return null;
     },
     phaseCreate: (name, after) => {
@@ -658,6 +729,19 @@ export const useStack = create<StackState>((set, get) => {
       return id;
     },
     phaseUmbenennen: (id, name) => get().aendere((stack, w) => renamePhase(stack, id, name, w)),
+    tradeRename: (id, name) => {
+      const reason = get().aendere((stack, w) => renameTrade(stack, id, name, w));
+      if (reason) return reason;
+      const { stack, activeTrack } = get();
+      const track = stack && activeTrack ? stack.tracks.find((t) => t.id === activeTrack) : undefined;
+      const context = useStore.getState().trackContext;
+      if (stack && track && track.trade === id && context?.track === track.id) {
+        useStore.setState({ trackContext: { ...context, trade: stack.trades.find((g) => g.id === id)?.name ?? null, name: trackTitle(stack, track) } });
+      }
+      // The VE's folder in a connected project folder follows the new name.
+      void folderHooks.followRenames?.();
+      return null;
+    },
     phaseMove: (id, direction) => get().aendere((stack, w) => movePhase(stack, id, direction, w)),
     phaseRemove: (id) => get().aendere((stack, w) => removePhase(stack, id, w)),
     workflowPhaseSet: (trackId, phaseId) => get().aendere((stack, w) => setWorkflowPhase(stack, trackId, phaseId, w)),
@@ -681,7 +765,8 @@ useStore.setState({
       }
       if (!st.stack) return false;
       const before = st.stack;
-      st.aendere((s, w) => publish(s, { track: track, output: output, occasion: occasion, at: w.now, who: w.who }));
+      // Passing a revision on is bookkeeping of a run, not the planner's change.
+      st.aendere((s, w) => publish(s, { track: track, output: output, occasion: occasion, at: w.now, who: w.who }), { edit: false });
       return useStack.getState().stack !== before;
     },
   },

@@ -186,6 +186,37 @@ describe('Schätzpreise bestätigen on the SCH page', () => {
     expect(useStore.getState().dirty).toBe(true);
   });
 
+  it('„Schätzpreise übernehmen“ takes only the confirmed ones, as EPs by hand with their source, and says so in one sentence (NB4.5)', () => {
+    // A whole project, so the change has its log and undo step.
+    useStore.getState().newProject();
+    const project = useStore.getState().project;
+    if (!project) throw new Error('kein Projekt');
+    useStore.setState({ workflow, runReport: report, project: { ...project, positions } });
+    draw(<EstimateConfirm block="wf-lv/sch" />);
+    const adopt = () => document.querySelector('[data-estimate-adopt]') as HTMLButtonElement;
+    // Nothing confirmed: nothing to take.
+    expect(adopt().textContent).toBe(t.adopt(0));
+    expect(adopt().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: t.tickConfirm('01.b') }));
+    expect(adopt().textContent).toBe(t.adopt(1));
+    // Confirmed is not taken yet: no row says „übernommen“.
+    expect(document.querySelector('[data-estimate-taken]')).toBeNull();
+    useStore.setState({ dirty: false, saved: true });
+    fireEvent.click(adopt());
+    const b = useStore.getState().project?.positions.find((p) => p.key === 'b');
+    expect(b?.unitPrice).toBe(4);
+    expect(b?.manualPrice).toMatchObject({ value: 4, reason: 'ein Ansatz' });
+    // a and d are not confirmed: they stay as they were.
+    expect(useStore.getState().project?.positions.find((p) => p.key === 'a')?.manualPrice).toBeUndefined();
+    expect(document.querySelector('[data-estimate-adopted]')?.textContent).toBe(
+      '1 Schätzpreis als EP in 1 Position übernommen; 2 Vorschläge sind noch nicht bestätigt.',
+    );
+    expect(useStore.getState().dirty).toBe(true);
+    // In: nothing left to take, and its row says „übernommen“ (NE1.4); the others do not.
+    expect(adopt().textContent).toBe(t.adopt(0));
+    expect([...document.querySelectorAll('[data-estimate-taken]')].map((e) => [e.getAttribute('data-estimate-taken'), e.textContent])).toEqual([['b', t.taken]]);
+  });
+
   it('the tick ☐ of a row confirms that row, ☑ takes it back', () => {
     draw(<EstimateConfirm block="wf-lv/sch" />);
     fireEvent.click(screen.getByRole('button', { name: t.tickConfirm('01.b') }));
@@ -210,12 +241,15 @@ describe('the mark in the LV', () => {
     expect(a.querySelector('i[data-estimate-price="open"]')).not.toBeNull();
     expect(within(a).getByText(t.open)).toBeTruthy();
     expect(screen.getByTestId('ep-c').textContent).toBe('c');
-    expect(screen.getByText(t.openCount(3))).toBeTruthy();
-    expect(screen.getByText(t.exportHint(3))).toBeTruthy();
+    expect(document.querySelector('[data-estimates-open]')?.textContent).toBe(t.openCount(3));
+    // The export's state is the count in a word; what it means is its tooltip (NF8b).
+    const exported = document.querySelector('[data-export-estimates]');
+    expect(exported?.textContent).toBe(t.openCount(3));
+    expect(exported?.getAttribute('title')).toBe(t.exportTip);
     fireEvent.click(screen.getByRole('button', { name: t.tickConfirm('01.a') }));
     expect(within(screen.getByTestId('ep-a')).getByText(t.confirmed)).toBeTruthy();
     expect(screen.getByTestId('ep-a').querySelector('i[data-estimate-price]')).toBeNull();
-    expect(screen.getByText(t.openCount(2))).toBeTruthy();
+    expect(document.querySelector('[data-estimates-open]')?.textContent).toBe(t.openCount(2));
   });
 
   it('a part LV preview marks its Schätzpreise', () => {

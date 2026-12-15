@@ -132,7 +132,7 @@ export function withoutThinking(text: string): string {
 export function ollamaAdapter(config: OllamaConfig): ModelAdapter {
   if (ollamaLocation(config.url) === 'fremd') {
     throw new Error(
-      `„${config.url}" ist weder dieser Rechner noch das Büronetz. KI lokal spricht nur mit einem Dienst im eigenen Netz.`,
+      `„${config.url}" ist weder dieser Rechner noch das eigene Netz. KI lokal spricht nur mit einem Dienst im eigenen Netz.`,
     );
   }
   if (!config.modell.trim()) throw new Error('Kein Modell angegeben.');

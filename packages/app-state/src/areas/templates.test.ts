@@ -28,8 +28,8 @@ const bytes = (path: string) =>
 const text = (path: string) => new TextDecoder().decode(bytes(path));
 const GLASS = 'atelierhaus-glashuette';
 const OFFICE = {
-  name: '02_Buero-Standard-LV_Maler.X81',
-  inhalt: bytes(`${GLASS}/02_Buero-Standard-LV_Maler.X81`),
+  name: '02_Eigenes-Standard-LV_Maler.X81',
+  inhalt: bytes(`${GLASS}/02_Eigenes-Standard-LV_Maler.X81`),
 };
 const FOREIGN = {
   name: '03_Fremd-LV_Bodenbelag_Glashuette.X81',
@@ -155,7 +155,7 @@ describe('LV-Morph', () => {
     expect(s().morphAssignmentFile('csv')?.content).toContain('lvstudio-oz-zuordnung/1');
     const r = s().morphApply(id);
     expect(r.ok).toBe(true);
-    expect(s().project?.titles.map((t) => t.key)).toContain('02');
+    expect(s().project?.titles.map((t) => t.key)).toContain('1.02');
     expect(s().project?.log.some((l) => l.text.includes('LV umgebaut'))).toBe(true);
     expect(s().undoLv().ok).toBe(true);
     expect(s().project?.positions.map((p) => p.oz)).toEqual(before);

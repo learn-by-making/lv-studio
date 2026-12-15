@@ -25,7 +25,7 @@ import { defineBehaviour } from './behaviour.js';
 export const schaetzpreiseBehaviour = defineBehaviour('schaetzpreise', {
   wireFrom: ['lv'],
   step: 'schaetzpreise',
-  /** Proposals only: applying one is `schaetzpreiseUebernehmen` in the store, as a manual EP. */
+  /** Proposals only: a confirmed one goes into the LV by `estimatedPricesAdopt`, as an EP by hand. */
   runner: (context) => async ({ instance, inputs }) => {
     const { titles, positions } = lvFrom(inputs, context);
     if (positions.length === 0) throw new Error('Kein LV angekommen.');
@@ -34,7 +34,7 @@ export const schaetzpreiseBehaviour = defineBehaviour('schaetzpreise', {
     const db =
       instance.config.preisdatenbank === false ? null : context.state?.().priceDatabase;
     const fromDb = db
-      ? asPriceApproaches(db, { nurBeauftragt: instance.config.nurBeauftragt === true, ...priceFilter(instance.config), projektIndex: projectIndex(context) })
+      ? asPriceApproaches(db, { ...priceFilter(instance.config), projektIndex: projectIndex(context) })
       : [];
     if (files.length === 0 && fromDb.length === 0) {
       throw new Error(
@@ -46,7 +46,7 @@ export const schaetzpreiseBehaviour = defineBehaviour('schaetzpreise', {
     if (fromDb.length > 0) {
       report.push({
         art: 'info',
-        text: `Preisdatenbank: ${fromDb.length} Preis(e)${instance.config.nurBeauftragt === true ? ' (nur beauftragte)' : ''} als Preisbasis.`,
+        text: `Preisdatenbank: ${fromDb.length} Preis(e) als Preisbasis.`,
       });
     }
     for (const d of files) {

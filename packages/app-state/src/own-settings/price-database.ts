@@ -63,6 +63,7 @@ import { allBlocks, blockOf } from '@lv-studio/workflow';
 import type { Read, SetState } from '../areas/typen.js';
 import type { BlockFile } from '../runners.js';
 import { bidderLabel } from '../module-results.js';
+import { roleFilesInto } from '../offers.js';
 
 export const PRICE_DATABASE_KEY = 'lv-studio:preisdatenbank';
 
@@ -397,7 +398,10 @@ export function priceDatabaseActions(set: SetState, get: Read): PriceDatabaseSta
       for (const b of blocks) {
         const names = (b.config.bieter ?? {}) as Record<string, string>;
         // The budget file is the planner's own estimate, not an offer.
-        const files: BlockFile[] = (s.blockFiles[b.id] ?? []).filter((d) => d.name !== b.config.budget);
+        // NE14: the offers at IN (Rolle Angebot) first, then those an older project's block still holds.
+        const atIn = roleFilesInto(s.workflow, s.blockFiles, b.id, 'angebot');
+        const held = (s.blockFiles[b.id] ?? []).filter((d) => d.name !== b.config.budget && !atIn.some((x) => x.name === d.name));
+        const files: BlockFile[] = [...atIn, ...held];
         for (const [i, d] of files.entries()) {
           const bidder = bidderLabel(d, i, names);
           const r = await take({ datei: d, projekt: project, gewerk: trade, bieter: bidder }, lv);
@@ -510,7 +514,7 @@ export function priceDatabaseActions(set: SetState, get: Read): PriceDatabaseSta
       if (s.priceDatabaseExample) return { ok: false, text: 'Das Beispiel wird gezeigt — nichts übernommen. Erst zur eigenen Preisdatenbank zurück.' };
       if (pause > 0) return { ok: false, text: 'Beispiel lädt — nichts übernommen.' };
       const p = s.moduleResults.preisuebernahmen.filter((x) => x.block === blockId).at(-1);
-      if (!p) return { ok: false, text: 'Der Baustein ist noch nicht gelaufen: erst den Preisspiegel anschließen und neu rechnen.' };
+      if (!p) return { ok: false, text: 'Der Baustein ist noch nicht gelaufen: erst ein LV oder einen Preisspiegel anschließen und neu rechnen.' };
       const r = adoptBidComparison(s.priceDatabase, p.aufnahmen);
       if (r.neu > 0) setDb(r.db);
       const head = `In Preisdatenbank übernommen: ${r.neu} Preis(e)`;

@@ -31,6 +31,9 @@ import {
   removeBlock,
   removeWorkflowNodeProblem,
   reportId,
+  innerWorkflow,
+  INPUT_NODE_ID,
+  OUTPUT_NODE_ID,
   WORKFLOW_NODE_ID,
   type Workflow,
   type WorkflowKind,
@@ -42,9 +45,11 @@ import { useDesign } from '../controls/design.js';
 import { navigate, navigationNow, useNavigation } from './frame.js';
 import type { LvTable } from '../lv/lv-table.js';
 import { pageForBlock, RetiredNote } from './node.js';
-import { isMainLv, PartLv } from './part-lv.js';
+import { isMainLv, TeilLvPage } from './part-lv.js';
 import { GonePositions, LvStatusLine } from './lv-status.js';
-import { RefreshAllWhileStale, StaleLine, StaleRefresh, staleIn, useRunMarks } from './refresh.js';
+import { LvStandsArea } from './lv-stands.js';
+import { BlockHead } from './block-head.js';
+import { RefreshAllWhileStale, StaleRefresh, staleIn, useRunMarks } from './refresh.js';
 import { select } from './selection.js';
 import { SharedPage } from '../pages.js';
 import { stationEntryOf, StationView, useStationModelOf } from './station-view.js';
@@ -152,9 +157,11 @@ export function usePartLvStation(): PartLvStation | null {
   const { workflow: w, station } = useLvStation();
   const root = useStore((s) => s.workflow);
   const report = useStore((s) => s.runReport);
+  const held = useStore((s) => s.project?.lvHeld?.block ?? null);
   if (!w || !station || stationPage(station.definition) !== LV_GRID) return null;
   const block = `${w.node}/${station.id}`;
-  if (isMainLv(root, block)) return null;
+  // A held Teil-LV stands in the project's LV fields (NE10): the foot reads it there like the main LV.
+  if (isMainLv(root, block) || held === block) return null;
   const positions = (lvOfBlock(report, block)?.positions ?? []).filter((p) => !p.flags.isRemoved);
   return { block, name: station.label, positions };
 }
@@ -178,6 +185,13 @@ export function lvGridShown(): boolean {
  * own (`showLvGrid`); not for `kit` (the Baukasten selects its node itself).
  */
 export function standAt(target: WorkflowTarget): boolean {
+  // A block on the top level beside the Workflow nodes (`outsideStations`): the Baukasten stands on
+  // the top level, the block chosen for „Eigenschaften“ as the Baukasten chooses it.
+  if (target.track && !target.node && target.kit && target.station) {
+    useStack.getState().openTrack(target.track, []);
+    select({ kind: 'block', track: target.track, node: null, id: target.station, reportId: reportId([], target.station), view: 'kit' });
+    return true;
+  }
   if (!target.track || !target.node) return false;
   useStack.getState().openTrack(target.track, [target.node]);
   if (target.kit) return true;
@@ -208,6 +222,9 @@ export function showLvGrid(): boolean {
   if (!found || !node) return false;
   rememberStation(`${track.id}#${node}`, found.block.id);
   if (sp.activeNode !== node) useStack.setState({ activeNode: node });
+  // The Baukasten, the Fahrplan and the window „Workflow“ stand in that Workflow too (NE3), even when
+  // the tab was open already and only the level above was shown.
+  if (useStore.getState().kitPath[0] !== node) useStore.getState().kitJump([node]);
   return true;
 }
 
@@ -325,7 +342,11 @@ export function WorkflowTabs({ current = true }: { current?: boolean } = {}) {
           </Fragment>
         );
       })}
-      {tabs.length === 0 ? <span data-workflow-empty="">{t.noLv}</span> : null}
+      {tabs.length === 0 ? (
+        <span data-workflow-empty="" title={t.noLvTip}>
+          {t.noLv}
+        </span>
+      ) : null}
       {lvOpen ? <AddWorkflowButton /> : null}
     </span>
   );
@@ -427,7 +448,11 @@ export function ConnectionProposalsDialog({ node, onClose }: { node: string; onC
   return (
     <div data-workflow-dialog="proposals" role="dialog" aria-label={t.proposalsLong(label)}>
       <p className={classes.strong}>{t.proposalsLong(label)}</p>
-      {proposals.length === 0 ? <p className={classes.quiet}>{t.noProposals}</p> : null}
+      {proposals.length === 0 ? (
+        <p className={classes.quiet} title={t.noProposalsTip}>
+          {t.noProposals}
+        </p>
+      ) : null}
       {proposals.map((p, i) => (
         <ui.Tick
           key={`${p.from}-${p.to}-${p.kind}`}
@@ -455,15 +480,28 @@ export function ConnectionProposalsDialog({ node, onClose }: { node: string; onC
   );
 }
 
-/** Ask before a workflow goes; say which wires go with it, or why it may not go. */
-export function RemoveWorkflowConfirm({ node, onClose }: { node: string; onClose: () => void }) {
+/**
+ * Why a Workflow node of the open LV track may not be removed now, in German, or null: the graph's lock, then the
+ * one authority `removeWorkflowNodeProblem`. Redrawn when the graph or the lock changes. What the confirmation
+ * asks and what a layout's cross says before it is pressed.
+ */
+export function useRemoveWorkflowProblem(): (node: string) => string | null {
+  const workflow = useStore((s) => s.workflow);
+  const locked = useGraphLock((s) => s.locked);
+  return (node) => (locked ? GRAPH_LOCKED_REASON : null) ?? removeWorkflowNodeProblem(workflow, node);
+}
+
+/**
+ * Ask before a workflow goes; say which wires go with it, or why it may not go. `onRemoved` after it went (before
+ * `onClose`): the layout leads to a Workflow that is still there.
+ */
+export function RemoveWorkflowConfirm({ node, onClose, onRemoved }: { node: string; onClose: () => void; onRemoved?: () => void }) {
   const { ui, texts, services, classes } = useDesign();
   const t = texts.workflowTabs;
   const workflow = useStore((s) => s.workflow);
   const block = workflow.blocks.find((b) => b.id === node);
   const label = block?.label ?? node;
-  const locked = useGraphLock((s) => s.locked);
-  const problem = (locked ? GRAPH_LOCKED_REASON : null) ?? removeWorkflowNodeProblem(workflow, node);
+  const problem = useRemoveWorkflowProblem()(node);
   const wires = workflow.connections.filter((c) => c.from === node || c.to === node).length;
   return (
     <div data-workflow-dialog="remove" role="dialog" aria-label={t.remove}>
@@ -476,7 +514,10 @@ export function RemoveWorkflowConfirm({ node, onClose }: { node: string; onClose
             onClick={() => {
               const reason = removeWorkflow(node);
               services.reportMessage(reason ?? t.removed(label));
-              if (!reason) void services.recalculate();
+              if (!reason) {
+                void services.recalculate();
+                onRemoved?.();
+              }
               onClose();
             }}
           >
@@ -531,6 +572,7 @@ export function StationBar() {
   const t = texts.workflowTabs;
   const marks = useRunMarks();
   const { workflow: w, station: cur } = useLvStation();
+  const root = useStore((st) => st.workflow);
   const [dialog, setDialog] = useState<'proposals' | 'remove' | 'inputs' | null>(null);
   if (!w?.node) return null;
   const node = w.node;
@@ -568,7 +610,7 @@ export function StationBar() {
           </Fragment>
         );
       })}
-      {w.stations.length === 0 ? <span className={classes.quiet}>{t.noStations}</span> : null}
+      {w.stations.length === 0 ? <span className={classes.quiet}>{holdsBoundaries(root, node) ? t.onlyBoundaries : t.noStations}</span> : null}
       <span data-station-actions="">
         {/* While anything in the Gewerk is not current. */}
         <RefreshAllWhileStale />
@@ -589,9 +631,16 @@ export function StationBar() {
   );
 }
 
+/** Whether a Workflow node holds IN or OUT (NE16.4): then „no Bausteine“ is said with them, as the Fahrplan shows them. */
+function holdsBoundaries(root: Workflow, node: string): boolean {
+  const block = root.blocks.find((b) => b.id === node);
+  const inner = block ? (innerWorkflow(block)?.blocks ?? []) : [];
+  return inner.some((b) => b.definition === INPUT_NODE_ID || b.definition === OUTPUT_NODE_ID);
+}
+
 /**
- * Said once on the page of a Workflow node whose kind is retired: ⊘, that the kind is
- * no longer offered, the reason, and that the workflow stays and runs here. Nothing for another node.
+ * Said once on the page of a Workflow node whose kind is retired: ⊘ and that the kind is no longer offered; the
+ * reason and that the workflow stays and runs here are its tooltip (NF8b). Nothing for another node.
  */
 export function KindRetiredNote({ node }: { node: string | null }) {
   const { texts, classes } = useDesign();
@@ -600,21 +649,24 @@ export function KindRetiredNote({ node }: { node: string | null }) {
   const def = kind ? workflowKind(kind) : null;
   if (!block || !def?.retired) return null;
   return (
-    <p data-retired="kind" className={classes.strong}>
-      {texts.workflowTabs.kindRetired(block.label ?? def.label, def.retired.reason)}
+    <p data-retired="kind" className={classes.strong} title={texts.workflowTabs.kindRetiredTip(def.retired.reason)}>
+      {texts.workflowTabs.kindRetired(block.label ?? def.label)}
     </p>
   );
 }
 
 /**
- * Whether `LvStationPage` shows the main LV's grid now (the station's page is the LV grid and its
- * block is the main LV): what the window „Gliederung“ asks before it shows the LV's structure.
+ * Whether `LvStationPage` shows an LV grid now (the station's page is the LV grid: the main LV's, or a
+ * Teil-LV's held in the LV fields, NE10): what the window „Gliederung“ asks before it shows the LV's
+ * structure.
  */
 export function useLvGridShown(): boolean {
   const { workflow: w, station } = useLvStation();
   const root = useStore((s) => s.workflow);
-  if (!w || !station) return false;
-  return stationPage(station.definition) === LV_GRID && isMainLv(root, `${w.node}/${station.id}`);
+  const held = useStore((s) => s.project?.lvHeld?.block ?? null);
+  if (!w || !station || stationPage(station.definition) !== LV_GRID) return false;
+  const block = `${w.node}/${station.id}`;
+  return isMainLv(root, block) || held === block;
 }
 
 /**
@@ -636,34 +688,45 @@ export function useLvStationView(): LvStationView | null {
 /**
  * The page of the open LV workflow's station: the layout's LV grid for an LVZ, a shared page for a
  * block that has one, else the general station view; a workflow without stations says what it is
- * for and shows the way into the Baukasten.
+ * for and its inputs; the Baukasten is reached only by its own sign (NF1).
  */
 export function LvStationPage({ lvGrid, table, toLv }: { lvGrid: ReactNode; table: LvTable; toLv: () => void }) {
-  const { ui, texts, classes } = useDesign();
+  const { texts, classes } = useDesign();
   const t = texts.workflowTabs;
   const { workflow: w, station } = useLvStation();
   const root = useStore((s) => s.workflow);
-  if (!w) return <p className={classes.quiet}>{t.noLv}</p>;
+  if (!w)
+    return (
+      <p className={classes.quiet} title={t.noLvTip}>
+        {t.noLv}
+      </p>
+    );
   const page = stationPage(station?.definition);
   // The block's report id: the LV and the values of this station, never the Gewerk's by kind.
   const block = station ? `${w.node}/${station.id}` : '';
-  // Above the main LV: „nicht aktuell“ with ↻, or „LV erzeugen“ while there is none.
+  // The main LV begins with its table (NF5f): no heading, no sentence above it. Only states stand there:
+  // „nicht aktuell“ with ↻, or „LV erzeugen“ while there is none.
   if (page === LV_GRID)
     return isMainLv(root, block) ? (
       <>
+        {/* Its Prüfpunkt's „bestätigen“ at the top (NF5a); ↻ is the line „nicht aktuell“ below, with „LV erzeugen“. */}
+        <BlockHead rid={block} refresh={false} />
         <LvStatusLine />
-        {lvGrid}
+        {/* The Stände of the LV (NE9) in the grid's bar (NF5f); a Stand looked at or two compared in place of the grid. */}
+        <LvStandsArea block={block} lv={lvGrid} />
         <GonePositions />
       </>
     ) : (
-      <PartLv block={block} toLv={toLv} />
+      // A Teil-LV is a Hauptbaustein too (NE10): its own grid, held while its page shows.
+      <TeilLvPage block={block} lvGrid={lvGrid} toLv={toLv} />
     );
   if (page && station)
     return (
       <>
         <KindRetiredNote node={w.node} />
         <RetiredNote definition={station.definition} />
-        <StaleLine rid={block} />
+        {/* Right under the page's head: the state in a word, ↻ and the Prüfpunkt's „bestätigen“ (NF5a). */}
+        <BlockHead rid={block} />
         <SharedPage id={page} title={station.label} table={table} toLv={toLv} block={block} />
       </>
     );
@@ -679,13 +742,14 @@ export function LvStationPage({ lvGrid, table, toLv }: { lvGrid: ReactNode; tabl
   const kind = node ? workflowKindOf(node) : null;
   return (
     <div data-workflow-intro={w.node ?? ''}>
-      <p className={classes.strong}>{w.label}</p>
-      {kind ? <p>{workflowKind(kind).purpose}</p> : null}
+      {/* What the Workflow is for is the tooltip of its name (NF8b). */}
+      <p className={classes.strong} title={kind ? workflowKind(kind).purpose : undefined}>
+        {w.label}
+      </p>
       <KindRetiredNote node={w.node} />
-      <p className={classes.quiet}>{t.noStations}</p>
-      <ui.Button kind="haupt" onClick={() => navigate({ ...(w.target as WorkflowTarget), kit: true })} data={{ 'data-workflow-open-kit': w.node ?? '' }}>
-        {t.openKit}
-      </ui.Button>
+      <p className={classes.quiet}>{w.node && holdsBoundaries(root, w.node) ? t.onlyBoundaries : t.noStations}</p>
+      {w.node ? <WorkflowInputs node={w.node} /> : null}
+      {/* No way into the Baukasten here (NF1): it is reached only by its own sign. */}
     </div>
   );
 }

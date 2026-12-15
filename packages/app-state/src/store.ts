@@ -1,4 +1,4 @@
-import { ablageFileIn, ablageOf, plugOfNewWires, plugWireFirst } from './ablage.js';
+import { ablageFileIn, plugOfNewWires, plugWireFirst } from './ablage.js';
 import {
   type ChangesSince,
   changesSince,
@@ -57,7 +57,6 @@ import {
   applyUpdate,
   breakdownFileName,
   type Decision,
-  generateInto,
   EMPTY_SOURCE_VALUES,
   logToCsv,
   manualPosition,
@@ -80,6 +79,8 @@ import {
   toRuleSet,
   type UpdatePlan,
   historyStep,
+  holdLvLayer,
+  releaseLvLayer,
 } from '@lv-studio/core';
 import {
   choicesFor,
@@ -123,16 +124,7 @@ import {
   unconfirmedCount,
 } from '@lv-studio/flaechen';
 import { exportGaeb, type GaebPhase, type GaebVersion } from '@lv-studio/gaeb';
-import {
-  createProfile,
-  detect,
-  type MappingProfile,
-  pickSheet,
-  readCsv,
-  readXlsx,
-  toTable,
-  XlsxError,
-} from '@lv-studio/import';
+import { createProfile, type MappingProfile } from '@lv-studio/import';
 import {
   chooseOption,
   demoServices,
@@ -141,29 +133,19 @@ import {
   writeText,
 } from '@lv-studio/leistungsfaecher';
 import {
-  DEMO_DOOR_LIST_FILE,
-  DEMO_EQUIPMENT_FILE,
-  demoDoorList,
-  demoEquipmentList,
-  detectionSentence,
-  detectList,
-  generateFromList,
-  kindById,
-  type ListKind,
-  type ListSettings,
-  mapColumns,
-} from '@lv-studio/list-lv';
-import {
   type BuildingOpening,
   type ColumnMapping,
   countConflicts,
   countManualChanges,
   emptyProject,
   type Fixture,
+  maskForOutline,
   netTotal,
+  normalizeOzMask,
   type OutputPurpose,
   type OutputRecord,
   type OverridableField,
+  type OutlineText,
   type OzMask,
   type Position,
   type Project,
@@ -172,21 +154,9 @@ import {
   specialKindsText,
   type Title,
   countSpecialKinds,
+  kindOf,
+  resolveTextRefs,
 } from '@lv-studio/lv-model';
-import {
-  type ComponentMapping,
-  confirmFactors,
-  DEMO_WALL_FILE,
-  type DerivedColumn,
-  demoWallList,
-  type FactorTable,
-  guessColumns,
-  mappingFrom,
-  mappingSentence,
-  proposeFactors,
-  type QuantityColumn,
-  setFactor,
-} from '@lv-studio/mengenfaecher';
 import type { ConfirmableValue, ProposalResult, Warning } from '@lv-studio/module-api';
 import { buildLvPdf } from '@lv-studio/pdf';
 import {
@@ -231,6 +201,8 @@ import {
   plugFileClear,
   plugFileSet,
   type PlugEdit,
+  PLUG_ROLE_NAME,
+  PLUG_ROLE_NONE,
   type PlugEnd,
   plugConnection,
   settlePlugs,
@@ -258,12 +230,15 @@ import {
   WORKFLOW_NODE_ID,
   blockAt,
   retiredRefusal,
+  outputKinds,
+  workflowInWorkflowProblem,
 } from '@lv-studio/workflow';
 import { create } from 'zustand';
 import { frozenBundleOf, useRunProgress } from './frozen-output.js';
 import { type LvBasis, type WorkState, workStateFields, projectWithWorkState } from './work-state.js';
 import { download, downloadBytes } from './download.js';
 import { gaebQuantityGate, type MissingQuantity, missingQuantityReason } from './gaeb-gate.js';
+import { fieldsOfProject, lvWithFields, textNotes } from './text-notes.js';
 import { blockInsertIn, listInsertIn, modelListInsertIn } from './kette.js';
 import {
   type LvActionsState,
@@ -277,6 +252,7 @@ import type { StackAccess } from './areas/typen.js';
 import {
   type OwnBlocksState,
   ownBlocksActions,
+  ownRunsFrom,
 } from './own-blocks/own-blocks.js';
 import { type AvaComparisonState, avaComparisonActions } from './ava/ava-comparison.js';
 import { type AvaExchangeState, avaExchangeActions } from './ava/ava-exchange.js';
@@ -286,13 +262,16 @@ import { type PriceDatabaseState, priceDatabaseActions } from './own-settings/pr
 import { type ModuleActionsState, moduleActions } from './module-actions.js';
 import { type TypingModeState, typingActions } from './typing-mode.js';
 import { type CheckMarksState, checkMarkActions, withDuplicatesSettled } from './check-marks.js';
+import { type LvStandsState, lvBlockBehind, lvStandActions, standBlockOf } from './lv-stands.js';
+import { type BlockTextsState, blockTextActions } from './block-texts.js';
+import { outputFromRun } from './output.js';
 import { type FiledFile, buildRunners } from './runners.js';
+import { moduleResultsOf } from './module-results.js';
 import {
   bidComparisonRan,
   checkResultAfter,
   fingerprintsAfter,
-  moduleResultsAfter,
-  ownBlockRunsAfter,
+  lvLayersAfterRun,
   resultsPatch,
   runEndOf,
   runOptionsOf,
@@ -315,7 +294,6 @@ import { APP_VERSION } from './version.js';
 import {
   fingerprintFilesNow,
   projectWithStands,
-  remapped,
   standsWithFirst,
   roomsRead,
   SAME_CONTENT_TEXT,
@@ -327,7 +305,7 @@ import {
   standsActions,
   stepBytes,
 } from './stands.js';
-import { lvStaleOf, projectForRecord, type SourceLoaded, settlePending, sourceLoadedWith, staleExportQuestion } from './source-loaded.js';
+import { lvStaleOf, mainLvRid, projectForRecord, type SourceLoaded, settlePending, sourceLoadedWith, staleExportQuestion } from './source-loaded.js';
 
 /**
  * Application state.
@@ -539,17 +517,17 @@ function now(): string {
 }
 
 /**
- * What a GAEB export says about Positionsarten it cannot write. The exporter
- * is unvalidated and the elements for Bedarf / Wahl / Zulage / Stundenlohn /
- * Ausführungsbeschreibung / Hinweistext / Dokument are an open question
+ * What a GAEB export says about Positionsarten it cannot write. The elements for Bedarf / Wahl /
+ * Zulage / Ausführungsbeschreibung are an open question
  * (docs/open-questions-gaeb.md), so every such position goes out as a plain
  * item — and the export says so, **listing every position by kind**,
- * instead of leaving it to luck.
+ * instead of leaving it to luck. A text is written as `Remark` since GL.6 and not listed.
  */
 export function positionKindNotExportiert(positions: readonly Position[]): string {
-  const n = countSpecialKinds(positions);
+  const notWritten = positions.filter((p) => kindOf(p) !== 'text');
+  const n = countSpecialKinds(notWritten);
   if (n === 0) return '';
-  return `${n} ${n === 1 ? 'Position hat' : 'Positionen haben'} eine Positionsart, die nicht in GAEB geschrieben wird – dort als Normalposition: ${specialKindsText(positions)}`;
+  return `${n} ${n === 1 ? 'Position hat' : 'Positionen haben'} eine Positionsart, die nicht in GAEB geschrieben wird – dort als Normalposition: ${specialKindsText(notWritten)}`;
 }
 
 /** A file the Export-Station makes for an LV, before it is written. */
@@ -561,7 +539,10 @@ export interface StationsFile {
   mime: string;
   /** First warning, for the toast. */
   note: string;
-  /** What the GAEB file cannot say about Positionsarten, for the log; empty otherwise. */
+  /**
+   * What the GAEB file cannot say yet, for the log: the Positionsarten it writes as plain items;
+   * empty otherwise.
+   */
   withoutKind: string;
 }
 
@@ -577,7 +558,7 @@ export interface StationsBlocked {
  * without quantity is not made unless `allowMissingQuantity` (`gaebQuantityGate`).
  */
 export function stationsFile(
-  lv: { titles: readonly Title[]; positions: readonly Position[] },
+  lv: { titles: readonly Title[]; positions: readonly Position[]; outlineTexts?: readonly OutlineText[] },
   project: Pick<Project, 'info' | 'name'>,
   o: {
     format: ExportFormat;
@@ -594,8 +575,14 @@ export function stationsFile(
 ): StationsFile | StationsBlocked {
   const blocked = gaebQuantityGate(lv.positions, o.format, o.allowMissingQuantity);
   if (blocked) return { blocked };
-  const positions = [...lv.positions];
+  // The fields in the texts with the project's values now; what is missing or simplified is said (NE12.4).
+  const fields = fieldsOfProject(project);
+  // The PDF carries bold and lists, the Mengenermittlung only the Kurztext (never formatted), GAEB all but a list in a Kurztext.
+  const said = textNotes(lv, fields, o.format === 'pdf' || o.format === 'csv' ? 'all' : 'gaeb');
+  const filled = lvWithFields(lv, fields);
+  const positions = [...filled.positions];
   const titles = [...lv.titles];
+  const withSaid = (note: string) => [note, ...said].filter((n) => n !== '').join(' · ');
   if (o.format === 'pdf') {
     const pdf = buildLvPdf(
       titles.map((entry) => ({ oz: entry.key, name: entry.name })),
@@ -614,6 +601,7 @@ export function stationsFile(
         date: o.stamp,
         producer: `LV-Studio ${APP_VERSION}`,
         sumRule: o.summenRegel,
+        ...(filled.outlineTexts && filled.outlineTexts.length > 0 ? { outlineTexts: filled.outlineTexts } : {}),
       },
     );
     return {
@@ -622,7 +610,7 @@ export function stationsFile(
       extension: 'pdf',
       kind: 'pdf',
       mime: 'application/pdf',
-      note: pdf.unpriced.length > 0 ? `${pdf.unpriced.length} Position(en) ohne Preis gedruckt` : '',
+      note: withSaid(pdf.unpriced.length > 0 ? `${pdf.unpriced.length} Position(en) ohne Preis gedruckt` : ''),
       withoutKind: '',
     };
   }
@@ -633,7 +621,7 @@ export function stationsFile(
       extension: 'csv',
       kind: 'csv',
       mime: 'text/csv;charset=utf-8',
-      note: '',
+      note: withSaid(''),
       withoutKind: '',
     };
   }
@@ -651,9 +639,11 @@ export function stationsFile(
     includeSourceReferences: o.sourceRefs,
     programSystem: `LV-Studio ${APP_VERSION}`,
     ...(o.mask ? { mask: o.mask } : {}),
+    // Texts beside Gliederungspunkte go out as `Remark` (GL.6).
+    ...(filled.outlineTexts && filled.outlineTexts.length > 0 ? { outlineTexts: filled.outlineTexts } : {}),
   });
-  // The Positionsart has no element in the unvalidated exporter: every
-  // position goes out as a plain item. Said per export, never silently.
+  // A Positionsart without an element in the exporter goes out as a plain item. Said per export,
+  // never silently (a text is written as `Remark` since GL.6 and not counted).
   const withoutKind = positionKindNotExportiert(positions);
   const warning = (result.warnings[0] as string | undefined) ?? '';
   return {
@@ -662,7 +652,7 @@ export function stationsFile(
     extension: `x${phase}`,
     kind: `x${phase}`,
     mime: 'application/xml;charset=utf-8',
-    note: withoutKind ? (warning ? `${warning} · ${withoutKind}` : withoutKind) : warning,
+    note: withSaid(withoutKind ? (warning ? `${warning} · ${withoutKind}` : withoutKind) : warning),
     withoutKind,
   };
 }
@@ -701,6 +691,57 @@ function emptyBim(): BimState {
   };
 }
 
+/**
+ * The store with no project open (14 Dec 2026, „zurück zur Startseite“): every field a project's working state
+ * sets back to its empty value (`workStateFields` of an empty project, as `newProject` starts), the project's LV,
+ * its run, its selection, the Baukasten's place and the open block's pages gone, nothing unsaved. What belongs to
+ * this browser stays (light/dark, the recent projects, the mapping profiles, the libraries). Pure: it writes nothing.
+ */
+export function closedProjectFields(): Partial<State> {
+  const empty = { ...emptyProject(''), module: flaechenManifest.key };
+  return {
+    ...workStateFields(empty, { checkRules: defaultCheckRules(), lvOptions: STANDARD_LV_OPTIONS }),
+    bim: emptyBim(),
+    ifcSource: null,
+    ifcHint: null,
+    screen: 'start',
+    project: null,
+    settings: defaultSettings(),
+    rooms: [],
+    warnings: [],
+    sourceTable: null,
+    workflow: defaultWorkflow(),
+    kitPath: [],
+    runReport: null,
+    runFingerprints: null,
+    trackContext: null,
+    section: 'workflow',
+    openBlock: null,
+    editorOpen: false,
+    selectedBlock: null,
+    selectedConnection: null,
+    addPanelOpen: false,
+    connectFrom: null,
+    flowStep: 1,
+    tab: 'module',
+    search: '',
+    selected: null,
+    collapsed: {},
+    unlockRequest: null,
+    breakdownKey: null,
+    openFinding: null,
+    ruleSetReport: null,
+    exportState: null,
+    updateState: null,
+    typing: null,
+    filedFiles: {},
+    lastStand: null,
+    toasts: [],
+    dirty: false,
+    saved: false,
+  };
+}
+
 /** The field in an undo label („Langtext 1.01.0010"). */
 const FIELD_WORD: Record<string, string> = { shortText: 'Kurztext', longText: 'Langtext', quantity: 'Menge', unit: 'Einheit' };
 
@@ -720,16 +761,6 @@ function withStep(before: Project, edited: Project, label: string): Project {
       ),
     ),
   };
-}
-
-/**
- * Does a saved project hold a file in its Ablage (KB9)? Read with the readers of the saved work state
- * (`workStateFields`: its workflow and the files of its blocks) and the Ablage's own (`ablageOf`): the
- * files loaded at an IN. A planner who loaded only files is offered the recovery too.
- */
-function holdsAblageFiles(project: Project): boolean {
-  const fields = workStateFields(project, { checkRules: defaultCheckRules(), lvOptions: STANDARD_LV_OPTIONS });
-  return !!fields.workflow && ablageOf(fields.workflow, fields.blockFiles ?? {}).length > 0;
 }
 
 function defaultSettings(): Settings {
@@ -814,6 +845,8 @@ interface State
     ModuleActionsState,
     TypingModeState,
     CheckMarksState,
+    LvStandsState,
+    BlockTextsState,
     M3State,
     OwnBlocksState,
     AvaExchangeState,
@@ -879,8 +912,6 @@ interface State
   /** The project folder, when the planner chose one. */
   folderName: string | null;
   folderSupported: boolean;
-  /** An autosave found at startup, offered for recovery. */
-  recovery: Project | null;
   busy: boolean;
   mode: Mode;
   appTheme: AppTheme;
@@ -923,20 +954,6 @@ interface State
    * „nothing found".
    */
   checkRules: CheckRules;
-  /**
-   * The component list the Mengenfächer block holds, and how it is read.
-   *
-   * `derived` is the part that needs a decision rather than a mapping: a m³
-   * column the list does not have, obtained from a m² column and a thickness
-   * that exists only inside the designation. Every factor in it is the
-   * planner's, proposed and confirmed per designation — never per row and
-   * never silently.
-   */
-  fansTable: SourceTable | null;
-  fansFile: string | null;
-  fansMapping: ComponentMapping | null;
-  fansDerived: DerivedColumn[];
-  fansNote: string;
   /**
    * The preliminary notes: the own blocks and the generated ones together.
    *
@@ -983,18 +1000,17 @@ interface State
   ruleSetReport: (ApplyReport & { name: string }) | null;
 
   /**
-   * The „Listen → LV" block's state.
-   *
-   * A table, what kind of list it was taken to be, how its columns map, and —
-   * the part that matters — what happens to each column: described in the
-   * position, charged as a ZULAGE over a base value, or a position of its own.
+   * The working state `list` of a project from before KA6 (one table per project for „Listen → LV“),
+   * kept as it came, so its file keeps it on the next save; nothing reads it. „Listen → Positionen“
+   * reads the Liste on its wire, with its choices in its own config (KA6).
    */
-  listTable: SourceTable | null;
-  listFile: string | null;
-  listKind: ListKind | null;
-  listMapping: ColumnMapping[];
-  listSettings: ListSettings;
-  listNote: string;
+  workStateList: Readonly<Record<string, unknown>> | null;
+  /**
+   * The working state `fans` of a project from before B5.24 (the Mengenfächer's one component list per
+   * project: table, file, mapping, derived columns), kept as it came, so its file keeps it on the next
+   * save; nothing reads it. The Mengenfächer reads the Liste on its wire, its groups in its own config.
+   */
+  workStateFans: Readonly<Record<string, unknown>> | null;
   exportState: ExportState | null;
   updateState: UpdateState | null;
   toasts: Toast[];
@@ -1018,21 +1034,23 @@ interface State
   newProject: () => void;
   loadProject: (project: Project, fileName: string) => void;
   closeProject: () => void;
+  /**
+   * Close the open project for good (14 Dec 2026, „zurück zur Startseite“): `closedProjectFields`, and the project
+   * file's handle is forgotten, so the next „Speichern“ never writes into the file of the project closed. Asks
+   * nothing: whether there is unsaved work is the caller's question (`dirty`).
+   */
+  leaveProject: () => void;
   importSourceFile: (file: File) => Promise<void>;
   saveMappingProfile: (name: string) => void;
   openProjectFromFile: () => Promise<void>;
   saveProject: () => Promise<void>;
   saveProjectAs: () => Promise<void>;
-  autosaveNow: () => Promise<void>;
   refreshRecent: () => Promise<void>;
   openRecentProject: (id: string) => Promise<void>;
   forgetRecentProject: (id: string) => Promise<void>;
   chooseFolder: () => Promise<void>;
   forgetFolder: () => Promise<void>;
   markOutputSent: (outputId: string, recipient: string) => Promise<void>;
-  checkRecovery: () => Promise<void>;
-  acceptRecovery: () => void;
-  dismissRecovery: () => Promise<void>;
   renameProject: (name: string) => void;
   markSaved: () => void;
 
@@ -1076,10 +1094,11 @@ interface State
    */
   kitPortAdd: (direction: 'eingang' | 'ausgang', kind: PortKind) => string | null;
   /**
-   * The plugs of an Eingang or Ausgang on the level shown: add, remove a free one, rename, set
-   * the number. The reason when refused, else `null`; logged.
+   * The plugs of an Eingang or Ausgang on the level shown (or on the Workflow node `path`, as a
+   * Workflow's inputs chosen without the Baukasten): add, remove a free one, rename, set the number,
+   * set the Rolle of a plug of IN (NE14). The reason when refused, else `null`; logged.
    */
-  kitPlugs: (blockId: string, edit: PlugEdit) => string | null;
+  kitPlugs: (blockId: string, edit: PlugEdit, path?: readonly string[]) => string | null;
   /**
    * KA3: plug `index` of the IN `blockId` (on the shown level) reads the file `file` of the Ablage,
    * or (null) gives its file up. The file decides the plug's Datenart. A German reason when refused.
@@ -1152,21 +1171,6 @@ interface State
   /** Fill the master data with the fictional demo project. */
   /** The demo's project data; `patch` sets what differs in one example (Lindenhof: its Gewerk). */
   loadDemoProjectInfo: (patch?: Readonly<ProjectInfo>) => void;
-  /** A component list into the Mengenfächer; `options.step` says what its Stand does (default: a load without bytes). */
-  adoptComponentList: (table: SourceTable, fileName: string, options?: { step?: StandStep; mapping?: Record<string, unknown> }) => void;
-  loadDemoWallList: () => void;
-  /** Change one quantity column: its label, unit, parts or shares. */
-  setFansQuantity: (column: string, patch: Partial<QuantityColumn>) => void;
-  /** Tick or untick a property as one that separates positions. */
-  toggleFansGroup: (property: string) => void;
-  /** Add or remove a derived quantity, e.g. m³ from m² and a thickness. */
-  addDerived: (from: string, by: string) => void;
-  removeDerived: (label: string) => void;
-  setDerivedFactor: (label: string, value: string, factor: number | null) => void;
-  confirmDerivedFactors: (label: string) => void;
-  setDerived: (label: string, patch: Partial<DerivedColumn>) => void;
-  /** Run the Mengenfächer through the chain. */
-  generateFansNow: () => Promise<void>;
   /** Change one check threshold; `null` switches that check off. */
   setCheckRule: (key: CheckRuleKey, value: number | null) => void;
   /** Put the Mengencheck into the chain and run it. */
@@ -1210,26 +1214,17 @@ interface State
    */
   generateLv: (options?: { target?: string; showProgress?: boolean; force?: boolean }) => Promise<void>;
   /**
+   * Work in the LV of LV block `block` (a report id; null or the main LV: the main LV), NE10: its
+   * manual layer stands in the project's LV fields, so every edit of the LV, its undo and its conflicts
+   * act on it; the main LV's waits. A visit, not an edit: nothing is unsaved by it, and a saved project
+   * is always written with the main LV in place (`releaseLvLayer`).
+   */
+  holdLv: (block: string | null) => void;
+  /**
    * An input was loaded: the blocks that read it run again, on every level; what is
    * behind them reads „veraltet“; the LV stays. `sourceLoaded` in refresh.ts, `sourceLoadedWith`.
    */
   sourceLoaded: (source: SourceRef) => Promise<SourceLoaded>;
-  /** Read any structured list into the „Listen → LV" block. */
-  loadList: (file: File) => Promise<void>;
-  /** Take a table that is already read, from a file or from the demo. */
-  adoptList: (table: SourceTable, fileName: string, options?: { step?: StandStep; mapping?: ColumnMapping[]; listKind?: string }) => void;
-  /** The two fictional demo lists: one recognised, one deliberately not. */
-  loadDemoList: (which: 'tueren' | 'ausstattung') => void;
-  /** Override what kind of list this is, when the proposal was wrong. */
-  setListKind: (id: string) => void;
-  /** Correct one column's mapping by hand. */
-  setListColumn: (column: string, field: string) => void;
-  /** Which fields and free columns make two rows the same position; `undefined` restores the default. */
-  setListGroupBy: (keys: string[] | undefined) => void;
-  /** Which field or free column is summed as the quantity; `undefined` counts rows. */
-  setListQuantity: (key: string | undefined, unit?: string) => void;
-  /** Turn the list into positions and hand them to the LV. */
-  generateFromListNow: () => void;
   /** Load the fictional demo door list into the Türliste block; `sourceLoaded`, no LV run. */
   loadDemoDoors: () => Promise<void>;
   /** Load the fictional demo fixture list into the Einbauten block; `sourceLoaded`, no LV run. */
@@ -1305,9 +1300,11 @@ interface State
 
 let toastId = 0;
 
-/** Why the Baukasten adds no block beside the Workflow nodes of an LV track, and what to do instead. */
-export const TOP_LEVEL_REFUSAL =
-  'Auf dieser Ebene stehen nur Workflows. Zuerst in einen Workflow hineinsteigen (Doppelklick auf den Knoten), dann den Baustein dort einfügen.';
+/**
+ * Why the Baukasten adds no block beside the Workflow nodes of an LV track, and what to do instead: a Workflow is
+ * opened by its tab (NF1, NF8a: no „hineinsteigen“).
+ */
+export const TOP_LEVEL_REFUSAL = 'Auf dieser Ebene stehen nur Workflows. Einen Baustein im Workflow einfügen: den Workflow über seinen Tab öffnen.';
 
 export const useStore = create<State>((set, get) => ({
   screen: 'start',
@@ -1362,7 +1359,6 @@ export const useStore = create<State>((set, get) => ({
   profiles: [],
   folderName: null,
   folderSupported: ProjectFolder.supported,
-  recovery: null,
   busy: false,
   mode:
     typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches
@@ -1379,11 +1375,6 @@ export const useStore = create<State>((set, get) => ({
   lvBasis: null,
   savedStale: null,
   checkRules: defaultCheckRules(),
-  fansTable: null,
-  fansFile: null,
-  fansMapping: null,
-  fansDerived: [],
-  fansNote: '',
   notes: [],
   topics: [],
   services: [],
@@ -1398,12 +1389,8 @@ export const useStore = create<State>((set, get) => ({
   fixtureFile: null,
   fixtureWarnings: [],
   ruleSetReport: null,
-  listTable: null,
-  listFile: null,
-  listKind: null,
-  listMapping: [],
-  listSettings: {},
-  listNote: '',
+  workStateList: null,
+  workStateFans: null,
   exportState: null,
   updateState: null,
   templateTrades: TRADES.map((trade) => trade.key),
@@ -1417,6 +1404,10 @@ export const useStore = create<State>((set, get) => ({
   ...typingActions(set, get),
   // Prüfmarken by hand (gbn/21): reminders on a position or a value, never a value themselves.
   ...checkMarkActions(set, get),
+  // The Stände of an LV (gbn/24): at „LV ausgeben“ and by hand, never changed afterwards.
+  ...lvStandActions(set, get),
+  // The texts of the Hauptbausteine of texts (NE12.5): what the planner wrote, kept by report id.
+  ...blockTextActions(set, get),
   // The areas: Pläne, IFC-Ansicht, Vorlagen, Übergeordnet, Qualität, Produktmatrix, Post.
   ...m3Actions(set, get),
   // Own blocks without code.
@@ -1537,6 +1528,11 @@ export const useStore = create<State>((set, get) => ({
   },
 
   closeProject: () => set({ screen: 'start', project: null, selected: null }),
+
+  leaveProject: () => {
+    storage.reset();
+    set(closedProjectFields());
+  },
 
   renameProject: (name) => {
     const project = get().project;
@@ -1682,14 +1678,6 @@ export const useStore = create<State>((set, get) => ({
     }
   },
 
-  /** Silent, frequent, crash safety only — never a substitute for saving. */
-  autosaveNow: async () => {
-    const { autosaveAvailable } = get();
-    const project = projectWithWorkState(get());
-    if (!project || !autosaveAvailable) return;
-    await storage.autosave(project);
-  },
-
   refreshRecent: async () => {
     const [recent, caps] = await Promise.all([storage.recent(), storage.capabilities()]);
     set({ recent, autosaveAvailable: caps.autosave, saveMode: storage.mode });
@@ -1718,10 +1706,6 @@ export const useStore = create<State>((set, get) => ({
     await get().refreshRecent();
   },
 
-  /**
-   * Look for an autosave at startup. It is only worth offering when it holds
-   * actual work — an empty project would just be noise.
-   */
   /**
    * Choose the project folder. Everything keeps working without one — exports
    * become downloads and the provenance still lands in the project.
@@ -1771,29 +1755,6 @@ export const useStore = create<State>((set, get) => ({
       await placeLineage({ path, folder: record.folder, fileName: record.fileName, hints: [] }, next, now());
     }
     get().toast('Als versendet vermerkt', `${record.fileName} → ${updated.recipient}`);
-  },
-
-  checkRecovery: async () => {
-    await get().refreshRecent();
-    // The project folder is kept per project and comes back when that project opens.
-    const project = await storage.loadAutosave();
-    if (project && (project.positions.length > 0 || project.rooms.length > 0 || holdsAblageFiles(project))) {
-      set({ recovery: project });
-    }
-  },
-
-  acceptRecovery: () => {
-    const recovery = get().recovery;
-    if (!recovery) return;
-    get().loadProject(recovery, recovery.sourceFile ?? '');
-    // Recovered work is by definition unsaved.
-    set({ recovery: null, dirty: true, saved: false });
-    get().toast('Wiederhergestellt', 'Bitte gleich speichern.');
-  },
-
-  dismissRecovery: async () => {
-    set({ recovery: null });
-    await storage.clearAutosave();
   },
 
   setSection: (section) => set({ section, editorOpen: false }),
@@ -1847,6 +1808,11 @@ export const useStore = create<State>((set, get) => ({
       const node = nodes.find((b) => b.id === open) ?? nodes[0];
       if (node) path = [node.id];
     }
+    // Q40: a Workflow contains no Workflows; a Workflow node goes only beside the others (NE16.7).
+    if (definitionId === WORKFLOW_NODE_ID) {
+      const nested = workflowInWorkflowProblem(path);
+      if (nested) return nested;
+    }
     const workflow = workflowAtPath(root, path);
     const instance: BlockInstance = { id: nextInstanceIdIn(root, definitionId), definition: definitionId, config: {} };
     const result = { workflow: { ...workflow, blocks: [...workflow.blocks, instance] }, instance };
@@ -1865,10 +1831,15 @@ export const useStore = create<State>((set, get) => ({
       .find((block) => connectionProblem(next, block.id, result.instance.id) === null);
     if (feeder) next = connect(next, feeder.id, result.instance.id);
 
+    // A reader that already has a wire of a Datenart the new block gives is fed: inserting never feeds it a
+    // second time (NE16.2; a Liste fed from IN showed „fehlt“ after a list maker was put in front of it).
+    const gives = outputKinds(definition);
+    const fed = (block: BlockInstance) =>
+      next.connections.some((c) => c.to === block.id && gives.includes(c.toPort));
     const consumer =
       feeder === undefined
         ? workflow.blocks.find(
-            (block) => connectionProblem(next, result.instance.id, block.id) === null,
+            (block) => !fed(block) && connectionProblem(next, result.instance.id, block.id) === null,
           )
         : undefined;
     if (consumer) next = connect(next, result.instance.id, consumer.id);
@@ -1959,10 +1930,14 @@ export const useStore = create<State>((set, get) => ({
   kitCollapse: (ids, name) => {
     const locked = graphLockProblem();
     if (locked) return locked;
-    const r = collapse(workflowAtPath(get().workflow, get().kitPath), ids, name);
+    // Q40: collapsing makes a Workflow node; never inside a Workflow, never around one (NE16.7).
+    const level = workflowAtPath(get().workflow, get().kitPath);
+    const nested = workflowInWorkflowProblem(get().kitPath, level.blocks.filter((b) => ids.includes(b.id)));
+    if (nested) return nested;
+    const r = collapse(level, ids, name);
     if (!r.ok) return r.reason;
     const project = get().project;
-    const text = `Workflow-Knoten „${name}“ aus ${ids.length} Baustein${ids.length === 1 ? '' : 'en'} zusammengeklappt`;
+    const text = `Workflow „${name}“ aus ${ids.length} Baustein${ids.length === 1 ? '' : 'en'} zusammengefasst`;
     set({
       workflow: changeWorkflowAtPath(get().workflow, get().kitPath, () => r.workflow),
       selectedBlock: r.id,
@@ -1981,7 +1956,7 @@ export const useStore = create<State>((set, get) => ({
     const r = expand(level, instanceId);
     if (!r.ok) return r.reason;
     const project = get().project;
-    const text = `Workflow-Knoten „${node ? instanceLabel(node) : instanceId}“ aufgeklappt`;
+    const text = `Workflow „${node ? instanceLabel(node) : instanceId}“ aufgeklappt`;
     set({
       workflow: changeWorkflowAtPath(get().workflow, get().kitPath, () => r.workflow),
       selectedBlock: null,
@@ -1997,12 +1972,12 @@ export const useStore = create<State>((set, get) => ({
     const locked = graphLockProblem();
     if (locked) return locked;
     const path = validPath(get().workflow, get().kitPath);
-    if (path.length === 0) return 'Anschlüsse werden innen in einem Workflow-Knoten ergänzt: erst hineinsteigen.';
+    if (path.length === 0) return 'Anschlüsse werden in einem Workflow ergänzt: den Workflow über seinen Tab öffnen.';
     const r = addPorts(workflowAtPath(get().workflow, path), direction, kind);
     if (!r.ok) return r.reason;
     const project = get().project;
     const name = pathNames(get().workflow, path).at(-1)?.name ?? '';
-    const text = `Workflow-Knoten „${name}“: ${direction === 'eingang' ? 'Eingang' : 'Ausgang'} ${PORT_NAME[kind]} ergänzt`;
+    const text = `Workflow „${name}“: ${direction === 'eingang' ? 'Eingang' : 'Ausgang'} ${PORT_NAME[kind]} ergänzt`;
     set({
       workflow: changeWorkflowAtPath(get().workflow, path, () => r.workflow),
       ...(project ? { project: { ...project, log: appendLog(project.log, 'edit', text, now()) } } : {}),
@@ -2011,14 +1986,24 @@ export const useStore = create<State>((set, get) => ({
     });
     return null;
   },
-  kitPlugs: (blockId, edit) => {
+  kitPlugs: (blockId, edit, at) => {
     const locked = graphLockProblem();
     if (locked) return locked;
-    const r = editPlugs(get().workflow, get().kitPath, blockId, edit);
+    const path = at ?? get().kitPath;
+    const r = editPlugs(get().workflow, path, blockId, edit);
     if (!r.ok) return r.reason;
     const project = get().project;
-    const block = workflowAtPath(get().workflow, get().kitPath).blocks.find((b) => b.id === blockId);
-    const what = edit.op === 'add' ? 'Stecker ergänzt' : edit.op === 'remove' ? 'Stecker entfernt' : edit.op === 'rename' ? `Stecker umbenannt in „${edit.name.trim()}“` : `${edit.count} Stecker`;
+    const block = workflowAtPath(get().workflow, path).blocks.find((b) => b.id === blockId);
+    const what =
+      edit.op === 'add'
+        ? 'Stecker ergänzt'
+        : edit.op === 'remove'
+          ? 'Stecker entfernt'
+          : edit.op === 'rename'
+            ? `Stecker umbenannt in „${edit.name.trim()}“`
+            : edit.op === 'role'
+              ? `Stecker ${edit.index + 1}: Verwendung ${edit.role ? PLUG_ROLE_NAME[edit.role] : PLUG_ROLE_NONE}`
+              : `${edit.count} Stecker`;
     const text = `${block ? instanceLabel(block) : blockId}: ${what}`;
     set({
       workflow: r.workflow,
@@ -2359,14 +2344,7 @@ export const useStore = create<State>((set, get) => ({
     }
     set({ workflow: next });
 
-    // The name carries the selection, so the list says what it is about
-    // wherever it turns up later.
-    const selected =
-      built.selection.sentence === 'ohne Auswahl' ? '' : ` · ${built.selection.sentence}`;
-    get().adoptList(
-      built.table,
-      `${bim.fileName ?? 'Modell'} · ${typeLabel(bim.pickedType)}${selected}`,
-    );
+    // „Modell → Liste“ puts the list on the wire into „Listen → Positionen“ (KA6): no table in the store.
     const project = get().project;
     if (project) {
       set({
@@ -2655,158 +2633,6 @@ export const useStore = create<State>((set, get) => ({
     get().toast('Projektangaben übernommen', projectSummary(info));
   },
 
-  adoptComponentList: (table, fileName, options) => {
-    const step: StandStep = options?.step ?? { kind: 'load' };
-    const mapping = (options?.mapping as ComponentMapping | undefined) ?? mappingFrom(guessColumns(table));
-    const applied = standApply(get(), { kind: 'mengenfaecher' }, step, fileName, { table, mapping: mapping as unknown as Record<string, unknown> }, now());
-    // Filed into the project folder when the step brought the bytes; not awaited here.
-    void fileLoadedInput(applied.stand?.id, fileName, stepBytes(step));
-    if (applied.outcome === 'same') {
-      set({ lastStand: applied.notice });
-      get().toast('Inhaltlich gleich', SAME_CONTENT_TEXT);
-      return;
-    }
-    get().sourceValuesRemember(fileName);
-    const project = get().project;
-    // Going back to a Stand keeps the derived columns: their factors are the planner's decisions.
-    const activating = step.kind === 'activate';
-    set({
-      ...(project ? { project: projectWithStands(project, applied, now()) } : {}),
-      lastStand: applied.notice,
-      fansTable: table,
-      fansFile: fileName,
-      fansMapping: mapping,
-      // Nothing derived by default: a derived column means a factor, and a
-      // factor is a decision about money.
-      fansDerived: activating ? get().fansDerived : [],
-      fansNote: mappingSentence(mapping),
-      section: 'workflow',
-      openBlock: 'mengenfaecher',
-      dirty: true,
-      saved: false,
-    });
-    get().toast(`${fileName} gelesen`, mappingSentence(mapping));
-  },
-
-  loadDemoWallList: () => get().adoptComponentList(demoWallList, DEMO_WALL_FILE),
-
-  setFansQuantity: (column, patch) => {
-    const mapping = get().fansMapping;
-    if (!mapping) return;
-    const fansMapping = {
-      ...mapping,
-      quantities: mapping.quantities.map((entry) => (entry.column === column ? { ...entry, ...patch } : entry)),
-    };
-    set({ fansMapping, ...remapped(get(), 'mengenfaecher', { mapping: fansMapping as unknown as Record<string, unknown> }), dirty: true, saved: false });
-  },
-
-  toggleFansGroup: (property) => {
-    const mapping = get().fansMapping;
-    if (!mapping) return;
-    const on = mapping.groupBy.includes(property);
-    const fansMapping = {
-      ...mapping,
-      // Kept in the order the properties are in, so the heading of a split
-      // position reads the same way every time.
-      groupBy: on
-        ? mapping.groupBy.filter((entry) => entry !== property)
-        : mapping.properties.filter((entry) => entry === property || mapping.groupBy.includes(entry)),
-    };
-    set({ fansMapping, ...remapped(get(), 'mengenfaecher', { mapping: fansMapping as unknown as Record<string, unknown> }), dirty: true, saved: false });
-  },
-
-  addDerived: (from, by) => {
-    const { fansTable, fansMapping, fansDerived } = get();
-    if (!fansTable || !fansMapping) return;
-    const column = fansTable.header.indexOf(by);
-    if (column < 0) return;
-    const factors = proposeFactors(
-      fansTable.rows.map((row) => row[column] ?? ''),
-      { label: 'Dicke', unit: 'm' },
-    );
-    const label = 'Beton';
-    if (fansDerived.some((entry) => entry.label === label)) return;
-    set({
-      fansDerived: [
-        ...fansDerived,
-        { label, unit: 'm³', from, by, factors, factorLabel: 'Dicke', factorUnit: 'm' },
-      ],
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  removeDerived: (label) => {
-    set({
-      fansDerived: get().fansDerived.filter((entry) => entry.label !== label),
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  setDerived: (label, patch) => {
-    set({
-      fansDerived: get().fansDerived.map((entry) =>
-        entry.label === label ? { ...entry, ...patch } : entry,
-      ),
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  setDerivedFactor: (label, value, factor) => {
-    set({
-      fansDerived: get().fansDerived.map((entry) =>
-        entry.label === label
-          ? { ...entry, factors: setFactor(entry.factors, value, factor) }
-          : entry,
-      ),
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  confirmDerivedFactors: (label) => {
-    const { fansDerived } = get();
-    const entry = fansDerived.find((item) => item.label === label);
-    if (!entry) return;
-    const confirmed: FactorTable = confirmFactors(entry.factors);
-    const open = confirmed.filter((item) => item.factor.value == null).length;
-    set({
-      fansDerived: fansDerived.map((item) =>
-        item.label === label ? { ...item, factors: confirmed } : item,
-      ),
-      dirty: true,
-      saved: false,
-    });
-    get().toast(
-      'Faktoren bestätigt',
-      open === 0
-        ? `${confirmed.length} Bezeichnung(en)`
-        : `${confirmed.length - open} bestätigt · ${open} ohne Wert bleiben offen`,
-    );
-  },
-
-  generateFansNow: async () => {
-    const { workflow, fansMapping } = get();
-    if (!fansMapping) return;
-
-    let next = workflow;
-    // The LV track's graph: into the Workflow node of its kind.
-    if (isKindGraph(next)) next = blockInsertIn(next, 'mengenfaecher').workflow;
-    else if (!hasBlock(next, 'mengenfaecher')) {
-      const added = addBlock(next, 'mengenfaecher');
-      next = added.workflow;
-      const consumer = next.blocks.find(
-        (block) => connectionProblem(next, added.instance.id, block.id) === null,
-      );
-      if (consumer) next = connect(next, added.instance.id, consumer.id);
-    }
-    set({ workflow: next });
-
-    await get().generateLv();
-  },
-
   setCheckRule: (key, value) => {
     const { checkRules } = get();
     set({ checkRules: setCheckRule(checkRules, key, value), dirty: true, saved: false });
@@ -2975,168 +2801,6 @@ export const useStore = create<State>((set, get) => ({
       dirty: true,
       saved: false,
     });
-  },
-
-  loadList: async (file) => {
-    set({ busy: true });
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const lower = file.name.toLowerCase();
-      const rows =
-        lower.endsWith('.xlsx') || lower.endsWith('.xlsm')
-          ? pickSheet(readXlsx(bytes)).rows
-          : readCsv(bytes).rows;
-      if (rows.length < 2) {
-        get().toast('Datei leer', 'Die Datei enthält keine Tabelle.');
-        return;
-      }
-      const headerRow = detect(rows).headerRow;
-      get().adoptList(toTable(rows, headerRow), file.name, { step: await standLoadOf(bytes) });
-    } catch (error) {
-      get().toast(
-        error instanceof XlsxError ? 'Excel-Datei nicht lesbar' : 'Import fehlgeschlagen',
-        error instanceof Error ? error.message : 'Die Datei konnte nicht gelesen werden.',
-      );
-    } finally {
-      set({ busy: false });
-    }
-  },
-
-  adoptList: (table, fileName, options) => {
-    const step: StandStep = options?.step ?? { kind: 'load' };
-    const found = detectList(table);
-    // A Stand brings back the kind and the mapping it was read with; a file is detected.
-    const kind = (options?.listKind ? kindById(options.listKind) : undefined) ?? found.kind;
-    const mapping = options?.mapping ?? found.mapping;
-    const applied = standApply(get(), { kind: 'liste' }, step, fileName, { table, mapping, listKind: kind.id }, now());
-    // Filed into the project folder when the step brought the bytes; not awaited here.
-    void fileLoadedInput(applied.stand?.id, fileName, stepBytes(step));
-    if (applied.outcome === 'same') {
-      set({ lastStand: applied.notice });
-      get().toast('Inhaltlich gleich', SAME_CONTENT_TEXT);
-      return;
-    }
-    get().sourceValuesRemember(fileName);
-    const project = get().project;
-    const activating = step.kind === 'activate';
-    set({
-      ...(project ? { project: projectWithStands(project, applied, now()) } : {}),
-      lastStand: applied.notice,
-      listTable: table,
-      listFile: fileName,
-      listKind: kind,
-      listMapping: mapping,
-      // Settings start empty: the default grouping keeps every differing
-      // column apart, and rows are counted. Going back to a Stand keeps the
-      // planner's grouping: it is not part of a Stand.
-      listSettings: activating ? get().listSettings : {},
-      listNote: activating ? `Version wieder aktiv: ${fileName} · ${kind.label}` : detectionSentence(found),
-      section: 'workflow',
-      openBlock: 'list2lv',
-      dirty: true,
-      saved: false,
-    });
-    get().toast(`${fileName} gelesen`, activating ? applied.notice.text : detectionSentence(found));
-  },
-
-  loadDemoList: (which) => {
-    const table = which === 'tueren' ? demoDoorList : demoEquipmentList;
-    const name = which === 'tueren' ? DEMO_DOOR_LIST_FILE : DEMO_EQUIPMENT_FILE;
-    get().adoptList(table, name);
-  },
-
-  setListKind: (id) => {
-    const { listTable } = get();
-    const kind = kindById(id);
-    if (!kind || !listTable) return;
-    const listMapping = mapColumns(listTable.header, kind);
-    set({
-      listKind: kind,
-      listMapping,
-      ...remapped(get(), 'liste', { table: listTable, mapping: listMapping, listKind: kind.id }),
-      // The grouping was about the old kind's fields and means nothing here.
-      listSettings: {},
-      listNote: `Listenart von Hand gesetzt: ${kind.label}`,
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  setListColumn: (column, field) => {
-    const mapping = get().listMapping.map((entry) =>
-      entry.column === column
-        ? { ...entry, field, confidence: 'manual' as const }
-        : // A field may only be claimed once: giving it to this column takes
-          // it from whoever had it.
-          entry.field === field && field !== ''
-          ? { ...entry, field: '', confidence: 'none' as const }
-          : entry,
-    );
-    set({ listMapping: mapping, ...remapped(get(), 'liste', { mapping }), dirty: true, saved: false });
-  },
-
-  setListGroupBy: (keys) => {
-    const { groupBy: _, ...rest } = get().listSettings;
-    set({
-      listSettings: keys === undefined ? rest : { ...rest, groupBy: [...keys] },
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  setListQuantity: (key, unit) => {
-    const { quantityBy: _, unit: __, ...rest } = get().listSettings;
-    set({
-      listSettings: {
-        ...rest,
-        ...(key === undefined ? {} : { quantityBy: key }),
-        ...(unit === undefined || unit === '' ? {} : { unit }),
-      },
-      dirty: true,
-      saved: false,
-    });
-  },
-
-  generateFromListNow: () => {
-    const { listTable, listKind, listMapping, listSettings, project } = get();
-    if (!listTable || !listKind || !project) return;
-
-    const result = generateFromList(listTable, listMapping, listKind, listSettings, 'list2lv');
-    if (result.proposals.length === 0) {
-      get().toast('Keine Positionen', 'Bitte mindestens eine Merkmalsspalte zuordnen.');
-      return;
-    }
-
-    const lv = generateInto(
-      { titles: result.titles, proposals: result.proposals, warnings: result.warnings },
-      { moduleKey: 'list2lv' },
-    );
-    const grouping =
-      listSettings.groupBy === undefined
-        ? 'alle Merkmale'
-        : listSettings.groupBy.length === 0
-          ? 'alles eine Position'
-          : listSettings.groupBy.join(', ');
-    const at = now();
-
-    set({
-      project: {
-        ...project,
-        titles: lv.titles,
-        positions: lv.positions,
-        log: appendLog(
-          project.log,
-          'generation',
-          `LV aus Liste erzeugt: ${listKind.label} · ${lv.positions.length} Positionen · gleich in: ${grouping}${listSettings.quantityBy ? ` · Menge aus ${listSettings.quantityBy}` : ''}`,
-          at,
-        ),
-      },
-      warnings: [...result.warnings],
-      selected: lv.positions[0]?.key ?? null,
-      dirty: true,
-      saved: false,
-    });
-    get().toast('LV aus Liste erzeugt', `${lv.positions.length} Positionen`);
   },
 
   loadDemoDoors: async () => {
@@ -3363,6 +3027,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   generateLv: async (options) => {
+    // A Teil-LV the planner works in (NE10): the run works on the written form, and holds it again after.
+    const held = get().project?.lvHeld?.block ?? null;
     // The block files and the active Stände' checksums: what every fingerprint is made with.
     const filesOf = (id: string) => fingerprintFilesNow(get())[id] ?? [];
     // Files the converter blocks wrote in this run, for the app to offer.
@@ -3405,13 +3071,34 @@ export const useStore = create<State>((set, get) => ({
 
     const { runFingerprints, fresh } = fingerprintsAfter(plan, report, filesOf);
     set({ runFingerprints });
-    const moduleResults = moduleResultsAfter(report);
-    set({ ownBlockRuns: ownBlockRunsAfter(report) });
+    const moduleResults = moduleResultsOf(report.outputs, report.ran);
+    set({ ownBlockRuns: ownRunsFrom(report) });
     set(resultsPatch(get().workflow, report, moduleResults, filed));
     if (bidComparisonRan(report, fresh)) void get().pricesFromBidComparison({ still: true });
 
     const end = runEndOf(plan, report, { fresh, moduleResults, checkResult: checkResultAfter(report) }, get(), now);
     set(end.patch);
+    // Teil-LVs joined under Gliederungspunkte of their own need a level more in the OZ mask (NE10).
+    if (end.kind === 'lv') {
+      const p = get().project;
+      const mask = p ? maskForOutline(get().lvOptions.mask, p.titles) : null;
+      if (p && mask) {
+        set((st) => ({
+          lvOptions: { ...st.lvOptions, mask: normalizeOzMask(mask) },
+          project: {
+            ...p,
+            log: appendLog(p.log, 'generation', `OZ-Maske um ${mask.headings.length - st.lvOptions.mask.headings.length} Gliederungsebene(n) erweitert: das LV hat jetzt ${mask.headings.length}.`, now()),
+          },
+        }));
+      }
+    }
+    // Every other LV block that ran keeps its LV as its manual layer (NE10).
+    const after = get().project;
+    if (after) {
+      const layered = lvLayersAfterRun(after, plan, report, fresh);
+      const again = held && !layered.lvHeld ? holdLvLayer(layered, held, plan.mainRid) : layered;
+      if (again !== after) set({ project: again, ...(layered !== after ? { dirty: true, saved: false } : {}) });
+    }
     // What moved since a source was replaced is listed for acknowledgement.
     if (end.kind === 'lv') set({ sourceValues: sourceValuesAfterGenerierung(get()) });
     if (end.toast) get().toast(end.toast.title, end.toast.text);
@@ -3419,6 +3106,15 @@ export const useStore = create<State>((set, get) => ({
   },
 
   sourceLoaded: (source) => sourceLoadedWith(get, set, source),
+
+  holdLv: (block) => {
+    const project = get().project;
+    if (!project) return;
+    const main = mainLvRid(get().workflow);
+    const want = block === null || block === main ? null : block;
+    if ((project.lvHeld?.block ?? null) === want) return;
+    set({ project: want === null ? releaseLvLayer(project) : holdLvLayer(project, want, main) });
+  },
 
   setView: (view) => set({ view }),
   setFilter: (filter) => set({ filter }),
@@ -3430,7 +3126,8 @@ export const useStore = create<State>((set, get) => ({
   addManualPosition: () => {
     const { project } = get();
     if (!project) return;
-    const title = project.titles[0]?.key ?? '01';
+    // The first Gliederungspunkt that can take positions (not one that holds Gliederungspunkte).
+    const title = project.titles.find((t) => !project.titles.some((c) => c.key.startsWith(`${t.key}.`)))?.key ?? '01';
     const position = manualPosition(
       { title, unit: 'psch', shortText: 'Neue Position' },
       project.positions,
@@ -3476,7 +3173,8 @@ export const useStore = create<State>((set, get) => ({
           log: appendLog(
             project.log,
             'edit',
-            `${position.oz} ${unlockRequest.field}: manuell geändert auf ${String(value)} · ${reasonText(reason)}`,
+            // A reference in a text is logged with the OZ it points to now, never as stored (NE11.1).
+            `${position.oz} ${unlockRequest.field}: manuell geändert auf ${typeof value === 'string' ? resolveTextRefs(value, project.positions) : String(value)} · ${reasonText(reason)}`,
             now(),
           ),
         },
@@ -3651,7 +3349,7 @@ export const useStore = create<State>((set, get) => ({
     const stamp = new Date();
     // The PDF is bytes, not text: `stationsFile` keeps it apart rather than squeezing it through a
     // conversion that would corrupt it.
-    const file = stationsFile({ titles, positions }, project, {
+    const file = stationsFile({ titles, positions, ...(project.outlineTexts ? { outlineTexts: project.outlineTexts } : {}) }, project, {
       format: exportState.format,
       version: exportState.version,
       sourceRefs: exportState.sourceRefs,
@@ -3696,6 +3394,15 @@ export const useStore = create<State>((set, get) => ({
         ...(exportState.purpose === 'schnittstelle' ? { tool: exportState.tool } : {}),
       },
     );
+    // The LV that left the house is a Stand of the main LV (decision 0071).
+    const standBlock = standBlockOf(get().workflow);
+    if (standBlock) {
+      get().lvStandAtOutput({
+        block: standBlock,
+        lv: { titles, positions, ...(project.outlineTexts ? { outlineTexts: project.outlineTexts } : {}) },
+        file: fileName,
+      });
+    }
     set({ exportState: null });
     return { ok: true };
   },
@@ -3763,7 +3470,16 @@ export const useStore = create<State>((set, get) => ({
       },
     );
     if (!end.ok) return end;
-    return writtenResultOf(end.name, await get().exportWrite(end.file));
+    const where = await get().exportWrite(end.file);
+    const written = writtenResultOf(end.name, where);
+    // „LV ausgeben“: the LV that left is a Stand of the LV block behind it (else the main LV), decision 0071.
+    const lv = s.workflow.blocks.find((b) => b.id === blockId)?.definition === 'lv-ausgeben' ? outputFromRun(s.runReport?.outputs.get(blockId)?.list, blockId)?.lv : undefined;
+    const standBlock = lvBlockBehind(s.workflow, blockId) ?? standBlockOf(s.workflow);
+    if (written.ok && lv && standBlock) {
+      const stand = get().lvStandAtOutput({ block: standBlock, lv, file: end.file.fileName });
+      if (stand.ok && stand.stand) return { ok: true, text: `${written.text} · Stand „${stand.stand.name}“ gesichert` };
+    }
+    return written;
   },
 
   exportBreakdown: () => {

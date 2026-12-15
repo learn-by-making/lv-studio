@@ -3,7 +3,7 @@ import {
   fmt,
   hasQuantityAndPrice,
   type Position,
-  parseOz,
+  parentTitleKey,
   shortTextOf,
   type Title,
 } from '@lv-studio/lv-model';
@@ -29,10 +29,16 @@ function live(positions: readonly Position[]): Position[] {
   return positions.filter((position) => !position.flags.isRemoved);
 }
 
-/** `lot.title` of an OZ, or `null` for one that does not have the three-part shape. */
-function groupOf(oz: string): string | null {
-  const parts = parseOz(oz);
-  return parts ? `${Number(parts.lot)}.${parts.title}` : null;
+/**
+ * An OZ split into the key of its Gliederungspunkt as written (`prefix`), that key as numbers
+ * (`group`, so `1.01` and `1.1` are one) and the position part; `null` for one that is not dotted
+ * numbers with at least one level (gbn/23: one to four levels, no Los of its own).
+ */
+function partsOf(oz: string): { prefix: string; group: string; position: string } | null {
+  const parts = oz.trim().split('.');
+  if (parts.length < 2 || parts.some((x) => !/^[0-9]+$/.test(x))) return null;
+  const head = parts.slice(0, -1);
+  return { prefix: head.join('.'), group: head.map(Number).join('.'), position: parts.at(-1) as string };
 }
 
 /* ------------------------------------------------------------------ *
@@ -119,12 +125,12 @@ export function checkOzGap(positions: readonly Position[], rules: CheckRules): F
 
   const groups = new Map<string, { width: number; prefix: string; numbers: number[] }>();
   for (const position of live(positions)) {
-    const parts = parseOz(position.oz);
-    const group = groupOf(position.oz);
-    if (!parts || !group) continue;
+    const parts = partsOf(position.oz);
+    if (!parts) continue;
+    const group = parts.group;
     const entry = groups.get(group) ?? {
       width: parts.position.length,
-      prefix: `${parts.lot}.${parts.title}`,
+      prefix: parts.prefix,
       numbers: [],
     };
     entry.numbers.push(Number(parts.position));
@@ -152,8 +158,8 @@ export function checkOzGap(positions: readonly Position[], rules: CheckRules): F
         id: `ozLuecke:${prefix}:${before}`,
         check: 'ozLuecke',
         severity: 'auffaellig',
-        text: `OZ-Lücke in Titel ${prefix}: ${missing.map(oz).join(', ')} fehlt`,
-        hint: 'Gegen die Schrittweite des Titels fehlen Nummern. Oft ist eine Position bewusst entfallen — dann ist nichts zu tun; sonst fehlt eine Leistung.',
+        text: `OZ-Lücke in Gliederungspunkt ${prefix}: ${missing.map(oz).join(', ')} fehlt`,
+        hint: 'Gegen die Schrittweite des Gliederungspunkts fehlen Nummern. Oft ist eine Position bewusst entfallen — dann ist nichts zu tun; sonst fehlt eine Leistung.',
         at: { positionKey: at?.key ?? `titel:${prefix}`, oz: oz(after) },
         evidence: [
           evidence('Vorher', oz(before)),
@@ -161,7 +167,7 @@ export function checkOzGap(positions: readonly Position[], rules: CheckRules): F
           evidence('Fehlt', missing.map(oz).join(', ')),
           evidence(
             'Schrittweite',
-            `${step} (aus ${inferred.count} von ${inferred.of} Schritten im Titel abgelesen)`,
+            `${step} (aus ${inferred.count} von ${inferred.of} Schritten im Gliederungspunkt abgelesen)`,
           ),
         ],
       });
@@ -187,17 +193,19 @@ export function checkEmptyTitle(
   if (minimum == null) return [];
   const out: Finding[] = [];
   for (const title of titles) {
+    // A Gliederungspunkt that holds Gliederungspunkte holds no positions of its own (gbn/23).
+    if (titles.some((t) => parentTitleKey(t.key) === title.key)) continue;
     const count = live(positions).filter((position) => position.title === title.key).length;
     if (count >= minimum) continue;
     out.push({
       id: `titelLeer:${title.key}`,
       check: 'titelLeer',
       severity: 'hinweis',
-      text: `Titel ${title.key} ${title.name}: ${count === 0 ? 'keine Position' : `nur ${count} Position(en)`}`,
-      hint: 'Ein Titel ohne Inhalt ist meist ein Rest aus einer Vorlage. Entfernen oder befüllen.',
+      text: `Gliederungspunkt ${title.key} ${title.name}: ${count === 0 ? 'keine Position' : `nur ${count} Position(en)`}`,
+      hint: 'Ein Gliederungspunkt ohne Inhalt ist meist ein Rest aus einer Vorlage. Entfernen oder befüllen.',
       at: { positionKey: `titel:${title.key}`, oz: title.key },
       evidence: [
-        evidence('Titel', `${title.key} ${title.name}`),
+        evidence('Gliederungspunkt', `${title.key} ${title.name}`),
         evidence('Positionen', String(count)),
         evidence('Grenzwert', `weniger als ${fmt(minimum)}`),
       ],

@@ -3,10 +3,10 @@ export const TEXTS_DATES = {
   title: 'Vergabeterminplan',
   /** Where the procedure came from, beside its name in the Lose table. */
   procedureSource: { planer: '', vorschlag: 'Vorschlag', vorlaeufig: 'vorläufig' } as Record<'planer' | 'vorschlag' | 'vorlaeufig', string>,
-  lead: 'Vergabeterminplan je Los: rückwärts vom Ausführungsbeginn, mit Verfahren, Fristen und Puffer. Gesetzliche Mindestfristen sind vorbelegt und zu bestätigen.',
   // Dezent, ohne Datum, fällt mit der nächsten 0.1.x weg.
   constructionSequenceHint: 'Liest Dateien aus Bauablauf-Studio (learnbymaking.com/bauablauf)',
-  noPlan: 'Noch kein Terminplan. Einen Bauzeitenplan lesen oder das Beispiel laden.',
+  noPlan: 'Kein Terminplan',
+  noPlanTip: 'Einen Bauzeitenplan lesen oder das Beispiel laden.',
   load: 'Bauzeitenplan laden (XLSX, CSV, Bauablauf-Studio) …',
   loadNew: 'neuer Bauzeitenplan …',
   demo: 'Beispiel-Terminplan laden (Grundschule Am Weidengrund)',
@@ -19,24 +19,24 @@ export const TEXTS_DATES = {
   targetActualTitle: 'Soll gegen Ist (Bauablauf-Studio)',
   targetBar: 'Soll laut Basisplan',
   barChartTitle: 'Balkenplan des Bauablaufs',
+  /** The tooltip of the bar chart. */
   barChartLead: 'Je Vorgang der aktuelle Balken, dahinter hell das Soll laut Basisplan; die Linie ist das Statusdatum.',
-  targetActualLead: (statusDate: string, base: string) => `Soll laut Basisplan „${base}“, aktuell laut Plan, Ist zum Statusdatum ${statusDate}.`,
-  withoutBasePlan: 'Der Plan hat keinen Basisplan: kein Soll, nur der aktuelle Stand und das Ist.',
+  targetActualLead: (statusDate: string, base: string) => `Basisplan „${base}“ · Statusdatum ${statusDate}`,
+  withoutBasePlan: 'Kein Basisplan',
+  withoutBasePlanTip: 'Kein Soll, nur der aktuelle Stand und das Ist.',
   withoutStatusDate: 'ohne Statusdatum',
   targetActualColumns: { process: 'Vorgang', lots: 'Los', target: 'Soll', current: 'aktuell', actual: 'Ist', delay: 'Verzug' },
   delay: (n: number) => (n > 0 ? `${n} KT später` : n < 0 ? `${-n} KT früher` : 'im Soll'),
   actualText: (start: string | null, end: string | null, f: number | null) =>
     `${start ?? '—'} – ${end ?? (start ? 'läuft' : '—')}${f === null ? '' : ` · ${f} %`}`,
   earlyTitle: 'Frühester Beginn für Bauablauf-Studio',
-  earlyLead:
-    'Je Los: Zuschlag aus dem Vergabeterminplan plus Vorlauf des Planers ergibt „Anfang nicht früher als“. Ohne Vorlauf oder ohne Zuschlag kein Eintrag; in den Default-Einstellungen gibt es keinen Vorlauf.',
   leadTimeOf: (lot: string) => `Vorlauf (Tage) ${lot}`,
   earlyColumns: { lot: 'Los', trade: 'Gewerk', surcharge: 'Zuschlag', leadTime: 'Vorlauf (Tage)', notBefore: 'nicht vor' },
   exportEarly: 'Frühester Beginn ausgeben',
   // Vorlauf je Gewerk
   leadTimeTitle: 'Vorlauf je Gewerk (eigene Einstellungen)',
-  leadTimeLead:
-    'Vom Zuschlag bis zum frühesten Montagebeginn auf der Baustelle, je Gewerk, in den eigenen Einstellungen für alle Projekte. In den Default-Einstellungen steht kein Wert. Optional aufschlüsseln: Kickoff, Werkplanung, Freigabeläufe, Bemusterung, Bestellung … Die Zeilen dürfen sich überlagern; es zählt das späteste Ende. Kalendertage, Eingabe auch in Wochen („6 W“).',
+  /** The hint at a field of days whose entry could not be read. */
+  leadTimeFormat: 'Kalendertage, z. B. „21“, oder Wochen, z. B. „6 W“. Die Eingabe wurde nicht übernommen.',
   leadTimeEmpty: 'Noch kein Gewerk eingetragen.',
   leadTimeColumns: { trade: 'Gewerk', total: 'Vorlauf gesamt', result: 'gilt', process: 'Vorgang', to: 'beginnt', start: 'Tage danach', duration: 'Dauer', layer: 'Lage', end: 'Ende' },
   leadTimeTradeOf: (g: string) => `Gewerk ${g}`,
@@ -65,8 +65,7 @@ export const TEXTS_DATES = {
   leadTimeProvenance: 'Herkunft',
   leadTimeOfManual: 'von Hand',
   leadTimeFromOwn: (state: string | null) => `eigene${state ? `, Stand ${state}` : ''}`,
-  leadTimeOwnChanged: (trade: string, now: string, adopted: string) =>
-    `In den eigenen Einstellungen hat ${trade} jetzt ${now}, übernommen sind ${adopted}.`,
+  leadTimeOwnChanged: (trade: string, now: string, adopted: string) => `${trade}: eigene ${now}, übernommen ${adopted}`,
   adoptLeadTime: 'Wert aus den eigenen Einstellungen übernehmen',
   leadTimeStepLot: (lot: string, assembly: string) => `${lot}: Montage frühestens ${assembly}`,
   earlyExported: (n: number) => `Frühester Beginn für ${n} Los${n === 1 ? '' : 'e'} geschrieben.`,
@@ -76,7 +75,7 @@ export const TEXTS_DATES = {
   logRead: (f: string, n: number) => `Bauzeitenplan gelesen: ${f} · ${n} Vorgänge`,
   cutoffDate: 'Stichtag',
   header: (sum: string, eu: boolean | null, lots: number) =>
-    `Gesamtwert ${sum} € · ${eu === null ? 'EU-weit: offen' : eu ? 'EU-weite Vergabe' : 'nationale Vergabe'} · ${lots} Lose · Werte „default, zu bestätigen", bis sie bestätigt sind.`,
+    `Gesamtwert ${sum} € · ${eu === null ? 'EU-weit: offen' : eu ? 'EU-weite Vergabe' : 'nationale Vergabe'} · ${lots} Lose`,
   gantt: 'Vergabeterminplan als Balken',
   notCalculated: 'nicht berechnet',
   // Lose
@@ -86,12 +85,10 @@ export const TEXTS_DATES = {
   bufferAT: (n: number | null) => `${n ?? '—'} AT${n !== null && n < 0 ? ' · zu spät' : ''}`,
   // LV-Termine
   lvDateTitle: 'Termine für die LV-Workflows',
-  lvDatesLead: 'erscheinen im Workflow des Gewerks',
   lvColumns: { trade: 'Gewerk', editing: 'LV-Bearbeitung', onAg: 'LV an AG', versand: 'Versand', buffer: 'Puffer' },
   buffer: (n: number) => `${n} AT Puffer`,
   // Kontingent
   quota: '80/20-Kontingent',
-  quotaLead: 'Ein Vorschlag; übernommen wird nur, was übernommen wird.',
   quotaSum: (n: number, sum: string, budget: string) => `${n} Lose, ${sum} € von ${budget} €`,
   adoptProposal: (n: number) => `Vorschlag übernehmen (${n} Lose)`,
   quotaColumns: { trade: 'Gewerk', lotValue: 'Loswert', start: 'Ausführung', state: '' },
@@ -102,14 +99,12 @@ export const TEXTS_DATES = {
   notChecked: 'Nicht geprüft',
   // Projektwerte und Terminschienen
   rules: 'Projektwerte',
-  rulesLead: 'mit Fundstelle, keine Normtexte',
   ruleColumns: { rule: 'Wert', value: 'Stand', foundBlock: 'Fundstelle', state: '' },
   empty: 'leer · nicht angewendet',
   confirmed: 'bestätigt',
   preset: 'default, zu bestätigen',
   confirm: 'bestätigen',
   rails: 'Terminschienen des Projekts',
-  railsLead: 'Dauern sind bearbeitbar; eine geänderte Dauer gilt als vom Planer gesetzt.',
   duration: (label: string) => `Dauer ${label}`,
   durationState: (source: string, confirmed: boolean, deadline: string | null) => `${source}${confirmed ? ' · bestätigt' : ' · zu bestätigen'}${deadline ? ` · mindestens ${deadline}` : ''}`,
   deadline: (value: number | null, clause: string) => `${value ?? '—'} KT (${clause}, default, zu bestätigen)`,
@@ -124,6 +119,7 @@ export const TEXTS_DATES = {
   excelGantt: 'Excel mit Gantt',
   grid: 'Raster',
   gridWord: { woche: 'Wochen', tag: 'Tage' },
+  /** The tooltips of the four Excel buttons. */
   excelGanttWhat: 'Eine Mappe: Vergabeterminplan, To-do, Gantt, LV-Terminplan, Kalender, verknüpft über Schlüssel. Gantt und Fälligkeiten sind Formeln und bedingte Formatierung, ohne Makros.',
   single: 'einzelne Dateien',
   singleWhat: 'Plan, To-do und Gantt als eigene Dateien, Werte zum Stand, Links zueinander; keine Formeln über Dateigrenzen.',
@@ -137,6 +133,6 @@ export const TEXTS_DATES = {
   adopted: (n: number) => `${n} Ist-Termine übernommen.`,
   discard: 'verwerfen',
   // aus einem Baustein
-  fromBlock: (lots: number, file: string) => `Ein Baustein „Vergabeterminplan" hat einen Plan mit ${lots} Losen aus ${file} berechnet.`,
+  fromBlock: (lots: number, file: string) => `Plan aus dem Baustein „Vergabeterminplan“: ${lots} Lose aus ${file}`,
   adoptFromBlock: 'in das Projekt übernehmen',
 };

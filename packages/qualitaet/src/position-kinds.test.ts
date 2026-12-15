@@ -122,10 +122,10 @@ describe('Excel / Word / Text: the kind column', () => {
       pos('01.0010', 'Wand', 'Ständerwand.', { executionAs: from.key, unitPrice: 40 }),
       pos('01.0020', 'Revision', 'Bedarf.', { kind: 'bedarf', withTotal: false, unitPrice: 85 }),
       choice('01.0030', 'A', 'alternativ'),
-      pos('01.0001', 'Vortext', 'Im laufenden Betrieb.', {
-        kind: 'dokument',
+      pos('01.0001', 'Text', 'Im laufenden Betrieb.', {
+        kind: 'text',
         unit: '',
-        source: { shortText: 'Vortext', longText: 'Im laufenden Betrieb.', quantity: 0 },
+        source: { shortText: 'Text', longText: 'Im laufenden Betrieb.', quantity: 0 },
       }),
     ],
   };
@@ -137,7 +137,7 @@ describe('Excel / Word / Text: the kind column', () => {
     expect(z.find((x) => x.oz === '01.0010')?.verweis).toBe('Ausführung wie AB 01.0005');
     expect(z.find((x) => x.oz === '01.0020')?.gpVermerk).toBe('ohne GP');
     expect(z.find((x) => x.oz === '01.0030')?.gpVermerk).toBe('nicht in der Summe');
-    expect(z.find((x) => x.oz === '01.0001')?.dokument).toBe(true);
+    expect(z.find((x) => x.oz === '01.0001')).toMatchObject({ positionsart: 'Text', mitMengeUndPreis: false });
   });
 
   it('writes „—" in the Excel quantity, „ohne GP" in the GP, and the reference column', () => {
@@ -148,13 +148,13 @@ describe('Excel / Word / Text: the kind column', () => {
     expect(line('01.0005')[header.indexOf('Menge')]).toBe('—');
     expect(line('01.0020')[header.indexOf('GP')]).toBe('ohne GP');
     expect(line('01.0010')[header.indexOf('Verweis')]).toBe('Ausführung wie AB 01.0005');
-    // The AB and the Dokument are neither „ohne Menge" nor „ohne Preis".
+    // The AB and the text are neither „ohne Menge" nor „ohne Preis".
     expect(hints.join(' ')).not.toMatch(/ohne Menge/);
   });
 
-  it('prints a Dokument without OZ and an AB without a quantity line in the text export', () => {
+  it('prints a text with its OZ and the word „Text“, and an AB without a quantity line in the text export', () => {
     const t = textLv(lv, { preise: 'mit' });
-    expect(t).toContain('\r\nVortext  (Dokument (Vortext))');
+    expect(t).toContain('\r\n01.0001  Text  (Text)');
     const lines = t.split('\r\n');
     const i = lines.findIndex((z) => z.startsWith('01.0005'));
     expect(i).toBeGreaterThan(0);

@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { serialize, tradeRoute } from '@lv-studio/stapel';
-import { allBlocks, defaultWorkflow, workflowAtPath } from '@lv-studio/workflow';
+import { type ProjectStack, serialize } from '@lv-studio/stapel';
+import {
+  allBlocks,
+  changeWorkflowAtPath,
+  collapse,
+  defaultWorkflow,
+  levelView,
+  type Workflow,
+  WORKFLOW_IN_WORKFLOW,
+  workflowAtPath,
+} from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { withLiveGraph } from './live-stack.js';
 import { navigationModel } from './navigation.js';
@@ -56,14 +65,17 @@ describe('tabs, stations and Fahrplan follow the Baukasten', () => {
     expect(allBlocks(stored).map((f) => f.block.id)).not.toContain(added);
   });
 
-  it('(b) the Fahrplan line of that node has the new stop without a save', () => {
+  it('(b) the Fahrplan of that node has the new stop without a save', () => {
     engine().kitIn('wf-texts');
     const before = new Set(idsIn('wf-texts'));
     engine().addBlockToWorkflow('mengencheck', { level: true });
     const added = idsIn('wf-texts').find((id) => !before.has(id))!;
-    const line = (stack: Parameters<typeof tradeRoute>[0]) => tradeRoute(stack, 'bodenbelag').workflows.find((w) => w.key === `${TRACK}#wf-texts`);
-    expect(line(st().stack!)?.stations.map((s) => s.block)).not.toContain(added);
-    expect(line(withLiveGraph(st().stack!, st().activeTrack, engine().workflow))?.stations.map((s) => s.block)).toContain(added);
+    // The Fahrplan draws `levelView` of the live graph (`useShownLevel`), never the stack's copy.
+    const stops = (root: Workflow) => levelView(root, ['wf-texts']).blocks.map((b) => b.id);
+    const tracked = (stack: ProjectStack) => stack.tracks.find((t) => t.id === TRACK)!.workflow;
+    expect(stops(tracked(st().stack!))).not.toContain(added);
+    expect(stops(engine().workflow)).toContain(added);
+    expect(stops(tracked(withLiveGraph(st().stack!, st().activeTrack, engine().workflow)))).toContain(added);
   });
 
   it('(c) entering a node in the kit opens its tab; opening a tab puts the kit into its node', () => {
@@ -82,7 +94,8 @@ describe('tabs, stations and Fahrplan follow the Baukasten', () => {
     const before = engine().workflow;
     expect(engine().addBlockToWorkflow('mengencheck', { level: true })).toBe(TOP_LEVEL_REFUSAL);
     expect(engine().workflow).toBe(before);
-    expect(TOP_LEVEL_REFUSAL).toMatch(/hineinsteigen/);
+    expect(TOP_LEVEL_REFUSAL).toMatch(/über seinen Tab öffnen/);
+    expect(TOP_LEVEL_REFUSAL).not.toMatch(/hineinsteigen/);
   });
 
   it('(d) a page at the top level adds into the open tab’s workflow; with none chosen, into the first, as the tabs show it', () => {
@@ -130,8 +143,12 @@ describe('the two subscriptions settle', () => {
     engine().kitIn('wf-texts');
     const inner = workflowAtPath(engine().workflow, ['wf-texts']).blocks.find((b) => b.definition !== 'eingang' && b.definition !== 'ausgang');
     expect(inner).toBeDefined();
-    expect(engine().kitCollapse([inner!.id], 'Innen')).toBeNull();
-    const nested = engine().selectedBlock!;
+    // Q40 (NE16.7): collapsing inside a Workflow is refused now; an older file with one still opens, so it is built here.
+    expect(engine().kitCollapse([inner!.id], 'Innen')).toBe(WORKFLOW_IN_WORKFLOW);
+    const r = collapse(workflowAtPath(engine().workflow, ['wf-texts']), [inner!.id], 'Innen');
+    if (!r.ok) throw new Error(r.reason);
+    useStore.setState({ workflow: changeWorkflowAtPath(engine().workflow, ['wf-texts'], () => r.workflow) });
+    const nested = r.id;
     engine().kitIn(nested);
     expect(engine().kitPath).toEqual(['wf-texts', nested]);
     expect(st().activeNode).toBe('wf-texts');

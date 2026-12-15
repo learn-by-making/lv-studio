@@ -4,14 +4,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
 import { type LvWorkflowNode, type Track, workflowNodesOf } from '@lv-studio/stapel';
-import { innerWorkflow, isSource, mainLvBlock, STATION_GROUPS } from '@lv-studio/workflow';
+import { innerWorkflow, isSource, mainLvBlock, ROLE_NAME, ROLE_ORDER, roleOf } from '@lv-studio/workflow';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadExample } from './examples.js';
 import { withLiveGraph } from './live-stack.js';
 import { nodeStations } from './navigation.js';
 import { resultContextNow } from './result-files.js';
 import { useStack } from './stack-store.js';
-import { NO_STATION_GROUP_LABEL, type StationRun, stationModel } from './stations.js';
+import { type StationRun, stationModel } from './stations.js';
 import { useStore } from './store.js';
 
 /** 1e: the station model of a Workflow node, on the Lindenhof example as the app loads it. */
@@ -60,15 +60,18 @@ describe('the station model of a Workflow node', () => {
     }
   });
 
-  it('puts every station in exactly one bucket, the four groups in order and the named last bucket', () => {
+  it('puts every station in exactly one bucket of its Art (roleOf), the Arten in their order, the run order kept inside each', () => {
     const track = openTrack();
     for (const node of workflowNodesOf(track)) {
       const model = stationModel(track, node, track.trade ?? null, run());
-      expect(model.groups.map((g) => g.group)).toEqual([...STATION_GROUPS, null]);
-      expect(model.groups.at(-1)?.label).toBe(NO_STATION_GROUP_LABEL);
-      const placed = model.groups.flatMap((g) => g.stations.map((s) => s.id));
+      expect(model.roles.map((g) => g.role)).toEqual([...ROLE_ORDER]);
+      for (const g of model.roles) expect(g.label).toBe(ROLE_NAME[g.role]);
+      const placed = model.roles.flatMap((g) => g.stations.map((s) => s.id));
       expect([...placed].sort()).toEqual(model.stations.map((s) => s.id).sort());
-      for (const g of model.groups) for (const s of g.stations) expect(s.group).toBe(g.group);
+      for (const g of model.roles) {
+        for (const s of g.stations) expect(s.role).toBe(roleOf(s.type) ?? 'uebersetzer');
+        expect(g.stations).toEqual(model.stations.filter((s) => s.role === g.role));
+      }
     }
   });
 
@@ -132,8 +135,8 @@ describe('the station model of a Workflow node', () => {
     expect(node.kind).toBeNull();
     const model = stationModel(track, node, track.trade ?? null, run());
     expect(model.stations).toEqual([]);
-    expect(model.groups.every((g) => g.stations.length === 0)).toBe(true);
-    expect(model.groups).toHaveLength(STATION_GROUPS.length + 1);
+    expect(model.roles.every((g) => g.stations.length === 0)).toBe(true);
+    expect(model.roles).toHaveLength(ROLE_ORDER.length);
   });
 
   it('works without any run data: no table, no LV, no files counted, nothing changed known', () => {

@@ -3,7 +3,7 @@ import {
   isUnlocked,
   type OverridableField,
   type Position,
-  parseOz,
+  readOz,
   value,
 } from '@lv-studio/lv-model';
 import {
@@ -315,7 +315,8 @@ function newPosition(
     notMatching(line, 'Neue Position ohne Menge — nicht vorgeschlagen.');
     return;
   }
-  const parts = parseOz(line.oz);
+  // The whole key of its Gliederungspunkt (GL.6): one to four levels, as the file's OZ has them.
+  const parts = readOz(line.oz);
   if (!parts) {
     notMatching(line, `OZ „${line.oz}“ nicht lesbar — nicht vorgeschlagen.`);
     return;

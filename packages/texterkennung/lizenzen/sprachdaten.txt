@@ -1,0 +1,14 @@
+Die deutschen Sprachdaten (Datei 4.0.0_best_int/deu.traineddata.gz). Das npm-Paket
+@tesseract.js-data/deu 1.0.0 erklärt in seiner package.json die MIT-Lizenz (Urheber laut
+package.json: Balearica) und liefert keinen Lizenztext mit; oben steht dafür der Standardwortlaut.
+Die Daten selbst stammen aus tessdata_best des Tesseract-Projekts (github.com/tesseract-ocr/
+tessdata_best, Datei deu.traineddata), die unter der Apache License, Version 2.0 steht (Datei
+LICENSE dort; ihr Wortlaut steht oben bei tesseract.js). Das Paket wird aus github.com/naptha/tessdata
+veröffentlicht (ebenfalls Apache License 2.0), das tessdata_best als Untermodul führt und die
+Modelle mit combine_tessdata ganzzahlig macht und mit gzip packt (Skript gzip-integerize-
+traineddata.sh). LV-Studio gibt die Daten unverändert weiter, wie das Paket sie enthält.
+
+The German language data: the npm package declares MIT and ships no licence text (the standard
+MIT wording is given above). The data comes from the Tesseract project's tessdata_best, licensed
+under the Apache License, Version 2.0 (its text is given above with tesseract.js); the package is
+published from github.com/naptha/tessdata (Apache-2.0), which integerises and gzips those models.

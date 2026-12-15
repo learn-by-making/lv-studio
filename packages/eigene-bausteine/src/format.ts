@@ -504,7 +504,9 @@ function checkPart(t: unknown, where: string, reasons: string[]): void {
           reasons.push(
             d.positionsart === 'stundenlohn'
               ? `${w}: „stundenlohn“ ist keine eigene Positionsart mehr — „normal“ oder „bedarf“ angeben.`
-              : `${w}: Positionsart „${String(d.positionsart)}“ unbekannt.`,
+              : d.positionsart === 'dokument'
+                ? `${w}: „dokument“ ist keine eigene Positionsart mehr — „text“ angeben.`
+                : `${w}: Positionsart „${String(d.positionsart)}“ unbekannt.`,
           );
         }
       });

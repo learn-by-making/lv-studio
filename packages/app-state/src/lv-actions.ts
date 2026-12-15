@@ -16,14 +16,23 @@ import {
   duplicatePositions,
   type EditResult,
   insertExecutionDescription,
-  insertDocument,
   insert,
   insertHintText,
   insertPosition,
-  insertTitle,
+  insertOutlineText,
+  editOutlineText,
+  deleteOutlineText,
+  editTextPosition,
+  nextHistoryId,
+  type OutlineTextPlace,
+  type OutlineDrag,
+  type OutlineDrop,
   type OutlineInsert,
   type OutlinePlan,
+  planHeadingInsert,
   planOutlineInsert,
+  planOutlineMove,
+  planOutlineMask,
   renameTitle,
   deleteTitle,
   keepManualValue,
@@ -44,14 +53,12 @@ import {
   mergeSourceValues,
   undo,
   setExecutionLike,
-  setOzFixed,
   setPositionKind,
   setAddOnTarget,
   restorePositions,
   takeSourceValue,
   historyStep,
   movePositions,
-  moveTitle,
   redo,
   type Target,
   clipboardFrom,
@@ -62,6 +69,8 @@ import {
   normalizeOzMask,
   type OzMask,
   type ManualChange,
+  type OutlineText,
+  parentTitleKey,
   type OverridableField,
   type PositionKind,
   type Project,
@@ -112,42 +121,80 @@ export interface LvActionsState {
   canUndoLv: () => boolean;
   canRedoLv: () => boolean;
   movePositions: (keys: readonly string[], target: Target) => LvResult;
-  /** `parent`: move an Untertitel under another Titel; absent keeps its Titel. */
+  /**
+   * Move a Gliederungspunkt with everything under it to `index` among the Gliederungspunkte of
+   * `parent` (`null`: the top level; absent: its own parent), on any level up to the fourth. The same
+   * as `moveInOutline` with `{ kind: 'into', title: parent, index }`.
+   */
   moveTitle: (titleKey: string, index: number, parent?: string | null) => LvResult;
   renameTitle: (titleKey: string, name: string) => LvResult;
-  /** Delete an empty title with its Untertitel. */
+  /** Delete an empty Gliederungspunkt with the Gliederungspunkte under it. */
   deleteTitle: (titleKey: string) => LvResult;
   insertPosition: (target: Target, fields?: Partial<NewPosition>) => LvResult;
-  /** `index` counts among the siblings; `parent` makes it an Untertitel of that Titel. */
+  /**
+   * A new Gliederungspunkt at `index` among the Gliederungspunkte of `parent` (`null`: the top
+   * level). Below one that holds positions it takes all of them; the mask grows a level when needed.
+   */
   insertTitle: (index: number, name: string, parent?: string | null) => LvResult;
   /**
-   * „Titel davor“, „Titel danach“, „Untertitel“ planned on a copy: the LV after it, the
-   * OZ that would change and the mask it needs. Writes nothing; the screen shows a plan that changes
-   * an OZ as a preview first (`planChangesOz`).
+   * „Gliederungspunkt davor / danach / darunter“ planned on a copy: the LV after it, the OZ that
+   * would change and the mask it needs, or the German reason why not. Writes nothing; the screen
+   * shows a plan that changes an OZ as a preview first (`planChangesOz`).
    */
   planOutline: (request: OutlineInsert) => OutlinePlan;
   /**
    * Write the insert planned again on the LV as it is now: one log line, one undo step. A plan that
-   * needs the Untertitel level widens the project's mask; undoing the step narrows it again (as long
-   * as the session lasts; the mask is not part of the undo step in the file).
+   * needs a level more widens the project's mask; undoing the step narrows it again (as long as the
+   * session lasts; the mask is not part of the undo step in the file).
    */
   insertOutline: (request: OutlineInsert) => LvResult;
+  /**
+   * A drag and drop in the outline planned on a copy (`planOutlineMove` of core): a Gliederungspunkt
+   * or positions, dropped beside or into a Gliederungspunkt or beside a position. What would happen,
+   * or the German reason why not; writes nothing. The surface asks this for each drop target.
+   */
+  planOutlineMove: (drag: OutlineDrag, drop: OutlineDrop) => OutlinePlan;
+  /**
+   * Write the move planned again on the LV as it is now: one log line, one undo step; a move to a
+   * deeper level widens the mask as `insertOutline` does. `keys`: the moved positions.
+   */
+  moveInOutline: (drag: OutlineDrag, drop: OutlineDrop) => LvResult;
   insertHinweistext: (target: Target, text: string) => LvResult;
+  /**
+   * A text beside Gliederungspunkte or at the start of the LV (GL.5, `OutlineText`): one log line, one
+   * undo step; refused with the reason where positions stand (a text there is a text position).
+   * `keys`: the new text's id.
+   */
+  insertOutlineText: (place: OutlineTextPlace, text?: string) => LvResult;
+  /** The text beside Gliederungspunkte `id` written anew: one log line, one undo step. */
+  editOutlineText: (id: string, text: string) => LvResult;
+  /** Delete the text beside Gliederungspunkte `id`: one log line, one undo step. */
+  deleteOutlineText: (id: string) => LvResult;
+  /**
+   * The whole text of a text position written anew on its page (first line Kurztext, the rest
+   * Langtext, as the planner's values with the reason): one log line, one undo step.
+   */
+  setPositionText: (key: string, text: string) => LvResult;
   /** An Ausführungsbeschreibung: OZ, short and long text, no quantity, no price. */
   insertAusfuehrungsbeschreibung: (
     target: Target,
     texts: { shortText: string; longText?: string },
   ) => LvResult;
-  /** A Dokument (Vortext): a text element in the LV order; first line = heading. */
-  insertDoc: (target: Target, text: string) => LvResult;
   duplicatePositions: (keys: readonly string[]) => LvResult;
   copyPositions: (keys: readonly string[]) => Clipboard | null;
   /** Copy, then delete. Pasting them into the same LV moves the same positions back to life. */
   cutPositions: (keys: readonly string[]) => Clipboard | null;
   /** Paste the internal format or a table with a header row; without `text` the store's clipboard. */
   pastePositions: (target: Target, text?: string) => LvResult;
-  /** Renumber the whole LV; `step` 1 or 10 for this run (fixed OZ stay), `title` renumbers the titles too. */
+  /** Renumber the whole LV; `step` 1 or 10 for this run, `title` renumbers the Gliederungspunkte too. */
   renumberLv: (options?: { titles?: string[]; title?: boolean; step?: number }) => LvResult;
+  /**
+   * The settings „Gliederung“ of the table: digits and step of each level and of the positions
+   * (`planOutlineMask` of core). One log line, one undo step that takes the mask back too; refused
+   * with the German reason when a number would not fit, the OZ would be longer than GAEB allows, or a
+   * level would come or go.
+   */
+  setOutlineMask: (next: OzMask) => LvResult;
   /**
    * Set the Positionsart. The third argument is the Wahlgruppe (a string) or
    * the options of the kind: `wahlGruppe`, `wahlRolle`, `mitGp`, `zulageZu`.
@@ -163,7 +210,6 @@ export interface LvActionsState {
   setAddOnTo: (keys: readonly string[], baseKey: string | null) => LvResult;
   /** The project's sum rule: which kinds enter the net total. Logged. */
   setSumsRule: (patch: Partial<SumRule>) => void;
-  setOzFixed: (keys: readonly string[], fixed: boolean) => LvResult;
   /** A conflict decided in its row: keep the planner's value or take the source's. Logged, undoable. */
   resolveConflict: (key: string, field: OverridableField, choice: 'source' | 'manual') => LvResult;
   /** Snapshot the generated values before a source is replaced. Called by the store's import actions. */
@@ -176,7 +222,7 @@ type Set = StoreApi<StoreState>['setState'];
 type Get = StoreApi<StoreState>['getState'];
 
 /**
- * The masks an undo step changed (an insert that added the Untertitel level): before and after, by
+ * The masks an undo step changed (an insert or a move that added a level): before and after, by
  * the step itself. Kept for the session only: the stored undo step has no field for the mask.
  */
 const maskSteps = new WeakMap<HistoryEntry, { before: OzMask; after: OzMask }>();
@@ -186,6 +232,17 @@ function now(): string {
 }
 
 const withoutProject: LvResult = { ok: false, grund: 'Kein Projekt geöffnet.' };
+
+/** The project with the texts beside its Gliederungspunkte as an edit left them (none: the field goes). */
+function withOutlineTexts(project: Project, texts: OutlineText[] | undefined): Project {
+  const { outlineTexts: _before, ...rest } = project;
+  return texts && texts.length > 0 ? { ...rest, outlineTexts: texts } : rest;
+}
+
+/** The LV of a project as the core edits read it: Gliederungspunkte, positions, texts beside them. */
+function lvOf(project: Project): Lv {
+  return { titles: project.titles, positions: project.positions, ...(project.outlineTexts ? { outlineTexts: project.outlineTexts } : {}) };
+}
 
 /** History lines whose manual value is gone after an undo say so; nothing is deleted. */
 function historyAfterUndo(history: readonly ManualChange[], project: Project): ManualChange[] {
@@ -225,12 +282,15 @@ export function lvActions(set: Set, get: Get): LvActionsState {
     const project = get().project;
     if (!project) return withoutProject;
     const at = now();
-    const before: Lv = { titles: project.titles, positions: project.positions };
+    const before = lvOf(project);
     let log = appendLog(project.log, 'edit', r.text, at);
     for (const line of r.lines ?? []) log = appendLog(log, 'edit', line, at);
     // A „Duplikat“ mark goes with the first change of its position (gbn/22).
-    const next = withDuplicatesSettled(before, { ...project, ...extra, titles: r.lv.titles, positions: r.lv.positions, log }, at);
-    const after: Lv = { titles: next.titles, positions: next.positions };
+    const next = withOutlineTexts(
+      withDuplicatesSettled(before, { ...project, ...extra, titles: r.lv.titles, positions: r.lv.positions, log }, at),
+      r.lv.outlineTexts,
+    );
+    const after = lvOf(next);
     set({
       project: {
         ...next,
@@ -244,7 +304,24 @@ export function lvActions(set: Set, get: Get): LvActionsState {
 
   function lv(): Lv | null {
     const project = get().project;
-    return project ? { titles: project.titles, positions: project.positions } : null;
+    return project ? lvOf(project) : null;
+  }
+
+  /**
+   * Write a plan of an insert or a move: one log line, one undo step; a plan that needs a wider mask
+   * widens the project's, and the undo step narrows it again. `keys` of the result: `keys`.
+   */
+  function applyPlan(label: string, plan: OutlinePlan, keys: (p: Extract<OutlinePlan, { ok: true }>) => string[]): LvResult {
+    if (!plan.ok) return plan;
+    const before = get().lvOptions.mask;
+    const out = apply(label, { ok: true, lv: plan.lv, text: plan.text, keys: plan.moved });
+    if (!out.ok) return out;
+    if (plan.mask) {
+      set((s) => ({ lvOptions: { ...s.lvOptions, mask: normalizeOzMask(plan.mask) } }));
+      const step = get().project?.history.undo.at(-1);
+      if (step) maskSteps.set(step, { before, after: get().lvOptions.mask });
+    }
+    return { ...out, keys: keys(plan) };
   }
 
   /** The edit options of the project: the mask, and the auto-renumber setting under the name core reads. */
@@ -267,9 +344,12 @@ export function lvActions(set: Set, get: Get): LvActionsState {
   function verlaufen(direction: 'zurueck' | 'vor'): LvResult {
     const project = get().project;
     if (!project) return withoutProject;
-    const current: Lv = { titles: project.titles, positions: project.positions };
+    const current = lvOf(project);
     const step = direction === 'zurueck' ? project.history.undo.at(-1) : project.history.redo.at(-1);
     const masks = step ? maskSteps.get(step) : undefined;
+    // A step written without the texts beside Gliederungspunkte (by a writer that does not know
+    // them) leaves them as they are; one that has them on a side sets them back.
+    const texts = step !== undefined && (step.before.outlineTexts !== undefined || step.after.outlineTexts !== undefined);
     const r =
       direction === 'zurueck'
         ? undo(current, project.history)
@@ -281,13 +361,16 @@ export function lvActions(set: Set, get: Get): LvActionsState {
       };
     }
     const text = `${direction === 'zurueck' ? 'Rückgängig' : 'Wiederholt'}: ${r.label}`;
-    const next: Project = {
-      ...project,
-      titles: r.lv.titles,
-      positions: r.lv.positions,
-      history: r.verlauf,
-      log: appendLog(project.log, 'edit', text, now()),
-    };
+    const next: Project = withOutlineTexts(
+      {
+        ...project,
+        titles: r.lv.titles,
+        positions: r.lv.positions,
+        history: r.verlauf,
+        log: appendLog(project.log, 'edit', text, now()),
+      },
+      texts ? r.lv.outlineTexts : project.outlineTexts,
+    );
     set((s) => ({
       project: { ...next, manualHistory: historyAfterUndo(project.manualHistory, next) },
       dirty: true,
@@ -345,22 +428,22 @@ export function lvActions(set: Set, get: Get): LvActionsState {
       return apply('Verschieben', movePositions(a, keys, target, opt()));
     },
 
-    moveTitle: (titleKey, index, parent) => {
-      const a = lv();
-      if (!a) return withoutProject;
-      return apply('Titel verschieben', moveTitle(a, titleKey, index, opt(), parent));
-    },
+    moveTitle: (titleKey, index, parent) =>
+      get().moveInOutline(
+        { kind: 'gliederungspunkt', title: titleKey },
+        { kind: 'into', title: parent === undefined ? parentTitleKey(titleKey) : parent, index },
+      ),
 
     renameTitle: (titleKey, name) => {
       const a = lv();
       if (!a) return withoutProject;
-      return apply('Titel umbenennen', renameTitle(a, titleKey, name));
+      return apply('Gliederungspunkt umbenennen', renameTitle(a, titleKey, name));
     },
 
     deleteTitle: (titleKey) => {
       const a = lv();
       if (!a) return withoutProject;
-      return apply('Titel löschen', deleteTitle(a, titleKey));
+      return apply('Gliederungspunkt löschen', deleteTitle(a, titleKey));
     },
 
     insertPosition: (target, fields = {}) => {
@@ -375,9 +458,7 @@ export function lvActions(set: Set, get: Get): LvActionsState {
     insertTitle: (index, name, parent = null) => {
       const a = lv();
       if (!a) return withoutProject;
-      const r = insertTitle(a, index, name, opt(), parent);
-      const out = apply('Titel einfügen', r);
-      return out.ok && 'titleKey' in r && r.titleKey ? { ...out, keys: [r.titleKey] } : out;
+      return applyPlan('Gliederungspunkt einfügen', planHeadingInsert(a, parent, index, name, opt()), (p) => [p.titleKey]);
     },
 
     planOutline: (request) => {
@@ -389,23 +470,54 @@ export function lvActions(set: Set, get: Get): LvActionsState {
     insertOutline: (request) => {
       const a = lv();
       if (!a) return withoutProject;
-      const plan = planOutlineInsert(a, request, opt());
-      if (!plan.ok) return plan;
-      const before = get().lvOptions.mask;
-      const out = apply('Titel einfügen', { ok: true, lv: plan.lv, text: plan.text, keys: plan.moved });
-      if (!out.ok) return out;
-      if (plan.mask) {
-        set((s) => ({ lvOptions: { ...s.lvOptions, mask: normalizeOzMask(plan.mask) } }));
-        const step = get().project?.history.undo.at(-1);
-        if (step) maskSteps.set(step, { before, after: get().lvOptions.mask });
-      }
-      return { ...out, keys: [plan.titleKey] };
+      return applyPlan('Gliederungspunkt einfügen', planOutlineInsert(a, request, opt()), (p) => [p.titleKey]);
+    },
+
+    planOutlineMove: (drag, drop) => {
+      const a = lv();
+      if (!a) return { ok: false, grund: 'Kein Projekt geöffnet.' };
+      return planOutlineMove(a, drag, drop, opt());
+    },
+
+    moveInOutline: (drag, drop) => {
+      const a = lv();
+      if (!a) return withoutProject;
+      const plan = planOutlineMove(a, drag, drop, opt());
+      if (drag.kind === 'text') return applyPlan('Text verschieben', plan, (p) => (p.moved.length > 0 ? p.moved : [drag.id]));
+      if (drag.kind === 'positionen') return applyPlan('Verschieben', plan, (p) => p.moved);
+      return applyPlan('Gliederungspunkt verschieben', plan, (p) => [p.titleKey]);
     },
 
     insertHinweistext: (target, text) => {
       const a = lv();
       if (!a) return withoutProject;
-      return apply('Hinweistext einfügen', insertHintText(a, target, text, opt()));
+      return apply('Text einfügen', insertHintText(a, target, text, opt()));
+    },
+
+    insertOutlineText: (place, text = '') => {
+      const a = lv();
+      if (!a) return withoutProject;
+      return apply('Text einfügen', insertOutlineText(a, place, text));
+    },
+
+    editOutlineText: (id, text) => {
+      const a = lv();
+      if (!a) return withoutProject;
+      return apply('Text ändern', editOutlineText(a, id, text));
+    },
+
+    deleteOutlineText: (id) => {
+      const a = lv();
+      if (!a) return withoutProject;
+      return apply('Text löschen', deleteOutlineText(a, id));
+    },
+
+    setPositionText: (key, text) => {
+      const project = get().project;
+      if (!project) return withoutProject;
+      const r = editTextPosition(lvOf(project), key, text, 'Text auf seiner Seite bearbeitet', now(), nextHistoryId(project.manualHistory));
+      if (!r.ok) return r;
+      return apply('Text ändern', r, { manualHistory: [...(r.changes ?? []).slice().reverse(), ...project.manualHistory] });
     },
 
     insertAusfuehrungsbeschreibung: (target, texts) => {
@@ -415,12 +527,6 @@ export function lvActions(set: Set, get: Get): LvActionsState {
         'Ausführungsbeschreibung einfügen',
         insertExecutionDescription(a, target, texts, opt()),
       );
-    },
-
-    insertDoc: (target, text) => {
-      const a = lv();
-      if (!a) return withoutProject;
-      return apply('Dokument einfügen', insertDocument(a, target, text, opt()));
     },
 
     duplicatePositions: (keys) => {
@@ -478,6 +584,20 @@ export function lvActions(set: Set, get: Get): LvActionsState {
       );
     },
 
+    setOutlineMask: (next) => {
+      const a = lv();
+      if (!a) return withoutProject;
+      const before = get().lvOptions.mask;
+      const plan = planOutlineMask(a, before, next);
+      if (!plan.ok) return plan;
+      const out = apply('Gliederung', { ok: true, lv: plan.lv, text: plan.text, keys: plan.keys });
+      if (!out.ok) return out;
+      set((s) => ({ lvOptions: { ...s.lvOptions, mask: normalizeOzMask(plan.mask) } }));
+      const step = get().project?.history.undo.at(-1);
+      if (step) maskSteps.set(step, { before, after: get().lvOptions.mask });
+      return out;
+    },
+
     setPositionKind: (keys, kind, options) => {
       const a = lv();
       if (!a) return withoutProject;
@@ -520,12 +640,6 @@ export function lvActions(set: Set, get: Get): LvActionsState {
       }));
     },
 
-    setOzFixed: (keys, fixed) => {
-      const a = lv();
-      if (!a) return withoutProject;
-      return apply(fixed ? 'OZ festlegen' : 'OZ freigeben', setOzFixed(a, keys, fixed));
-    },
-
     resolveConflict: (key, field, choice) => {
       const project = get().project;
       if (!project) return withoutProject;
@@ -545,7 +659,7 @@ export function lvActions(set: Set, get: Get): LvActionsState {
         `Konflikt ${position.oz}`,
         {
           ok: true,
-          lv: { titles: project.titles, positions },
+          lv: { ...lvOf(project), positions },
           text:
             choice === 'source'
               ? `${position.oz} ${label}: Konflikt entschieden, Quellwert übernommen`

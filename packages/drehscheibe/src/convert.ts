@@ -14,6 +14,7 @@ import {
   csvToTable,
   excelToTable,
   gaebToTable,
+  ifcTablesInOrder,
   ifcToTable,
   LV_COLUMNS,
   lvTemplate,
@@ -46,7 +47,7 @@ import { readProject, tableToProject } from './project.js';
  * an LV document, through lv-model positions): read → Tabelle → write. Each
  * step's report is kept and tagged with the step (`Meldung.schritt`), and the
  * reports are concatenated in order — nothing a step dropped disappears in the
- * next. Which pairs exist is `KONVERTIERUNGEN`'s answer; a refused pair comes
+ * next. Which pairs exist is `CONVERSIONS`' answer; a refused pair comes
  * back as `ok: false` with that reason, before anything is read.
  */
 
@@ -57,7 +58,10 @@ export interface ConversionOptions {
   blatt?: string | number;
   /** Word: 0-based table. */
   wordTabelle?: number;
-  /** IFC: `raeume` (default) or an IFC class (`IFCDOOR`); to Excel without it, every table as a sheet. */
+  /**
+   * IFC (read completely): `raeume` (default) or another table by name — an IFC class (`IFCDOOR`,
+   * `IfcDoorType`, `IfcBuildingStorey`) or `Alle Werte`; to Excel without it, every table as a sheet.
+   */
   ifcTabelle?: string;
   /** PDF output in landscape (table PDF; default by width). */
   quer?: boolean;
@@ -85,6 +89,8 @@ export interface ConversionResult {
   datei: OutputFile | null;
   /** The table every chain passes through (the block puts it on its list port). */
   tabelle: ConvertedTable;
+  /** The tables the target took: an IFC model to Excel every table (one sheet each), else `tabelle`. */
+  tabellen: ConvertedTable[];
   /** The steps that ran. */
   kette: string[];
   /**
@@ -122,11 +128,18 @@ function textOf(content: Uint8Array | string): string {
   }
 }
 
-interface ReadContent {
+/**
+ * What reading a file gave: its tables (an IFC model every table, the rooms first) and, for a project,
+ * its LV. Kept by the Wandler's session between choosing a source and choosing a target, so a file is
+ * read once (`readFileContent`) and written as often as a target is chosen (`writeContent`).
+ */
+export interface SourceContent {
   tabellen: ConvertedTable[];
   /** Positions and titles, when the source is a project (keeps manual values and missing quantities). */
   lv?: { name: string; titel: Title[]; positionen: Position[] };
 }
+
+type ReadContent = SourceContent;
 
 /* ------------------------------------------------------------------ *
  * Reading
@@ -137,6 +150,15 @@ function readGaeb(name: string, content: Uint8Array | string): ConverterResult<R
   const detected = detectFormat(name, xml);
   if (detected.format === 'gaeb-90' || detected.format === 'gaeb-2000') {
     return { ok: false, fehler: detected.meldung, bericht: [] };
+  }
+  // An XML document ends with its root's end tag: without it the file is cut off or broken, and what the
+  // readers (which do not check the XML) would take from it is a part, never the LV.
+  if (/<(?:[\w-]+:)?GAEB[\s>]/.test(xml) && !/<\/(?:[\w-]+:)?GAEB\s*>(?:\s|<!--[\s\S]*?-->)*$/.test(xml)) {
+    return {
+      ok: false,
+      fehler: `${name} ist unvollständig oder beschädigt: das XML endet nicht mit </GAEB>. Nichts gelesen.`,
+      bericht: [],
+    };
   }
   const phase =
     /<(?:[\w-]+:)?DP>\s*(\d+)\s*</.exec(xml)?.[1] ?? /\.x(8\d)$/i.exec(name)?.[1] ?? null;
@@ -190,7 +212,6 @@ async function reading(
   from: FileFormat,
   inputFile: { name: string; inhalt: Uint8Array | string },
   settings: ConversionOptions,
-  to: FileFormat | 'tabelle',
 ): Promise<ConverterResult<ReadContent>> {
   const { name, inhalt: content } = inputFile;
   const one = (r: ConverterResult<ConvertedTable>): ConverterResult<ReadContent> =>
@@ -215,38 +236,10 @@ async function reading(
         }),
       );
     case 'ifc': {
-      const r = ifcToTable(textOf(content), name);
+      // The whole model, the rooms first; which of the tables a target takes is `narrowed()`'s.
+      const r = ifcToTable(textOf(content), name, { umfang: 'vollstaendig' });
       if (!r.ok) return r;
-      const all = [r.ergebnis.raeume, ...r.ergebnis.elemente];
-      const report = [...r.bericht];
-      if (settings.ifcTabelle === undefined && to === 'xlsx') {
-        report.push({ art: 'info', text: `${all.length} Tabellen, je ein Blatt.` });
-        return { ok: true, ergebnis: { tabellen: all }, bericht: report };
-      }
-      const choice = settings.ifcTabelle ?? 'raeume';
-      const table =
-        choice === 'raeume'
-          ? r.ergebnis.raeume
-          : r.ergebnis.elemente.find(
-              (t) =>
-                t.name.toUpperCase() === choice.toUpperCase() ||
-                t.name.toUpperCase().includes(choice.replace(/^ifc/i, '').toUpperCase()),
-            );
-      if (!table) {
-        return {
-          ok: false,
-          fehler: `„${choice}“ kommt im Modell nicht vor. Vorhanden: Räume, ${r.ergebnis.elemente.map((t) => t.name).join(', ')}.`,
-          bericht: report,
-        };
-      }
-      const others = all.filter((t) => t !== table).map((t) => t.name);
-      if (others.length > 0) {
-        report.push({
-          art: 'verworfen',
-          text: `Nur „${table.name}“ gewandelt; nicht gewählt: ${others.join(', ')}.`,
-        });
-      }
-      return { ok: true, ergebnis: { tabellen: [table] }, bericht: report };
+      return { ok: true, ergebnis: { tabellen: ifcTablesInOrder(r.ergebnis) }, bericht: r.bericht };
     }
     case 'json': {
       const lv = readProject(textOf(content));
@@ -260,8 +253,51 @@ async function reading(
       };
     }
     case 'txt':
-      return { ok: false, fehler: conversionReason(from, to), bericht: [] };
+      return { ok: false, fehler: conversionReason(from, 'tabelle'), bericht: [] };
   }
+}
+
+/**
+ * The tables a target takes from what was read: an IFC model goes to Excel with every table as a sheet
+ * (unless one is asked for), to any other target with one table (the rooms, or `ifcTabelle`), the
+ * others named as left out. Every other source goes as it was read.
+ */
+function narrowed(
+  from: FileFormat,
+  to: FileFormat | 'tabelle',
+  content: ReadContent,
+  settings: ConversionOptions,
+): ConverterResult<ReadContent> {
+  if (from !== 'ifc') return { ok: true, ergebnis: content, bericht: [] };
+  const all = content.tabellen;
+  const report: Message[] = [];
+  if (settings.ifcTabelle === undefined && to === 'xlsx') {
+    report.push({ art: 'info', text: `${all.length} Tabellen, je ein Blatt.` });
+    return { ok: true, ergebnis: { tabellen: all }, bericht: report };
+  }
+  const [rooms, ...elements] = all;
+  const choice = settings.ifcTabelle ?? 'raeume';
+  // The exact name wins: `IfcWall` is not `IfcWallStandardCase`, `IfcDoor` not `IfcDoorType`.
+  const table =
+    choice === 'raeume'
+      ? rooms
+      : (elements.find((t) => t.name.toUpperCase() === choice.toUpperCase()) ??
+        elements.find((t) => t.name.toUpperCase().includes(choice.replace(/^ifc/i, '').toUpperCase())));
+  if (!table) {
+    return {
+      ok: false,
+      fehler: `„${choice}“ kommt im Modell nicht vor. Vorhanden: Räume, ${elements.map((t) => t.name).join(', ')}.`,
+      bericht: report,
+    };
+  }
+  const others = all.filter((t) => t !== table).map((t) => t.name);
+  if (others.length > 0) {
+    report.push({
+      art: 'verworfen',
+      text: `Nur „${table.name}“ gewandelt; nicht gewählt: ${others.join(', ')}.`,
+    });
+  }
+  return { ok: true, ergebnis: { tabellen: [table] }, bericht: report };
 }
 
 function conversionReason(from: FileFormat, to: FileFormat | 'tabelle'): string {
@@ -538,7 +574,8 @@ async function writing(
  * Entry point
  * ------------------------------------------------------------------ */
 
-const READ_STEP: Readonly<Record<FileFormat, string>> = {
+/** The step that reads each format, as the report and the chain name it. */
+export const READ_STEP: Readonly<Record<FileFormat, string>> = {
   xlsx: 'Excel → Tabelle',
   csv: 'CSV → Tabelle',
   pdf: 'PDF → Tabelle',
@@ -550,8 +587,91 @@ const READ_STEP: Readonly<Record<FileFormat, string>> = {
 };
 
 /**
- * Convert a file (or a table) from one format into another. `nach: 'tabelle'`
- * stops after reading. Never throws for a bad file.
+ * Read a file of a format into its tables (an IFC model: every table), the first step of every chain.
+ * The report's lines carry the step. Never throws for a bad file.
+ */
+export async function readFileContent(
+  from: FileFormat,
+  inputFile: { name: string; inhalt: Uint8Array | string },
+  settings: ConversionOptions = {},
+): Promise<ConverterResult<SourceContent>> {
+  try {
+    const r = await reading(from, inputFile, settings);
+    const report = marked(r.bericht, READ_STEP[from]);
+    if (!r.ok) return { ok: false, fehler: r.fehler, bericht: report };
+    if (r.ergebnis.tabellen.length === 0) return { ok: false, fehler: 'Keine Tabelle gelesen.', bericht: report };
+    return { ok: true, ergebnis: r.ergebnis, bericht: report };
+  } catch (error) {
+    return {
+      ok: false,
+      fehler: `${READ_STEP[from]}: ${error instanceof Error ? error.message : String(error)}`,
+      bericht: [],
+    };
+  }
+}
+
+/**
+ * Write what was read into a target, the second step of every chain: the tables the target takes
+ * (`narrowed`), the writer, the chain of both steps and, for GAEB, the check list beside it. `source`
+ * names the file read and carries its report, which the check list lists too; the result's report
+ * holds only this step's lines. `nach: 'tabelle'` writes nothing. Never throws for a bad table.
+ */
+export async function writeContent(
+  from: FileFormat | 'tabelle',
+  to: FileFormat | 'tabelle',
+  content: SourceContent,
+  settings: ConversionOptions,
+  source: { name: string; bericht: readonly Message[] },
+): Promise<ConverterResult<ConversionResult>> {
+  const report: Message[] = [];
+  const chain: string[] = from === 'tabelle' ? [] : [READ_STEP[from]];
+  let readResult: ReadContent = content;
+  if (from !== 'tabelle') {
+    const n = narrowed(from, to, content, settings);
+    report.push(...marked(n.bericht, READ_STEP[from]));
+    if (!n.ok) return { ok: false, fehler: n.fehler, bericht: report };
+    readResult = n.ergebnis;
+  }
+  const table = readResult.tabellen[0];
+  if (!table) return { ok: false, fehler: 'Keine Tabelle gelesen.', bericht: report };
+  if (to === 'tabelle') {
+    return { ok: true, ergebnis: { datei: null, tabelle: table, tabellen: readResult.tabellen, kette: chain }, bericht: report };
+  }
+  if (to === 'ifc') {
+    return { ok: false, fehler: conversionReason('xlsx', 'ifc'), bericht: report };
+  }
+  try {
+    const w = await writing(to, readResult, settings);
+    const step = w.ok ? w.ergebnis.schritt : `Tabelle → ${FORMAT_NAME[to]}`;
+    report.push(...marked(w.bericht, step));
+    if (!w.ok) return { ok: false, fehler: `${step}: ${w.fehler}`, bericht: report };
+    chain.push(step);
+    const list = to === 'gaeb' ? tableToCsv(checkReport(table, [...source.bericht, ...report], source.name)) : null;
+    return {
+      ok: true,
+      ergebnis: {
+        datei: w.ergebnis.datei,
+        tabelle: table,
+        tabellen: to === 'xlsx' ? readResult.tabellen : [table],
+        kette: chain,
+        ...(list?.ok
+          ? { pruefbericht: { name: list.ergebnis.dateiname, inhalt: list.ergebnis.text, mime: MIME.csv } }
+          : {}),
+      },
+      bericht: report,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      fehler: `Tabelle → ${FORMAT_NAME[to]}: ${error instanceof Error ? error.message : String(error)}`,
+      bericht: report,
+    };
+  }
+}
+
+/**
+ * Convert a file (or a table) from one format into another: `readFileContent`, then `writeContent`.
+ * `nach: 'tabelle'` stops after reading. Never throws for a bad file.
  */
 export async function convertFile(
   from: FileFormat | 'tabelle',
@@ -572,72 +692,27 @@ export async function convertFile(
   if (to === 'ifc') {
     return { ok: false, fehler: conversionReason('xlsx', 'ifc'), bericht: [] };
   }
-  const report: Message[] = [];
-  const chain: string[] = [];
-  let readResult: ReadContent;
   if ('tabelle' in inputFile) {
     if (from !== 'tabelle') {
       return {
         ok: false,
         fehler: `Erwartet wird eine ${FORMAT_NAME[from]}-Datei, angekommen ist eine Tabelle.`,
-        bericht: report,
+        bericht: [],
       };
     }
-    readResult = { tabellen: [inputFile.tabelle] };
-  } else {
-    if (from === 'tabelle') {
-      return {
-        ok: false,
-        fehler: 'Erwartet wird eine Tabelle, angekommen ist eine Datei.',
-        bericht: report,
-      };
-    }
-    try {
-      const r = await reading(from, inputFile, settings, to);
-      report.push(...marked(r.bericht, READ_STEP[from]));
-      if (!r.ok) return { ok: false, fehler: r.fehler, bericht: report };
-      readResult = r.ergebnis;
-    } catch (error) {
-      return {
-        ok: false,
-        fehler: `${READ_STEP[from]}: ${error instanceof Error ? error.message : String(error)}`,
-        bericht: report,
-      };
-    }
-    chain.push(READ_STEP[from]);
+    return writeContent('tabelle', to, { tabellen: [inputFile.tabelle] }, settings, { name: `${inputFile.tabelle.name}.tabelle`, bericht: [] });
   }
-  const table = readResult.tabellen[0];
-  if (!table) return { ok: false, fehler: 'Keine Tabelle gelesen.', bericht: report };
-  if (to === 'tabelle') {
-    return { ok: true, ergebnis: { datei: null, tabelle: table, kette: chain }, bericht: report };
-  }
-  try {
-    const w = await writing(to, readResult, settings);
-    const step = w.ok ? w.ergebnis.schritt : `Tabelle → ${FORMAT_NAME[to]}`;
-    report.push(...marked(w.bericht, step));
-    if (!w.ok) return { ok: false, fehler: `${step}: ${w.fehler}`, bericht: report };
-    chain.push(step);
-    const source = 'tabelle' in inputFile ? `${table.name}.tabelle` : inputFile.name;
-    const list = to === 'gaeb' ? tableToCsv(checkReport(table, report, source)) : null;
-    return {
-      ok: true,
-      ergebnis: {
-        datei: w.ergebnis.datei,
-        tabelle: table,
-        kette: chain,
-        ...(list?.ok
-          ? { pruefbericht: { name: list.ergebnis.dateiname, inhalt: list.ergebnis.text, mime: MIME.csv } }
-          : {}),
-      },
-      bericht: report,
-    };
-  } catch (error) {
+  if (from === 'tabelle') {
     return {
       ok: false,
-      fehler: `Tabelle → ${FORMAT_NAME[to]}: ${error instanceof Error ? error.message : String(error)}`,
-      bericht: report,
+      fehler: 'Erwartet wird eine Tabelle, angekommen ist eine Datei.',
+      bericht: [],
     };
   }
+  const r = await readFileContent(from, inputFile, settings);
+  if (!r.ok) return r;
+  const w = await writeContent(from, to, r.ergebnis, settings, { name: inputFile.name, bericht: r.bericht });
+  return { ...w, bericht: [...r.bericht, ...w.bericht] } as ConverterResult<ConversionResult>;
 }
 
 /** The LV columns a table needs for GAEB or the project file, for the apps' hint. */

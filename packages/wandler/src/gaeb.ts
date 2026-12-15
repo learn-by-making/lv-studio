@@ -12,7 +12,10 @@ import {
   quantityMissing,
   type Position,
   parseDe,
-  parseOz,
+  compareDotted,
+  DEFAULT_OZ_MASK,
+  MAX_OUTLINE_DEPTH,
+  type OzMask,
   positionKindWord,
   quantityOf,
   shortTextOf,
@@ -57,7 +60,7 @@ export const LV_COLUMNS: readonly Column[] = [
 ];
 
 const TEMPLATE_HINTS = [
-  'OZ als Los.Titel.Position (1.02.0010) oder Titel.Position (02.0010). Zeilen ohne OZ, Kurztext, Menge oder Einheit werden nicht übernommen und gemeldet.',
+  'OZ mit ein bis vier Gliederungsebenen und der Position (02.0010, 1.02.0010 bis 1.01.02.03.0010), in allen Zeilen gleich tief. Zeilen ohne OZ, Kurztext, Menge oder Einheit werden nicht übernommen und gemeldet.',
   'Menge und EP als Zahl; ein leerer EP bleibt ohne Preis. GP wird beim Einlesen nicht übernommen, er ergibt sich aus Menge × EP.',
 ];
 
@@ -135,7 +138,7 @@ export function gaebToTable(xml: string, fileName: string): ConverterResult<Gaeb
     },
     {
       art: 'info',
-      text: 'Der GAEB-Leser kennt eine Titelebene und kein Los: die OZ beginnt immer mit 1, der Titelpfad nennt den Titel, in dem die Position steht. Positionsarten (Bedarfs-, Wahlposition) liest er nicht; die Spalte fehlt deshalb.',
+      text: 'Der GAEB-Leser liest bis zu vier Gliederungsebenen (ein Los ist Ebene 1); die OZ hat so viele Teile, wie die Datei Ebenen hat. Der Titelpfad nennt den Gliederungspunkt, in dem die Position steht. Positionsarten (Bedarfs-, Wahlposition) liest er nicht; die Spalte fehlt deshalb.',
     },
   );
 
@@ -227,9 +230,12 @@ export interface TableToGaebOptions {
   /** Default: X82 when any row has an EP, X83 otherwise. X81 only when asked for. */
   phase?: GaebPhase;
   version?: GaebVersion;
-  /** Lot used when the OZ has only title.position. Default `1`. */
+  /**
+   * Lot put before an OZ of only Titel.Position, when the planner names one. Without it such an OZ
+   * stays as it is written (gbn/23, KA4.2: an OZ without a lot is not completed with one).
+   */
   los?: string;
-  /** Label of the lot; default the table name. */
+  /** Name of the level-1 Gliederungspunkte when the OZ has more than one level; default the table name. */
   losBezeichnung?: string;
 }
 
@@ -256,6 +262,13 @@ function number(value: CellValue | undefined): {
   return { wert: parseDe(value), mehrdeutig: isAmbiguousDe(value), roh: value };
 }
 
+/** The mask of an LV the Wandler made: the levels and digits of its first OZ (they all have the same depth). */
+function maskOfLv(positions: readonly Position[]): OzMask {
+  const first = positions[0]?.oz.split('.') ?? [];
+  if (first.length < 2) return DEFAULT_OZ_MASK;
+  return { headings: first.slice(0, -1).map((x) => x.length), position: (first.at(-1) as string).length, step: DEFAULT_OZ_MASK.step };
+}
+
 /**
  * A table → lv-model positions → GAEB X83 (X81, or X82 with prices) through the
  * existing exporter. Rows that lack what a position needs are reported and
@@ -265,7 +278,10 @@ export function tableToGaeb(
   table: ConvertedTable,
   options: TableToGaebOptions = {},
 ): ConverterResult<GaebFile> {
-  const lv = tableToLv(table, options.los === undefined ? {} : { los: options.los });
+  const lv = tableToLv(table, {
+    ...(options.los === undefined ? {} : { los: options.los }),
+    ...(options.losBezeichnung === undefined ? {} : { losBezeichnung: options.losBezeichnung }),
+  });
   if (!lv.ok) return lv;
   const { positionen: positions, titel: title } = lv.ergebnis;
   const report = lv.bericht;
@@ -273,7 +289,7 @@ export function tableToGaeb(
     if (t.name === '') {
       report.push({
         art: 'unklar',
-        text: `Titel ${t.key} hat keine Bezeichnung; im GAEB bleibt sie leer.`,
+        text: `Gliederungspunkt ${t.key} hat keine Bezeichnung; im GAEB bleibt sie leer.`,
       });
     }
   }
@@ -291,7 +307,7 @@ export function tableToGaeb(
     projectName: projectName,
     phase,
     version: options.version ?? '3.3',
-    lotLabel: options.losBezeichnung ?? table.name,
+    mask: maskOfLv(positions),
     programSystem: 'LV-Studio wandler',
   });
   for (const warning of result.warnings) report.push({ art: 'unklar', text: warning });
@@ -327,6 +343,8 @@ export function tableToLv(
   table: ConvertedTable,
   options: {
     los?: string;
+    /** Name of the level-1 Gliederungspunkte when the OZ has more than one level; default the table name. */
+    losBezeichnung?: string;
     /**
      * Keep a row without quantity as a position whose quantity is missing
      * (`mengeFehlt`, printed „fehlt" — never 0). For targets that can say
@@ -362,14 +380,15 @@ export function tableToLv(
     });
   }
 
-  const lot = options.los ?? '1';
+  const lot = options.los;
   const positions: Position[] = [];
+  // The first OZ decides the depth of all: one to four levels and the position (2 to 5 parts).
+  let partsForAll: number | null = null;
   const titleNames = new Map<string, string>();
   const titleOrder: string[] = [];
-  // „2" and „02" are one title; the first spelling is kept for all.
-  const titleKeyText = new Map<number, string>();
+  // „2" and „02" are one Gliederungspunkt; the first spelling is kept for all, per level and parent.
+  const keyText = new Map<string, string>();
   const assigned = new Set<string>();
-  let lotForAll: string | null = null;
   let lotCompleted = 0;
 
   const valueText = (row: Record<string, CellValue>, field: LvField) => {
@@ -404,21 +423,20 @@ export function tableToLv(
     if (shortText === '') return excluded(`OZ ${ozText} ohne Kurztext, nicht übernommen.`);
 
     let oz = ozText;
-    let parts = parseOz(oz);
-    const withoutLot = !parts && /^\d+\.\d+$/.test(oz);
-    if (withoutLot) {
-      oz = `${lot}.${oz}`;
-      parts = parseOz(oz);
+    // A lot put before an OZ of only Titel.Position, when the planner names one (`los`).
+    const withoutLot = /^\d+\.\d+$/.test(oz);
+    if (withoutLot && lot !== undefined) oz = `${lot}.${oz}`;
+    const parts = oz.split('.');
+    if (parts.length < 2 || parts.length > MAX_OUTLINE_DEPTH + 1 || parts.some((x) => !/^\d+$/.test(x))) {
+      return excluded(`OZ „${ozText}“ nicht lesbar: ein bis ${MAX_OUTLINE_DEPTH} Gliederungsebenen und die Position, nur Ziffern.`);
     }
-    if (!parts)
-      return excluded(`OZ „${ozText}“ nicht als Los.Titel.Position oder Titel.Position lesbar.`);
-    if (lotForAll === null) lotForAll = parts.lot;
-    if (Number(parts.lot) !== Number(lotForAll)) {
+    if (partsForAll === null) partsForAll = parts.length;
+    if (parts.length !== partsForAll) {
       return excluded(
-        `OZ ${oz} gehört zu Los ${parts.lot}; der GAEB-Export schreibt nur ein Los (${lotForAll}).`,
+        `OZ ${oz} hat ${parts.length - 1} Gliederungsebene(n), die erste OZ ${partsForAll - 1}; ein LV hat eine Gliederung, nicht übernommen.`,
       );
     }
-    const identifier = `${Number(parts.lot)}.${Number(parts.title)}.${Number(parts.position)}`;
+    const identifier = parts.map(Number).join('.');
     if (assigned.has(identifier)) return excluded(`OZ ${oz} doppelt, nicht übernommen.`);
 
     const quantity = number(valueText(row, 'menge'));
@@ -462,8 +480,14 @@ export function tableToLv(
       });
     }
 
-    const titleKey = titleKeyText.get(Number(parts.title)) ?? parts.title;
-    titleKeyText.set(Number(parts.title), titleKey);
+    // The key of the Gliederungspunkt is its whole path (gbn/23), each part spelled as first written.
+    let titleKey = '';
+    for (const part of parts.slice(0, -1)) {
+      const id = `${titleKey}|${Number(part)}`;
+      const spelled = keyText.get(id) ?? part;
+      keyText.set(id, spelled);
+      titleKey = titleKey === '' ? spelled : `${titleKey}.${spelled}`;
+    }
     const titleName = text(valueText(row, 'titel'));
     const known = titleNames.get(titleKey);
     if (known === undefined) {
@@ -474,7 +498,7 @@ export function tableToLv(
     } else if (titleName !== '' && titleName !== known) {
       report.push({
         art: 'unklar',
-        text: `Zeile ${nr}: Titel ${titleKey} heißt hier „${titleName}“, vorher „${known}“; übernommen wird „${known}“.`,
+        text: `Zeile ${nr}: Gliederungspunkt ${titleKey} heißt hier „${titleName}“, vorher „${known}“; übernommen wird „${known}“.`,
         zeile: nr,
         oz: ozText,
       });
@@ -503,7 +527,7 @@ export function tableToLv(
       flags: {},
       manual: true,
     });
-    if (withoutLot) lotCompleted += 1;
+    if (withoutLot && lot !== undefined) lotCompleted += 1;
     return true;
   };
   table.zeilen.forEach((row, index) => {
@@ -520,9 +544,17 @@ export function tableToLv(
     return { ok: false, fehler: 'Keine Zeile ergibt eine Position.', bericht: report };
   }
 
-  const title: Title[] = [...titleOrder]
-    .sort((a, b) => Number(a) - Number(b))
-    .map((key) => ({ key, name: titleNames.get(key) ?? '' }));
+  // The Gliederungspunkte above those that hold positions: the table names none of them. Level 1 takes
+  // the table's name (`losBezeichnung`), as what was the lot did; the levels between stay unnamed.
+  const above = new Set<string>();
+  for (const key of titleOrder) {
+    const p = key.split('.');
+    for (let i = 1; i < p.length; i += 1) above.add(p.slice(0, i).join('.'));
+  }
+  const title: Title[] = [
+    ...[...above].map((key) => ({ key, name: key.includes('.') ? '' : (options.losBezeichnung ?? table.name) })),
+    ...titleOrder.map((key) => ({ key, name: titleNames.get(key) ?? '' })),
+  ].sort((a, b) => compareDotted(a.key, b.key));
 
   return { ok: true, ergebnis: { positionen: positions, titel: title }, bericht: report };
 }

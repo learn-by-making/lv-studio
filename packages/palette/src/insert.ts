@@ -53,6 +53,7 @@ import {
   readPlugs,
   readConnections,
   RETIRED_WORD,
+  WORKFLOW_IN_WORKFLOW,
   WORKFLOW_NODE_ID,
   type Workflow,
   type WorkflowKind,
@@ -352,6 +353,17 @@ export function insertWorkflow(
   const nodeId = nextInstanceIdIn(taken, kind ? `wf-${kind}` : WORKFLOW_NODE_ID);
   const placeholder: BlockInstance = { id: nodeId, definition: WORKFLOW_NODE_ID, config: {} };
   const fitted = withIdsFreeIn({ ...taken, blocks: [...taken.blocks, placeholder] }, r.workflow).workflow;
+  // Q40 (NE16.7): a Workflow contains no Workflows. An entry that holds only Workflows (an LV-Erstellung put in
+  // whole) brings them beside the others, never inside one node; the store refuses any other entry with Workflows.
+  if (holdsOnlyWorkflows(fitted)) {
+    const nodes = fitted.blocks;
+    return {
+      workflow: { ...target, blocks: [...target.blocks, ...nodes], connections: [...target.connections, ...fitted.connections] },
+      knotenId: (nodes[0] as BlockInstance).id,
+      schnittstelle: interfaceOf(fitted),
+      meldungen: [...r.meldungen, workflowsBesideSentence(entry.name, nodes.length)],
+    };
+  }
   const inner: Workflow = { ...fitted, id: `palette:${entry.id}`, name: entry.name };
   const config = { ...(kind ? { kind, ...(revision !== undefined && revision > 1 ? { revision } : {}) } : {}), workflow: inner };
   const workflow: Workflow = {
@@ -361,6 +373,14 @@ export function insertWorkflow(
   };
   return { workflow, knotenId: nodeId, schnittstelle: interfaceOf(inner), meldungen: r.meldungen };
 }
+
+/** Whether a palette workflow's inside is only Workflow nodes (the level of a Vergabeeinheit, put in whole). */
+export function holdsOnlyWorkflows(w: Workflow): boolean {
+  return w.blocks.length > 0 && w.blocks.every((b) => b.definition === WORKFLOW_NODE_ID);
+}
+
+const workflowsBesideSentence = (name: string, n: number) =>
+  `„${name}“: ${n === 1 ? 'ein Workflow steht' : `${n} Workflows stehen`} neben den anderen, nicht in einem Workflow (ein Workflow enthält keine Workflows).`;
 
 /* ---------- putting back: a phase into the project ---------- */
 
@@ -416,6 +436,18 @@ export function insertPhase(
       const id = nextInstanceIdIn(lvTrack.workflow, `wf-${kind ?? 'palette'}`);
       const placeholder: BlockInstance = { id, definition: WORKFLOW_NODE_ID, config: {} };
       const inside = withIdsFreeIn({ ...lvTrack.workflow, blocks: [...lvTrack.workflow.blocks, placeholder] }, e.workflow).workflow;
+      // Q40 (NE16.7): Workflows in it go beside the others; a mix of Workflows and Bausteine is not put in.
+      if (holdsOnlyWorkflows(inside)) {
+        const beside = { ...lvTrack.workflow, blocks: [...lvTrack.workflow.blocks, ...inside.blocks], connections: [...lvTrack.workflow.connections, ...inside.connections] };
+        out = setWorkflow(out, lvTrack.id, beside, when);
+        messages.push(workflowsBesideSentence(w.name, inside.blocks.length));
+        if (!tracks.includes(lvTrack.id)) tracks.push(lvTrack.id);
+        continue;
+      }
+      if (inside.blocks.some((b) => b.definition === WORKFLOW_NODE_ID)) {
+        messages.push(`„${w.name}“ nicht eingesetzt: ${WORKFLOW_IN_WORKFLOW}`);
+        continue;
+      }
       const node: BlockInstance = { id, definition: WORKFLOW_NODE_ID, label: w.name, config: { ...(kind ? { kind } : {}), workflow: inside } };
       out = setWorkflow(out, lvTrack.id, { ...lvTrack.workflow, blocks: [...lvTrack.workflow.blocks, node] }, when);
       messages.push(`„${w.name}“ steht als Workflow in der LV-Erstellung von „${trackTitle(out, lvTrack)}“, nicht verbunden: „Verbindungen vorschlagen“ im Baukasten.`);

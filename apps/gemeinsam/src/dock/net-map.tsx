@@ -1,49 +1,54 @@
 /**
- * The Fahrplan of the frame: the open Workflow as a
- * reduced node graph. The LVZ is one long stop, a capsule standing upright, every line arrives at it
- * on its own height; sources at the left (○, with their file), steps between (◇ übersetzt, □ Arbeit),
- * what goes out as branches at the right (■, with its file, dashed while not written). Track 5 px
- * at right angles, dotted where it starts at a stop that is not current. A line is one of the 14
- * families, coloured as in the Baukasten, and carries the family's three letters on a plaque
- * where it starts, never colour alone.
+ * The Fahrplan of the frame (NE3): the simple picture of the level the Baukasten shows, for the planner
+ * who is not at home with computers. Its stops are exactly the Bausteine the Baukasten shows on that level,
+ * in the order of the run, joined by the same wires (`useShownLevel()`, from the one derivation
+ * `levelView()`); one navigation moves both. Default is the open Workflow; one level up, entered on purpose
+ * (the VE's name in the row „Ebene“, or the Baukasten's crumbs), the stops are the Workflows of the
+ * Vergabeeinheit and the line their connections.
  *
- * Where everything stands is `netLayout()` (packages/stapel), pure and tested, the stops' names too
- * (`netLabelBox`: where the lines cross them least); this part only draws, in grid units scaled here.
+ * Very reduced: a line, each stop with the sign of its Art (`roleOf`, the Baukasten's `ArtShape`: ◇ Übersetzer,
+ * □ Hauptbaustein, ■ Ausgabe, △ Ansicht, ○ Strukturbaustein) and its name, its state in a word below
+ * (`nodeState()`, as the Baukasten's node has it). A Workflow one level up is a capsule with its name: Workflows
+ * have no sign. A line wears the colour of its Datenart, as the Baukasten's cable does (`data-fam`, NF3), and every
+ * corner of it is round (`roundedPath`); a Baustein with a Prüfpunkt has its sign ◆ at its output (open, or
+ * confirmed with ✓; `NodeState.checkpoint`). No plugs, no Datenart's name, no settings, no ids: everything else
+ * stays in the Baukasten.
  *
- * It fits its window: on opening, on another Workflow and on every change of the window's size the
- * map is scaled to the room it has (`fitScale`, never larger than drawn), the names included, but
- * never below `NET_LEAST` (60 %, still readable); below that the window scrolls (`shownScale`). The
- * layout's „Einpassen“ (`whole`) fits the whole map even below that. Ctrl + mouse wheel zooms from
- * there around the pointer (as the Baukasten does) and leaves „Einpassen“ (`onWholeEnd`); the next
- * change of size fits it again. Like every shared part it writes no class, no colour and no word: the
- * track and the plaques carry `data-line` and `data-fam` (the family, the attribute the Baukasten's
- * colours read), a stop `data-stop-kind`, `data-state`,
- * `data-current`, `data-frozen`, a piece of track `data-stale`; the layout's CSS draws them and the
- * words come from the layout's texts (`texts.transitMap.net`). The open Spur's marks come from
- * `useRunMarks()` (`runMarksOf`), never computed here.
+ * A stop is a button (Tab, Enter, Space): it opens what the Baustein opens (`openLevelBlock`: its page by
+ * `surfaceTarget()`, else what it gave, else the Baukasten with it chosen) and chooses it, so „Eigenschaften“
+ * shows it. IN and OUT list their files under the stop instead (`BoundaryFiles`, NF1); one level up a
+ * Workflow is only chosen — Workflows are switched by the tabs alone.
  *
- * A stop is a button (Tab, Enter, Space) and opens what a station opens: in the
- * LV-Erstellung the block at its node (its page or the general station view), elsewhere the
- * station's page or, without one, the Baukasten (`onStation`).
+ * Where everything stands is `levelLine()` (packages/workflow), pure and tested; this part draws it, in grid
+ * units scaled here. It fits its window: on opening, on another level and on every change of the window's
+ * size the map is scaled to the room it has (`fitScale`, never larger than drawn), but never below
+ * `NET_LEAST` (60 %); below that the window scrolls (`shownScale`). The layout's „Einpassen“ (`whole`) fits
+ * the whole map even below that. Ctrl + mouse wheel zooms around the pointer and leaves „Einpassen“
+ * (`onWholeEnd`). Like every shared part it writes no class, no colour and no word: a stop `data-stop` with
+ * `data-stop-art` (its sign) or `data-stop-workflow`, `data-state`, `data-current`, `data-frozen` with the pin
+ * `data-stop-frozen` on `data-pin-ground` (its result held, „festgehalten“ also in its name), its Prüfpunkt
+ * `data-stop-checkpoint` (`open`/`confirmed`), the track `data-segment` with its family `data-fam`; the words come
+ * from the layout's texts (`texts.transitMap.net`, `texts.refresh`).
  */
-import { type NavTarget, useStack, useStore, withLiveGraph } from '@lv-studio/app-state';
-import { countManualChanges } from '@lv-studio/lv-model';
-import { isFamilyLine, isLvTrack, type NetMap, type NetStop, netLabelBox, netLayout, netLinesOf, trackTitle, workflowNodesOf } from '@lv-studio/stapel';
-import { familyInfo, mainLvBlock } from '@lv-studio/workflow';
-import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isBoundary, useStack, useStore } from '@lv-studio/app-state';
+import { isLvTrack, type Track, workflowNodesOf } from '@lv-studio/stapel';
+import { type BlockInstance, type BlockRole, definitionOf, instanceLabel, type LevelLine, levelLine, pathNames, portFamily, reportId, ROLE_NAME, ROLE_ORDER, roleOf, WORKFLOW_NODE_ID } from '@lv-studio/workflow';
+import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDesign } from '../controls/design.js';
 import { Bar } from '../controls/kit.js';
-import { navigate } from './frame.js';
+import { ArtShape } from './art-sign.js';
+import { PinShape, PinSign } from './pin-sign.js';
 import { clampZoom } from './graph-zoom.js';
-import { stationForBlock } from './level.js';
-import { useRunMarks } from './refresh.js';
+import { showProjectLevel } from './project-graph.js';
+import { useSelection, select } from './selection.js';
+import { openLevelBlock, type ShownLevel, useLevelStates, useShownLevel } from './shown-level.js';
 import { KIT_WINDOW_ID, minimizeWindow, TRANSIT_WINDOW_ID } from './window-frame.js';
 import { useLvStation } from './workflow-tabs.js';
+import { BoundaryFiles } from './boundary-files.js';
+import { roundedPath } from './net-path.js';
 
 export interface NetMapProps {
-  /** A block without a page of its own outside the LV-Erstellung: the layout shows it in the Baukasten. */
-  onStation: (track: string, block: string) => void;
-  /** Whether the legend „Linien / Stationen / Zeichen“ is shown (the frame's button „Legende“). */
+  /** Whether the legend is shown (the frame's button „Legende“). */
   legend?: boolean;
   /** „Einpassen“: the whole map in the window, even below `NET_LEAST` (the frame's button). */
   whole?: boolean;
@@ -52,12 +57,14 @@ export interface NetMapProps {
 }
 
 /* The grid in pixels. */
-const COL = 150;
-const ROW = 38;
-const LEFT = 84;
-const TOP = 54;
+const COL = 170;
+const ROW = 64;
+const LEFT = 90;
+const TOP = 34;
 const x = (col: number) => LEFT + col * COL;
 const y = (row: number) => TOP + row * ROW;
+/** How wide a character of a name is drawn (13 px type), for the room a name takes. */
+const CHAR = 7;
 
 /** A rectangle of the drawing, in its own pixels. */
 export interface NetBounds {
@@ -67,34 +74,20 @@ export interface NetBounds {
   height: number;
 }
 
-/** The box a stop's name takes in the drawing (`netLabelBox` in pixels). */
-function labelRect(s: NetStop) {
-  const b = netLabelBox(s);
-  return { left: x(b.x1), right: x(b.x2), top: y(b.y1), bottom: y(b.y2), textX: x(b.textX), baseline: y(b.baseline), anchor: b.anchor };
-}
-
-/** Everything the drawing paints: track, stops, their names, plaques and file signs, with a margin. */
-export function netBounds(map: NetMap): NetBounds {
+/** Everything the drawing paints: track, stops, their names above and their state words below, with a margin. */
+export function netBounds(line: Pick<LevelLine, 'stops' | 'segments'>, labelOf: (id: string) => string): NetBounds {
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const g of map.segments) {
+  for (const g of line.segments) {
     for (const p of g.points) {
       xs.push(x(p.x));
       ys.push(y(p.y));
     }
   }
-  for (const s of map.stops) {
-    const cx = x(s.column);
-    const l = labelRect(s);
-    xs.push(l.left, l.right, cx - 12, cx + 12);
-    ys.push(l.top, l.bottom, y(s.row) - 14, y(s.rowEnd) + 14);
-    if (s.plaque === 'before') xs.push(cx - 12 - PLAQUE);
-    if (s.plaque === 'after') xs.push(cx + 12 + PLAQUE);
-    if (s.file === 'in') xs.push(cx - 26 - PLAQUE);
-    if (s.file && s.file !== 'in') {
-      xs.push(cx + 26);
-      ys.push(y(s.rowEnd) + 11);
-    }
+  for (const s of line.stops) {
+    const half = Math.max(16, (labelOf(s.id).length * CHAR) / 2);
+    xs.push(x(s.column) - half, x(s.column) + half);
+    ys.push(y(s.row) - 31, y(s.row) + 29);
   }
   if (xs.length === 0) return { left: 0, top: 0, width: 0, height: 0 };
   const M = 8;
@@ -125,137 +118,157 @@ export function shownScale(size: { width: number; height: number }, room: { widt
   return whole ? fit : Math.max(fit, NET_LEAST);
 }
 
-/** The shape of a stop by its kind; a capsule spans its rows. */
-function Shape({ s }: { s: NetStop }) {
-  const cx = x(s.column);
-  const cy = y(s.row);
-  if (s.kind === 'kapsel') {
-    const top = y(s.row) - 14;
-    return <rect data-shape="" x={cx - 10} y={top} width={20} height={y(s.rowEnd) + 14 - top} rx={10} />;
-  }
-  if (s.kind === 'eingang') return <circle data-shape="" cx={cx} cy={cy} r={6.5} />;
-  if (s.kind === 'uebersetzt') return <rect data-shape="" x={cx - 6} y={cy - 6} width={12} height={12} transform={`rotate(45 ${cx} ${cy})`} />;
-  return <rect data-shape="" x={cx - 6.5} y={cy - 6.5} width={13} height={13} />;
-}
+/** The name of a block of the level, by id (`instanceLabel`). */
+export const labelIn =
+  (level: ShownLevel) =>
+  (id: string): string => {
+    const b = level.view.blocks.find((x) => x.id === id);
+    return b ? instanceLabel(b) : id;
+  };
 
-/** The area a click finds the stop in: its shape and its name, not only their painted lines. */
-function HitArea({ s }: { s: NetStop }) {
-  const cx = x(s.column);
-  const l = labelRect(s);
-  const left = Math.min(cx - 14, l.left - 4);
-  const right = Math.max(cx + 14, l.right + 4);
-  const top = Math.min(y(s.row) - 14, l.top - 3);
-  const bottom = Math.max(y(s.rowEnd) + 14, l.bottom + 3);
-  return <rect data-hit="" x={left} y={top} width={right - left} height={bottom - top} />;
-}
+/** A block's Art (`roleOf`, an own block by its definition); a block this build does not know is drawn as an Übersetzer. */
+const artOf = (b: BlockInstance): BlockRole => roleOf(definitionOf(b) ?? b.definition) ?? 'uebersetzer';
 
-/** The small file sign: a sheet with a folded corner. */
-function FileSign({ at, left, top, title }: { at: NetStop['file']; left: number; top: number; title: string }) {
+/** Whether a stop is a Workflow of the upper level: drawn as a capsule with its name, without a sign. */
+const isWorkflowStop = (level: ShownLevel, b: BlockInstance) => level.upper && b.definition === WORKFLOW_NODE_ID;
+
+/** The shape of a stop: the sign of its Art, as the Baukasten draws it, centred on the stop; a Workflow a capsule. */
+function Shape({ cx, cy, art }: { cx: number; cy: number; art: BlockRole | 'workflow' }) {
+  if (art === 'workflow') return <rect data-shape="" x={cx - 15} y={cy - 8} width={30} height={16} rx={8} />;
   return (
-    <path data-file="" data-unwritten={at === 'unwritten' ? '' : undefined} d={`M${left} ${top} h6 l4 4 v9 h-10 z M${left + 6} ${top} v4 h4`}>
-      <title>{title}</title>
-    </path>
+    <svg data-shape-box="" x={cx - 9} y={cy - 9} width={18} height={18} viewBox="0 0 12 12" overflow="visible">
+      <circle data-shape-ground="" cx="6" cy="6" r="6.4" />
+      <ArtShape role={art} />
+    </svg>
   );
 }
 
-/** How wide a plaque is: room for a family's three letters. */
-const PLAQUE = 30;
-
-/** A line's plaque: its family's letters on the family's colour. */
-function Plaque({ line, left, top }: { line: string; left: number; top: number }) {
+/**
+ * The Prüfpunkt ◆ at a Baustein's output, on its line to the right of the sign: open a plain ◆, confirmed a ◆ with
+ * ✓ beside it — told apart by the ✓, never by colour alone; its words are the tooltip, and the stop's name says them.
+ */
+function CheckpointMark({ cx, cy, state, word }: { cx: number; cy: number; state: 'open' | 'confirmed'; word: string }) {
+  // Beyond the ring of the stop marked now (r 12.5), on the line.
+  const mx = cx + 21;
   return (
-    <g data-plaque="" data-line={line} data-fam={line}>
-      <rect x={left} y={top} width={PLAQUE} height={16} rx={4} />
-      <text x={left + PLAQUE / 2} y={top + 12} textAnchor="middle">
-        {line}
-      </text>
+    <g data-stop-checkpoint={state}>
+      <title>{word}</title>
+      <polygon data-checkpoint-sign="" points={`${mx},${cy - 6} ${mx + 6},${cy} ${mx},${cy + 6} ${mx - 6},${cy}`} />
+      {state === 'confirmed' ? <path data-checkpoint-done="" d={`M${mx + 5} ${cy - 9} l2.5 2.5 l5 -5.5`} /> : null}
+    </g>
+  );
+}
+
+/**
+ * A held result („Ergebnis festhalten“) at a stop: the pin left of it on the line, on the sheet's ground, mirrored to
+ * the Prüfpunkt's ◆; its word „festgehalten“ is in the stop's name too, so the paler stop never says it alone.
+ */
+function HeldMark({ cx, cy, word }: { cx: number; cy: number; word: string }) {
+  const mx = cx - 21;
+  return (
+    <g data-stop-frozen="">
+      <title>{word}</title>
+      <circle data-pin-ground="" cx={mx} cy={cy} r={7.5} />
+      <g transform={`translate(${mx - 7} ${cy - 7}) scale(0.875)`} fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
+        <PinShape />
+      </g>
     </g>
   );
 }
 
 function Drawing({
-  map,
+  level,
+  line,
   bounds,
   scale,
   current,
-  nodeName,
-  open,
+  onBoundary,
 }: {
-  map: NetMap;
+  level: ShownLevel;
+  line: LevelLine;
   bounds: NetBounds;
   scale: number;
   current: string | null;
-  nodeName: (id: string | null) => string | null;
-  open: (s: NetStop) => void;
+  /** IN or OUT was pressed: the map lists its files under it (NF1). */
+  onBoundary: (id: string) => void;
 }) {
   const { texts } = useDesign();
   const t = texts.transitMap.net;
-  const word = (s: string) => texts.node.tier[s] ?? s;
+  const cp = texts.refresh;
+  const states = useLevelStates(level);
+  const word = (stage: string) => texts.node.tier[stage] ?? stage;
   const width = Math.floor(bounds.width * scale);
   const height = Math.floor(bounds.height * scale);
-  const signsOf = (s: NetStop) => [
-    ...(s.hand ? [['hand', t.signs.hand, t.signWords.hand] as const] : []),
-    ...(s.state === 'fehler' ? [['error', t.signs.error, t.signWords.error] as const] : []),
-    ...(s.stale ? [['stale', t.signs.stale, t.signWords.stale] as const] : s.fresh ? [['fresh', t.signs.fresh, t.signWords.fresh] as const] : []),
-  ];
-  const key = (e: KeyboardEvent, s: NetStop) => {
+  const blocks = new Map(level.view.blocks.map((b) => [b.id, b]));
+  const open = (id: string) => {
+    const b = blocks.get(id);
+    // IN and OUT list their files in place; a Workflow one level up is only chosen (NF1): nothing opens.
+    if (isBoundary(b) || (b && isWorkflowStop(level, b))) {
+      openLevelBlock(level, id);
+      if (isBoundary(b)) onBoundary(id);
+      return;
+    }
+    // What opens is not covered: the Fahrplan's frame and an open Baukasten window go small.
+    minimizeWindow(TRANSIT_WINDOW_ID);
+    minimizeWindow(KIT_WINDOW_ID);
+    openLevelBlock(level, id);
+  };
+  const key = (e: KeyboardEvent, id: string) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
-    open(s);
+    open(id);
   };
   return (
     <svg data-net="" width={width} height={height} viewBox={`${bounds.left} ${bounds.top} ${bounds.width} ${bounds.height}`}>
-      {map.segments.map((g) => (
-        <path
-          key={`${g.from}>${g.to}`}
-          data-segment=""
-          data-line={g.line}
-          data-fam={isFamilyLine(g.line) ? g.line : undefined}
-          data-stale={g.stale ? '' : undefined}
-          d={g.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.x)} ${y(p.y)}`).join(' ')}
-        />
+      {line.segments.map((g) => (
+        <path key={`${g.from}>${g.to}`} data-segment="" data-fam={portFamily(g.kind)} d={roundedPath(g.points.map((p) => ({ x: x(p.x), y: y(p.y) })))} />
       ))}
-      {map.stops.map((s) => {
+      {line.stops.map((s) => {
+        const b = blocks.get(s.id);
+        if (!b) return null;
         const cx = x(s.column);
         const cy = y(s.row);
-        const here = current === s.rid;
-        const signs = signsOf(s);
-        const name = `${s.label}${signs.map((g) => ` ${g[1]}`).join('')}`;
-        const label = t.stop(s.label, t.kinds[s.kind] ?? s.kind, nodeName(s.node), word(s.state), signs.map((g) => g[2]));
-        const at = labelRect(s);
+        const workflow = isWorkflowStop(level, b);
+        const art = workflow ? 'workflow' : artOf(b);
+        const state = states.get(s.id);
+        const stage = state?.stage ?? 'offen';
+        const label = instanceLabel(b);
+        const here = current === s.id;
+        const half = Math.max(16, (label.length * CHAR) / 2);
+        // Its Prüfpunkt ◆ at its output, never a word at the Baustein (NF3): open, or confirmed with ✓.
+        const checkpoint = state?.checkpoint;
+        const checkpointWord = checkpoint === 'open' ? cp.checkpointOpen : checkpoint === 'confirmed' ? cp.checkpointConfirmed : null;
+        // A held result is said in the name beside the state („bereit, festgehalten“).
+        const said = b.frozen ? `${word(stage)}, ${cp.frozenWord}` : word(stage);
+        const name = checkpointWord ? t.stopWithCheckpoint(label, t.kinds[art] ?? art, said, checkpointWord) : t.stop(label, t.kinds[art] ?? art, said);
         return (
           <g
-            key={s.rid}
+            key={s.id}
             role="button"
             tabIndex={0}
-            data-stop={s.rid}
-            data-stop-kind={s.kind}
-            data-line={s.line}
-            data-fam={isFamilyLine(s.line) ? s.line : undefined}
-            data-state={s.state}
-            data-signs={signs.length > 0 ? '' : undefined}
+            data-stop={s.id}
+            data-stop-art={workflow ? undefined : art}
+            data-stop-workflow={workflow ? '' : undefined}
+            data-state={stage}
             data-current={here ? '' : undefined}
-            data-frozen={s.frozen ? '' : undefined}
-            data-checkpoint={s.checkpoint ? '' : undefined}
+            data-frozen={b.frozen ? '' : undefined}
             aria-current={here ? 'true' : undefined}
-            aria-label={label}
-            onClick={() => open(s)}
-            onKeyDown={(e) => key(e, s)}
+            aria-label={name}
+            onClick={() => open(s.id)}
+            onKeyDown={(e) => key(e, s.id)}
           >
-            <title>{label}</title>
-            <HitArea s={s} />
-            {here && s.kind !== 'kapsel' ? <circle data-ring="" cx={cx} cy={cy} r={12} /> : null}
-            <Shape s={s} />
-            <text data-stop-name="" x={at.textX} y={at.baseline} textAnchor={at.anchor}>
-              {name}
+            <title>{name}</title>
+            <rect data-hit="" x={cx - half - 4} y={cy - 31} width={2 * half + 8} height={60} />
+            {here ? workflow ? <rect data-ring="" x={cx - 19} y={cy - 11} width={38} height={22} rx={11} /> : <circle data-ring="" cx={cx} cy={cy} r={12.5} /> : null}
+            <Shape cx={cx} cy={cy} art={art} />
+            {checkpoint && checkpointWord ? <CheckpointMark cx={cx} cy={cy} state={checkpoint} word={checkpointWord} /> : null}
+            {b.frozen && !workflow ? <HeldMark cx={cx} cy={cy} word={cp.frozenWord} /> : null}
+            <text data-stop-name="" x={cx} y={cy - 18} textAnchor="middle">
+              {label}
             </text>
-            {s.plaque === 'before' ? <Plaque line={s.line} left={cx - 12 - PLAQUE} top={cy - 8} /> : null}
-            {s.plaque === 'after' ? <Plaque line={s.line} left={cx + 12} top={cy - 8} /> : null}
-            {s.file === 'in' ? <FileSign at={s.file} left={cx - 26 - PLAQUE} top={cy - 7} title={t.file.in} /> : null}
-            {s.file && s.file !== 'in' && s.kind !== 'kapsel' ? (
-              <FileSign at={s.file} left={cx + 12} top={cy - 7} title={s.file === 'out' ? t.file.out : t.file.unwritten} />
-            ) : null}
-            {s.file && s.kind === 'kapsel' ? <FileSign at={s.file} left={cx + 16} top={y(s.rowEnd) - 2} title={t.file.out} /> : null}
+            <text data-stop-state="" x={cx} y={cy + 25} textAnchor="middle">
+              {word(stage)}
+            </text>
           </g>
         );
       })}
@@ -263,123 +276,141 @@ function Drawing({
   );
 }
 
-/** The legend: the families the map uses (letters and name), the four kinds of stop and the capsule, the signs. */
-function Legend({ map }: { map: NetMap }) {
+/** The legend: the five Arten with their signs (the Baukasten's, `ArtShape`; their words `ROLE_NAME`), a Workflow, the pin of a held result, the state word. */
+function Legend() {
   const { texts } = useDesign();
-  const t = texts.transitMap.net;
-  const l = t.legend;
+  const l = texts.transitMap.net.legend;
   return (
     <div data-transit-legend="" data-net-legend="" role="group" aria-label={texts.transitMap.legend}>
-      <div data-legend-part="lines">
-        <b>{l.lines}</b>
-        {netLinesOf(map).map((line) => (
-          <span key={line} data-key="line">
-            <span data-plaque-key="" data-line={line} data-fam={isFamilyLine(line) ? line : undefined} aria-hidden="true">
-              {isFamilyLine(line) ? line : ''}
-            </span>
-            {isFamilyLine(line) ? familyInfo(line).name : l.neutral}
-          </span>
-        ))}
-      </div>
       <div data-legend-part="stops">
         <b>{l.stops}</b>
-        {(['eingang', 'uebersetzt', 'arbeit', 'ausgabe', 'kapsel'] as const).map((k) => (
-          <span key={k} data-key="stop">
-            <span data-stop-key={k} aria-hidden="true" />
-            {t.kinds[k]}
+        {ROLE_ORDER.map((role) => (
+          <span key={role} data-key="stop">
+            <svg viewBox="0 0 12 12" width="12" height="12" data-art-key={role} aria-hidden="true">
+              <ArtShape role={role} />
+            </svg>
+            {ROLE_NAME[role]}
           </span>
         ))}
-      </div>
-      <div data-legend-part="signs">
-        <b>{l.signs}</b>
-        {(['hand', 'stale', 'fresh', 'error'] as const).map((k) => (
-          <span key={k} data-key="sign">
-            <span data-sign-key="" aria-hidden="true">
-              {t.signs[k]}
-            </span>
-            {t.signWords[k]}
-          </span>
-        ))}
-        <span data-key="sign">
-          <span data-dotted-key="" aria-hidden="true" />
-          {l.dotted}
+        <span data-key="stop">
+          <span data-stop-key="workflow" aria-hidden="true" />
+          {l.workflow}
         </span>
-        <span data-key="sign">
-          <span data-file-key="" aria-hidden="true" />
-          {l.file}
+        <span data-key="held">
+          <PinSign />
+          {texts.refresh.frozenWord}
         </span>
-        <span data-key="sign">
-          <span data-file-key="" data-unwritten="" aria-hidden="true" />
-          {l.unwritten}
-        </span>
+        <span data-key="state">{l.state}</span>
       </div>
     </div>
   );
 }
 
+/** The VE of a Spur, or none (a project-wide Spur). */
+function veOf(track: Track): { id: string; name: string } | null {
+  const stack = useStack.getState().stack;
+  const trade = track.trade ? stack?.trades.find((g) => g.id === track.trade) : undefined;
+  return trade ? { id: trade.id, name: trade.name } : null;
+}
+
+/** One level up, in the Fahrplan and the Baukasten together: the Workflows of the VE (the row's VE name, a layout's command). */
+export function levelUp(): void {
+  showProjectLevel(false);
+  useStore.getState().kitJump([]);
+}
+
 /**
- * Where the Fahrplan stands, in the row under its head: „Ebene: Projekt › VE › Workflow“ with the
- * names (the project's, the VE's, the Workflow's; a project-wide Workflow has no VE), the Workflow it
- * draws in bold and marked as the current place. Names stand here, in the window, never in its head.
- * Read only: the Fahrplan draws one Workflow; a Fahrplan of the project or of a VE does not exist.
+ * Where the Fahrplan stands, in the row under its head: „Ebene: Projekt › VE › Workflow“ with their names
+ * (a project-wide Spur has no VE). On a Workflow the VE's name goes one level up (`data-net-level-up`), in
+ * the Fahrplan and the Baukasten together; one level up the VE is the current place. The Workflow's name
+ * chooses that Workflow, so „Eigenschaften“ shows it (NE1.3). Names stand here, never in the head.
  * `data-net-level` with `data-net-level-step` (`project`, `ve`, `workflow`).
  */
 export function NetMapLevel() {
-  const { texts } = useDesign();
+  const { texts, ui } = useDesign();
   const t = texts.transitMap;
   const stack = useStack((s) => s.stack);
-  const active = useStack((s) => s.activeTrack);
-  const track = stack ? (stack.tracks.find((x) => x.id === active) ?? stack.tracks.find((x) => isLvTrack(x)) ?? null) : null;
-  if (!stack || !track) return null;
-  const trade = track.trade ? stack.trades.find((g) => g.id === track.trade) : undefined;
+  const live = useStore((s) => s.workflow);
+  const level = useShownLevel();
+  if (!stack || !level) return null;
+  const { track, upper, path } = level;
+  const ve = veOf(track);
+  const lv = isLvTrack(track) && workflowNodesOf({ workflow: live }).length > 0;
+  // The names of the levels below the Spur's top (a Workflow, a node inside it); a Spur without Workflow nodes is named itself.
+  const names = lv ? pathNames(live, path) : [{ id: track.id, name: track.name }];
+  const node = lv ? (path[0] ?? null) : null;
+  const sep = (
+    <span data-net-level-sep="" aria-hidden="true">
+      ›
+    </span>
+  );
+  const up = levelUp;
   return (
     <Bar data={{ 'data-net-level': '' }}>
       <nav aria-label={t.level}>
         <span data-net-level-word="">{`${t.level}:`}</span>
         <span data-net-level-step="project">{stack.name}</span>
-        {trade ? (
+        {ve ? (
           <>
-            <span data-net-level-sep="" aria-hidden="true">
-              ›
+            {sep}
+            <span data-net-level-step="ve" aria-current={upper ? 'location' : undefined}>
+              {lv && !upper ? (
+                <ui.Button kind="link" label={t.up(ve.name)} data={{ 'data-net-level-up': '' }} onClick={up}>
+                  {ve.name}
+                </ui.Button>
+              ) : (
+                ve.name
+              )}
             </span>
-            <span data-net-level-step="ve">{trade.name}</span>
           </>
         ) : null}
-        <span data-net-level-sep="" aria-hidden="true">
-          ›
-        </span>
-        <span data-net-level-step="workflow" aria-current="location">
-          {track.name}
-        </span>
+        {upper
+          ? null
+          : names.map((n, i) => [
+              <span key={`${n.id}-sep`} data-net-level-sep="" aria-hidden="true">
+                ›
+              </span>,
+              <span key={n.id} data-net-level-step="workflow" aria-current={i === names.length - 1 ? 'location' : undefined}>
+                {i === 0 ? (
+                  /* The Workflow's name chooses it as such: „Eigenschaften“ shows it (NE1.3). */
+                  <ui.Button kind="link" label={t.chooseWorkflow(n.name)} data={{ 'data-net-level-choose': '' }} onClick={() => select({ kind: 'workflow', track: track.id, node })}>
+                    {n.name}
+                  </ui.Button>
+                ) : (
+                  n.name
+                )}
+              </span>,
+            ])}
       </nav>
     </Bar>
   );
 }
 
-/** The Fahrplan of the open Workflow (the LV-Erstellung of the open Gewerk, or the Spur open now). */
-export function NetMapView({ onStation, legend = false, whole = false, onWholeEnd }: NetMapProps) {
+/**
+ * The stop marked as the current place: one level up the open Workflow; on a Workflow the Baustein chosen on
+ * this level, else the one its page shows.
+ */
+function useCurrentStop(level: ShownLevel | null): string | null {
+  const sel = useSelection();
+  const shown = useLvStation();
+  const activeNode = useStack((s) => s.activeNode);
+  if (!level) return null;
+  if (level.upper) return activeNode;
+  if (sel?.kind === 'block' && sel.track === level.track.id && sel.reportId === reportId(level.path, sel.id)) return sel.id;
+  return shown.workflow?.node === level.path[0] && level.path.length === 1 ? (shown.station?.id ?? null) : null;
+}
+
+/** The Fahrplan of the level the Baukasten shows: the open Workflow, or one level up its Vergabeeinheit's Workflows. */
+export function NetMapView({ legend = false, whole = false, onWholeEnd }: NetMapProps) {
   const { texts, classes } = useDesign();
   const t = texts.transitMap;
-  const stack = useStack((s) => s.stack);
-  const active = useStack((s) => s.activeTrack);
-  const live = useStore((s) => s.workflow);
-  const positions = useStore((s) => s.project?.positions);
-  const marks = useRunMarks();
-  const shown = useLvStation();
-  const current = shown.workflow?.node && shown.station ? `${shown.workflow.node}/${shown.station.id}` : (shown.station?.id ?? null);
-  const shownStack = stack ? withLiveGraph(stack, active, live) : null;
-  const track = shownStack ? (shownStack.tracks.find((x) => x.id === active) ?? shownStack.tracks.find((x) => isLvTrack(x)) ?? null) : null;
-  const isOpen = track !== null && track.id === active;
-  const main = track ? mainLvBlock(track.workflow) : undefined;
-  const mainRid = main ? [...main.path, main.block.id].join('/') : null;
-  const handEdited = isOpen && mainRid !== null && countManualChanges(positions ?? []) > 0;
-  const map = useMemo(
-    () => (track ? netLayout(track, isOpen ? { changed: marks.changed, hand: new Set(handEdited && mainRid ? [mainRid] : []) } : {}) : null),
-    [track, isOpen, marks.changed, handEdited, mainRid],
-  );
-  const bounds = useMemo(() => (map ? netBounds(map) : null), [map]);
+  const level = useShownLevel();
+  const current = useCurrentStop(level);
+  const line = useMemo(() => (level ? levelLine(level.view) : null), [level]);
+  const bounds = useMemo(() => (level && line ? netBounds(line, labelIn(level)) : null), [level, line]);
   const scroller = useRef<HTMLDivElement>(null);
-  const hasStops = (map?.stops.length ?? 0) > 0;
+  const stops = line?.stops ?? [];
+  const hasStops = stops.length > 0;
   // The room the map has: measured on opening and on every change of its window's size.
   const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
   useLayoutEffect(() => {
@@ -392,10 +423,10 @@ export function NetMapView({ onStation, legend = false, whole = false, onWholeEn
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [hasStops]);
-  // Ctrl + wheel zooms from the fitted scale; a zoom holds only for the room and the Workflow it was
-  // made in, so a new room or another Workflow fits the map again. „Einpassen“ drops a zoom; a zoom
-  // made while it is on leaves it (`onWholeEnd`) and holds.
-  const fitKey = `${room?.width ?? 0}x${room?.height ?? 0}:${track?.id ?? ''}`;
+  // Ctrl + wheel zooms from the fitted scale; a zoom holds only for the room and the level it was made
+  // in, so a new room or another level fits the map again. „Einpassen“ drops a zoom; a zoom made while it
+  // is on leaves it (`onWholeEnd`) and holds.
+  const fitKey = `${room?.width ?? 0}x${room?.height ?? 0}:${level?.track.id ?? ''}/${level?.path.join('/') ?? ''}`;
   const [zoomed, setZoomed] = useState<{ key: string; scale: number } | null>(null);
   useEffect(() => {
     if (whole) setZoomed(null);
@@ -433,45 +464,55 @@ export function NetMapView({ onStation, legend = false, whole = false, onWholeEn
     el.scrollLeft = a.px * scale - a.mx;
     el.scrollTop = a.py * scale - a.my;
   }, [scale]);
-  // The stop shown now stays in sight: the map scrolls sideways to it when it lies outside.
-  const here = map?.stops.find((s) => s.rid === current);
+  // IN or OUT pressed: its files stand under it until closed or until another level is shown (NF1).
+  const levelKey = `${level?.track.id ?? ''}/${level?.path.join('/') ?? ''}`;
+  const [files, setFiles] = useState<{ id: string; key: string } | null>(null);
+  const closeFiles = useCallback(() => setFiles(null), []);
+  // The stop marked now stays in sight: the map scrolls sideways to it when it lies outside.
+  const here = stops.find((s) => s.id === current);
   const hereX = here && bounds ? (x(here.column) - bounds.left) * scale : null;
   useEffect(() => {
     const el = scroller.current;
     if (!el || hereX === null) return;
     if (hereX < el.scrollLeft + 60 || hereX > el.scrollLeft + el.clientWidth - 100) el.scrollLeft = Math.max(0, hereX - el.clientWidth / 2);
   }, [hereX]);
-  if (!stack || !track || !map) return <p className={classes.quiet}>{t.noProject}</p>;
-  const nodes = new Map(workflowNodesOf(track).map((n) => [n.id, n.label]));
-  const nodeName = (id: string | null) => (id ? (nodes.get(id) ?? id) : null);
-  const trade = track.trade;
-  // A stop opens what a station of the line Fahrplan opens (the Fahrplan's frame goes small where it
-  // would cover what opens; an open Baukasten window goes small too).
-  const toPage = (target: NavTarget) => {
-    navigate(target);
-    minimizeWindow(KIT_WINDOW_ID);
-  };
-  const open = (s: NetStop) => {
-    minimizeWindow(TRANSIT_WINDOW_ID);
-    if (s.node) {
-      toPage({ kind: 'workflow', phase: track.phase, track: track.id, trade, node: s.node, station: s.block });
-      return;
-    }
-    const station = stationForBlock(s.definition, track.phase);
-    if (station) toPage({ kind: 'workflow', phase: track.phase, track: track.id, trade, station });
-    else onStation(track.id, s.block);
-  };
-  const title = trackTitle(stack, track);
+  if (!level || !line) {
+    return (
+      <p className={classes.quiet} data-net-no-project="">
+        {t.noProject}
+      </p>
+    );
+  }
+  const where = level.upper ? (veOf(level.track)?.name ?? level.track.name) : (pathNames(useStore.getState().workflow, level.path).at(-1)?.name ?? level.track.name);
+  // The files of IN or OUT, under its stop; only while that stop stands on the level shown.
+  const filesStop = files && files.key === levelKey ? stops.find((s) => s.id === files.id) : undefined;
+  const drawn = bounds ?? netBounds(line, labelIn(level));
   return (
-    <div data-transit-map="" data-net-map="" role="group" aria-label={t.net.area(title)}>
-      {map.stops.length === 0 ? (
-        <p className={classes.quiet}>{t.net.empty}</p>
+    <div data-transit-map="" data-net-map="" data-net-upper={level.upper ? '' : undefined} role="group" aria-label={t.net.area(where)}>
+      {!hasStops ? (
+        <p className={classes.quiet}>{level.upper ? t.net.emptyUpper : t.net.empty}</p>
       ) : (
         <div data-net-scroll="" ref={scroller}>
-          <Drawing map={map} bounds={bounds ?? netBounds(map)} scale={scale} current={current} nodeName={nodeName} open={open} />
+          <Drawing
+            level={level}
+            line={line}
+            bounds={drawn}
+            scale={scale}
+            current={current}
+            onBoundary={(id) => setFiles(files?.id === id && files.key === levelKey ? null : { id, key: levelKey })}
+          />
+          {filesStop ? (
+            <BoundaryFiles
+              level={level}
+              id={filesStop.id}
+              place="fahrplan"
+              at={{ left: (x(filesStop.column) - drawn.left) * scale - 12, top: (y(filesStop.row) - drawn.top + 31) * scale }}
+              onClose={closeFiles}
+            />
+          ) : null}
         </div>
       )}
-      {legend ? <Legend map={map} /> : null}
+      {legend ? <Legend /> : null}
     </div>
   );
 }

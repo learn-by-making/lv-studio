@@ -52,7 +52,8 @@ describe('Prüfliste vor dem Export', () => {
     // A Hinweistext has no unit by design.
     expect(p('einheit')?.oz).toEqual(['1.01.0020']);
     expect(p('positionsart')?.zustand).toBe('hinweis');
-    expect(p('positionsart')?.oz).toEqual(['1.01.0030', '1.01.0040']);
+    // A Hinweistext goes out as `Remark` since GL.6: not among the kinds GAEB does not carry.
+    expect(p('positionsart')?.oz).toEqual(['1.01.0030']);
     expect(p('positionsart')?.text).toContain('nicht in GAEB geschrieben');
     expect(p('regelwerte')?.zustand).toBe('hinweis');
   });
@@ -79,7 +80,7 @@ describe('Prüfliste vor dem Export', () => {
       phase: 'X83',
       profil: {
         ...newProtocol().profile[0]!,
-        ozMaske: { lot: 2, title: 2, position: 4, step: 10 },
+        ozMaske: { headings: [2, 2], position: 4, step: 10 },
       },
     });
     const m = l.punkte.find((x) => x.id === 'oz-maske');
@@ -125,21 +126,20 @@ describe('Prüfliste vor dem Export', () => {
 });
 
 describe('Rundreise-Test', () => {
-  it('Nordtor: every position comes back; the lot label is the reader’s loss; not an XSD check', () => {
+  it('Nordtor: every position comes back, the lot as the level-1 Gliederungspunkt with its label (gbn/23); not an XSD check', () => {
     const lv = nordtorLv();
     const r = roundTripTest(
       { name: lv.projectName, titles: lv.titles, positions: lv.positions },
-      { losName: 'Trockenbauarbeiten' },
     );
     expect(r.exportiert).toBe(15);
     expect(r.zurueckgelesen).toBe(15);
     expect(r.ohneVerlust).toBe(15);
-    expect(r.verluste.map((v) => v.art)).toEqual(['Los']);
+    expect(r.verluste).toEqual([]);
     expect(r.hinweis).toBe(NO_XSD_HINT);
     expect(r.hinweis).toContain('dieser Test prüft nicht gegen die GAEB-XSD');
   });
 
-  it('shows what the own reader loses: Positionsart, Wahlgruppe, lot 2 — a missing quantity comes back missing', () => {
+  it('shows what the own reader loses: Positionsart, Wahlgruppe — level 1 keeps its own name (GL.6), lot 2 stays, a missing quantity comes back missing', () => {
     const lv = [
       pos('2.01.0010', { kind: 'bedarf' }),
       pos('2.01.0020', {
@@ -151,7 +151,10 @@ describe('Rundreise-Test', () => {
     ];
     const r = roundTripTest({
       name: 'Test',
-      titles: [{ key: '01', name: 'Titel' }],
+      titles: [
+        { key: '2', name: 'Los 2' },
+        { key: '2.01', name: 'Titel' },
+      ],
       positions: lv,
     });
     const kinds = r.verluste.map((v) => v.art);
@@ -160,7 +163,9 @@ describe('Rundreise-Test', () => {
     // The export writes a missing quantity without <Qty>, and it comes back as
     // missing — no loss.
     expect(r.verluste.find((v) => v.art === 'Menge')).toBeUndefined();
-    expect(r.verluste.find((v) => v.art === 'Los')?.text).toContain('Los 2');
+    expect(r.verluste.find((v) => v.art === 'Los')).toBeUndefined();
+    // Since GL.6 level 1 is written with its own name, not a label for the lot: nothing lost.
+    expect(r.verluste.find((v) => v.art === 'Titel')).toBeUndefined();
     expect(r.ohneVerlust).toBe(2);
     expect(r.zusammenfassung).toContain('2 von 4');
   });
@@ -168,7 +173,7 @@ describe('Rundreise-Test', () => {
   it('X82 brings the prices back', () => {
     const lv = [pos('1.01.0010', { unitPrice: 12.5 }), pos('1.01.0020', { unitPrice: null })];
     const r = roundTripTest(
-      { name: 'T', titles: [{ key: '01', name: 'T' }], positions: lv },
+      { name: 'T', titles: [{ key: '1', name: 'Ausbau – Flächengewerke' }, { key: '1.01', name: 'T' }], positions: lv },
       { phase: '82' },
     );
     expect(r.verluste.filter((v) => v.art === 'Preis')).toEqual([]);

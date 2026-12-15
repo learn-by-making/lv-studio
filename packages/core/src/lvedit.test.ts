@@ -1,4 +1,5 @@
 import type { Position, Title } from '@lv-studio/lv-model';
+import { DEFAULT_OZ_MASK } from '@lv-studio/lv-model';
 import { describe, expect, it } from 'vitest';
 import {
   duplicatePositions,
@@ -13,7 +14,6 @@ import {
   rememberStep,
   renumber,
   undo,
-  setOzFixed,
   setPositionKind,
   restorePositions,
   historyStep,
@@ -27,7 +27,7 @@ import { carryManual, type GenerationResult } from './merge.js';
 const AM = '2026-10-21T10:00:00.000Z';
 
 function pos(key: string, oz: string, extra: Partial<Position> = {}): Position {
-  const title = oz.split('.')[1] as string;
+  const title = oz.split('.').slice(0, -1).join('.');
   return {
     key,
     oz,
@@ -49,8 +49,9 @@ function pos(key: string, oz: string, extra: Partial<Position> = {}): Position {
 }
 
 const TITLES: Title[] = [
-  { key: '01', name: 'Bodenbelag' },
-  { key: '02', name: 'Maler' },
+  { key: '1', name: 'Ausbau' },
+  { key: '1.01', name: 'Bodenbelag' },
+  { key: '1.02', name: 'Maler' },
 ];
 
 function lv(): Lv {
@@ -120,14 +121,14 @@ describe('delete', () => {
 
 describe('move', () => {
   it('slots a moved position into the gap and keeps its source link through a regeneration', () => {
-    const r = ok(movePositions(lv(), ['flaechen:d'], { title: '01', index: 1 }));
+    const r = ok(movePositions(lv(), ['flaechen:d'], { title: '1.01', index: 1 }));
     expect(oz(r.lv, 'flaechen:d')).toBe('1.01.0015');
     const d = r.lv.positions.find((p) => p.key === 'flaechen:d');
     expect(d?.ozSet).toBe(true);
     expect(d?.formula).toBe('Bodenfläche');
     const again = regenerate(r.lv);
     expect(oz(again, 'flaechen:d')).toBe('1.01.0015');
-    expect(again.positions.find((p) => p.key === 'flaechen:d')?.title).toBe('01');
+    expect(again.positions.find((p) => p.key === 'flaechen:d')?.title).toBe('1.01');
   });
 
   it('renumbers the title when there is no gap, and when asked', () => {
@@ -139,7 +140,7 @@ describe('move', () => {
         pos('flaechen:d', '1.02.0010'),
       ],
     };
-    const r = ok(movePositions(tight, ['flaechen:d'], { title: '01', index: 1 }));
+    const r = ok(movePositions(tight, ['flaechen:d'], { title: '1.01', index: 1 }));
     expect(r.text).toContain('neu nummeriert');
     expect([oz(r.lv, 'flaechen:a'), oz(r.lv, 'flaechen:d'), oz(r.lv, 'flaechen:b')]).toEqual([
       '1.01.0010',
@@ -147,28 +148,18 @@ describe('move', () => {
       '1.01.0030',
     ]);
     const auto = ok(
-      movePositions(lv(), ['flaechen:c'], { title: '01', index: 0 }, { autoNumbering: true }),
+      movePositions(lv(), ['flaechen:c'], { title: '1.01', index: 0 }, { autoNumbering: true }),
     );
     expect(oz(auto.lv, 'flaechen:c')).toBe('1.01.0010');
     expect(oz(auto.lv, 'flaechen:a')).toBe('1.01.0020');
   });
 
-  it('refuses to move a fixed OZ and respects fixed OZ when renumbering', () => {
-    const fixed = ok(setOzFixed(lv(), ['flaechen:b'], true)).lv;
-    expect(movePositions(fixed, ['flaechen:b'], { title: '02' }).ok).toBe(false);
-    const moved = ok(
-      movePositions(fixed, ['flaechen:c'], { title: '01', index: 0 }, { autoNumbering: true }),
-    );
-    expect(oz(moved.lv, 'flaechen:b')).toBe('1.01.0020');
-    expect(oz(moved.lv, 'flaechen:c')).toBe('1.01.0010');
-    expect(oz(moved.lv, 'flaechen:a')).toBe('1.01.0011');
-  });
-
   it('moves a title: titles renumbered, positions follow, new generated positions still land there', () => {
-    const r = ok(moveTitle(lv(), '02', 0));
+    const r = ok(moveTitle(lv(), '1.02', 0));
     expect(r.lv.titles.map((t) => [t.key, t.name])).toEqual([
-      ['01', 'Maler'],
-      ['02', 'Bodenbelag'],
+      ['1', 'Ausbau'],
+      ['1.01', 'Maler'],
+      ['1.02', 'Bodenbelag'],
     ]);
     expect(oz(r.lv, 'flaechen:d')).toBe('1.01.0010');
     expect(oz(r.lv, 'flaechen:a')).toBe('1.02.0010');
@@ -178,8 +169,8 @@ describe('move', () => {
       positions: [...lv().positions, pos('flaechen:f', '1.02.0030')],
     };
     const again = carryManual(fresh, r.lv.positions, r.lv.titles);
-    expect(again.titles.map((t) => t.name)).toEqual(['Maler', 'Bodenbelag']);
-    expect(again.positions.find((p) => p.key === 'flaechen:f')?.title).toBe('01');
+    expect(again.titles.map((t) => t.name)).toEqual(['Ausbau', 'Maler', 'Bodenbelag']);
+    expect(again.positions.find((p) => p.key === 'flaechen:f')?.title).toBe('1.01');
     expect(oz(again, 'flaechen:f')).toBe('1.01.0030');
   });
 });
@@ -187,30 +178,32 @@ describe('move', () => {
 describe('insert, duplicate, Positionsart', () => {
   it('inserts a position above and below, and a title between two', () => {
     const above = ok(
-      insertPosition(lv(), { title: '01', before: 'flaechen:b' }, { shortText: 'Neu' }),
+      insertPosition(lv(), { title: '1.01', before: 'flaechen:b' }, { shortText: 'Neu' }),
     );
     const key = above.keys[0] as string;
     expect(oz(above.lv, key)).toBe('1.01.0015');
     expect(above.lv.positions.find((p) => p.key === key)?.manual).toBe(true);
     const below = ok(
-      insertPosition(lv(), { title: '01', after: 'flaechen:c' }, { shortText: 'Ende' }),
+      insertPosition(lv(), { title: '1.01', after: 'flaechen:c' }, { shortText: 'Ende' }),
     );
     expect(oz(below.lv, below.keys[0] as string)).toBe('1.01.0040');
 
     const spread: Lv = {
       ...lv(),
       titles: [
-        { key: '01', name: 'A' },
-        { key: '03', name: 'C' },
+        { key: '1', name: 'Ausbau' },
+        { key: '1.01', name: 'A' },
+        { key: '1.03', name: 'C' },
       ],
     };
-    const t = ok(insertTitle(spread, 1, 'B'));
-    expect(t.lv.titles.map((x) => x.key)).toEqual(['01', '02', '03']);
-    const tight = ok(insertTitle(lv(), 1, 'Zwischen'));
+    const t = ok(insertTitle(spread, 1, 'B', {}, '1'));
+    expect(t.lv.titles.map((x) => x.key)).toEqual(['1', '1.01', '1.02', '1.03']);
+    const tight = ok(insertTitle(lv(), 1, 'Zwischen', {}, '1'));
     expect(tight.lv.titles.map((x) => `${x.key} ${x.name}`)).toEqual([
-      '01 Bodenbelag',
-      '02 Zwischen',
-      '03 Maler',
+      '1 Ausbau',
+      '1.01 Bodenbelag',
+      '1.02 Zwischen',
+      '1.03 Maler',
     ]);
     expect(oz(tight.lv, 'flaechen:d')).toBe('1.03.0010');
     // The hand title survives a regeneration while empty.
@@ -221,7 +214,7 @@ describe('insert, duplicate, Positionsart', () => {
     const r = ok(
       insertHintText(
         lv(),
-        { title: '02', index: 0 },
+        { title: '1.02', index: 0 },
         'Hinweis zur Ausführung\nAlle Flächen staubfrei.',
       ),
     );
@@ -254,34 +247,38 @@ describe('insert, duplicate, Positionsart', () => {
 });
 
 describe('renumber', () => {
-  it('renumbers by mask and step, leaving fixed OZ', () => {
+  it('renumbers by mask and step', () => {
     const messy: Lv = {
       ...lv(),
       positions: [
         pos('flaechen:a', '1.01.0003'),
-        pos('flaechen:b', '1.01.0050', { ozFixed: true }),
+        pos('flaechen:b', '1.01.0050'),
         pos('flaechen:c', '1.01.0077'),
       ],
     };
     const r = ok(renumber(messy));
-    expect(r.lv.positions.map((p) => p.oz)).toEqual(['1.01.0010', '1.01.0050', '1.01.0060']);
-    const coarse = ok(renumber(lv(), { mask: { lot: 1, title: 2, position: 4, step: 100 } }));
+    expect(r.lv.positions.map((p) => p.oz)).toEqual(['1.01.0010', '1.01.0020', '1.01.0030']);
+    const coarse = ok(renumber(lv(), { mask: { ...DEFAULT_OZ_MASK, step: 100 } }));
     expect(oz(coarse.lv, 'flaechen:c')).toBe('1.01.0300');
   });
 
-  it('refuses when a fixed OZ leaves no room', () => {
+  it('a move into a title without a gap renumbers it (no number is fixed, gbn/23)', () => {
     const full: Lv = {
       ...lv(),
       positions: [
         pos('flaechen:a', '1.01.0001'),
         pos('flaechen:x', '1.01.0002'),
-        pos('flaechen:b', '1.01.0003', { ozFixed: true }),
+        pos('flaechen:b', '1.01.0003'),
         pos('flaechen:d', '1.02.0010'),
       ],
     };
-    const moved = movePositions(full, ['flaechen:d'], { title: '01', index: 0 });
-    expect(moved.ok).toBe(false);
-    if (!moved.ok) expect(moved.grund).toContain('1.01.0003');
+    const moved = ok(movePositions(full, ['flaechen:d'], { title: '1.01', index: 0 }));
+    expect(moved.lv.positions.filter((p) => p.title === '1.01').map((p) => [p.key, p.oz])).toEqual([
+      ['flaechen:d', '1.01.0010'],
+      ['flaechen:a', '1.01.0020'],
+      ['flaechen:x', '1.01.0030'],
+      ['flaechen:b', '1.01.0040'],
+    ]);
   });
 });
 
@@ -293,14 +290,14 @@ describe('clipboard', () => {
     const internal = readClipboard(c.json);
     expect(internal.ok && internal.aus).toBe('intern');
     if (!internal.ok) return;
-    const pasted = ok(insert(lv(), internal, { title: '02' }, { quelle: 'Workflow B' }));
+    const pasted = ok(insert(lv(), internal, { title: '1.02' }, { quelle: 'Workflow B' }));
     expect(pasted.keys).toHaveLength(2);
-    expect(pasted.lv.positions.filter((p) => p.title === '02')).toHaveLength(4);
+    expect(pasted.lv.positions.filter((p) => p.title === '1.02')).toHaveLength(4);
 
     const table = readClipboard(c.tsv);
     expect(table.ok && table.aus).toBe('tabelle');
     if (!table.ok) return;
-    const fromTable = ok(insert(lv(), table, { title: '01' }));
+    const fromTable = ok(insert(lv(), table, { title: '1.01' }));
     const first = fromTable.lv.positions.find((p) => p.key === fromTable.keys[0]);
     expect(first?.source.quantity).toBe(10);
     expect(first?.unitPrice).toBe(5);
@@ -316,9 +313,9 @@ describe('clipboard', () => {
     const cut = ok(deletePositions(lv(), ['flaechen:a'], AM)).lv;
     const parsed = readClipboard(c.json);
     if (!parsed.ok) throw new Error(parsed.grund);
-    const r = ok(insert(cut, parsed, { title: '02' }, { quelle: 'Workflow A' }));
+    const r = ok(insert(cut, parsed, { title: '1.02' }, { quelle: 'Workflow A' }));
     const a = r.lv.positions.find((p) => p.key === 'flaechen:a');
-    expect(a?.title).toBe('02');
+    expect(a?.title).toBe('1.02');
     expect(a?.flags.isRemoved).toBeUndefined();
     expect(a?.module).toBe('flaechen');
   });
@@ -342,7 +339,7 @@ describe('undo / redo', () => {
 
   it('undo after a regeneration keeps the generator values and restores the manual layer', () => {
     const before = lv();
-    const moved = ok(movePositions(before, ['flaechen:d'], { title: '01', index: 0 })).lv;
+    const moved = ok(movePositions(before, ['flaechen:d'], { title: '1.01', index: 0 })).lv;
     const step = historyStep(before, moved, 'Verschieben', AM);
     const regenerated: Lv = {
       ...moved,

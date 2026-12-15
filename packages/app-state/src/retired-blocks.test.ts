@@ -10,10 +10,10 @@ const st = () => useStore.getState();
 const sp = () => useStack.getState();
 const TRACK = 'rohbau/lv-erstellung';
 
-/** The live positions of title 00 as the planner sees them: OZ, Kurztext, unit, quantity or „fehlt“. */
+/** The live positions of title 00 (key 1.00 since gbn/23) as the planner sees them: OZ, Kurztext, unit, quantity or „fehlt“. */
 function titleZero(): string[] {
   return (st().project?.positions ?? [])
-    .filter((p) => p.title === '00' && !p.flags.isRemoved)
+    .filter((p) => p.title === '1.00' && !p.flags.isRemoved)
     .map((p) => `${p.oz} | ${p.source.shortText} | ${p.unit} | ${p.quantityMissing ? 'fehlt' : p.source.quantity}`);
 }
 

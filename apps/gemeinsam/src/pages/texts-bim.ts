@@ -1,7 +1,5 @@
 /** The BIM-Prüfung tool, plain German. */
 export const TEXTS_BIM = {
-  title: 'BIM-Prüfung',
-  lead: 'Ein IFC-Modell gegen einen Regelsatz prüfen. Die Prüfung berichtet nur; sie ändert weder das Modell noch das LV. „Nicht geprüft" steht getrennt von „nichts gefunden". Entscheidungen je Befund bleiben im Projekt, nie im Modell.',
   chooseModel: 'IFC-Modell wählen …',
   example: (n: string) => `Beispiel: ${n}`,
   model: (d: string, s: string) => `Modell: ${d} · ${s}`,
@@ -9,9 +7,10 @@ export const TEXTS_BIM = {
   beforeIs: (d: string) => `Vergleich mit ${d}`,
   ruleSet: 'Regelsatz',
   loadRuleSet: 'IDS oder Regelsatz laden …',
-  notSupported: 'Nicht übernommen (genannt, nicht verschwiegen):',
+  notSupported: 'Nicht übernommen:',
   an: 'an',
   check: 'Prüfen',
+  /** The tooltip of „Prüfen“ while no model is chosen. */
   firstModel: 'Erst ein Modell wählen.',
   counter: (n: number, k: number, m: number, g: number, open: number) => `${n} Befunde · kritisch ${k} · mittel ${m} · gering ${g} · offen ${open}`,
   bcf: 'BCF exportieren',
@@ -27,8 +26,10 @@ export const TEXTS_BIM = {
   group: (severity: string, n: number) => `${severity} · ${n}`,
   status: { offen: 'offen', akzeptiert: 'akzeptiert', abgelehnt: 'abgelehnt', erledigt: 'erledigt' } as Record<string, string>,
   reason: 'Grund (für akzeptiert)',
-  more: (n: number) => `… ${n} weitere (im BCF vollständig)`,
-  notMore: (n: number) => `${n} frühere Entscheidung(en) ohne Befund in diesem Lauf: gemeldet, nicht gelöscht, nicht „erledigt".`,
-  evaluations: 'Auswertung → Listen → LV',
-  evaluation: (n: string) => `${n} an Listen → LV übergeben`,
+  more: (n: number) => `… ${n} weitere`,
+  moreTip: 'Im BCF vollständig',
+  notMore: (n: number) => `${n} frühere Entscheidung(en) ohne Befund`,
+  notMoreTip: 'Ohne Befund in diesem Lauf: gemeldet, nicht gelöscht, nicht „erledigt“.',
+  evaluations: 'Auswertung → Listen → Positionen',
+  evaluation: (n: string) => `${n} an Listen → Positionen übergeben`,
 };

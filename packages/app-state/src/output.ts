@@ -14,7 +14,7 @@
  */
 import { SEVERITY_LABEL } from '@lv-studio/check';
 import type { GenerationResult } from '@lv-studio/core';
-import type { Position, Title } from '@lv-studio/lv-model';
+import { type OutlineText, type Position, type Title, unevenOutline, unevenOutlineSentence } from '@lv-studio/lv-model';
 import type { ConvertedTable, CellValue } from '@lv-studio/wandler';
 import { type Bundle, valuesOf } from '@lv-studio/workflow';
 
@@ -151,6 +151,8 @@ export interface OutputLv {
   name: string;
   titles: Title[];
   positions: Position[];
+  /** The texts beside Gliederungspunkte of the main LV (GL.5); absent: none. */
+  outlineTexts?: OutlineText[];
   /** The file it was read from, when the wire carried a read LV („LV lesen“). */
   readFrom?: string;
 }
@@ -177,20 +179,24 @@ export interface OutputPrepared {
  */
 export function lvAtInput(
   inputs: Bundle,
-  fallback: { name: string; titles: readonly Title[]; positions: readonly Position[] },
+  fallback: { name: string; titles: readonly Title[]; positions: readonly Position[]; outlineTexts?: readonly OutlineText[] },
 ): OutputLv {
-  const lv = valuesOf<GenerationResult & { kind?: string; datei?: string }>(inputs, 'lv');
+  const lv = valuesOf<GenerationResult & { kind?: string; datei?: string; outlineTexts?: OutlineText[] }>(inputs, 'lv');
   if (lv.length === 0)
     return {
       name: fallback.name,
       titles: [...fallback.titles],
       positions: [...fallback.positions],
+      ...(fallback.outlineTexts && fallback.outlineTexts.length > 0 ? { outlineTexts: [...fallback.outlineTexts] } : {}),
     };
   const read = lv.find((e) => e.kind === 'gaeb-lv')?.datei;
+  // Texts beside Gliederungspunkte come with the one LV that has them (the main LV's); several LVs merged keep none.
+  const texts = lv.length === 1 ? lv[0]?.outlineTexts : undefined;
   return {
     name: fallback.name,
     titles: lv.flatMap((e) => e.titles),
     positions: lv.flatMap((e) => e.positions),
+    ...(texts && texts.length > 0 ? { outlineTexts: [...texts] } : {}),
     ...(read ? { readFrom: read } : {}),
   };
 }
@@ -209,6 +215,9 @@ export function lvOutputs(
   const ticked = tickedFormats(instance.config);
   if (ticked.length === 0) throw new Error('Kein Format angehakt — in der Einstellung mindestens ein Format wählen.');
   const def = OUTPUT_FORMATE['lv-ausgeben'];
+  // Positions on different levels (NE1b.3): one sentence in the report, and every file is still written.
+  const uneven = unevenOutline(lv);
+  const outlineWarning = uneven ? [unevenOutlineSentence(uneven)] : [];
   return ticked.map((id) => {
     const format = def.formate.find((f) => f.id === id);
     const lock = format
@@ -225,6 +234,7 @@ export function lvOutputs(
       report: [
         `${n} Positionen${lv.readFrom ? ` (gelesen aus ${lv.readFrom})` : ''} — ${label}.`,
         lock ?? 'Ins Projekt erst mit „Schreiben“.',
+        ...outlineWarning,
       ],
       lock,
     } satisfies OutputPrepared;

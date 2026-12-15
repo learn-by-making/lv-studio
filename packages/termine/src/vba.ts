@@ -619,7 +619,7 @@ export function scheduleVbaReadme(opt: ScheduleVbaOptions & { basDatei?: string 
     'Makros nur für diese eine Datei zulassen',
     '  - Windows sperrt Makros in Dateien aus dem Internet oder aus E-Mail-Anhängen. Wenn die',
     '    .xlsm aus eigener Hand stammt: Rechtsklick → Eigenschaften → „Zulassen" ankreuzen,',
-    '    oder die Datei in einem vertrauenswürdigen Speicherort des Büros ablegen.',
+    '    oder die Datei an einem vertrauenswürdigen Speicherort ablegen.',
     '  - Bei der Leiste „Sicherheitswarnung" → „Inhalt aktivieren" gilt das nur für diese Datei.',
     '  - Die allgemeine Makroeinstellung bitte nicht herabsetzen. Sperrt die IT Makros ganz,',
     '    bleibt die Datei ohne Makros voll nutzbar.',

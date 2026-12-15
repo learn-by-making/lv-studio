@@ -32,7 +32,7 @@ import { ozKey, tokens } from '@lv-studio/lv-vergleich';
 import { assignLvColumns, type ConvertedTable, type CellValue } from '@lv-studio/wandler';
 import { type StlbReference, stlbFromGaeb } from './stlb.js';
 
-export type EntryKind = 'lv' | 'position' | 'textbaustein';
+export type EntryKind = 'lv' | 'position' | 'textbaustein' | 'positionsvorlage' | 'legende';
 
 export interface LibrarySource {
   /** File name as imported. */
@@ -64,10 +64,31 @@ export interface LibraryPosition {
   stlb?: StlbReference;
 }
 
+/**
+ * A part of a Positionsvorlage (KA6.4): text, a field (`field`: the name of a standard column of
+ * its Listenart, or of the column the planner wrote it for) or that column's unit (`unit`). The
+ * same parts „Listen → Positionen“ keeps in its config; never a typed notation. A field with
+ * `writtenOut` (NE13) takes the value written out by the column's Legende.
+ */
+export type TemplatePiece = string | { field: string; writtenOut?: true } | { unit: string };
+
+/** A line of a Legende in the library (NE13): the abbreviation and its full word. */
+export interface LegendLine {
+  kurz: string;
+  wort: string;
+}
+
 export type Content =
   | { art: 'lv'; titel: LibraryTitle[]; positionen: LibraryPosition[] }
   | { art: 'position'; position: LibraryPosition }
-  | { art: 'textbaustein'; text: string };
+  | { art: 'textbaustein'; text: string }
+  /** A Positionsvorlage for „Listen → Positionen“: its Listenart and its parts. */
+  | { art: 'positionsvorlage'; listenart: string; teile: TemplatePiece[] }
+  /**
+   * A Legende of a column (NE13): its Listenart, the column it belongs to (`spalte`: the standard
+   * column of the Listenart, or the column's own name) and its lines.
+   */
+  | { art: 'legende'; listenart: string; spalte: string; zeilen: LegendLine[] };
 
 /** A product name a check found in an entry. Reported, the text is unchanged. */
 export interface ProductHint {
@@ -98,9 +119,36 @@ export interface Entry {
 
 export const LIBRARY_FORMAT = 'lvstudio-bibliothek/1' as const;
 
+/**
+ * The format of a library with a Positionsvorlage (KA6.4). A library without one is still written
+ * as `/1`, so an older LV-Studio keeps reading it; this one reads both.
+ */
+export const LIBRARY_FORMAT_2 = 'lvstudio-bibliothek/2' as const;
+
+/**
+ * The format of a library with a Legende or a Positionsvorlage whose field is written out (NE13). A
+ * library without either is still written as `/1` or `/2`, so an older LV-Studio keeps reading it;
+ * one that reads only `/2` refuses a `/3` file whole instead of dropping what it does not know.
+ */
+export const LIBRARY_FORMAT_3 = 'lvstudio-bibliothek/3' as const;
+
+export type LibraryFormat = typeof LIBRARY_FORMAT | typeof LIBRARY_FORMAT_2 | typeof LIBRARY_FORMAT_3;
+
 export interface Library {
-  format: typeof LIBRARY_FORMAT;
+  format: LibraryFormat;
   eintraege: Entry[];
+}
+
+/** Whether an entry needs `/3`: a Legende, or a Positionsvorlage with a field written out (NE13). */
+function needsFormat3(e: Entry): boolean {
+  if (e.inhalt.art === 'legende') return true;
+  return e.inhalt.art === 'positionsvorlage' && e.inhalt.teile.some((t) => typeof t === 'object' && 'field' in t && t.writtenOut === true);
+}
+
+/** The format a library is written in: the lowest that holds it (`/2` for a Positionsvorlage, `/3` for a Legende). */
+export function libraryFormatOf(library: Library): LibraryFormat {
+  if (library.eintraege.some(needsFormat3)) return LIBRARY_FORMAT_3;
+  return library.eintraege.some((e) => e.art === 'positionsvorlage') ? LIBRARY_FORMAT_2 : LIBRARY_FORMAT;
 }
 
 export function emptyLibrary(): Library {
@@ -183,6 +231,8 @@ function hintsForContent(content: Content, checkOne: ProductCheckResult | undefi
     if (h) out.push(h);
   };
   if (content.art === 'textbaustein') add(productHintsFor('Text', content.text, checkOne));
+  else if (content.art === 'positionsvorlage') add(productHintsFor('Vorlage', pieceText(content.teile), checkOne));
+  else if (content.art === 'legende') add(productHintsFor('Legende', legendLinesText(content.zeilen), checkOne));
   else {
     const list = content.art === 'lv' ? content.positionen : [content.position];
     for (const p of list) add(productHintsFor(p.oz, `${p.kurztext}\n${p.langtext}`, checkOne));
@@ -570,6 +620,10 @@ function textFields(e: Entry): { stelle: string; text: string; gewicht: number }
   ];
   if (e.inhalt.art === 'textbaustein')
     out.push({ stelle: 'Text', text: e.inhalt.text, gewicht: 1 });
+  else if (e.inhalt.art === 'positionsvorlage')
+    out.push({ stelle: 'Vorlage', text: pieceText(e.inhalt.teile), gewicht: 1 });
+  else if (e.inhalt.art === 'legende')
+    out.push({ stelle: 'Legende', text: `${e.inhalt.spalte} ${legendLinesText(e.inhalt.zeilen)}`, gewicht: 1 });
   else {
     const list = e.inhalt.art === 'lv' ? e.inhalt.positionen : [e.inhalt.position];
     for (const p of list) {
@@ -616,6 +670,177 @@ export function searchTerms(library: Library, searchEntry: LibrarySearch): Libra
   return out.sort(
     (a, b) => b.punkte - a.punkte || a.eintrag.titel.localeCompare(b.eintrag.titel, 'de-DE'),
   );
+}
+
+/* ---------- Positionsvorlagen (KA6.4) ---------- */
+
+/**
+ * The parts of a Positionsvorlage as one text: a field as „[Breite]“, a field written out as „[Belag,
+ * ausgeschrieben]“, a unit as „[Einheit Breite]“.
+ */
+export function pieceText(teile: readonly TemplatePiece[]): string {
+  return teile
+    .map((t) =>
+      typeof t === 'string' ? t : 'field' in t ? (t.writtenOut ? `[${t.field}, ausgeschrieben]` : `[${t.field}]`) : `[Einheit ${t.unit}]`,
+    )
+    .join('');
+}
+
+export interface PositionTemplateSave {
+  /** The name the office gives it, e.g. „Innentür Standard“. Same name: the next Fassung. */
+  titel: string;
+  gewerk: string;
+  /** The Listenart whose standard columns its fields name (`tueren`, `raeume` …). */
+  listenart: string;
+  teile: readonly TemplatePiece[];
+  /** Date of saving; required — the library does not read the clock. */
+  datum: string;
+  tags?: readonly string[];
+  pruefeProdukte?: ProductCheckResult;
+}
+
+/**
+ * Keep a Positionsvorlage in the library, for every project. The same name again with other parts
+ * is its next Fassung; the same parts again add nothing. Its source is the planner's own work, not
+ * a file: `quelle.datei` says so.
+ */
+export function savePositionTemplate(library: Library, input: PositionTemplateSave): ImportResult {
+  const messages: string[] = [];
+  const titel = input.titel.trim();
+  if (titel === '') return { bibliothek: library, neu: [], meldungen: ['Die Positionsvorlage braucht einen Namen.'] };
+  if (!input.teile.some((t) => typeof t !== 'string' || t.trim() !== '')) {
+    return { bibliothek: library, neu: [], meldungen: [`„${titel}“: die Positionsvorlage ist leer.`] };
+  }
+  const inhalt: Content = { art: 'positionsvorlage', listenart: input.listenart, teile: input.teile.map((t) => (typeof t === 'string' ? t : { ...t })) };
+  const r = addEntry(
+    library,
+    {
+      stamm: masterOf('positionsvorlage', titel),
+      art: 'positionsvorlage',
+      gewerk: input.gewerk,
+      titel,
+      tags: [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))],
+      quelle: { datei: 'Positionsvorlage', datum: input.datum, pruefsumme: checksum(JSON.stringify([inhalt.listenart, inhalt.teile])) },
+      inhalt,
+      produktHinweise: hintsForContent(inhalt, input.pruefeProdukte),
+      produktPruefung: input.pruefeProdukte ? 'geprueft' : 'nurVerdacht',
+    },
+    messages,
+  );
+  productMessage(r.eintrag ? [r.eintrag] : [], messages);
+  return { bibliothek: r.bib, neu: r.eintrag ? [r.eintrag] : [], meldungen: messages };
+}
+
+/** What `saveTextTemplate` needs: a text of the text editor and the name it is kept under. */
+export interface TextTemplateSave {
+  /** The name the office gives it, e.g. „Vorbemerkungen Bodenbelag“. Same name: the next Fassung. */
+  titel: string;
+  gewerk: string;
+  /** The stored text (`rich-text.ts` of lv-model): bold, lists and fields stay as they are, a field a field. */
+  text: string;
+  /** Date of saving; required — the library does not read the clock. */
+  datum: string;
+  tags?: readonly string[];
+  pruefeProdukte?: ProductCheckResult;
+}
+
+/**
+ * Keep a text of the text editor in the library as a Textbaustein (NF5c, „als Vorlage sichern“), for every
+ * project. A Textbaustein is in the library's first format (`/1`): nothing new for an older LV-Studio to read.
+ * The same name again with another text is its next Fassung; the same text again adds nothing. Its source is
+ * the planner's own work, not a file: `quelle.datei` says so.
+ */
+export function saveTextTemplate(library: Library, input: TextTemplateSave): ImportResult {
+  const messages: string[] = [];
+  const titel = input.titel.trim();
+  if (titel === '') return { bibliothek: library, neu: [], meldungen: ['Die Vorlage braucht einen Namen.'] };
+  if (input.text.trim() === '') return { bibliothek: library, neu: [], meldungen: [`„${titel}“: der Text ist leer.`] };
+  const inhalt: Content = { art: 'textbaustein', text: input.text };
+  const r = addEntry(
+    library,
+    {
+      stamm: masterOf('textbaustein', 'eigener-text', titel),
+      art: 'textbaustein',
+      gewerk: input.gewerk,
+      titel,
+      tags: [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))],
+      quelle: { datei: 'Eigener Text', datum: input.datum, pruefsumme: checksum(input.text) },
+      inhalt,
+      produktHinweise: hintsForContent(inhalt, input.pruefeProdukte),
+      produktPruefung: input.pruefeProdukte ? 'geprueft' : 'nurVerdacht',
+    },
+    messages,
+  );
+  productMessage(r.eintrag ? [r.eintrag] : [], messages);
+  return { bibliothek: r.bib, neu: r.eintrag ? [r.eintrag] : [], meldungen: messages };
+}
+
+/** The current Positionsvorlagen of the library, of one Listenart or all. */
+export function positionTemplates(library: Library, listenart?: string): Entry[] {
+  return currentEntries(library).filter(
+    (e) => e.inhalt.art === 'positionsvorlage' && (listenart === undefined || e.inhalt.listenart === listenart),
+  );
+}
+
+/* ---------- Legenden (NE13) ---------- */
+
+/** The lines of a Legende as one text: „LIN = Linoleum, KAU = Kautschuk“. */
+export function legendLinesText(zeilen: readonly LegendLine[]): string {
+  return zeilen.map((z) => `${z.kurz} = ${z.wort}`).join(', ');
+}
+
+export interface LegendSave {
+  /** The name the office gives it, e.g. „Bodenbeläge“. Same name: the next Fassung. */
+  titel: string;
+  gewerk: string;
+  /** The Listenart of the Liste it was filled for. */
+  listenart: string;
+  /** The column it belongs to: the standard column of the Listenart, or the column's own name. */
+  spalte: string;
+  zeilen: readonly LegendLine[];
+  /** Date of saving; required — the library does not read the clock. */
+  datum: string;
+  tags?: readonly string[];
+  pruefeProdukte?: ProductCheckResult;
+}
+
+/**
+ * Keep a Legende in the library, for every project, as a Positionsvorlage is kept: the same name again
+ * with other lines is its next Fassung; the same lines again add nothing. Lines without an abbreviation
+ * or a word are not kept; a Legende without a line is refused.
+ */
+export function saveLegend(library: Library, input: LegendSave): ImportResult {
+  const messages: string[] = [];
+  const titel = input.titel.trim();
+  if (titel === '') return { bibliothek: library, neu: [], meldungen: ['Die Legende braucht einen Namen.'] };
+  const zeilen = input.zeilen
+    .map((z) => ({ kurz: z.kurz.trim(), wort: z.wort.trim() }))
+    .filter((z) => z.kurz !== '' && z.wort !== '');
+  if (zeilen.length === 0) return { bibliothek: library, neu: [], meldungen: [`„${titel}“: die Legende ist leer.`] };
+  const spalte = input.spalte.trim();
+  const inhalt: Content = { art: 'legende', listenart: input.listenart, spalte, zeilen };
+  const r = addEntry(
+    library,
+    {
+      stamm: masterOf('legende', titel),
+      art: 'legende',
+      gewerk: input.gewerk,
+      titel,
+      tags: [...new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))],
+      quelle: { datei: 'Legende', datum: input.datum, pruefsumme: checksum(JSON.stringify([input.listenart, spalte, zeilen])) },
+      inhalt,
+      produktHinweise: hintsForContent(inhalt, input.pruefeProdukte),
+      produktPruefung: input.pruefeProdukte ? 'geprueft' : 'nurVerdacht',
+    },
+    messages,
+  );
+  productMessage(r.eintrag ? [r.eintrag] : [], messages);
+  return { bibliothek: r.bib, neu: r.eintrag ? [r.eintrag] : [], meldungen: messages };
+}
+
+/** The current Legenden of the library, all of them. */
+export function legendsIn(library: Library): Entry[] {
+  return currentEntries(library).filter((e) => e.inhalt.art === 'legende');
 }
 
 /** Remove a whole lineage or one Fassung — a deliberate act by the office, never part of an import. */

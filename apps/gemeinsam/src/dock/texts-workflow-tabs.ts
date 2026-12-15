@@ -1,7 +1,7 @@
 /** The tabs and stations of the LV-Erstellung: visible words German, keys English. */
 export const TEXTS_WORKFLOW_TABS = {
   tabs: 'Workflows der LV-Erstellung',
-  stations: 'Stationen des Workflows',
+  stations: 'Bausteine des Workflows',
   tab: (label: string, state: string, open: number) => `Workflow ${label}: ${state}${open > 0 ? `, ${open} offen` : ''}`,
   station: (label: string, state: string, page: boolean) => `${label}: ${state}. ${page ? 'Seite öffnen' : 'Daten ansehen'}`,
   stationState: { erledigt: 'erledigt', offen: 'offen', fehlt: 'fehlt', wartet: 'wartet' } as Record<string, string>,
@@ -17,30 +17,36 @@ export const TEXTS_WORKFLOW_TABS = {
   /** KA3: the inputs of a Workflow on its page, for a planner without the Baukasten. */
   inputs: 'Eingänge',
   inputsTitle: 'Eingänge dieses Workflows',
-  inputsSentence:
-    'Je Stecker von IN eine Quelle: eine Datei der Ablage oder ein Kabel von einem anderen Workflow. Eine Datei, hier geladen oder gewählt, geht in den ersten Baustein, der ihre Datenart nimmt – wie ein Kabel im Baukasten.',
   inputsNone: 'Noch kein Eingang.',
-  inputFromOutside: 'Kabel von einem anderen Workflow',
+  /** NE6.0: another Workflow's output as the source of a plug. */
+  inputNone: 'keine Quelle',
+  inputFromWorkflow: (workflow: string, output: string) => (output ? `Ausgang „${output}“ von „${workflow}“` : `Ausgang von „${workflow}“`),
+  inputTaken: (workflow: string) => `Der Ausgang von „${workflow}“ ist jetzt ein Eingang dieses Workflows.`,
+  inputDrop: 'lösen',
+  inputDropTip: (workflow: string) => `Den Ausgang von „${workflow}“ nicht mehr als Eingang nehmen`,
+  inputMore: 'Weiterer Workflow',
+  inputMoreChoose: 'Ausgang wählen …',
   proposalsLong: (label: string) => `Was „${label}“ mit den anderen Workflows tauschen kann`,
-  noProposals: 'Kein anderer Workflow gibt, was dieser nimmt, oder nimmt, was er gibt — oder alles ist schon verbunden.',
+  /** No proposal: the state, why in its tooltip. */
+  noProposals: 'keine Vorschläge',
+  noProposalsTip: 'Kein anderer Workflow gibt, was dieser nimmt, oder nimmt, was er gibt — oder alles ist schon verbunden.',
   connect: 'Ausgewählte verbinden',
   connected: (n: number) => (n === 1 ? 'Eine Verbindung angelegt.' : `${n} Verbindungen angelegt.`),
-  remove: 'Workflow entfernen',
+  remove: 'Workflow löschen',
   removeAsk: (label: string, wires: number) =>
-    `„${label}“ mit allen Bausteinen darin entfernen?${wires > 0 ? ` ${wires === 1 ? 'Ein Kabel' : `${wires} Kabel`} zu diesem Workflow ${wires === 1 ? 'geht' : 'gehen'} mit; sie lassen sich wieder ziehen.` : ''}`,
-  removeYes: 'Entfernen',
+    `„${label}“ mit allen Bausteinen darin löschen?${wires > 0 ? ` ${wires === 1 ? 'Ein Kabel' : `${wires} Kabel`} zu diesem Workflow ${wires === 1 ? 'geht' : 'gehen'} mit; sie lassen sich wieder ziehen.` : ''}`,
+  removeYes: 'Löschen',
   removeNo: 'Behalten',
-  removed: (label: string) => `„${label}“ entfernt.`,
-  noStations: 'Dieser Workflow hat noch keine Bausteine. Im Baukasten kommen welche dazu.',
+  removed: (label: string) => `„${label}“ gelöscht.`,
+  noStations: 'noch keine Bausteine',
+  // NE16.4: a Workflow that holds only IN and OUT (the Fahrplan and the window „Workflow“ show those two).
+  onlyBoundaries: 'außer IN und OUT noch keine Bausteine',
   // The general station view: what a block without a page of its own gave, read only.
-  stationReadOnly: 'Nur ansehen: was dieser Baustein im letzten Lauf gegeben hat.',
   stationPort: (name: string, tables: number) => (tables > 1 ? `${name} (${tables} Tabellen)` : name),
   stationNoValue: 'kein Wert',
   stationNoValueSign: '—',
   stationYes: 'ja',
   stationNo: 'nein',
-  stationNoRows: 'Die Tabelle hat keine Zeilen.',
-  stationMoreRows: (n: number) => `… weitere ${n.toLocaleString('de-DE')} Zeilen, hier nicht gezeigt`,
   // The result files of a station: under their output, or under „Dateien“.
   stationFiles: 'Dateien',
   stationFilesOf: (name: string) => `Dateien an ${name}`,
@@ -50,15 +56,23 @@ export const TEXTS_WORKFLOW_TABS = {
   stationDownload: 'Herunterladen',
   stationDownloadOf: (name: string) => `${name} herunterladen`,
   // Only on a workflow without any station: adding one is workflow editing, which is the Baukasten's work.
-  openKit: 'Im Baukasten öffnen',
-  noLv: 'Diese LV-Erstellung hat noch keinen Workflow. Mit „+ Workflow“ kommt einer dazu.',
-  // A part LV (an LVZ that is not the main LV): its LV from the last run, read only.
-  partLv: (main: string) => `Teil-LV, nur ansehen – bearbeitet wird das Haupt-LV „${main}“.`,
-  partLvNoMain: 'Teil-LV, nur ansehen.',
+  noLv: 'noch kein Workflow',
+  noLvTip: 'Mit „+ Workflow“ kommt einer dazu.',
+  // A Teil-LV in a page window of its own: its LV from the last run, read only (the state); where it is worked in the tooltip.
+  partLvTip: (main: string) => `Bearbeitet wird es auf seiner Bausteinseite; das Haupt-LV ist „${main}“.`,
+  partLvNoMain: 'Teil-LV, nur ansehen',
   toMainLv: 'Zum Haupt-LV',
-  partLvNotRun: 'Dieser Baustein hat noch kein LV gegeben. Nach „alle aktualisieren“ steht es hier.',
+  // NE10: above an LV's grid, in words, which LV it is.
+  lvRoleMain: (name: string) => `Haupt-LV „${name}“.`,
+  lvRoleMainWith: (name: string, parts: string) => `Haupt-LV „${name}“ mit den Teil-LVs ${parts}`,
+  lvRolePart: (name: string, key: string) => `„${name}“ (Gliederungspunkt ${key})`,
+  lvRoleTeil: (name: string, main: string) => `Teil-LV „${name}“ · Haupt-LV „${main}“`,
+  lvRoleTeilTip: 'Was hier von Hand geändert wird, geht beim nächsten Lauf als Quellwert ins Haupt-LV.',
+  lvRoleTeilJoined: (key: string) => `· Gliederungspunkt ${key}`,
+  lvRoleTeilEmpty: 'noch keine Positionen',
+  partLvNotRun: 'noch kein LV',
   partLvRefresh: 'alle aktualisieren',
-  // A Workflow node of a retired kind: said once on its page, with the reason.
-  kindRetired: (label: string, reason: string) =>
-    `⊘ „${label}“ wird nicht mehr angeboten: ${reason} In diesem Projekt bleibt der Workflow und läuft wie bisher.`,
+  // A Workflow node of a retired kind: said once on its page, the reason in its tooltip.
+  kindRetired: (label: string) => `⊘ „${label}“ wird nicht mehr angeboten`,
+  kindRetiredTip: (reason: string) => `${reason} In diesem Projekt bleibt der Workflow und läuft wie bisher.`,
 };

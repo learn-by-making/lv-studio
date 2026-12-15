@@ -62,7 +62,9 @@ describe('the price record in the Positionsfenster (0063)', () => {
       </DesignFrame>,
     );
     const part = document.querySelector('[data-pf-teil="preisermittlung"]') as HTMLElement;
-    expect(part.textContent).toContain(t.pricingLead);
+    // „nie exportiert“ is the tooltip of „Notiz festhalten“, no sentence on the surface (NF8).
+    expect(part.textContent).not.toContain(t.pricingTip);
+    expect(part.querySelector(`[title="${t.pricingTip}"]`)).toBeTruthy();
     expect(part.textContent).toContain('Preisdatenbank · Kita Sonnenhof · Muster');
     expect(part.textContent).toContain(t.priceHitText(82));
     expect(part.textContent).toContain(t.priceHitOz);

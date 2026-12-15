@@ -33,7 +33,7 @@ it here in the same commit.
 | nachziehen | `catchUp` | veröffentlichen | `publish` |
 | Lauf | `run` | Zustand | `state` |
 | fertig / offen / fehlt / wartet | `done` / `open` / `missing` / `waiting` | veraltet | `stale` |
-| Prüfpunkt | `checkpoint` | eingefroren | `frozen` |
+| Prüfpunkt | `checkpoint` | festgehalten („Ergebnis festhalten“, was „eingefroren“) | `frozen` |
 | Arbeitsbaustein | `workBlock` | Oberfläche | `surface` |
 | Baukasten | `kit` | Seite | `page` |
 | Fenster | `window` | Ansicht | `view` |

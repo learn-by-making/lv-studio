@@ -23,15 +23,16 @@
  */
 import { sourcesOfBlock, standsOf, useStack, useStore } from '@lv-studio/app-state';
 import type { Position } from '@lv-studio/lv-model';
-import { reportId, workflowAtPath, instanceLabel } from '@lv-studio/workflow';
+import { reportId, ROLE_NAME, workflowAtPath, instanceLabel } from '@lv-studio/workflow';
 import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { useDesign } from '../controls/design.js';
-import { stationGroupWord } from '../texts.js';
 import { openFilePreview } from './file-preview.js';
 import { navigate } from './frame.js';
+import { BlockPageWays, surfaceTarget } from './level.js';
 import type { LvTable } from '../lv/lv-table.js';
 import { PositionParts } from '../lv/lv-table-parts.js';
-import { NodeGeneral, NodeHelp, NodeInfo, NodeName, NodeSettings, RetiredNote, useNodeState } from './node.js';
+import { KitNodeGeneral } from './kit-menu.js';
+import { NodeHelp, NodeInfo, NodeName, NodeSettings, RetiredNote, useNodeState } from './node.js';
 import { PositionWindow } from '../lv/position-window.js';
 import { StandSections } from './properties-stands.js';
 import { useResultFilesOf } from './result-tile.js';
@@ -164,11 +165,11 @@ function BlockProperties({ sel }: { sel: BlockSelection }) {
   }
   return (
     <>
-      <p data-properties-head="" data-state={stage ?? undefined} data-group={entry?.group ?? undefined}>
+      <p data-properties-head="" data-state={stage ?? undefined} data-art={entry?.role ?? undefined}>
         <span className={classes.strong} data-properties-name="">
           {label}
         </span>
-        {entry?.group ? <span data-properties-group="">{` · ${stationGroupWord(texts, entry.group)}`}</span> : null}
+        {entry ? <span data-properties-art="">{` · ${ROLE_NAME[entry.role]}`}</span> : null}
         {stage ? <span data-properties-state="">{` · ${sign ? `${sign} ` : ''}${texts.node.tier[stage] ?? stage}`}</span> : null}
       </p>
       {/* A retired block says so once, under its head; its help below does not repeat it. */}
@@ -187,17 +188,20 @@ function BlockProperties({ sel }: { sel: BlockSelection }) {
             view={view}
             fileNames={!filesNamed}
             {...(entry ? { onPage: () => navigate(entry.nav.target) } : view === 'kit' ? { onPage: (page: string) => navigate({ kind: 'werkzeug', id: page }) } : {})}
+            {...(view === 'kit' && surfaceTarget(sel.id) ? { pageWays: <BlockPageWays id={sel.id} /> } : {})}
           />
           {/* What the Baukasten's „Allgemein“ had: block, family, ports, hineinsteigen, removing. */}
           {view === 'kit' ? (
             <div data-properties-general="">
-              <NodeGeneral id={sel.id} name={false} />
+              <KitNodeGeneral id={sel.id} name={false} />
             </div>
           ) : null}
         </section>
       ) : (
         <div data-properties-unreachable="">
-          <p className={classes.quiet}>{t.notReachable}</p>
+          <p className={classes.quiet} title={t.notReachableTip}>
+            {t.notReachable}
+          </p>
           {entry ? (
             <ui.Button onClick={() => navigate(entry.nav.target)} data={{ 'data-properties-to-station': sel.id }}>
               {t.toStation}
@@ -240,7 +244,11 @@ function BlockProperties({ sel }: { sel: BlockSelection }) {
       {here ? (
         <section data-properties-files="" aria-label={t.files}>
           <ui.Subheading>{t.files}</ui.Subheading>
-          {files.length === 0 ? <p className={classes.quiet}>{t.noFiles}</p> : null}
+          {files.length === 0 ? (
+            <p className={classes.quiet} title={t.noFilesTip}>
+              {t.noFiles}
+            </p>
+          ) : null}
           {files.length > 0 ? (
             <ul>
               {files.map((f) => (
@@ -280,7 +288,11 @@ export function Properties({ table }: { table: LvTable }) {
     <div data-properties="" data-properties-kind={sel?.kind ?? 'none'}>
       {sel?.kind === 'position' ? <PositionProperties table={table} positionKey={sel.key} /> : null}
       {sel?.kind === 'block' ? <BlockProperties key={`${sel.track}|${sel.reportId}`} sel={sel} /> : null}
-      {!sel ? <p className={classes.quiet}>{texts.properties.nothing}</p> : null}
+      {!sel ? (
+        <p className={classes.quiet} title={texts.properties.nothingTip}>
+          {texts.properties.nothing}
+        </p>
+      ) : null}
     </div>
   );
 }
